@@ -9,7 +9,7 @@ The mix uses the following [CC0](https://creativecommons.org/publicdomain/zero/1
 - [Open field, summer ambience](https://freesound.org/people/nickmaysoundmusic/sounds/523374/) by nickmaysoundmusic provides the wind through trees and birdsong.
 - [Outdoors Walla](https://freesound.org/people/IENBA/sounds/834339/) by IENBA provides conversation and laughter in the open air.
 - [Cheering and whistling](https://freesound.org/people/ShangusBurger/sounds/763829/) and [angry booing](https://freesound.org/people/ShangusBurger/sounds/764142/) were recorded by Shane Vincent (ShangusBurger) with the GameSoundCon 2024 crowd.
-- [Cowbell multi hit](https://freesound.org/people/Sadiquecat/sounds/801800/) by Sadiquecat is the handbell heard along the tape.
+- [Cowbell multi hit](https://freesound.org/people/Sadiquecat/sounds/801800/) by Sadiquecat is the handbell heard along the tape. For the final lap, we cut two strikes from the recording, layered them at lower pitches with a synthesized metal shell and clapper, and alternated them in a rapid eight-hit shake.
 - [Referee whistle blow, gymnasium](https://commons.wikimedia.org/wiki/File:218318_splicesound_referee-whistle-blow-gymnasium.wav) by SpliceSound provides the starting whistle.
 
 [Ohhh ahhh](https://commons.wikimedia.org/wiki/File:Ohhh_ahhh.ogg) by starlite is the public domain crowd reaction to a crash.
