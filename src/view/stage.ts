@@ -1,0 +1,508 @@
+import type { Film, PhotoSpot } from '../game/photos.ts'
+import { TracksideCamera, frameRiders } from './trackside.ts'
+import { pressAccess } from './photographer.ts'
+import * as T from 'three'
+import { Course, bikeSlope, bikeRoll, type Weather } from '../game/course.ts'
+import { clamp, mix, smooth } from '../game/math.ts'
+import type { Exchange } from '../game/banter.ts'
+import { FINISH_RATE, type Race } from '../game/race.ts'
+import { finishPose } from './finish.ts'
+import { Batch } from './batch.ts'
+import { Effects } from './effects.ts'
+import { Showcase } from './showcase.ts'
+import { eyeY, eyeZ, RaceCamera, frameHill, raceLens } from './camera.ts'
+import { PrintPass } from './print.ts'
+import { cyclist } from './bike.ts'
+import { descentPose } from './descent.ts'
+import { stance } from '../game/stride.ts'
+import { riderScale } from './running.ts'
+import { groundDetails, lawn, paintRoad, track } from './terrain.ts'
+import { festival, Signs, tapeAndObstacles } from './venue.ts'
+import { CourseTape } from './tape.ts'
+import { trainingGround } from './field.ts'
+import { Vegas } from './vegas.ts'
+import { flyovers } from './flyover.ts'
+
+function sky() {
+  const mesh = new T.Mesh(
+    new T.SphereGeometry(240, 24, 20),
+    new T.ShaderMaterial({
+      uniforms: {
+        horizon: { value: new T.Color(0xfff7d1) },
+        zenith: { value: new T.Color(0x41c8f9) },
+      },
+      side: T.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+      varying float h;
+      void main() {
+        h = position.y/240.;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+      fragmentShader: `
+      varying float h;
+      uniform vec3 horizon;
+      uniform vec3 zenith;
+      void main() {
+        gl_FragColor = vec4(mix(horizon,zenith,smoothstep(-.13,.31,h)),1.);
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  mesh.renderOrder = -1
+  return mesh
+}
+
+function sun() {
+  const light = new T.DirectionalLight(0xfff3db, 2.22)
+  light.position.set(-38, 78, 34)
+  light.castShadow = true
+  light.shadow.mapSize.set(2048, 2048)
+  light.shadow.normalBias = 0.06
+  light.shadow.bias = -0.00022
+  Object.assign(light.shadow.camera, { left: -78, right: 78, top: 78, bottom: -78, near: 1, far: 210 })
+  light.shadow.camera.updateProjectionMatrix()
+  return light
+}
+const projection = new T.Vector3()
+const lookAt = new T.Vector3()
+const titleDirection = new T.Vector3()
+const overhead = new T.Vector3(0, eyeY, eyeZ)
+const highDirection = overhead.clone().normalize()
+
+export class Stage {
+  readonly renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  readonly scene = new T.Scene()
+  readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500)
+  readonly sky = sky()
+  readonly nearCamera = new T.PerspectiveCamera(39, 1, 0.2, 480)
+  active: T.OrthographicCamera | T.PerspectiveCamera = this.camera
+  readonly print = new PrintPass()
+  readonly sun = sun()
+  private readonly fill = new T.DirectionalLight(0xffeccc, 0)
+  readonly hemi = new T.HemisphereLight(0xfff9ec, 0xb1bfdd, 1.91)
+  readonly field = new T.Group()
+  readonly effects = new Effects()
+  readonly showcase = new Showcase()
+  readonly peloton = new Batch(false)
+  readonly contact = new Batch(
+    false,
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.37, depthWrite: false }),
+  )
+  private ground!: ReturnType<typeof lawn>
+  private readonly raceCamera = new RaceCamera()
+  fieldLens = raceLens({ height: 1 })
+  private touch = false
+  private portrait = false
+  private surface?: ReturnType<typeof track>
+  private pitch?: ReturnType<typeof trainingGround>
+  private course!: Course
+  private venue = new Batch()
+  private tape!: CourseTape
+  private bridges: ReturnType<typeof flyovers> = []
+  private signs = new Signs()
+  private night?: Vegas
+  private color?: Weather
+  private trackside?: TracksideCamera
+  private photoOf?: Race
+  private photoAngle = 1
+  width = 1
+  height = 1
+  scale = 1
+  constructor(course: Course) {
+    const renderer = this.renderer
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = T.PCFShadowMap
+    renderer.shadowMap.autoUpdate = false
+    renderer.autoClear = false
+    renderer.info.autoReset = false
+    renderer.domElement.tabIndex = 0
+    renderer.domElement.setAttribute('aria-label', 'MonsterCross. J to start, H for controls. Play in landscape.')
+    // The opaque race image has a spare alpha channel. Preserve rider
+    // coverage there for the wide camera without a second geometry pass.
+    this.peloton.material.defines = { ...this.peloton.material.defines, RIDER_MASK: 1 }
+    this.scene.add(this.sky, this.sun, this.fill, this.hemi, this.field, this.peloton, this.contact, this.effects)
+    this.scene.fog = new T.Fog(0xf5ebcb, 42, 120)
+    this.setCourse(course)
+    this.resize()
+  }
+  resize(touch = matchMedia('(pointer: coarse)').matches) {
+    this.width = window.innerWidth
+    this.height = window.innerHeight
+    this.renderer.setPixelRatio(Math.min(1.65, devicePixelRatio, 2350 / this.width))
+    this.renderer.setSize(this.width, this.height, false)
+    this.frameCourse(touch)
+  }
+  frameCourse(touch: boolean) {
+    const aspect = this.width / this.height
+    this.touch = touch
+    this.portrait = touch && aspect < 1
+    this.nearCamera.aspect = aspect
+    this.nearCamera.updateProjectionMatrix()
+  }
+  private frameView(size: number) {
+    const aspect = this.width / this.height
+    this.scale = this.height / size
+    Object.assign(this.camera, {
+      left: (-size * aspect) / 2,
+      right: (size * aspect) / 2,
+      top: size / 2,
+      bottom: -size / 2,
+    })
+    this.camera.updateProjectionMatrix()
+  }
+  setCourse(course: Course) {
+    this.night?.dispose()
+    this.night = undefined
+    this.field.clear()
+    if (!this.ground || course.stage !== this.course.stage) {
+      if (this.ground) {
+        this.ground.geometry.dispose()
+        this.ground.material.map?.dispose()
+        this.ground.material.dispose()
+      }
+      this.ground = lawn(course.stage)
+    }
+    if (this.surface) {
+      this.surface.mud.dispose()
+      this.surface.geometry.dispose()
+      this.surface.material[0].map?.dispose()
+      this.surface.banks.map?.dispose()
+      this.surface.material.forEach((m) => m.dispose())
+      this.surface = undefined
+    }
+    if (this.pitch) {
+      this.pitch.geometry.dispose()
+      this.pitch.material.map?.dispose()
+      this.pitch.material.dispose()
+      this.pitch = undefined
+    }
+    this.venue.dispose()
+    for (const bridge of this.bridges) bridge.batch.dispose()
+    this.bridges = []
+    this.signs.dispose()
+    this.course = course
+    const b = (this.venue = new Batch()),
+      signs = (this.signs = new Signs())
+    this.tape = new CourseTape(b)
+    if (course.field) {
+      this.pitch = trainingGround(b, signs, course, this.tape)
+      this.effects.spectators = festival(b, signs, course, () => 0)
+      b.end()
+      this.field.add(this.ground, this.pitch, b, signs)
+      this.renderer.shadowMap.needsUpdate = true
+      return
+    }
+    this.surface = track(course, b)
+    groundDetails(b, course)
+    tapeAndObstacles(b, course, signs, this.tape)
+    this.effects.spectators = festival(b, signs, course, this.surface.groundAt)
+    this.bridges = flyovers(b, course, signs, this.surface.decks)
+    pressAccess(b, course, this.bridges, this.surface.groundAt)
+    if (course.vegas) {
+      this.night = new Vegas(b, course, this.surface.groundAt)
+      const { spill } = this.night
+      spill.apply(this.ground.material, 'earth')
+      for (const m of this.surface.material) spill.apply(m, m === this.surface.banks ? 'earth' : 'road')
+      spill.apply(b.material, 'props')
+      for (const bridge of this.bridges) spill.apply(bridge.batch.material, 'props')
+      spill.apply(this.peloton.material, 'rider')
+      spill.apply(this.effects.people.material, 'crowd')
+      spill.apply(this.effects.press.material, 'crowd')
+      this.field.add(this.night)
+    }
+    for (const bridge of this.bridges) bridge.batch.end()
+    b.end()
+    this.field.add(this.ground, this.surface, b, signs, ...this.bridges.map((bridge) => bridge.batch))
+    this.renderer.shadowMap.needsUpdate = true
+  }
+
+  showRail(site: PhotoSpot, visible: boolean) {
+    this.venue.showRail(site.mark, visible)
+    for (const { batch } of this.bridges) batch.showRail(site.mark, visible)
+  }
+
+  photoSigns(subject: T.Vector3, camera: T.Vector3) {
+    const normal = new T.Vector3()
+    const view = new T.Vector3()
+    return this.signs.children.filter((sign) => {
+      if (!sign.visible) return false
+      normal.set(0, 0, 1).applyQuaternion(sign.quaternion)
+      return view.subVectors(camera, sign.position).dot(normal) <= 0 || sign.position.distanceTo(subject) < 7
+    })
+  }
+
+  repaint() {
+    if (!this.surface) return
+    const map = this.surface.material[0].map!
+    const ctx = (map.image as HTMLCanvasElement).getContext('2d')!
+    paintRoad(ctx, this.course)
+    map.needsUpdate = true
+  }
+
+  project(x: number, y: number, z: number) {
+    projection.set(x, y, z).project(this.active)
+    return { x: (projection.x + 1) * 0.5 * this.width, y: (1 - projection.y) * 0.5 * this.height }
+  }
+
+  private lighting(weather: Weather) {
+    if (this.color !== weather) {
+      this.color = weather
+      // Sky, horizon, ground bounce and key light keep the palette legible at both camera distances.
+      const [top, haze, fill, ground, key, intensity] = {
+        Clear: [0x41c8f9, 0xfff7d1, 0xfff9ec, 0xb1bfdd, 0xfff3db, 2.22],
+        Rain: [0x5c7392, 0xbac4cc, 0xcce6ff, 0xc5ccdf, 0xe0edff, 1.72],
+        Sunset: [0x9d4597, 0xffc466, 0xffd7c2, 0x998fca, 0xffaa62, 2.75],
+        Wind: [0x3a93bb, 0xffeac8, 0xe6f7ff, 0xcfbba2, 0xffebce, 2.16],
+        Mist: [0x71908f, 0xb4d4c5, 0xe2f9f1, 0x9dbcb8, 0xfff1d4, 1.74],
+        Night: [0x06051b, 0x392452, 0xd6d8ff, 0xa478a8, 0xcce8ff, 1.95],
+        Overcast: [0x7687a5, 0xecf6fb, 0xe1f2ff, 0xbfb1c0, 0xfff7ea, 1.82],
+        Snow: [0x7091c5, 0xf5fdff, 0xcce5ff, 0xa4b7d2, 0xfff4e4, 1.59],
+      }[weather]
+      this.sky.material.uniforms.horizon.value.set(haze)
+      this.sky.material.uniforms.zenith.value.set(top)
+      this.scene.fog!.color.set(haze)
+      this.hemi.color.set(fill)
+      this.hemi.groundColor.set(ground)
+      this.sun.color.set(key)
+      this.sun.intensity = intensity
+      const sunset = weather === 'Sunset'
+      this.sun.position.set(sunset ? 64 : -74, sunset ? 48 : 78, sunset ? 34 : -24)
+      this.renderer.shadowMap.needsUpdate = true
+    }
+  }
+
+  draw(
+    race: Race,
+    time: number,
+    intro: number,
+    motion: boolean,
+    automatic: boolean,
+    dt: number,
+    rumble: number,
+    exchange?: Exchange,
+    film?: Film,
+  ) {
+    this.renderer.info.reset()
+    this.renderer.clear()
+    if (race.course !== this.course) this.setCourse(race.course)
+    const shot = film?.expose(race)
+    const close = intro > 0.001
+    const finish = motion && race.phase === 'coast'
+    this.surface?.mud.update(race.mud)
+    this.lighting(race.weather)
+    this.night?.update(motion ? time : 0, race.player.cleanThisLap)
+    if (this.ground.ripple) this.ground.ripple.value = motion ? time : 0
+    const fog = this.scene.fog as T.Fog
+    const t = smooth(1 - intro)
+    const view = this.raceCamera.update(race, this.width / this.height, this.touch, automatic, dt, motion)
+    if (race.training) this.fieldLens = raceLens(view)
+    const { x: focusX, z: focusZ, height: viewHeight } = view
+    this.frameView(viewHeight)
+    this.fill.position.set(4, 3, 7)
+    this.fill.intensity = finish ? (race.weather === 'Rain' ? 1.43 : 1.12) : 0.39 * (1 - t)
+    if (finish) {
+      const r = race.player
+      const f = race.course.frame(r.position, r.side)
+      if (this.photoOf !== race) {
+        // Shoot from the less crowded rail. Lock this for the whole shot
+        // so a close second cannot flip the camera at the finish line.
+        this.photoOf = race
+        let best = Infinity
+        const flank = (side: number) =>
+          race.riders.some((o) => o.id && Math.abs(o.position - r.position) < 4.7 && (o.side - r.side) * side > 0.9)
+        // In a three-abreast sprint both side views close as the riders
+        // coast. Stay in front until the field fans out past the line.
+        const angles = flank(1) && flank(-1) ? [0.14, -0.14] : [1.06, -1.06, 0.49, -0.49, 1.48, -1.48, 0.23, -0.23]
+        for (const candidate of angles) {
+          const angle = candidate * (race.course.reverse ? -1 : 1)
+          let overlap = Math.abs(Math.abs(angle) - 1.06)
+          for (const other of race.riders) {
+            if (!other.id) continue
+            const across = other.side - r.side
+            const ahead = other.position - r.position
+            const depth = across * Math.sin(angle) + ahead * Math.cos(angle)
+            if (depth < 0 || depth > 9) continue
+            const span = Math.abs(across * Math.cos(angle) - ahead * Math.sin(angle))
+            overlap += (4 + depth) * (1 - smooth(span / 3.2))
+          }
+          if (overlap < best) {
+            best = overlap
+            this.photoAngle = angle
+          }
+        }
+      }
+      const elapsed = (race.time - r.finish) / FINISH_RATE
+      const near = this.nearCamera
+      const side = Math.sign(this.photoAngle)
+      const pose = finishPose(race.place, elapsed, side)
+      const push = smooth((elapsed - 0.97) / 1.65)
+      const distance = ((pose.win ? 8.86 : 8.18) - 0.57 * push) * Math.max(1, 1.17 / near.aspect)
+      const angle = f.yaw + mix(this.photoAngle, side * 1.05, push)
+      const aim = mix(0.43, pose.win ? 0.09 : pose.tired ? 0.66 : 0.41, push)
+      const height = mix(pose.win ? 2.36 : 2.04, pose.win ? 3.42 : pose.tired ? 2.46 : 2.83, push)
+      const targetX = f.x + Math.cos(f.yaw) * aim
+      const targetZ = f.z + Math.sin(f.yaw) * aim
+      this.fill.position.set(7 * Math.cos(angle), 3, 7 * Math.sin(angle))
+      near.position.set(
+        targetX + Math.cos(angle) * distance,
+        f.y + mix(3.08, height + (pose.tired ? -0.27 : 0.019), push),
+        targetZ + Math.sin(angle) * distance,
+      )
+      near.lookAt(targetX, f.y + height, targetZ)
+      near.fov = mix(39, pose.win ? 19 : 16.6, push)
+      near.near = distance - mix(3.85, 1.86, push)
+      near.far = 315
+      near.updateProjectionMatrix()
+      fog.near = 12
+      fog.far = race.weather === 'Mist' ? 37 : 64
+      this.active = near
+    } else if (close) {
+      const pan = motion ? Math.sin(time * 0.24) : 0
+      const near = this.nearCamera
+      const zoom = this.portrait ? Math.min(1.85, Math.max(1, 0.84 / near.aspect)) : Math.max(1, 1.43 / near.aspect)
+      if (race.course.vegas) {
+        const sign = race.course.reverse ? -1 : 1
+        lookAt.set(-6.6 * sign, 2.08, 25.35)
+        titleDirection.set(3.24 * sign + pan * 0.7, 4.55 * zoom, 15.75 * zoom)
+      } else if (race.course.stage === 0 && !race.course.reverse) {
+        lookAt.set(-27.57, 1.2, 26.8)
+        titleDirection.set(-18.9 + pan * 0.53, 7.6 * zoom, 26 + 15 * zoom + pan * 0.35).sub(lookAt)
+      } else {
+        const f = race.course.frame(-6)
+        lookAt.set(f.x, f.y + 1.28, f.z)
+        titleDirection.set(8.7 * Math.cos(f.yaw) + pan * 0.48, 6.9 * zoom, 14 * zoom)
+      }
+      const nearDistance = titleDirection.length()
+      // Increase focal length while dollying back. At the end of the move
+      // the lens covers the same plane as the fixed orthographic camera.
+      const startAngle = Math.tan((39 * Math.PI) / 360)
+      const halfHeight = mix(nearDistance * startAngle, this.camera.top, t)
+      const tangent = mix(startAngle, 0.011, t)
+      const distance = halfHeight / tangent
+      lookAt.multiplyScalar(1 - t)
+      lookAt.x += focusX * t
+      lookAt.z += focusZ * t
+      titleDirection.normalize().lerp(highDirection, t).normalize()
+      near.position.copy(lookAt).addScaledVector(titleDirection, distance)
+      near.lookAt(lookAt)
+      near.fov = (2 * Math.atan(tangent) * 180) / Math.PI
+      near.near = Math.max(0.2, distance - mix(this.portrait ? 11 : 18, 110, t))
+      near.far = distance + 320
+      near.updateProjectionMatrix()
+      fog.near = distance + mix(24 - nearDistance, 145 - overhead.length(), t)
+      fog.far = distance + mix(105 - nearDistance, 230 - overhead.length(), t)
+      this.active = near
+    } else {
+      const here = race.course.frame(race.player.position, race.player.side)
+      const focus = frameHill(this.nearCamera, view, here)
+      const top = focus === undefined ? this.camera : this.nearCamera
+      const haze = race.weather === 'Mist'
+      if (focus !== undefined) {
+        fog.near = focus + (haze ? 7 : 9)
+        fog.far = focus + (haze ? 65 : 94) + 8 * (view.pitch ?? 0)
+      } else {
+        fog.near = haze ? 143 : 145
+        fog.far = haze ? 201 : 230
+        top.position.set(focusX, eyeY, focusZ + eyeZ)
+        top.lookAt(focusX, 0, focusZ)
+      }
+      if (automatic && motion && rumble > 0) {
+        top.position.x += Math.sin(time * 101) * rumble * 2.57
+        top.position.z += Math.cos(time * 139) * rumble * 2.58
+      }
+      this.active = top
+    }
+    this.active.updateMatrixWorld(true)
+    this.sky.position.copy(this.active.position)
+    this.sky.scale.setScalar(this.active instanceof T.PerspectiveCamera ? 1 + this.active.near / 240 : 1)
+    this.drawRiders(race, time, motion, finish || intro > 0.35, exchange)
+    this.tape.update(this.peloton, dt, motion)
+    this.effects.update(race, time, finish ? dt * 0.55 : dt, motion, close)
+    this.print.draw(this.renderer, this.scene, this.active, finish ? 1 : 1 - t, race.weather, this.width, this.height)
+    if (shot && film) {
+      this.trackside ??= new TracksideCamera()
+      this.drawRiders(race, time, motion, true, undefined, shot.site)
+      this.trackside.shoot(this, race, film, shot, this.fill)
+      return true
+    }
+    return false
+  }
+
+  private drawRiders(
+    race: Race,
+    time: number,
+    motion: boolean,
+    detail: boolean,
+    exchange?: Exchange,
+    site?: PhotoSpot,
+  ) {
+    const finish = motion && race.phase === 'coast'
+    const b = this.peloton,
+      contact = this.contact
+    b.begin()
+    contact.begin()
+    if (!site) for (const bridge of this.bridges) bridge.update(race.player.position)
+    const speaker = motion && exchange ? race.riders.find((r) => r.avatar === exchange.line[0]) : undefined
+    const listener = motion && exchange ? race.riders.find((r) => r.avatar === exchange.other) : undefined
+    const inFrame = site ? frameRiders(race, site) : undefined
+    for (const r of race.riders) {
+      const f = this.course.frame(r.position, r.side)
+      if (r.id && inFrame && !inFrame(f)) continue
+      const tilt = Math.atan(bikeSlope(f, r.yaw))
+      // Weight the uphill side of the bike without rotating its heading.
+      const counterLean = r.carry || r.crash || r.jump ? 0 : Math.atan(f.camber) * Math.cos(r.yaw) * 0.38
+      const riding = 1 - smooth(r.onFoot)
+      const steps = descentPose(this.course, r, f, tilt, motion)
+      const surface = f.y + (steps?.height ?? 0)
+      b.push(
+        f.x,
+        surface + r.jump + 0.049 * riding,
+        f.z,
+        counterLean * riding,
+        -f.yaw - r.yaw,
+        tilt * riding + (steps?.pitch ?? 0),
+        riderScale,
+      )
+      const coaching = race.training?.coach === r
+      const glance = coaching
+        ? 0.32 + (motion ? 0.12 * Math.sin(time * 0.94) : 0)
+        : speaker && listener && exchange && (speaker === r || listener === r)
+          ? Math.sign((speaker === r ? listener : speaker).side - r.side) * exchange.strength
+          : 0
+      cyclist(
+        b,
+        r,
+        motion ? time : 0,
+        race.levels,
+        !!race.training || (detail && (!site || !r.id)),
+        r.finish
+          ? finishPose(
+              race.results.indexOf(r.id) + 1,
+              motion ? (race.time - r.finish) / FINISH_RATE : 1.98,
+              finish ? Math.sign(this.photoAngle) : 1,
+            )
+          : undefined,
+        glance,
+        speaker === r,
+        this.course,
+        coaching,
+        steps,
+      )
+      b.pop()
+      const flat = clamp(1 - r.jump * 0.16, 0.55, 1)
+      contact.push(f.x, surface + 0.046, f.z, bikeRoll(f, r.yaw), -f.yaw - r.yaw, tilt + (steps?.pitch ?? 0))
+      contact.part('disc', '#2a1525', 0, 0, 0, flat * (0.98 + 0.88 * riding), 0.021, flat * 0.63)
+      contact.pop()
+      if (r.carry && r.stride && r.stride.distance < stance) {
+        const p = r.stride.plant
+        contact.push(p.x, p.y + 0.028, p.z, p.roll, -p.yaw, p.tilt)
+        contact.part('disc', '#180e18', -0.11, 0, 0, 0.36, 0.012, 0.15)
+        contact.pop()
+      }
+    }
+    b.end()
+    contact.end()
+  }
+}

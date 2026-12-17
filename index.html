@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fff2d8">
+    <title>MONSTERCROSS</title>
+    <link rel="icon" href="data:,">
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #fff2d8; color: #171316; font: 700 18px system-ui, sans-serif; }
+      body { display: grid; place-items: center; }
+      canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+      #boot { text-shadow: -1px 1px #02bbba; border-bottom: 4px solid #ff316b; padding: 0.5em; transform: rotate(-2deg); }
+      #turn { display: none; }
+      @media (orientation: portrait) {
+        body > :not(#turn) { display: none !important; }
+        #turn {
+          position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center;
+          text-align: center; isolation: isolate; touch-action: none; user-select: none;
+          background: radial-gradient(#17131622 1px, transparent 1.4px) 0 0 / 6px 6px, #fff2d8;
+        }
+        #turn::before, #turn::after {
+          content: ""; position: absolute; width: 140%; height: 14%; left: -20%; transform: rotate(-7deg); z-index: -1;
+          background: conic-gradient(#171316 25%, transparent 0 50%, #171316 0 75%, transparent 0) 0 0 / 32px 32px;
+        }
+        #turn::before { top: -6%; background-color: #02bbba; }
+        #turn::after { bottom: -6%; background-color: #ff316b; }
+        #turn strong { font: 400 min(10vw, 8vh)/1 "MonsterCross Cut", sans-serif; transform: rotate(-3deg); text-shadow: -2px 3px #02bbba; }
+        #turn svg { width: min(54vw, 30vh); margin: 5vh 0; overflow: visible; }
+        #turn span {
+          font: 400 min(8.4vw, 6.8vh)/1 Bangers, sans-serif; padding: .37em .65em; background: #ffdb22;
+          transform: rotate(-2deg); border: 4px solid #171316; box-shadow: .1em .14em #ff316b;
+        }
+      }
+      #status { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="turn" role="status">
+      <strong>MONSTERCROSS</strong>
+      <svg viewBox="0 0 190 148" aria-hidden="true" fill="none" stroke="#171316" stroke-width="7">
+        <path d="M62 13H10v99h24" stroke-dasharray="10 6" opacity=".42"/>
+        <path d="M89 9q46 0 61 40"/><path d="m132 42 23 13 6-26" fill="#ff316b"/>
+        <g transform="rotate(-5 108 100)">
+          <rect x="43" y="74" width="139" height="76" rx="10" fill="#ff316b"/>
+          <rect x="37" y="68" width="139" height="76" rx="10" fill="#02bbba"/>
+          <path d="M161 99v15" stroke-linecap="round"/>
+          <path d="m108 78-27 32h18l-9 24 35-34h-20l14-22Z" stroke-width="3" fill="#ffdb22"/>
+        </g>
+      </svg>
+      <span>Rotate to landscape</span>
+    </div>
+    <main id="boot">MONSTERCROSS &nbsp; / &nbsp; Loading the bikes…</main>
+    <div role="status" id="status" aria-live="polite"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

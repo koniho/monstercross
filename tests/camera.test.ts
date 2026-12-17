@@ -1,0 +1,233 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { Course } from '../src/game/course.ts'
+import { freshProfile } from '../src/game/profile.ts'
+import { Race } from '../src/game/race.ts'
+import { LAPS } from '../src/game/rider.ts'
+import { stages } from '../src/game/stages.ts'
+import {
+  eyeY,
+  eyeZ,
+  fixedView,
+  frameHill,
+  RaceCamera,
+  screenOffset,
+  raceLens,
+  vertical,
+  type View,
+} from '../src/view/camera.ts'
+
+const screens = [
+  { aspect: 390 / 844, touch: true },
+  { aspect: 844 / 390, touch: true },
+  { aspect: 4 / 3, touch: true },
+  { aspect: 16 / 9, touch: false },
+  { aspect: 1, touch: false },
+]
+const courses = stages.flatMap((_, i) => [new Course(false, i), new Course(false, i, true)])
+
+function project(view: View, aspect: number, p: { x: number; y: number; z: number }) {
+  return {
+    x: 0.5 + (p.x - view.x) / (aspect * view.height),
+    y: 0.5 + (vertical * (p.z - (p.y * eyeZ) / eyeY - view.z)) / view.height,
+  }
+}
+
+test('Every plank is in view before takeoff and the lens holds through all landings in either direction', () => {
+  for (const course of courses)
+    for (const { aspect, touch } of screens)
+      for (const speed of [11, 16, 24]) {
+        const race = new Race(course, freshProfile(), 1)
+        const cam = new RaceCamera()
+        const r = race.player
+        Object.assign(r, { launched: true, speed, side: 0 })
+        const first = course.boards[0]
+        const why = [course.event.name, course.reverse, aspect, speed].join(' ')
+        let scale
+        for (let gap = Math.min(80, first); gap >= -37; gap -= speed / 60) {
+          r.position = first - gap
+          const view = cam.update(race, aspect, touch, true, 1 / 60, true)
+          if (gap > 9.5) continue
+          if (!scale) {
+            for (const s of course.boards)
+              for (const side of [-1, 0, 1]) {
+                const point = screenOffset(
+                  view,
+                  course.frame(r.position, r.side),
+                  course.frame(s, side * course.width(s)),
+                )
+                const x = 0.5 + point.x / (aspect * view.height),
+                  y = 0.5 + point.y / view.height
+                assert.ok(x > 0.01 && x < 0.99 && y > 0.06 && y < 0.94, why + ' ' + [x, y])
+              }
+            scale = view.height
+          }
+          assert.equal(view.height, scale, why)
+        }
+      }
+})
+
+test('Auto keeps the rider in view, limits zoom rate and holds the lens in each timed release window', () => {
+  for (const course of courses)
+    for (const { aspect, touch } of screens) {
+      const race = new Race(course, freshProfile(), 1)
+      const cam = new RaceCamera()
+      const r = race.player
+      r.launched = true
+      const exits = [
+        ...course.runUps.map((run) => run.crest),
+        ...(course.beach ? [course.beach.end] : []),
+        ...(course.bogs.length > 1 ? course.bogs.map((b) => b.end) : []),
+      ]
+      let last = 0
+      for (let s = 0; s < course.length; s += 0.4) {
+        r.position = s
+        r.speed = 16 + 12 * Math.sin(s / 13)
+        r.side = 3 * Math.sin(s * 0.105)
+        const view = cam.update(race, aspect, touch, true, 1 / 60, true)
+        const { x, y } = project(view, aspect, course.frame(s, r.side))
+        assert.ok(x > 0.3 && x < 0.7 && y > 0.31 && y < 0.68)
+        if (last) {
+          assert.ok(Math.abs(view.height / last - 1) < 0.0065)
+          if (exits.some((end) => s >= end - 4 && s < end + 2)) assert.equal(view.height, last)
+        }
+        last = view.height
+      }
+    }
+})
+
+test('Fixed shows the whole road and remains stationary even during a sprint or jump', () => {
+  for (const course of courses)
+    for (const { aspect, touch } of screens) {
+      const race = new Race(course, freshProfile(), 1)
+      const cam = new RaceCamera()
+      const fixed = fixedView(race, aspect, touch)
+      for (let s = 0; s < course.length; s += 1.5) {
+        Object.assign(race.player, { position: s, side: -2, speed: s % 30, jump: s % 2, launched: true })
+        const view = cam.update(race, aspect, touch, false, 1 / 30, true)
+        assert.deepEqual(view, fixed)
+        for (const side of [-1, 1]) {
+          const { x, y } = project(view, aspect, course.frame(s, side * course.width(s)))
+          assert.ok(x > 0 && x < 1 && y > 0 && y < 1)
+          if (course.hill) {
+            const tall = touch && aspect < 1
+            const gauge = tall ? 0.715 - 205 * Math.min(1 / 935, (2.37 * aspect) / 1440) : touch ? 0.709 : 0.808
+            assert.ok(y < gauge, course.event.name + ' inside the fixed-view profile')
+          }
+        }
+      }
+    }
+})
+
+test('The hill angle pivots on the rider, eases and holds through jumps and remounts', () => {
+  for (const course of courses.filter((c) => c.bends.length)) {
+    const race = new Race(course, freshProfile(), 1)
+    const cam = new RaceCamera()
+    const r = race.player
+    const { start, crest, end } = course.hill!
+    Object.assign(r, { launched: true, speed: 18, side: 1.9 })
+    let previous = 0
+    for (let s = start - 10; s < end + 15; s += 0.3) {
+      Object.assign(r, { position: s, jump: s > start + 18 && s < start + 25 ? 1 : 0 })
+      const view = cam.update(race, 1.6, false, true, 1 / 60, true)
+      const f = course.frame(s, r.side)
+      const { y } = screenOffset(view, f)
+      assert.ok(Math.abs(y - (project(view, 1.6, f).y - 0.5) * view.height) < 1e-6)
+      const pitch = view.pitch ?? 0
+      assert.ok(Math.abs(pitch - previous) <= 1 / 120 + 1e-6)
+      if (r.jump || Math.abs(s - crest) < 2) assert.equal(pitch, previous)
+      if (Math.abs(s - crest) < 2) {
+        assert.equal(pitch, 1)
+        assert.ok(Number.isFinite(raceLens(view).distance))
+      }
+      previous = pitch
+    }
+    assert.equal(previous, 0)
+    r.position = crest
+    assert.equal(cam.update(race, 1.6, false, true, 1 / 60, false).pitch, 0)
+    assert.deepEqual(cam.update(race, 1.6, false, false, 0, true), fixedView(race, 1.6, false))
+  }
+})
+
+test('A slow climb or a stall keeps at least 21 metres in view on a landscape phone', () => {
+  for (const course of courses) {
+    if (!course.hill) continue
+    const race = new Race(course, freshProfile(), 1)
+    const cam = new RaceCamera()
+    const { start, crest } = course.hill
+    Object.assign(race.player, { launched: true, position: (start + crest) / 2, speed: 0 })
+    const view = cam.update(race, 844 / 390, true, true, 1 / 60, true)
+    assert.ok(view.height >= 21, course.event.name + ' ' + view.height)
+  }
+})
+
+test('The hill lens matches the actual projected track and eases back to overhead in either direction', () => {
+  for (const course of courses) {
+    const race = new Race(course, freshProfile(), 1)
+    const r = race.player
+    Object.assign(r, { launched: true, speed: 16, side: 0.73 })
+    for (const { aspect, touch } of screens) {
+      const camera = new PerspectiveCamera(39, aspect)
+      const cam = new RaceCamera()
+      let peak = 0
+      for (let s = 0; s < course.length; s += 0.8) {
+        r.position = s
+        const here = course.frame(s, r.side)
+        const view = cam.update(race, aspect, touch, true, 0.05, true)
+        const pitch = view.pitch ?? 0
+        peak = Math.max(peak, pitch)
+        if (!frameHill(camera, view, here)) continue
+        camera.updateMatrixWorld()
+        for (const p of [here, course.frame(s + 9, -1.5), course.frame(s - 4, 1.5)]) {
+          const clip = new Vector3(p.x, p.y, p.z).project(camera)
+          const offset = screenOffset(view, here, p)
+          assert.ok(Math.abs((clip.x * aspect * view.height) / 2 - offset.x) < 1e-6)
+          assert.ok(Math.abs((clip.y * view.height) / 2 + offset.y) < 1e-6)
+        }
+      }
+      assert.ok(peak >= (course.hill ? 0.56 : 0.1), course.event.name)
+      assert.equal(cam.update(race, aspect, touch, true, 0, true).pitch, 0)
+      r.position = course.hill?.crest ?? 0
+      assert.equal(
+        frameHill(camera, cam.update(race, aspect, touch, true, 0.05, false), course.frame(r.position)),
+        undefined,
+      )
+    }
+  }
+})
+
+test('Air steering, crashes and turning the bars cannot move the lens or steer the rider', () => {
+  const race = new Race(new Course(true), freshProfile(), 1)
+  const cam = new RaceCamera()
+  const r = race.player
+  Object.assign(r, { launched: true, speed: 22, position: 48 })
+  const view = () => cam.update(race, 1.6, false, true, 1 / 60, true)
+  const start = view()
+  for (let i = 0; i < 80; i++) {
+    Object.assign(r, { speed: 4, jump: i < 40 ? 1 : 0, crash: i >= 40 ? 1 : 0, yaw: i / 20, steer: i % 2 ? 1 : -1 })
+    assert.deepEqual(view(), start)
+  }
+  const before = structuredClone(r)
+  view()
+  assert.deepEqual(r, before)
+})
+
+test('A live switch blends, pause changes instantly, resizing resets the lens and no plank is invented after the finish', () => {
+  const race = new Race(new Course(false, 2, true), freshProfile(), 1)
+  const cam = new RaceCamera()
+  const get = (auto: boolean, dt = 1 / 60, aspect = 1.6) => cam.update(race, aspect, true, auto, dt, true)
+  const moving = get(true)
+  const start = get(false)
+  const fixed = fixedView(race, 1.6, true)
+  assert.ok(moving.height < start.height && start.height < fixed.height)
+  for (let i = 0; i < 30; i++) get(false)
+  assert.deepEqual(get(false), fixed)
+  assert.deepEqual(get(true, 0), moving)
+  assert.deepEqual(get(false, 0), fixed)
+  const phone = get(true, 0, 0.46)
+  assert.ok(phone.height * 0.46 > 41 && phone.height * 0.46 < 49)
+  race.player.position = LAPS * race.course.length - 4
+  for (let i = 0; i < 240; i++) get(true, 1 / 60, 0.46)
+  assert.ok(get(true, 1 / 60, 0.46).height * 0.46 < 35)
+})

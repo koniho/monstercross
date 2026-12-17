@@ -1,0 +1,222 @@
+.touch-pad {
+  --size: clamp(116px, min(21vw, 37vh), 172px);
+  --edge: clamp(16px, 3.8vw, 50px);
+  --r: max(var(--edge), env(safe-area-inset-right));
+  --b: max(6.8vh, calc(env(safe-area-inset-bottom) + 11px));
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-pad button {
+  appearance: none;
+  position: absolute;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: auto;
+  padding: 0;
+  margin: 0;
+  border: 2px solid var(--paper);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    3px 6px 0 1px var(--teal),
+    3px 6px 0 3px var(--ink);
+  background: var(--ink);
+  font:
+    400 calc(var(--size) * 0.168) / 1 'Bangers',
+    sans-serif;
+  color: var(--paper);
+  text-transform: uppercase;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-pad button > span {
+  pointer-events: none;
+}
+.touch-pad [data-control='stick'] {
+  width: var(--size);
+  height: var(--size);
+  bottom: var(--b);
+  left: max(var(--edge), env(safe-area-inset-left));
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--ink) 71%, transparent 73%),
+    conic-gradient(from 145deg, var(--pink) 70deg, var(--ink) 70deg);
+}
+.touch-pad [data-control='stick']::before,
+.touch-pad [data-control='stick']::after {
+  content: '';
+  position: absolute;
+  top: 41%;
+  left: 6%;
+  width: 11%;
+  height: 18%;
+  background: var(--paper);
+  clip-path: polygon(0 50%, 100% 0, 70% 50%, 100% 100%);
+}
+.touch-pad [data-control='stick']::after {
+  left: 83%;
+  transform: scaleX(-1);
+}
+/* The thumb covers the knob. Read the actual input against the fixed
+   centre tick on the rim, including the dead band and long drags. */
+.touch-pad .held .steering {
+  position: absolute;
+  inset: 0;
+}
+.touch-pad .held .steering::before,
+.touch-pad .held .steering::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  height: 14%;
+  left: 46%;
+  width: 8%;
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.touch-pad .held .steering::after {
+  background: var(--gold);
+  transform-origin: center 357%;
+  transform: rotate(var(--angle, 0deg));
+  clip-path: polygon(0 90%, 50% 23%, 100% 90%, 100% 100%, 0 100%);
+}
+.touch-pad .knob {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: calc(var(--size) * 0.46);
+  height: calc(var(--size) * 0.46);
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: max(16px, calc(var(--size) * 0.139));
+  border: 3px solid var(--ink);
+  box-shadow:
+    0 0 0 2px var(--paper),
+    inset 0 -5px #17131633;
+}
+.touch-pad .held .knob {
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  box-shadow: 0 0 0 3px var(--teal);
+  background: var(--paper);
+}
+.touch-pad .brake {
+  position: absolute;
+  bottom: 4%;
+  color: var(--ink);
+  font-size: max(13px, calc(var(--size) * 0.104));
+}
+.touch-pad .braking .knob {
+  background: var(--pink);
+  color: var(--ink);
+  box-shadow: 0 0 0 3px var(--paper);
+  font-size: 0;
+}
+.touch-pad .braking .knob::after {
+  content: 'Brake';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-size: max(16px, calc(var(--size) * 0.139));
+}
+.touch-pad .braking .brake {
+  visibility: hidden;
+}
+.touch-pad [data-control='carry'],
+.touch-pad [data-control='brake'],
+.touch-pad [data-control='hop'] {
+  transform: skewX(-8deg) rotate(-2deg);
+  border-radius: 10px 4px;
+}
+.touch-pad [data-control='carry'] {
+  bottom: calc(var(--b) + var(--size) * 0.58);
+  right: calc(var(--r) + var(--size) * 0.43);
+  width: calc(var(--size) * 0.6);
+  height: max(46px, calc(var(--size) * 0.38));
+}
+.touch-pad [data-control='hop'] {
+  bottom: var(--b);
+  right: var(--r);
+  width: calc(var(--size) * 0.81);
+  height: calc(var(--size) * 0.49);
+  background: var(--gold);
+  border-color: var(--ink);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    4px 6px 0 2px var(--pink),
+    4px 6px 0 4px var(--ink);
+  font-size: calc(var(--size) * 0.223);
+  color: var(--ink);
+}
+.touch-pad .rack {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: max(13px, calc(var(--size) * 0.111));
+  letter-spacing: 0.02em;
+  margin-top: 3px;
+}
+.touch-pad .rack::before {
+  content: '';
+  height: 0.88em;
+  width: 0.8em;
+  clip-path: polygon(50% 0, 100% 51%, 67% 51%, 67% 100%, 33% 100%, 33% 51%, 0 51%);
+  background: currentColor;
+}
+.touch-pad .rack.empty {
+  display: none;
+}
+.touch-pad.pointing [data-control='stick'] {
+  background:
+    radial-gradient(closest-side, var(--ink) 76%, transparent 78%),
+    repeating-conic-gradient(from -2deg, var(--paper) 0deg 4deg, var(--ink) 4deg 45deg);
+}
+.touch-pad.pointing [data-control='stick']::before,
+.touch-pad.pointing [data-control='stick']::after,
+.touch-pad.pointing .brake,
+.touch-pad.pointing .steering::before {
+  display: none;
+}
+.touch-pad.pointing .steering::after {
+  background: var(--teal);
+}
+.touch-pad.pointing [data-control='carry'] {
+  right: calc(var(--r) + var(--size) * 0.66);
+  width: calc(var(--size) * 0.55);
+}
+.touch-pad [data-control='brake'] {
+  bottom: calc(var(--b) + var(--size) * 0.58);
+  right: var(--r);
+  width: calc(var(--size) * 0.55);
+  height: max(46px, calc(var(--size) * 0.38));
+  background: var(--pink);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.touch-pad [data-control='brake'].held,
+.touch-pad [data-control='carry'].held,
+.touch-pad [data-control='hop'].held {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 4px 0 1px var(--ink);
+  transform: skewX(-7deg) rotate(-2deg) translateY(3px);
+}
+.touch-pad [data-control='hop'].held.sprinting {
+  background: var(--pink);
+  color: var(--ink);
+}
+.touch-pad [data-control='hop'].held.swiped .rack {
+  transform: scale(1.15);
+  color: var(--ink);
+}

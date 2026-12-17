@@ -1,0 +1,40 @@
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+// The game entry already contains the songs and effects. Add art and
+// fonts to make a double-clickable edition of the hosted build.
+const read = (path) => readFileSync(join('dist', path), 'utf8')
+const html = read('index.html')
+const script = /<script [^>]*src="([^"]+\.js)"[^>]*><\/script>/
+const style = /<link [^>]*href="([^"]+\.css)"[^>]*>/
+const js = html.match(script)?.[1]
+const css = html.match(style)?.[1]
+if (!js || !css || html.includes('rel="modulepreload"')) {
+  throw new Error('Expected a single JS and CSS entry. Check the Vite output.')
+}
+const inline = read(css).replace(/url\(["']?([^'")]+)\.(woff2?)["']?\)/g, (_, path, type) => {
+  const font = readFileSync(join('dist', dirname(css), path + '.' + type)).toString('base64')
+  return 'url("data:font/' + type + ';base64,' + font + '")'
+})
+const licenses =
+  readFileSync('src/audio/CREDITS.md', 'utf8') +
+  '\n\n' +
+  ['three', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/bangers']
+    .map((name) => name + '\n\n' + readFileSync(join('node_modules', name, 'LICENSE'), 'utf8'))
+    .join('\n\n')
+writeFileSync('dist/THIRD-PARTY.txt', licenses)
+// The hosted entry resolves each image relative to its own module URL.
+// An absolute data URL works in the same expression in the standalone file.
+const assets = join('dist', dirname(js))
+let code = read(js)
+for (const name of readdirSync(assets).filter((file) => file.endsWith('.webp'))) {
+  if (!code.includes(name)) throw new Error('Missing image reference in the entry module: ' + name)
+  const data = readFileSync(join(assets, name)).toString('base64')
+  code = code.replaceAll(name, () => 'data:image/webp;base64,' + data)
+}
+const file = html
+  .replace(style, () => '<style>' + inline + '</style>')
+  .replace(script, () => '<script type="module">' + code.replaceAll('</script', '<\\/script') + '</script>')
+  .replace('</head>', () => '<script type="text/plain" id="credits">' + licenses + '</script>\n</head>')
+writeFileSync('dist/MonsterCross.html', file)
+console.log('Portable demo written to dist/MonsterCross.html')

@@ -1,0 +1,588 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { TrainingField, fence, planks, sandPit } from '../src/game/field.ts'
+import { turnLine, turnTape, onTape } from '../src/game/turns.ts'
+import { drills, type Drill } from '../src/game/training.ts'
+import { Race } from '../src/game/race.ts'
+import { freshProfile, roster } from '../src/game/profile.ts'
+import { STEP, neutral, type Controls } from '../src/game/rider.ts'
+import { coachLine } from '../src/game/coach.ts'
+import type { Session } from '../src/game/session.ts'
+import { TouchControls } from '../src/touch.ts'
+import { RaceCamera, raceLens, screenOffset, vertical } from '../src/view/camera.ts'
+import { boardGap } from '../src/game/barriers.ts'
+
+function field(station?: Drill) {
+  const course = new TrainingField()
+  const race = new Race(course, freshProfile(), 93)
+  const r = race.player,
+    t = race.training!,
+    c = t.coach
+  const start = (name?: Drill) => {
+    t.reset(r, race.items, name)
+    race.events.length = 0
+  }
+  if (station) start(station)
+  function ride(seconds: number, controls: Partial<Controls> = { pedal: true }) {
+    const input = { ...neutral(), ...controls }
+    for (let i = 0; i < Math.round(seconds / STEP); i++) race.tick(input)
+  }
+  return { r, t, c, race, course, ride, start }
+}
+
+test('Foot pivots hold position and do not pass the carry drill until the player actually runs', () => {
+  const { r, ride, t, race } = field('carry')
+  const start = [r.position, r.side]
+  ride(0.55, { steer: -1 })
+  assert.ok(r.pivoting && r.carry && !r.stride)
+  assert.deepEqual([r.position, r.side], start)
+  ride(0.4, {})
+  assert.ok(r.carry && !t.readyToMount && !t.done.has('carry'))
+  ride(0.9, { carry: true })
+  assert.ok(r.carry && !r.pivoting && t.readyToMount)
+  ride(0.3, { pedal: true })
+  assert.ok(!r.carry && t.done.has('carry'))
+  assert.deepEqual(
+    race.events.filter((e) => e.kind === 'carry' || e.kind === 'mount').map((e) => e.kind),
+    ['carry', 'mount'],
+  )
+})
+
+test('Steering away from a stopped wheel at either fence lifts once even while pressing the pedal', () => {
+  for (const d of [-1, 1]) {
+    const { r, ride, race } = field()
+    Object.assign(r, { position: d * (fence.x - 1.75), yaw: d > 0 ? 0 : Math.PI, side: 5, speed: 3 })
+    ride(0.65)
+    assert.ok(r.blocked && r.groundSpeed < 0.01 && !r.carry)
+    ride(0.1, { pedal: true, steer: 1 })
+    assert.ok(r.carry && r.pivoting)
+    ride(0.96, { pedal: true, steer: 1 })
+    assert.ok(!r.blocked && !r.carry && r.speed > 2)
+    assert.deepEqual(
+      race.events.filter((e) => e.kind === 'carry' || e.kind === 'mount').map((e) => e.kind),
+      ['carry', 'mount'],
+    )
+  }
+})
+
+test('The field has no line, laps, race clock limit or payout. Only the coach comes along.', () => {
+  const { r, t, c, race, course, ride } = field()
+  assert.deepEqual(race.riders, [r, c])
+  assert.equal(roster[c.avatar].name, 'Mika')
+  assert.equal(course.boards.length, 0)
+  assert.equal(race.photographer, undefined)
+  assert.equal(t.done.size, 0)
+  assert.equal(race.phase, 'running')
+  r.side = 8
+  r.yaw = r.travelYaw = Math.PI
+  ride(1)
+  assert.ok(r.position < -21)
+  assert.ok(Math.abs(Math.sin(r.yaw)) < 1e-8 && Math.cos(r.yaw) < 0)
+  ride(24)
+  assert.ok(r.blocked && r.position >= -fence.x)
+  ride(1.35, { pedal: true, steer: -1 })
+  assert.ok(r.position > -fence.x + 2 || Math.abs(r.side - 8) > 4)
+  for (let i = 0; i < 280; i++) {
+    ride(0.6, { pedal: true, steer: Math.sin(i * 0.36), sprint: i % 5 === 0 })
+    assert.equal(c.speed, 0)
+    for (const p of [c, r]) {
+      assert.ok(p.position > -fence.x && p.position < fence.x && Math.abs(p.side) < fence.z)
+      assert.ok(Number.isFinite(p.yaw + p.speed + p.spin))
+    }
+  }
+  assert.equal(race.phase, 'running')
+  assert.equal(r.lap, 0)
+  assert.equal(r.finish, 0)
+  assert.equal(r.cash, 0)
+  assert.deepEqual(race.results, [])
+})
+
+test('Pedal & start reuses the race whistle, false start and reaction windows without gating free riding', () => {
+  const { r, race, ride } = field()
+  assert.equal(race.phase, 'running')
+  for (const [delay, rating] of [
+    [-0.3, 'early'],
+    [0.11, 'perfect'],
+    [0.33, 'good'],
+    [0.65, 'late'],
+  ]) {
+    race.lineUp('pedal')
+    assert.equal(race.phase, 'ready')
+    ride(race.whistle + delay, {})
+    ride(0.08)
+    assert.equal(race.launch, rating)
+    if (rating === 'early') {
+      assert.ok(!r.launched && !r.speed)
+      ride(0.8)
+    }
+    assert.ok(r.launched && r.speed > 0)
+    assert.equal(race.events.filter((e) => e.kind === 'go').length, 1)
+  }
+  race.lineUp('brake')
+  assert.equal(race.phase, 'running')
+  assert.ok(r.launched && !race.launch && !race.time)
+})
+
+test('Every drill starts with Mika parked on grass, clear of the run-in and visible on the left', () => {
+  const { r, c, race, course, start } = field()
+  for (const drill of drills) {
+    start(drill.id)
+    assert.equal(course.surface(c.position, c.side), 'grass')
+    assert.ok(Math.hypot(c.position - r.position, c.side - r.side) >= 10, drill.id)
+    for (const [w, h] of [
+      [1440, 810],
+      [844, 390],
+      [568, 320],
+      [1024, 950],
+    ]) {
+      const view = new RaceCamera().update(race, w / h, w !== 1440, true, 1 / 60, true)
+      const here = course.frame(r.position, r.side)
+      for (const y of [0, 3.55]) {
+        const pt = screenOffset(view, here, { ...course.frame(c.position, c.side), y })
+        const x = 0.5 + pt.x / ((view.height * w) / h)
+        const z = 0.5 + pt.y / view.height
+        assert.ok(x > 0.045 && x < 0.44 && z > 0.2 && z < 0.82, [drill.id, w, x, z].join(' '))
+      }
+    }
+  }
+})
+
+test('The camera follows the rider even when Mika is behind, ahead or out of frame', () => {
+  const { race, r, c, course, ride } = field('sprint')
+  const camera = new RaceCamera()
+  let offscreen = false
+  for (let i = 0; i < 520; i++) {
+    ride(1 / 30, { pedal: true, sprint: i < 150, steer: i > 195 ? Math.sin(i / 35) : 0 })
+    const view = camera.update(race, 844 / 390, true, true, 1 / 30, true)
+    const player = course.frame(r.position, r.side)
+    const rider = screenOffset(view, player)
+    assert.ok(Math.abs(rider.x) < (0.14 * view.height * 844) / 390 && Math.abs(rider.y) < 0.09 * view.height)
+    const coach = screenOffset(view, player, course.frame(c.position, c.side))
+    if (Math.abs(coach.x) > (0.5 * view.height * 844) / 390) offscreen = true
+  }
+  assert.ok(offscreen)
+})
+
+test('Training looks diagonally down the practice lanes and eases back to a fixed overhead view', () => {
+  const { r, race, course } = field('double')
+  const camera = new RaceCamera()
+  const frame = (auto: boolean) => camera.update(race, 16 / 9, false, auto, 1 / 60, true)
+  const start = frame(true)
+  const lens = raceLens(start)
+  assert.ok(lens.sin > 0.42 && lens.sin < 0.6 && lens.side < -0.3 && Number.isFinite(lens.distance))
+  const here = course.frame(r.position, r.side)
+  const there = screenOffset(start, here, course.frame(r.position + 6, r.side))
+  const center = screenOffset(start, here)
+  assert.ok(there.x > center.x && there.y < center.y)
+  r.travelYaw = r.yaw = Math.PI
+  assert.deepEqual(raceLens(frame(true)), lens)
+  let last = lens
+  for (let i = 0; i < 30; i++) {
+    const next = raceLens(frame(false))
+    assert.ok(next.sin >= last.sin && next.sin - last.sin < 0.025)
+    assert.ok(next.bearing >= last.bearing && next.bearing - last.bearing < 0.03)
+    last = next
+  }
+  assert.ok(Math.abs(last.sin - vertical) < 1e-6 && last.distance === Infinity && last.bearing === 0)
+})
+
+test('Screen steering aims at a point on the ground throughout the camera change', () => {
+  const { r, race, course, start } = field('hop')
+  for (const frames of [0, 13, 30]) {
+    for (let i = 0; i < 8; i++) {
+      start('hop')
+      const camera = new RaceCamera()
+      let view = camera.update(race, 390 / 844, true, true, 1 / 60, true)
+      for (let n = 0; n < frames; n++) view = camera.update(race, 390 / 844, true, false, 1 / 60, true)
+      const lens = raceLens(view)
+      const target = (i * Math.PI) / 4
+      const p = course.frame(r.position, r.side)
+      const a = screenOffset(view, p)
+      const b = screenOffset(view, p, course.frame(p.x + 3 * Math.cos(target), p.z + 3 * Math.sin(target)))
+      const thumb = new TouchControls()
+      thumb.point(b.x - a.x, b.y - a.y, lens.sin, lens.bearing)
+      r.yaw = r.travelYaw = target - 1.38
+      for (let tick = 0; tick < 1.15 / STEP; tick++) {
+        const input = neutral()
+        thumb.apply(input, STEP, r.yaw)
+        race.tick(input)
+      }
+      assert.ok(Math.cos(target - r.yaw) > 0.99, 'missed bearing ' + i + ' at frame ' + frames)
+    }
+  }
+})
+
+test('Mika watches from one spot across sprints, jumps, carries, tight turns and stops', () => {
+  const { r, c, ride, start } = field()
+  for (const drill of drills) {
+    start(drill.id)
+    const parked = structuredClone(c)
+    assert.equal(c.footDab, 1)
+    ride(1.1, { pedal: true, sprint: true })
+    ride(STEP, { pedal: true, jump: true })
+    ride(1, { pedal: true, steer: 1 })
+    ride(0.85, { carry: true, steer: -1 })
+    ride(1.4, { brake: true })
+    ride(4, {})
+    assert.deepEqual(c, parked, drill.id)
+    start(drill.id)
+    assert.deepEqual(c, parked)
+    assert.equal(r.position, drill.x)
+  }
+})
+
+function steerBends({ r, ride, t }: ReturnType<typeof field>, reverse = false) {
+  const points = reverse ? turnLine.slice().reverse() : turnLine
+  if (reverse) {
+    r.position = points[0].x + 7
+    r.side = points[0].z
+    r.yaw = r.travelYaw = Math.PI
+  }
+  let i = 0
+  for (let step = 0; step < 300 && !t.done.has('turns'); step++) {
+    const distance = (j: number) => Math.hypot(points[j].x - r.position, points[j].z - r.side)
+    while (i + 1 < points.length && distance(i + 1) < distance(i)) i++
+    const target = points[Math.min(i + 6, points.length - 1)]
+    const dx = target.x - r.position,
+      dz = target.z - r.side
+    const angle = Math.atan2(dz, dx) - r.yaw
+    const steer = Math.min(1, Math.max(-1, 2 * Math.sin(angle)))
+    ride(0.05, { pedal: r.speed < 12, brake: r.speed > 13, steer })
+  }
+  assert.ok(t.done.has('turns'), JSON.stringify([i, r.position, r.side, r.yaw, t.turns, r.blocked]))
+}
+
+test('Riding the hairpins in either direction clears the drill without relying on tape', () => {
+  for (const reverse of [true, false]) {
+    const f = field('turns')
+    steerBends(f, reverse)
+    assert.equal(f.t.last, 'turns')
+    assert.ok(!f.race.events.some((e) => e.kind === 'rail'))
+  }
+})
+
+test('Going straight into the first bend scrubs speed, never steers, and earns no shortcut', () => {
+  const { r, ride, t, race, start } = field('turns')
+  ride(5)
+  assert.equal(r.blocked, onTape)
+  assert.equal(r.yaw, 0)
+  assert.ok(r.position < Math.max(...turnTape[0].map((p) => p.x)))
+  assert.equal(race.events.filter((e) => e.kind === 'rail').length, 1)
+  assert.equal(t.done.has('turns'), false)
+  start('turns')
+  assert.equal(t.turns.direction, 0)
+  ride(6, { pedal: true, carry: true })
+  assert.equal(t.turns.direction, 0)
+  assert.equal(t.done.has('turns'), false)
+})
+
+test('All Training skills have a playable run-in and are awarded for doing the actions', () => {
+  const run = field()
+  const { start, t, r, ride, race } = run
+  for (const drill of drills) {
+    start(drill.id)
+    assert.equal(t.focus, drill.id)
+    assert.equal(t.station, drill.id)
+    ride(0.25, {})
+    assert.equal(t.done.has(drill.id), false, drill.id)
+    switch (drill.id) {
+      case 'turns':
+        steerBends(run)
+        break
+      case 'pedal':
+        ride(1)
+        break
+      case 'steer':
+        ride(0.68, { pedal: true, steer: 0.65 })
+        break
+      case 'brake':
+        ride(0.96)
+        ride(0.3, { brake: true })
+        break
+      case 'sprint':
+        ride(0.9, { pedal: true, sprint: true })
+        break
+      case 'hop':
+        ride(0.75)
+        ride(STEP, { jump: true, pedal: true })
+        break
+      case 'skid':
+        ride(1)
+        ride(STEP, { jump: true, pedal: true })
+        ride(0.68, { pedal: true, steer: 1 })
+        break
+      case 'carry':
+        ride(1, { carry: true })
+        ride(0.3)
+        break
+      case 'plank':
+        ride(1.55)
+        ride(STEP, { pedal: true, jump: true })
+        ride(0.78)
+        break
+      case 'double':
+        ride(1.6)
+        ride(STEP, { pedal: true, jump: true })
+        ride(0.81)
+        ride(STEP, { pedal: true, jump: true })
+        ride(0.8)
+        break
+      case 'sand':
+        ride(7, { carry: true, pedal: true })
+        break
+      case 'handup':
+        ride(1.68)
+        break
+      case 'boost':
+        ride(0.45)
+        ride(STEP, { pedal: true, boost: true })
+        break
+    }
+    assert.ok(
+      t.done.has(drill.id),
+      drill.id + ' ' + JSON.stringify([r.position, r.speed, r.surface, r.carry, race.events.map((e) => e.kind)]),
+    )
+    assert.equal(t.focus, undefined)
+  }
+  assert.equal(t.done.size, drills.length)
+  start('brake')
+  assert.equal(t.done.size, drills.length)
+  assert.equal(r.speed, 0)
+  assert.equal(t.focus, 'brake')
+  ride(0.85)
+  ride(0.18, { brake: true })
+  assert.equal(t.focus, undefined)
+  assert.equal(t.last, 'brake')
+})
+
+test('A carried hop locks the incoming line through the landing, even on a diagonal or in reverse', () => {
+  for (const direction of [0.34, Math.PI - 0.34]) {
+    const { race, r, t, ride } = field('carry')
+    const dx = Math.cos(direction),
+      dz = Math.sin(direction)
+    r.position = planks[0].x - 10 * dx
+    r.side = -10 * dz
+    r.yaw = direction
+    const run = { carry: true, pedal: true }
+    for (let i = 0; i < 2 / STEP && !r.jump; i++) ride(STEP, run)
+    assert.ok(r.hurdle && r.jump && !r.manualHop && !r.stride)
+    const {
+      position,
+      side,
+      speed,
+      cans,
+      travelYaw,
+      hurdle: { lead },
+    } = r
+    let ticks = 0
+    while (r.jump) {
+      assert.ok(++ticks <= 60)
+      // Steer and brake hard in the air. Drink, then release carry early.
+      ride(STEP, { carry: ticks < 6, steer: 1, brake: true, boost: ticks === 2 })
+      assert.equal(r.carry, true)
+      assert.equal(r.travelYaw, travelYaw)
+      assert.ok(Math.abs(r.position - position - dx * speed * ticks * STEP) < 1e-8)
+      assert.ok(Math.abs(r.side - side - dz * speed * ticks * STEP) < 1e-8)
+      if (Math.abs(r.position - planks[0].x) < 0.32) assert.ok(r.jump > 0.9)
+      if (r.jump) assert.ok(!r.stride && r.speed === speed)
+      if (ticks >= 2) assert.ok(r.boost && r.cans === cans - 1)
+    }
+    assert.ok(!r.hurdle && !r.skid && r.landing && r.speed > speed)
+    assert.ok((r.position - planks[0].x) * dx > 1.6)
+    assert.ok(Math.abs(Math.sin(r.yaw - travelYaw)) > 0.25)
+    assert.equal(r.stride?.side, lead)
+    assert.equal(r.stride?.distance, 0)
+    ride(STEP)
+    assert.ok(!r.carry && t.done.has('carry'))
+    for (const task of ['skid', 'hop', 'plank', 'double'] as const) assert.ok(!t.done.has(task))
+    const cues = race.events.map((e) => e.kind)
+    assert.deepEqual(cues.slice(cues.indexOf('hurdle')), ['hurdle', 'boost', 'land', 'mount'])
+  }
+})
+
+test('Carrying over both practice planks gives the rider two bounds while Mika stays put', () => {
+  const { r, c, t, ride, race } = field('double')
+  const clears = new Set<number>()
+  for (let i = 0; i < 5.5 / STEP; i++) {
+    ride(STEP, { carry: true })
+    if (r.hurdle) assert.ok(r.carry && !r.stride && !r.manualHop)
+    assert.ok(!c.carry && !c.hurdle && !c.jump && !c.speed)
+    for (const board of planks.slice(1)) {
+      if (Math.abs(r.position - board.x) > 0.18) continue
+      assert.ok(r.jump > 0.9 && r.hurdle)
+      clears.add(board.x)
+    }
+  }
+  assert.equal(clears.size, 2)
+  const feet = race.events.map((e) => e.kind).filter((k) => ['step', 'hurdle', 'land'].includes(k))
+  assert.match(feet.join(' '), /step hurdle land (step )+hurdle land step/)
+  assert.ok(!t.done.has('hop') && !t.done.has('double'))
+})
+
+test('The front tread meets the plank in both directions. The ends stay open and carrying works.', () => {
+  for (const dx of [1, -1]) {
+    const { r, race, t, ride, course, start } = field('plank')
+    function approach(z: number) {
+      start('plank')
+      r.yaw = r.travelYaw = dx > 0 ? 0 : Math.PI
+      r.position = planks[0].x - 21 * dx
+      r.side = z
+    }
+    approach(0)
+    for (let i = 0; i < 3 / STEP && !r.crash; i++) ride(STEP)
+    assert.ok(r.crash && r.boardHit)
+    assert.ok(Math.abs(boardGap(course, r, planks[0].x)) < 0.001)
+    assert.ok(!t.done.has('plank'))
+    for (const carry of [true, false]) {
+      approach(carry ? 0 : 7)
+      ride(3.6, { pedal: true, carry })
+      assert.ok(!race.events.some((e) => e.kind === 'plank' || e.kind === 'clean'))
+      assert.equal(race.events.filter((e) => e.kind === 'hurdle').length, Number(carry))
+      assert.ok((r.position - planks[0].x) * dx > 1)
+      assert.ok(!t.done.has('plank'))
+    }
+  }
+})
+
+test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap, touch or gamepad', () => {
+  for (const device of ['keys', 'touch', 'pad']) {
+    for (const lag of [0.14, 0.22, 0.285]) {
+      const { r, race, t, ride } = field('double')
+      const input = {
+        usingPad: device === 'pad',
+        usingTouch: device === 'touch',
+        label: () => '-',
+        hopPending: false,
+      }
+      const session = { race, input } as unknown as Session
+      let jumpAt = Infinity
+      let calls = 0
+      for (let time = 0; time < 3.7; time += STEP) {
+        if (jumpAt === Infinity && coachLine(session).title === 'Hop now!') {
+          calls++
+          jumpAt = time + lag + (device === 'keys' ? 0.075 : 0)
+        }
+        const jump = time >= jumpAt
+        if (jump) jumpAt = Infinity
+        ride(STEP, { pedal: true, jump })
+      }
+      assert.equal(calls, 2, device + ' ' + lag)
+      assert.equal(r.cleanHops, 2, device + ' ' + lag)
+      assert.ok(t.done.has('double') && !r.crash)
+    }
+  }
+})
+
+test('Screen input points the rider on all eight bearings, without an instant turn or a brake on the downstroke', () => {
+  const { race, r, start } = field()
+  const thumb = new TouchControls()
+  const tick = () => {
+    const input = neutral()
+    thumb.apply(input, STEP, r.yaw)
+    assert.ok(input.pedal && !input.brake)
+    race.tick(input)
+  }
+  for (let i = 0; i < 8; i++) {
+    start('hop')
+    const target = (i * Math.PI) / 4
+    const base = target - 1.38
+    r.yaw = r.travelYaw = base
+    thumb.point(Math.cos(target), Math.sin(target) * vertical, vertical)
+    tick()
+    assert.ok(Math.cos(r.yaw - base) > Math.cos(0.03))
+    for (let j = 0; j < 1.15 / STEP; j++) tick()
+    assert.ok(Math.cos(target - r.yaw) > 0.99, 'missed bearing ' + i)
+    thumb.point(0.06, 0.06, vertical)
+    tick()
+    assert.equal(thumb.steer, 0)
+    thumb.coast()
+  }
+  // An about-face is ambiguous. Preserve the chosen direction across
+  // sub-pixel jitter, then reset it on lifting a finger.
+  for (const y of [0.02, -0.02, 0.03]) {
+    thumb.point(-1, y, vertical)
+    thumb.apply(neutral(), STEP, 0)
+    assert.ok(thumb.steer > 0.9)
+  }
+  thumb.clear()
+  thumb.point(-1, -0.03, vertical)
+  thumb.apply(neutral(), STEP, 0)
+  assert.ok(thumb.steer < -0.9)
+})
+
+test('Mika acknowledges the selected boost even when the same effort completes the sprint', () => {
+  const { t, ride } = field('boost')
+  ride(0.08, { pedal: true, sprint: true })
+  ride(STEP, { pedal: true, sprint: true, boost: true })
+  ride(0.3, { pedal: true, sprint: true })
+  assert.ok(t.done.has('boost') && t.done.has('sprint'))
+  assert.equal(t.last, 'boost')
+  assert.ok(t.celebrate > 0)
+})
+
+test('An on-foot Crossed Heart gains ground through the sand and counts in Training without a remount', () => {
+  const trial = (boost: boolean) => {
+    const { r, ride, t, race } = field('sand')
+    r.position = sandPit.start + 2
+    r.speed = 10
+    ride(0.35, { carry: true })
+    assert.ok(r.carry && r.surface === 'sand')
+    ride(STEP, { carry: true, boost })
+    assert.equal(t.done.has('boost'), boost)
+    assert.equal(r.cans, boost ? 1 : 2)
+    ride(1, { carry: true })
+    assert.ok(r.carry && !r.crash && !r.jump && !r.sprint)
+    assert.equal(
+      race.events.some((e) => e.kind === 'mount'),
+      false,
+    )
+    return r
+  }
+  const normal = trial(false),
+    fast = trial(true)
+  assert.ok(fast.position - normal.position > 2.5 && fast.boost)
+})
+
+test('Coasting in sand crashes. Pedaling all the way across or carrying counts either way.', () => {
+  const { r, course, ride, t, start } = field('sand')
+  ride(1.6)
+  assert.equal(r.surface, 'sand')
+  ride(0.53, {})
+  assert.ok(r.crash || r.sandFallTime)
+  assert.ok(!t.done.has('sand'))
+  for (const dx of [1, -1]) {
+    start('sand')
+    r.position = dx === 1 ? sandPit.start - 14 : sandPit.end + 14
+    r.yaw = r.travelYaw = dx === 1 ? 0 : Math.PI
+    r.side = course.sandLine(sandPit.start)
+    ride(6)
+    assert.ok(t.done.has('sand') && !t.focus)
+  }
+})
+
+test('Only the rider takes handups. They refresh off-site, and an empty practice rack refills.', () => {
+  const { r, t, c, race, ride } = field('handup')
+  const item = race.items[0]
+  c.position = item.s
+  c.side = item.side
+  ride(0.04, {})
+  assert.equal(item.taken, 0)
+  r.position = item.s
+  r.side = item.side
+  ride(1.4, {})
+  assert.equal(r.cans, 3)
+  assert.ok(item.taken && t.done.has('handup'))
+  r.position += 6
+  ride(STEP, {})
+  assert.equal(item.taken, 0)
+  r.position -= 6
+  ride(STEP, {})
+  assert.equal(r.cans, 4)
+  r.cans = 1
+  ride(STEP, { pedal: true, boost: true })
+  assert.equal(r.cans, 0)
+  assert.ok(t.done.has('boost'))
+  r.side = 5
+  ride(6)
+  assert.equal(r.cans, 1)
+})

@@ -1,0 +1,344 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import {
+  buy,
+  defaults,
+  equipment,
+  freshProfile,
+  loadProfile,
+  price,
+  saveKey,
+  saveProfile,
+  settle,
+  validBinding,
+} from '../src/game/profile.ts'
+
+// No browser is required to exercise the real storage adapter.
+function withBrowser(data: string | null, check: () => void) {
+  const storage = {
+    getItem(key: string) {
+      assert.equal(key, saveKey)
+      return data
+    },
+    setItem(key: string, text: string) {
+      assert.equal(key, saveKey)
+      data = text
+    },
+  }
+  const restore = ['localStorage', 'window'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const)
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+  Object.defineProperty(globalThis, 'window', {
+    value: { matchMedia: () => ({ matches: true }) },
+    configurable: true,
+  })
+  try {
+    check()
+  } finally {
+    for (const [k, original] of restore) {
+      if (original) Object.defineProperty(globalThis, k, original)
+      else Reflect.deleteProperty(globalThis, k)
+    }
+  }
+}
+
+test('Reduced motion defaults to Fixed, and an explicit camera choice survives reloading', () => {
+  assert.equal(freshProfile().autoCamera, true)
+  for (const data of [null, JSON.stringify({ motion: false })])
+    withBrowser(data, () => {
+      const p = loadProfile()
+      assert.equal(p.autoCamera, false)
+      p.autoCamera = true
+      saveProfile(p)
+      assert.equal(loadProfile().autoCamera, true)
+    })
+  assert.ok(validBinding('KeyV'))
+})
+
+test('An old announcer preference is discarded without changing music or effects', () => {
+  withBrowser(JSON.stringify({ voice: true, music: false, sfx: true }), () => {
+    const p = loadProfile()
+    assert.equal('voice' in p, false)
+    assert.ok(!p.music && p.sfx)
+    saveProfile(p)
+    assert.equal('voice' in loadProfile(), false)
+  })
+})
+
+test('Round-trip keeps the rider, remap, audio channels, records, purchases and cup scores', () => {
+  withBrowser(null, () => {
+    const p = loadProfile()
+    assert.equal(p.motion, false)
+    p.motion = true
+    p.muted = true
+    p.music = false
+    p.haptics = false
+    p.avatar = 3
+    p.bindings.sprint = 'KeyZ'
+    settle(p, [1, 0, 3, 2, 4, 5, 6, 7], 125, 53.4, 17.6)
+    assert.equal(p.cash, 390)
+    assert.equal(buy(p, 0), true)
+    assert.equal(buy(p, 5), true)
+    assert.equal(p.cash, 235)
+    assert.equal(saveProfile(p), true)
+    assert.deepEqual(loadProfile(), p)
+  })
+})
+
+test('Old C/J and J/K/L saves retire L, C and Space without resetting progress or custom controls', () => {
+  const { sprint, ...rest } = defaults
+  const old = { ...rest, jump: 'KeyJ', carry: 'KeyC' }
+  for (const keys of [old, { ...defaults, jump: 'KeyL' }, { ...defaults, carry: 'KeyC' }]) {
+    const bindings = { ...keys, action: 'Space', brake: 'KeyU' }
+    withBrowser(JSON.stringify({ cash: 410, bindings }), () => {
+      const p = loadProfile()
+      assert.equal(p.cash, 410)
+      assert.deepEqual(p.bindings, { ...defaults, brake: 'KeyU' })
+      assert.ok(saveProfile(p))
+      assert.deepEqual(loadProfile().bindings, p.bindings)
+    })
+  }
+  const custom = { ...old, pedal: 'KeyK', jump: 'KeyB', carry: 'KeyJ' }
+  withBrowser(JSON.stringify({ bindings: custom }), () => {
+    assert.deepEqual(loadProfile().bindings, { ...defaults, pedal: 'KeyK', carry: 'KeyJ', sprint: 'KeyX' })
+  })
+})
+
+test('Unassign retired keys even after swaps, preserving other valid remaps and avoiding conflicts', () => {
+  const keys = defaults
+  for (const action of ['Space', 'KeyL']) {
+    const bindings = { ...keys, action, pedal: 'KeyI' }
+    withBrowser(JSON.stringify({ bindings }), () => {
+      assert.deepEqual(loadProfile().bindings, { ...keys, pedal: 'KeyI' })
+    })
+  }
+  const swapped = { ...defaults, action: 'KeyW', pedal: 'Space', sprint: 'KeyL', carry: 'KeyU', jump: 'KeyJ' }
+  withBrowser(JSON.stringify({ bindings: swapped }), () => {
+    assert.deepEqual(loadProfile().bindings, { ...defaults, carry: 'KeyU' })
+  })
+})
+
+test('Old, corrupt and blocked storage fall back to safe values', () => {
+  withBrowser(JSON.stringify({ avatar: 7, cash: 920, levels: [2, 4, 0, 1, 1] }), () => {
+    const p = loadProfile()
+    assert.equal(p.avatar, 0)
+    assert.equal(p.cash, 920)
+    assert.deepEqual(p.levels, [2, 4, 0, 1, 1])
+  })
+  withBrowser('broken!', () => {
+    const p = loadProfile()
+    assert.equal(p.races, 0)
+    assert.deepEqual(p.bindings, defaults)
+    Object.defineProperty(globalThis, 'localStorage', {
+      get() {
+        throw new Error('Blocked')
+      },
+      configurable: true,
+    })
+    assert.equal(saveProfile(p), false)
+    assert.equal(loadProfile().cash, 0)
+  })
+  withBrowser(
+    JSON.stringify({
+      races: 3,
+      bestLap: -1,
+      cash: '55',
+      avatar: 11,
+      cans: 99,
+      levels: [8, -4],
+      scores: [8, 124],
+      bindings: { ...defaults, sprint: 'KeyW' },
+    }),
+    () => {
+      const p = loadProfile()
+      assert.equal(p.races, 3)
+      assert.equal(p.avatar, 0)
+      assert.equal(p.cash, 0)
+      assert.equal(p.cans, 3)
+      assert.equal(p.bestLap, 0)
+      assert.deepEqual(p.levels, [5, 0, 0, 0, 0])
+      assert.deepEqual(p.scores, [8, 45, 0, 0, 0, 0, 0, 0])
+      assert.deepEqual(p.bindings, defaults)
+    },
+  )
+  for (const k of ['KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyH', 'KeyL', 'KeyC', 'Space', 'ArrowUp', 'Escape', 'Tab'])
+    assert.ok(!validBinding(k))
+  for (const k of [...Object.values(defaults), 'Digit1', 'KeyZ']) assert.ok(validBinding(k))
+})
+
+test('Older saves keep points, keys, levels and the original course records', () => {
+  withBrowser(
+    JSON.stringify({
+      races: 8,
+      avatar: 3,
+      cash: 198,
+      scores: [30, 16],
+      bestLap: 22,
+      bestRace: 72,
+      bindings: { ...defaults, pedal: 'KeyI', jump: 'KeyL' },
+      levels: [3, 2],
+    }),
+    () => {
+      const p = loadProfile()
+      assert.equal(p.round, 2)
+      assert.equal(p.records.length, 16)
+      assert.deepEqual(p.records[0], { lap: 22, race: 72 })
+      assert.deepEqual(p.records[1], { lap: 0, race: 0 })
+      assert.equal(p.bindings.pedal, 'KeyI')
+      assert.equal(p.cash, 198)
+      assert.equal(p.scores[0], 30)
+      assert.equal(p.levels[0], 3)
+      p.reverse[2] = true
+      assert.ok(saveProfile(p))
+      assert.deepEqual(loadProfile(), p)
+    },
+  )
+})
+
+test('The original 465 m Chicago times survive separately when the longer beach opens', () => {
+  const { shortBeachRecords: _, ...old } = freshProfile()
+  old.records.length = 14
+  old.reverse[6] = true
+  old.round = 4
+  old.cash = 325
+  old.levels[2] = 3
+  old.records[9] = { lap: 25, race: 91 }
+  old.records[12] = { lap: 24, race: 78 }
+  old.records[13] = { lap: 27, race: 87 }
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.deepEqual(p, {
+      ...old,
+      records: [...old.records.slice(0, 12), ...freshProfile().records.slice(12)],
+      shortBeachRecords: old.records.slice(12),
+    })
+    const result = settle(p, [0, 1, 2, 3, 4, 5, 6, 7], 0, 98, 32, 6, true)
+    assert.ok(result.personalBest && saveProfile(p))
+    const reopened = loadProfile()
+    assert.deepEqual(reopened, p)
+    assert.deepEqual(reopened.shortBeachRecords, old.records.slice(12))
+    assert.deepEqual(reopened.records[13], { lap: 32, race: 98 })
+  })
+})
+
+test('A six-stage save gains two Chicago records without moving the Cup or touching old records', () => {
+  const old = freshProfile()
+  old.round = 5
+  old.reverse.length = 6
+  old.reverse[5] = true
+  old.records.length = 12
+  old.records[11] = { lap: 30, race: 95 }
+  old.scores[0] = 75
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.deepEqual(p.records.slice(0, 12), old.records)
+    assert.deepEqual(p.reverse, [...old.reverse, false, false])
+    for (const reverse of [false, true]) {
+      const time = reverse ? 88 : 91
+      const result = settle(p, [0, 1, 2, 3, 4, 5, 6, 7], 0, time, 27, 6, reverse)
+      assert.ok(result.single && result.personalBest && !result.cupOver)
+      assert.equal(p.records[12 + Number(reverse)].race, time)
+    }
+    assert.equal(p.cash, 700)
+    assert.equal(p.round, 5)
+    assert.deepEqual(p.scores, old.scores)
+    assert.equal(p.records[12].race, 91)
+    assert.equal(p.records[13].race, 88)
+    assert.ok(saveProfile(p))
+    assert.deepEqual(loadProfile(), p)
+  })
+})
+
+test('A single event pays out, consumes cans and tracks a separate time without advancing the Cup', () => {
+  const p = freshProfile(),
+    order = [0, 1, 2, 3, 4, 5, 6, 7]
+  settle(p, order, 25, 81, 26)
+  const scores = [...p.scores]
+  assert.ok(buy(p, 5))
+  for (const reverse of [true, false]) {
+    const result = settle(p, order, 20, 85, 27, 4, reverse, true)
+    assert.equal(result.single, true)
+    assert.equal(result.personalBest, true)
+    assert.equal(result.cupOver, false)
+  }
+  assert.equal(p.round, 1)
+  assert.equal(p.cans, 0)
+  assert.equal(p.cash, 375 - 45 + 2 * 370)
+  assert.deepEqual(p.scores, scores)
+  assert.deepEqual(p.records[9], { lap: 27, race: 85 })
+  assert.equal(settle(p, order, 0, 86, 28, 4, true, true).personalBest, false)
+  assert.deepEqual(p.records[9], { lap: 27, race: 85 })
+})
+
+test('Shop denies overspending and caps five levels and three extra cans', () => {
+  const p = freshProfile()
+  assert.equal(buy(p, 0), false)
+  assert.equal(p.cash, 0)
+  p.cash = 100000
+  for (let slot = 0; slot < equipment.length; slot++) {
+    const limit = slot === 5 ? 3 : 5
+    for (let i = 0; i < limit; i++) {
+      const prev = p.cash
+      const cost = price(p, slot)
+      assert.ok(buy(p, slot))
+      assert.equal(p.cash, prev - cost)
+    }
+    const balance = p.cash
+    assert.equal(price(p, slot), Infinity)
+    assert.equal(buy(p, slot), false)
+    assert.equal(p.cash, balance)
+  }
+  assert.equal(buy(p, 10), false)
+  assert.equal(p.cans, 3)
+  settle(p, [7, 6, 5, 4, 3, 2, 1, 0], 0, 67, 21)
+  assert.equal(p.cans, 0)
+  assert.deepEqual(p.levels, [5, 5, 5, 5, 5])
+})
+
+test('Cup winner, final race winner and times are independent. A new cup keeps upgrades and cash', () => {
+  const p = freshProfile(),
+    order = [0, 1, 2, 3, 4, 5, 6, 7]
+  const first = settle(p, order, 50, 53, 16.1)
+  assert.equal(first.cupOver, false)
+  assert.equal(p.cash, 400)
+  assert.ok(buy(p, 2))
+  settle(p, order, 0, 51.8, 17)
+  for (let i = 2; i < 5; i++) {
+    assert.equal(settle(p, order, 0, 55, 17).cupOver, false)
+    assert.equal(p.round, i + 1)
+  }
+  const last = settle(p, [1, 2, 0, 3, 4, 5, 6, 7], 75, 59, 18)
+  assert.equal(last.rank, 2)
+  assert.ok(last.cupOver)
+  assert.equal(last.order[0], 1)
+  assert.equal(last.displayOrder[0], 0)
+  assert.equal(last.bonus, 400)
+  assert.equal(p.cups, 1)
+  assert.equal(p.bestLap, 16.1)
+  assert.equal(p.bestRace, 51.8)
+  assert.equal(p.wins, 5)
+  assert.equal(p.scores[0], 85)
+  assert.equal(p.cash, 2340)
+  const seventh = settle(p, order, 0, 55, 16.4)
+  assert.equal(seventh.cupOver, false)
+  assert.equal(p.cups, 1)
+  assert.equal(p.levels[2], 1)
+  assert.equal(p.scores[0], 15)
+  assert.equal(p.cash, 2690)
+})
+
+test('Upgrade old saves without blocking scheduled or previously ridden courses or assuming any podiums', () => {
+  for (const [data, count] of [
+    [{}, 2],
+    [{ round: 4 }, 5],
+    [{ round: 0, next: { stage: 6, reverse: true } }, 7],
+    [{ records: [...Array(15).fill(null), { race: 110 }] }, 8],
+    [{ records: [...Array(12).fill(null), { race: 110 }] }, 7],
+  ] as const)
+    withBrowser(JSON.stringify(data), () => {
+      const p = loadProfile()
+      assert.equal(p.unlocked, count)
+      assert.equal(p.cleared.some(Boolean), false)
+      saveProfile(p)
+      assert.deepEqual(loadProfile(), p)
+    })
+})

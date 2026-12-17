@@ -1,0 +1,640 @@
+import { strict as assert } from 'node:assert'
+import { test, type TestContext } from 'node:test'
+import { cupSize, freshProfile, saveKey } from '../src/game/profile.ts'
+import { Session } from '../src/game/session.ts'
+import { fixed } from '../src/input.ts'
+import { stages } from '../src/game/stages.ts'
+
+// Exercise the complete results, storage and grid transitions. Only skip the
+// time spent racing, which is covered by the browser Cup and race tests.
+function environment(t: TestContext, profile = freshProfile()) {
+  const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) })
+  const document = Object.assign(new EventTarget(), { getElementById: () => ({ textContent: '' }) })
+  let save = JSON.stringify(profile)
+  const localStorage = {
+    getItem: (key: string) => (key === saveKey ? save : null),
+    setItem: (key: string, value: string) => {
+      assert.equal(key, saveKey)
+      save = value
+    },
+  }
+  for (const [name, value] of Object.entries({ window, document, localStorage })) {
+    const old = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+    t.after(() => {
+      if (old) Object.defineProperty(globalThis, name, old)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
+  return window
+}
+test('A stalled audio device cannot trap the rider on the opening animation', (t) => {
+  environment(t)
+  const game = new Session()
+  game.titlePosition = () => 0.005
+  game.profile.motion = true
+  game.act('play')
+  for (let i = 0; i < 120; i++) game.update(1 / 60)
+  assert.equal(game.screen, 'opening')
+  assert.ok(game.titleTime > 1.7)
+  for (let i = 0; i < 60; i++) game.update(1 / 60)
+  assert.equal(game.screen, 'riders')
+})
+function finish(game: Session, rank = 0) {
+  game.update(0.8)
+  assert.equal(game.screen, 'race')
+  const { race } = game
+  race.results.push(...race.riders.map((r) => r.id))
+  for (const r of race.riders) {
+    r.finish = 60 + r.id
+    r.splits = [20, 20, 20 + r.id]
+  }
+  if (rank) race.results.splice(rank, 0, race.results.shift()!)
+  race.phase = 'done'
+  game.update(0.01)
+  assert.equal(game.screen, 'podium')
+}
+test('The Cup rolls through the bonus and repeats the same venues in reverse, then returns forward', (t) => {
+  environment(t)
+  let game = new Session()
+  game.profile.avatar = 3
+  game.act('next')
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < stages.length; i++) {
+      const reverse = pass === 1
+      assert.equal(game.screen, 'grid')
+      assert.deepEqual([game.race.course.stage, game.race.course.reverse, game.race.player.avatar], [i, reverse, 3])
+      const startCash = game.profile.cash
+      finish(game)
+      const bonus = i >= cupSize
+      assert.equal(game.result?.single, bonus)
+      assert.equal(game.result?.cupOver, i === cupSize - 1)
+      assert.equal(game.profile.scores[0], Math.min(cupSize, i + 1) * 15)
+      assert.ok(game.profile.cash > startCash)
+      const last = i === stages.length - 1
+      const expected = [last ? 0 : i + 1, last ? !reverse : reverse]
+      assert.deepEqual([game.stageIndex, game.reverse], expected)
+      assert.equal(game.countdown, 8)
+      game.update(7.98)
+      assert.equal(game.countdown, 1)
+      assert.equal(game.screen, 'podium')
+      game.update(0.03)
+      assert.equal(game.screen, 'shop')
+      assert.equal(game.countdown, undefined)
+      assert.equal(game.race.course.stage, i)
+      const payout = game.profile.cash
+      game.update(12)
+      assert.equal(game.screen, 'shop')
+      game.input.command('Enter')
+      assert.equal(game.profile.cash, payout)
+      assert.equal(game.screen, 'grid')
+      assert.deepEqual([game.race.course.stage, game.race.course.reverse], expected)
+      if (i === cupSize - 1 || last) {
+        game = new Session()
+        assert.deepEqual([game.stageIndex, game.reverse], expected)
+        game.act('next')
+      }
+    }
+  assert.ok(game.profile.records.every((record) => record.lap === 20 && record.race === 60))
+  assert.equal(game.profile.races, stages.length * 2)
+  assert.equal(game.profile.cups, 2)
+  assert.equal(game.profile.round, 0)
+})
+test('Shop, lost focus and manual start keep one queued race and one payout', (t) => {
+  const window = environment(t)
+  const game = new Session()
+  game.act('next')
+  finish(game)
+  game.update(0.4)
+  game.input.command('KeyK')
+  game.act('buy', 0)
+  game.update(30)
+  assert.equal(game.screen, 'shop')
+  assert.equal(game.profile.levels[0], 1)
+  game.input.command('Enter')
+  assert.equal(game.race.levels[0], 1)
+  assert.equal(game.race.course.stage, 1)
+  finish(game)
+  window.dispatchEvent(new Event('blur'))
+  game.update(30)
+  assert.equal(game.screen, 'podium')
+  assert.equal(game.countdown, undefined)
+  game.input.command('KeyK')
+  assert.equal(game.screen, 'shop')
+  game.update(0.4)
+  game.input.command('Enter')
+  assert.equal(game.race.course.stage, 2)
+  finish(game)
+  game.update(0.4)
+  game.input.command('KeyK')
+  assert.equal(game.screen, 'shop')
+  game.update(0.4)
+  game.input.command('Enter')
+  assert.equal(game.race.course.stage, 3)
+  assert.equal(game.profile.races, 3)
+})
+test('A direct link keeps running races without replacing a saved Cup', (t) => {
+  const profile = freshProfile()
+  profile.round = 2
+  profile.unlocked = stages.length
+  profile.next = { stage: 2, reverse: true }
+  environment(t, profile)
+  const game = new Session()
+  game.single = stages.length - 1
+  game.act('next')
+  for (let i = 0; i < 4; i++) {
+    finish(game)
+    assert.ok(game.result?.single)
+    assert.equal(game.profile.round, 2)
+    assert.equal(game.stageIndex, i)
+    assert.ok(game.reverse)
+    game.update(8)
+    assert.equal(game.screen, 'shop')
+    game.act('next')
+    assert.equal(game.screen, 'grid')
+  }
+  const restored = new Session()
+  assert.equal(restored.stageIndex, 2)
+  assert.ok(restored.reverse)
+  assert.equal(restored.profile.races, 4)
+  assert.ok(restored.scoring)
+})
+
+test('The podium has one exit for keyboard, controller and old next-race commands', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('next')
+  for (const key of ['KeyK', 'PadA', 'PadB', 'Escape', 'next']) {
+    finish(game)
+    game.update(0.5)
+    const pending = game.nextLabel
+    const cash = game.profile.cash
+    if (key === 'next') game.act('next')
+    else game.input.command(key)
+    assert.equal(game.screen, 'shop', key)
+    assert.equal(game.nextLabel, pending)
+    game.update(1)
+    game.input.command('Enter')
+    assert.equal(game.screen, 'grid')
+    assert.equal(game.profile.cash, cash)
+    assert.equal(game.race.course.event.name, pending.split('  /')[0])
+  }
+})
+test('Two buttons in a single gamepad sample cannot skip the shop or spend the prize', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('next')
+  finish(game)
+  game.update(0.5)
+  const cash = game.profile.cash
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const navigator = { getGamepads: () => [{ connected: true, buttons, axes: [0, 0] }] }
+  Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  buttons[0].pressed = buttons[3].pressed = true
+  game.input.pollPad()
+  game.input.pollPad()
+  assert.equal(game.screen, 'shop')
+  assert.equal(game.profile.cash, cash)
+  buttons[0].pressed = buttons[3].pressed = false
+  game.input.pollPad()
+  buttons[3].pressed = true
+  game.input.pollPad()
+  assert.equal(game.screen, 'grid')
+})
+test('The post-ride music lasts from the podium through an automatic shop visit and ends on the grid', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('riders')
+  game.act('stages')
+  assert.ok(!game.postRide)
+  game.act('confirmStage')
+  finish(game)
+  assert.ok(game.postRide)
+  game.update(9)
+  assert.equal(game.screen, 'shop')
+  assert.ok(game.postRide)
+  game.act('stages')
+  game.input.command('KeyH')
+  assert.ok(game.postRide)
+  game.input.command('Escape')
+  game.act('confirmStage')
+  assert.equal(game.screen, 'grid')
+  assert.ok(!game.postRide)
+})
+
+test('Reloading an unsettled shop stop keeps the award and visits the shop once', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('next')
+  finish(game)
+  const cash = game.profile.cash
+  const resumed = new Session()
+  resumed.act('next')
+  assert.equal(resumed.screen, 'shop')
+  assert.ok(resumed.postRide)
+  assert.equal(resumed.nextLabel, game.nextLabel)
+  assert.equal(resumed.profile.cash, cash)
+  assert.equal(resumed.profile.races, 1)
+  const visited = new Session()
+  visited.act('next')
+  assert.equal(visited.screen, 'grid')
+  assert.equal(visited.profile.cash, cash)
+})
+
+test('Only the rider picker and shop offer stages. Returning keeps the chosen courier', (t) => {
+  environment(t)
+  const game = new Session()
+  game.profile.motion = true
+  for (const key of ['ArrowRight', 'Enter', 'Space', 'ArrowLeft', 'PadRight']) {
+    game.input.command(key, fixed[key])
+    assert.equal(game.screen, 'title')
+  }
+  game.act('stages')
+  assert.equal(game.screen, 'title')
+  game.input.command('KeyJ')
+  assert.equal(game.screen, 'opening')
+  game.update(2.25)
+  assert.equal(game.screen, 'opening')
+  game.update(0.02)
+  assert.equal(game.screen, 'riders')
+  game.input.command('ArrowRight', 'right')
+  assert.equal(game.riderIndex, 1)
+  game.input.command('KeyJ')
+  assert.equal(game.screen, 'stages')
+  game.act('selectStage', 2)
+  assert.equal(game.locked, true)
+  game.act('direction')
+  game.act('confirmStage')
+  assert.equal(game.screen, 'stages')
+  game.input.command('Escape')
+  assert.equal(game.screen, 'riders')
+  assert.equal(game.riderIndex, 1)
+  game.input.command('Space')
+  game.input.command('KeyC')
+  assert.equal(game.screen, 'riders')
+  game.input.command('KeyK')
+  game.act('selectStage', 1)
+  game.act('direction')
+  game.input.command('KeyJ')
+  assert.equal(game.screen, 'grid')
+  assert.equal(game.race.player.avatar, 1)
+  assert.equal(game.race.course.stage, 1)
+  assert.equal(game.race.course.reverse, true)
+})
+
+test('Palmarès reverses smoothly on Back and clears the book only after it leaves', (t) => {
+  environment(t)
+  const game = new Session()
+  game.profile.motion = true
+  let clears = 0
+  const close = game.album.close.bind(game.album)
+  game.album.close = () => {
+    clears++
+    close()
+  }
+  game.act('album')
+  assert.equal(game.screen, 'album')
+  assert.equal(game.underlay, 'title')
+  assert.equal(game.albumProgress, 0)
+  game.update(0.48)
+  const halfway = game.albumProgress
+  assert.ok(halfway > 0 && halfway < 1)
+  game.input.command('Escape')
+  game.act('closePhotos')
+  assert.equal(game.albumProgress, halfway)
+  game.update(0.1)
+  assert.ok(game.albumProgress > 0 && game.albumProgress < halfway)
+  assert.equal(game.screen, 'album')
+  assert.equal(clears, 0)
+  game.update(1)
+  assert.equal(clears, 1)
+  assert.equal(game.screen, 'title')
+  assert.equal(game.albumProgress, 0)
+  game.input.command('KeyL')
+  game.update(1.5)
+  assert.equal(game.albumProgress, 1)
+  game.input.command('PadB')
+  game.update(0.25)
+  assert.equal(game.screen, 'album')
+  assert.equal(clears, 1)
+  game.input.command('Space')
+  game.update(1)
+  assert.equal(game.screen, 'title')
+  assert.equal(clears, 2)
+})
+
+test('Closing Palmarès waits for a fresh title exchange without rewinding the song', (t) => {
+  environment(t)
+  const game = new Session()
+  let song = 1.4
+  game.titlePosition = () => song
+  game.update(song)
+  game.act('album')
+  game.update(2)
+  game.act('closePhotos')
+  song = 4.15
+  game.update(0.75)
+  game.update(0.01)
+  assert.equal(game.screen, 'title')
+  assert.equal(game.titleTime, song)
+  assert.equal(game.banter, undefined)
+  song = 13.01
+  game.update(8.86)
+  assert.equal(game.banter?.line[0], 1)
+})
+
+test('The results sheet keeps photo selection inline. The full album opens from the title', (t) => {
+  environment(t)
+  const game = new Session()
+  game.profile.motion = true
+  game.act('next')
+  finish(game)
+  game.update(1.5)
+  const result = game.result
+  for (const key of ['Enter', 'Space', 'KeyL', 'KeyV']) {
+    game.input.command(key)
+    assert.equal(game.screen, 'podium')
+  }
+  game.act('album')
+  assert.equal(game.screen, 'podium')
+  assert.equal(game.result, result)
+  game.input.command('KeyK')
+  assert.equal(game.screen, 'shop')
+  game.input.command('Escape')
+  assert.equal(game.screen, 'title')
+  game.profile.motion = false
+  game.act('album')
+  assert.equal(game.albumProgress, 1)
+  game.act('closePhotos')
+  assert.equal(game.screen, 'title')
+  assert.equal(game.albumProgress, 0)
+})
+
+test('The stage picker distinguishes the scheduled bonus and saves a manual change of direction', (t) => {
+  const profile = freshProfile()
+  profile.unlocked = stages.length
+  profile.next = { stage: cupSize, reverse: true }
+  environment(t, profile)
+  const game = new Session()
+  game.act('riders')
+  game.act('stages')
+  assert.equal(game.pickedMode, 'Bonus race')
+  assert.ok(game.reversed)
+  game.act('selectStage', 0)
+  assert.equal(game.pickedMode, 'Cup stage')
+  game.act('selectStage', 1)
+  assert.equal(game.pickedMode, 'Single race')
+  game.act('selectStage', cupSize)
+  game.act('direction')
+  game.act('confirmStage')
+  assert.equal(game.single, undefined)
+  assert.deepEqual(new Session().profile.next, { stage: cupSize, reverse: false })
+  finish(game)
+  assert.equal(game.profile.round, 0)
+  assert.deepEqual(game.profile.next, { stage: cupSize + 1, reverse: false })
+  const reload = new Session()
+  reload.act('next')
+  assert.equal(reload.screen, 'shop')
+  reload.act('next')
+  assert.ok(reload.race.course.vegas)
+  finish(reload)
+  assert.deepEqual(reload.profile.next, { stage: 0, reverse: true })
+})
+
+test('Help, a background finish and tuning runs leave the next race under player control', (t) => {
+  const window = environment(t)
+  const game = new Session()
+  game.act('next')
+  finish(game)
+  game.act('help')
+  game.act('back')
+  game.update(9)
+  assert.equal(game.screen, 'podium')
+  assert.equal(game.countdown, undefined)
+  game.act('next')
+  assert.equal(game.screen, 'shop')
+  game.act('next')
+  game.update(1)
+  game.race.phase = 'coast'
+  window.dispatchEvent(new Event('blur'))
+  game.race.phase = 'running'
+  finish(game)
+  assert.equal(game.countdown, undefined)
+  const next = structuredClone(game.profile.next)
+  game.act('shop')
+  game.act('practice')
+  finish(game)
+  assert.ok(game.unranked)
+  assert.equal(game.countdown, undefined)
+  assert.deepEqual(game.profile.next, next)
+  assert.equal(game.profile.races, 2)
+})
+
+for (const code of ['KeyJ', 'KeyK']) {
+  test(code + ' starts cleanly, buys once per press, and can confirm Next race', (t) => {
+    const window = environment(t)
+    const game = new Session()
+    const press = (repeat = false) => window.dispatchEvent(Object.assign(new Event('keydown'), { code, repeat }))
+    const release = () => window.dispatchEvent(Object.assign(new Event('keyup'), { code }))
+    game.act('riders')
+    press()
+    assert.equal(game.screen, 'stages')
+    release()
+    press()
+    assert.equal(game.screen, 'grid')
+    for (let i = 0; i < 65; i++) game.update(1 / 60)
+    assert.equal(game.screen, 'race')
+    press(true)
+    release()
+    game.update(1 / 60)
+    assert.equal(game.race.launch, undefined)
+    assert.ok(!game.race.player.carry && !game.race.player.queuedHop)
+    finish(game)
+    game.act('shop')
+    game.profile.cash = 600
+    game.input.command('ArrowDown')
+    for (const key of ['Space', 'KeyC']) game.input.command(key)
+    assert.equal(game.profile.cash, 600)
+    press()
+    press(true)
+    release()
+    assert.deepEqual(game.profile.levels, [0, 1, 0, 0, 0])
+    assert.equal(game.profile.cash, 495)
+    game.input.command('ArrowUp')
+    game.input.command('ArrowUp')
+    press()
+    assert.equal(game.screen, 'grid')
+    release()
+    assert.equal(game.race.levels[1], 1)
+  })
+}
+
+test('Equipment reset defaults to Cancel and only clears permanent levels on confirmation', (t) => {
+  const profile = freshProfile()
+  profile.levels = [5, 2, 1, 4, 3]
+  profile.cash = 225
+  profile.cans = 2
+  profile.races = 13
+  profile.wins = 3
+  profile.bindings.carry = 'KeyB'
+  environment(t, profile)
+  const game = new Session()
+  const send = (key: string) => game.input.command(key, fixed[key])
+  const before = structuredClone(game.profile)
+  game.act('clearEquipment')
+  game.act('help')
+  send('ArrowUp')
+  send('KeyJ')
+  assert.equal(game.resetChoice, 'cancelReset')
+  send('KeyK')
+  assert.equal(game.resetChoice, undefined)
+  send('Enter')
+  send('ArrowRight')
+  send('Escape')
+  assert.equal(game.screen, 'controls')
+  assert.deepEqual(game.profile, before)
+  send('KeyJ')
+  send('ArrowRight')
+  assert.equal(game.resetChoice, 'clearEquipment')
+  send('KeyK')
+  assert.equal(game.resetChoice, undefined)
+  assert.deepEqual(game.profile, { ...before, levels: [0, 0, 0, 0, 0] })
+  assert.deepEqual(new Session().profile, game.profile)
+  send('Escape')
+  game.act('next')
+  assert.deepEqual(game.race.levels, [0, 0, 0, 0, 0])
+  assert.equal(game.race.player.cans, 3)
+})
+
+test('Training comes first on the stage sheet, uses the chosen rider and never advances a Cup', (t) => {
+  environment(t)
+  const g = new Session()
+  for (const key of ['KeyT', 'PadB']) {
+    g.input.command(key)
+    assert.equal(g.screen, 'title')
+  }
+  g.input.command('Tab')
+  g.input.command('ArrowRight', 'right')
+  g.input.command('KeyK')
+  assert.equal(g.screen, 'stages')
+  g.input.command('ArrowLeft', 'left')
+  assert.equal(g.pickedMode, 'Training')
+  g.input.command('KeyJ')
+  assert.ok(g.race.training && g.race.player.avatar === 1)
+  assert.equal(g.profile.unlocked, 2)
+  assert.equal(g.profile.races, 0)
+})
+
+test('The first podium on each venue opens one new course. Repeats and fourth place never unlock', (t) => {
+  environment(t)
+  const g = new Session()
+  const enter = (i: number, reverse = false) => {
+    g.act('riders')
+    g.act('stages')
+    g.act('selectStage', i)
+    if (g.reversed !== reverse) g.act('direction')
+    g.act('confirmStage')
+    assert.equal(g.screen, 'grid')
+    assert.equal(g.race.course.stage, i)
+  }
+  assert.equal(g.profile.unlocked, 2)
+  enter(1)
+  finish(g, 3)
+  assert.equal(g.profile.unlocked, 2)
+  g.act('shop')
+  enter(1, true)
+  finish(g, 2)
+  assert.equal(g.result?.unlockedStage, 2)
+  assert.equal(new Session().profile.unlocked, 3)
+  g.act('shop')
+  enter(1)
+  finish(g)
+  assert.equal(g.result?.unlockedStage, undefined)
+  assert.equal(g.profile.unlocked, 3)
+  g.act('shop')
+  enter(0)
+  finish(g, 1)
+  assert.equal(g.profile.unlocked, 4)
+  assert.equal(new Session().profile.cleared.filter(Boolean).length, 2)
+})
+
+test('Missing both opening podiums holds the Cup while the shop offers an eligible replay', (t) => {
+  environment(t)
+  let g = new Session()
+  for (let i = 0; i < 2; i++) {
+    g.act('next')
+    finish(g, 6)
+    g.act('shop')
+  }
+  const scores = [...g.profile.scores]
+  g = new Session()
+  assert.equal(g.scheduled, 2)
+  assert.equal(g.stageIndex, 1)
+  assert.ok(!g.scoring)
+  g.act('next')
+  assert.equal(g.race.course.stage, 1)
+  finish(g, 1)
+  assert.deepEqual(g.profile.scores, scores)
+  assert.equal(g.profile.round, 2)
+  g.act('shop')
+  g.act('next')
+  assert.equal(g.race.course.stage, 2)
+  assert.ok(g.scoring)
+})
+
+test('A link to the current Cup course remains a single. A locked link cannot start a race', (t) => {
+  const p = freshProfile()
+  p.next = { stage: 0, reverse: false }
+  environment(t, p)
+  const game = new Session()
+  game.linkedStage = stages.length - 1
+  game.act('riders')
+  game.act('stages')
+  assert.equal(game.pickedMode, 'Locked')
+  for (const k of ['KeyJ', 'KeyK', 'Enter', 'PadA', 'Tab']) game.input.command(k)
+  assert.equal(game.screen, 'stages')
+  assert.ok(!game.reversed)
+  assert.deepEqual(game.profile, p)
+  game.act('back')
+  game.act('title')
+  game.linkedStage = 0
+  game.act('riders')
+  game.act('stages')
+  assert.equal(game.pickedMode, 'Single race')
+  game.act('direction')
+  game.act('confirmStage')
+  assert.ok(game.race.course.reverse && !game.scoring)
+  finish(game, 2)
+  assert.equal(game.profile.unlocked, 3)
+  assert.equal(game.profile.round, 0)
+  const reload = new Session()
+  assert.equal(reload.scoring, true)
+  assert.equal(reload.reverse, false)
+  assert.deepEqual(reload.profile.next, p.next)
+})
+
+test('A podium unlocks each remaining course once and a completed circuit stays open in reverse', (t) => {
+  environment(t)
+  let game = new Session()
+  for (let i = 0; i < stages.length; i++) {
+    assert.equal(game.stageIndex, i)
+    game.act('next')
+    finish(game, 2)
+    assert.equal(game.profile.unlocked, Math.min(stages.length, 3 + i))
+    assert.equal(game.result?.unlockedStage, i < stages.length - 2 ? i + 2 : undefined)
+    game = new Session()
+    assert.equal(game.profile.shopDue, true)
+    game.act('shop')
+  }
+  assert.equal(game.stageIndex, 0)
+  assert.equal(game.reverse, true)
+  assert.ok(game.profile.cleared.every(Boolean))
+  game.act('next')
+  finish(game)
+  assert.equal(game.result?.unlockedStage, undefined)
+})

@@ -1,0 +1,431 @@
+import { aidStation, fence } from './field.ts'
+import { Training, type Drill } from './training.ts'
+import { Photographer } from './photographer.ts'
+import { photoSpots } from './photos.ts'
+import { Course, type Weather } from './course.ts'
+import { MudTracks } from './mud.ts'
+import { mix, randomSource, smooth } from './math.ts'
+import { contact, crossBoard, ride, startBoost } from './physics.ts'
+import { rideAI, rivals } from './ai.ts'
+import { roster, weatherCycle, type Profile } from './profile.ts'
+import {
+  available,
+  CHASE_GAP,
+  handupKinds,
+  HOLESHOT_PRIZE,
+  LAPS,
+  neutral,
+  newRider,
+  REFILL,
+  STEP,
+  type Controls,
+  type Cue,
+  type Handup,
+  type HandupKind,
+  type Launch,
+  type RaceEvent,
+  type Rider,
+} from './rider.ts'
+
+const launchWindow = 0.55
+
+// The finish camera runs on a slower clock. Keep the original wide
+// shot, then follow the rider for two more seconds of screen time.
+export const FINISH_RATE = 0.409
+const coastTime = 0.58 + 2 * FINISH_RATE
+
+function supplies(course: Course, lap: number): Handup[] {
+  if (course.practice) return []
+  const station = (s: number, index: number, kind: HandupKind, chase = false) => ({
+    s,
+    side: ((index + lap) % 2 ? 1 : -1) * (chase ? -1 : 1) * (course.width(s) - 1.65),
+    kind,
+    lap,
+    chase,
+    cooldown: 0,
+    taken: 0,
+  })
+  const row = course.handups.map((s, i) => station(s, i, handupKinds[i]))
+  // Leave room to change lines after the regular offer. These three run-ins
+  // give a chaser a can for the sand, a kick out of the mud and a final sprint.
+  // In the chain of bogs, serve the donut partway through the longest
+  // run. Both directions leave room to move back across before remount.
+  const donut =
+    course.bogs.length > 1
+      ? course.bogs.reduce((a, b) => (a.end - a.start > b.end - b.start ? a : b)).end - 21
+      : course.hasBog
+        ? course.bog.end - 5
+        : row[3].s + 14
+  const extra = (preferred: number, kind: HandupKind) => {
+    const s = course.stationAt(
+      preferred,
+      row.map((item) => item.s),
+    )
+    const before = course.handups.findLastIndex((at) => at < s)
+    row.push(station(s, Math.max(0, before), kind, true))
+  }
+  extra(row[0].s + 13, 'drink')
+  extra(donut, 'donut')
+  extra(course.length - 21, 'sauce')
+  return row
+}
+
+export class Race {
+  readonly course: Course
+  readonly riders: Rider[]
+  readonly photographer?: Photographer
+  readonly training?: Training
+  private readonly supplies: Handup[][]
+  readonly levels: number[]
+  readonly mud: MudTracks
+  readonly wear: Float32Array
+  readonly difficulty: number
+  private readonly decisions: (() => number)[]
+  readonly events: Cue[] = []
+  readonly whistle: number
+  readonly results: number[] = []
+  weather: Weather
+  time = 0
+  waiting = 0
+  phase: 'ready' | 'running' | 'coast' | 'done' = 'ready'
+  holeshot = -1
+  launch?: Launch
+  place = 1
+  private passCooldown = 0
+  private muted = false
+
+  constructor(course: Course, profile: Profile, seed = Date.now(), view: 'race' | 'title' = 'race') {
+    this.course = course
+    if (!course.practice && view === 'race') this.photographer = new Photographer(course, photoSpots(course))
+    const random = randomSource(seed)
+    this.whistle = 1.35 + random() * 1.18
+    // A rider taking an extra decision after a mistake should not change
+    // the random choices of every other rider on the track.
+    this.decisions = roster.map((_, i) => randomSource(seed ^ Math.imul(i + 1, 0x9e3779b9)))
+    this.levels = [...profile.levels]
+    this.weather = view === 'title' || course.practice ? weatherCycle[profile.round] : course.event.weather
+    // Rivals also start on stock parts. A string of rough finishes or
+    // spending all the prize money on cans won't out-level the player.
+    const fitted = this.levels.reduce((sum, level) => sum + level, 0)
+    this.difficulty = Math.min(5, profile.races * 0.28, 0.9 + fitted / 4)
+    this.mud = new MudTracks(course)
+    this.wear = new Float32Array(Math.ceil(course.length / 2) * (course.field ? fence.z : 9))
+    // Start one lane in from the right. Both ramp and run-up are
+    // reachable without crossing the entire front row before turn one.
+    // Only the title shot puts the selected kit nearest the lens.
+    const grid = view === 'title' ? [3, 1, 2, 0, 5, 7, 4, 6] : [2, 1, 3, 0, 5, 7, 4, 6]
+    this.riders = roster.slice(0, course.practice ? 1 : roster.length).map((_, id) => {
+      const slot = grid[id]
+      const r = newRider(
+        id,
+        -2.8 - Math.floor(slot / 4) * 5.5 - (slot % 4) * 0.36,
+        course.practice ? 0 : ((slot % 4) - 1.5) * 3.1,
+        rivals[id].reaction + random() * 0.16 - 0.04,
+      )
+      // Switch complete looks, keeping the human's upgrades, points and
+      // rivals' difficulty independent of their wardrobe.
+      r.avatar = id === 0 ? profile.avatar : id === profile.avatar ? 0 : id
+      return r
+    })
+    this.player.cans += profile.cans
+    this.place = this.rank()
+    if (course.field) {
+      this.weather = 'Clear'
+      this.supplies = [aidStation()]
+      this.training = new Training()
+      this.training.reset(this.player, this.items)
+      this.riders.push(this.training.coach)
+    } else this.supplies = Array.from({ length: LAPS }, (_, lap) => supplies(course, lap))
+    if (course.practice) this.phase = 'running'
+  }
+
+  get player() {
+    return this.riders[0]
+  }
+  get items() {
+    return this.supplies[this.lap - 1]
+  }
+  get lap() {
+    return Math.min(this.player.lap + 1, LAPS)
+  }
+  kit(id: number) {
+    return roster[this.riders[id].avatar]
+  }
+  name(id: number) {
+    return id ? this.kit(id).name : 'You'
+  }
+
+  emit = (kind: RaceEvent, rider: number, value = 0) => {
+    if (!this.muted) this.events.push({ kind, rider, value })
+  }
+
+  rank() {
+    let rank = 1
+    for (const r of this.riders) {
+      if (!r.id) continue
+      if (this.player.finish ? r.finish && r.finish < this.player.finish : r.position > this.player.position) rank++
+    }
+    return rank
+  }
+
+  // Free riding begins immediately. Selecting the pedal drill explicitly
+  // lets the rider rehearse the same whistle and first stroke as a race.
+  lineUp(drill?: Drill) {
+    if (!this.training) return
+    this.training.reset(this.player, this.items, drill)
+    this.phase = drill === 'pedal' ? 'ready' : 'running'
+    this.player.launched = this.phase === 'running'
+    this.launch = undefined
+    this.time = this.waiting = 0
+    this.events.length = 0
+  }
+
+  private launchPlayer(keys: Controls) {
+    const r = this.player
+    if (this.launch === 'early' && this.time < 0.56) return
+    if (!keys.pedal && !keys.action) {
+      // A direction held through the whistle must leave the opening
+      // pedal stroke available. After that window, step off to pivot.
+      if (this.time < launchWindow || Math.abs(keys.steer) <= 0.05) return
+      r.launched = true
+      return keys
+    }
+    if (!this.launch) {
+      this.launch = this.time < 0.23 ? 'perfect' : this.time < launchWindow ? 'good' : 'late'
+      r.launch = this.launch === 'perfect' ? 1.2 : this.launch === 'good' ? 0.58 : 0.12
+      if (this.launch === 'perfect') r.wheelie = 0.33
+      this.emit(this.launch, 0)
+    }
+    r.launched = true
+    return { ...keys, pedal: true, action: false }
+  }
+
+  tick(keys: Controls) {
+    if (this.phase === 'done') return
+    if (this.phase === 'ready') {
+      this.waiting += STEP
+      if (this.waiting < this.whistle) {
+        if (!this.launch && (keys.pedal || keys.action)) {
+          this.launch = 'early'
+          this.emit('early', 0)
+        }
+        return
+      }
+      this.phase = 'running'
+      this.emit('go', 0)
+    }
+    this.time += STEP
+    for (const row of this.supplies)
+      for (const item of row) if (item.cooldown > 0) item.cooldown = Math.max(0, item.cooldown - STEP)
+    if (this.training) {
+      const r = this.player
+      if (!r.launched) {
+        const first = this.launchPlayer(keys)
+        if (!first) return
+        keys = first
+      }
+      const { position, side, yaw, steer, speed } = r
+      const start = this.events.length
+      if (!r.jump && Math.abs(position - r.passedBoard) > 2.65) {
+        r.passedBoard = 0
+        r.boardHit = false
+      }
+      ride(this, r, keys)
+      crossBoard(this, r, position, side, yaw, steer)
+      this.collect(r)
+      this.training.tick(r, keys, speed, this.events, start)
+      return
+    }
+    // Freeze the gap for this tick so AI and player see exactly the same field.
+    let front = this.player.position
+    for (const r of this.riders) front = Math.max(front, r.position)
+    front = Math.min(front, LAPS * this.course.length)
+    for (const r of this.riders) {
+      r.behind = Math.max(0, front - r.position)
+      // Don't pull an offer back repeatedly as the gap fluctuates on a bend.
+      r.chasing = r.behind >= (r.chasing ? CHASE_GAP - 4 : CHASE_GAP)
+    }
+    let first: Rider | undefined
+    let firstFraction = Infinity
+    for (const r of this.riders) {
+      if (r.finish) {
+        if (!this.muted) this.rollOut(r)
+        continue
+      }
+      if (!r.launched) {
+        if (r.id) {
+          if (this.time < r.reaction) continue
+          r.launch = r.reaction < 0.23 ? 0.62 : 0.28
+        } else if (!this.course.practice) {
+          const first = this.launchPlayer(keys)
+          if (!first) continue
+          keys = first
+        }
+        r.launched = true
+      }
+      const input = r.id
+        ? rideAI(
+            r,
+            this.riders,
+            this.course,
+            this.mud,
+            this.supplies[r.lap],
+            this.time,
+            this.decisions[r.id],
+            this.difficulty,
+          )
+        : keys
+      r.draft = Math.max(0, r.draft - STEP)
+      const { position: before, side, yaw, steer } = r
+      ride(this, r, input)
+      crossBoard(this, r, before, side, yaw, steer)
+      // Resolve a photo finish at the first gate by time within the tick,
+      // independently of the order the riders are updated in.
+      if (
+        this.holeshot < 0 &&
+        !this.course.practice &&
+        before < this.course.holeshot &&
+        r.position >= this.course.holeshot
+      ) {
+        const fraction = (this.course.holeshot - before) / (r.position - before)
+        if (fraction < firstFraction) {
+          firstFraction = fraction
+          first = r
+        }
+      }
+      this.crossings(r, before)
+      this.collect(r)
+    }
+    for (let i = 0; i < this.riders.length; i++) {
+      // Riders still waiting to start must not get a free push or wheel
+      // noise from a trailing bike leaving the grid.
+      const a = this.riders[i]
+      if (!a.launched) continue
+      for (let j = i + 1; j < this.riders.length; j++) {
+        const b = this.riders[j]
+        if (b.launched) contact(this, a, b)
+      }
+    }
+    if (this.phase === 'running') this.photographer?.update(this)
+    if (first) {
+      this.holeshot = first.id
+      first.cash += HOLESHOT_PRIZE
+      this.emit('holeshot', first.id, HOLESHOT_PRIZE)
+    }
+    const rank = this.rank()
+    if (this.place > rank && this.time > 3 && this.passCooldown < this.time) {
+      this.emit('pass', 0, rank)
+      this.passCooldown = this.time + 1.85
+    }
+    this.place = rank
+    if (this.player.finish && this.phase === 'running') {
+      this.phase = 'coast'
+      this.emit('finish', 0, rank)
+    }
+    if (this.phase === 'coast' && this.time - this.player.finish > coastTime && !this.muted) {
+      // Complete the trailing riders with real inputs and split times while
+      // the finish panel opens. Only the live race can fire audiovisual cues.
+      this.muted = true
+      const end = this.time + 120
+      const idle = neutral()
+      while (this.results.length < this.riders.length && this.time < end) this.tick(idle)
+      this.muted = false
+      this.phase = 'done'
+      this.emit(this.place === 1 ? 'win' : 'podium', 0, rank)
+    }
+  }
+
+  // Keep moving past the stripe. Finishers can celebrate and fan out without
+  // blocking riders still racing, changing their official time or taking items.
+  private rollOut(r: Rider) {
+    const lane = this.results.indexOf(r.id) % 4
+    r.speed = mix(r.speed, 7 + 0.6 * lane, STEP * 2.5)
+    r.groundSpeed = r.speed
+    r.position += r.speed * STEP
+    r.spin += (r.speed * STEP) / 0.62
+    // Hold the finishing line through the photo instead of cutting across
+    // other riders to reach a new lane as the road bends and narrows.
+    if (this.time - r.finish <= coastTime) r.side *= Math.exp(-0.49 * STEP)
+    else r.side = mix(r.side, (lane - 1.5) * 1.84, STEP * 2)
+    r.lean *= 0.91
+    r.yaw *= 0.91
+    r.steer *= 0.91
+    r.throwBike = Math.max(0, r.throwBike - STEP * 4)
+    r.drops = Math.max(0, r.drops - STEP * 4)
+    r.jump = Math.max(0, r.jump - STEP * 6)
+    r.scrub = r.skid = r.jumpVelocity = r.boost = r.wobble = r.reach = r.wheelie = r.landing = r.onFoot = r.crash = 0
+    r.stride = r.hurdle = undefined
+    r.stairCarry = r.carry = r.sprint = false
+  }
+
+  private crossings(r: Rider, before: number) {
+    const { course } = this
+    const start = r.lap * course.length
+    const local = r.position - start
+    if (r.nextGate < course.gates.length) {
+      const gate = course.gates[r.nextGate]
+      if (before < start + gate && local >= gate) ++r.nextGate
+    }
+    if (local < course.length || before >= start + course.length || r.nextGate !== course.gates.length) return
+    const crossing = this.time - (STEP * (local - course.length)) / (r.position - before)
+    r.splits.push(crossing - r.lastLapAt)
+    r.lastLapAt = crossing
+    r.lap++
+    r.passedBoard = 0
+    r.cleanThisLap = 0
+    r.nextGate = 0
+    if (r.lap === LAPS && !course.practice) {
+      r.finish = crossing
+      this.results.push(r.id)
+      this.results.sort((a, b) => this.riders[a].finish - this.riders[b].finish)
+    } else {
+      this.emit(r.lap === LAPS - 1 ? 'last' : 'lap', r.id, r.splits[r.lap - 1])
+    }
+  }
+
+  private collect(r: Rider) {
+    r.reaching = 0
+    if (r.crash || r.finish || (this.course.practice && !this.training)) return
+    for (const item of this.supplies[r.lap]) {
+      const along = item.s + r.lap * this.course.length - r.position
+      const gap = this.training ? Math.abs(along) : along
+      if (this.training && Math.hypot(along, r.side - item.side) > 5.5) item.taken = 0
+      if (gap < -1.15 || gap > 5.3 || !available(item, r)) continue
+      const lateral = Math.abs(r.side - item.side)
+      if (lateral > (item.chase ? 1.93 : 1.66)) continue
+      r.reachSide = Math.sign(item.side) * (this.training && Math.cos(r.yaw) < 0 ? -1 : 1)
+      r.reaching = smooth((5.3 - gap) / 4.4)
+      if (gap > 0.85) continue
+      r.reach = 0.43
+      r.heldItem = item
+      let value = 0
+      switch (item.kind) {
+        case 'cash':
+          value = 75
+          r.cash += value
+          break
+        case 'drink':
+          if (item.chase) r.stamina = Math.min(1, r.stamina + 0.34)
+          r.cans = Math.min(5, r.cans + 1)
+          break
+        case 'waffle':
+          r.stamina = 1
+          break
+        case 'sauce':
+          r.spicy = item.chase ? 1.53 : 0.91
+          startBoost(r, r.spicy)
+          break
+        case 'donut':
+          r.launch = item.chase ? 2.18 : 1.3
+          r.speed += item.chase ? 5.5 : 4
+          break
+        case 'bell':
+          r.bell = 3.5
+          break
+      }
+      this.emit(item.kind, r.id, value)
+      item.cooldown = REFILL
+      item.taken |= 1 << r.id
+    }
+  }
+}

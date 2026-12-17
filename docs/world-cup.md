@@ -1,0 +1,43 @@
+# Six races behind the Monster Cup
+
+[Choose a stage](screenshots/circuit.webp) to ride it in either direction. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All six profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
+
+The [Montrose Cross race guide](montrose.md) covers Chicago, the first bonus course after the six Cup stages. [Vegas Inferno](../README.md#vegas-inferno) follows Chicago with three flaming planks and a $77 prize.
+
+## 01 · Cowbell County, Wisconsin
+
+At Waterloo in 2023, Thibau Nys broke away on lap four. Eli Iserbyt clawed back from a shoe change to take second, but Nys held his lead for a first elite World Cup win. [Waterloo race report](https://www.ucicyclocrossworldcup.com/en/news/thibau-nys-takes-his-first-world-cup-victory-in-waterloo)
+
+On a clear day at [Cowbell County](screenshots/grid.webp), you can see both decks of the figure eight. Start your attack on foot up the left stairs and release on yellow for a flying remount. If the field blocks the steps, ride the ramp on the right. After the sand, the [37-metre traverse](screenshots/off-camber.webp) climbs over an 8-metre hill. Keep to the dry tracks above the muddy gutter. After the water crossing, the [Barnstorm trestle](screenshots/barnstorm.webp) pitches into the last turn. In reverse, Barnstorm comes first and the original crossover drops you onto the run for home.
+
+## 02 · Citadel Grind, Namur
+
+In 2021 Michael Vanthourenhout worked his way back into contention at the Citadel. Tom Pidcock made a series of small mistakes and Vanthourenhout pulled clear to win by 36 seconds. [Namur race report, in Dutch](https://www.ucicyclocrossworldcup.com/nl/nieuws/emotionele-vanthourenhout-wint-loodzware-cross-in-namur)
+
+The [fortress course](screenshots/namur.webp) rises to 32 metres. On the [114-metre climb](screenshots/citadel-climb.webp), shoulder the bike for the [last 23 metres of steps](screenshots/citadel-wall.webp) on the left and release on yellow. The next 133 metres have four linked turns. Follow the [red and white curbs](screenshots/citadel-descent.webp) into a left about 37 metres past the crest. Brake again for the right at 69 metres. The last two bends come closer together, at 97 and 120 metres. Keep your speed down until the final right opens onto the bank. The [Drawbridge](screenshots/drawbridge.webp) carries you over the lower lane on the return. In reverse, the switchbacks lead up to the stairs.
+
+The dry tracks on the high side of the [off-camber hillside](screenshots/citadel-bank.webp) give extra grip. Water and loose soil drain into the rut below. The bank falls by about four metres from one tape to the other. Hold left going forward or [right in reverse](screenshots/citadel-bank-reverse.webp).
+
+## 03 · Costa Blanca, Benidorm
+
+In 2024 Wout van Aert dropped Michael Vanthourenhout on a climb, crashed at the barriers and still won with a broken saddle. [Benidorm race report](https://www.ucicyclocrossworldcup.com/en/news/wout-van-aert-wins-thriller-in-benidorm)
+
+Six gold sprint gates break up the [sunset promenade](screenshots/benidorm.webp). Roll across the ribbed gold pad in the centre of each gate for a free burst of speed. Keep both wheels down. The second gate feeds the [Skyline flyover](screenshots/skyline.webp). A flying remount launches the bike off the deck if you line up the landing. Brake at the lip to keep the wheels down. The two planks come late going forward and early in reverse.
+
+## 04 · Dune Patrol, Koksijde
+
+Denise Betsema closed an early gap to Annemarie Worst in the sand in 2021. Worst made her decisive move on the penultimate lap and raced alone through the dunes to win. [Koksijde race report](https://www.ucicyclocrossworldcup.com/en/news/worst-takes-first-win-of-the-season-in-koksijde)
+
+Sand covers about 68% of [the beach course](screenshots/koksijde.webp). The [Storm Pier](screenshots/storm-pier.webp) lifts you above the dunes. The [Sand Ladder](screenshots/sand-ladder.webp) now rises for 60 metres to a 12-metre crest. Take the inside ramp in the forward race or run up the 14 metres of steps. Watch the windsocks as the gusts sweep inland. The dark strip between the wheel tracks cuts most of the crosswind and rolls faster. Leave it to pass when the gust fades. In reverse the same gust catches the opposite side of your bike.
+
+## 05 · Blackwater, Dendermonde
+
+In the deep mud of Dendermonde in 2020, Lucinda Brand broke away on the penultimate lap and held off Clara Honsinger by 15 seconds. [UCI season review, round three](https://www.uci.org/article/2020-2021-uci-cyclo-cross-world-cup-winners-of-hard-fought-season-crowned-in-overijse/izRaVGkA0GX0jX68JTOUG)
+
+The [Blackwater swamp](screenshots/blackwater.webp) takes the mud of Dendermonde into a fictional flooded wood. Spectators stand on pontoons and frogs jump from logs into the water. Three deep bogs split the [circuit](screenshots/dendermonde.webp). Hold Carry for a steady run, then release in the yellow box to kick onto the next dry section. Run at least seven metres before each remount. The [first wheel through fresh mud](screenshots/blackwater-fresh.webp) chooses its own path. As more tires press it down, the clay darkens and firms up. Look for the deepest groove, steady the bars and sprint. Grooves can fork or merge. Running leaves no wheel rut. The longest bog comes second in either direction.
+
+## 06 · Frostbite Pass, Val di Sole
+
+In December 2022 Puck Pieterse and Michael Vanthourenhout each rode away from their fields on snow and ice. [Val di Sole race report](https://www.ucicyclocrossworldcup.com/en/calendar/2022-2023/val-di-sole)
+
+Clear the 8.9-metre [Ski Jump](screenshots/ski-jump.webp) on [Frostbite Pass](screenshots/val-di-sole.webp), then climb about 124 metres to the 23-metre summit. The last 20 metres of [Blue Run steps](screenshots/blue-run.webp) lead into a 105-metre descent. Brake as you remount. The road bends right over the summit. Set up for the [left on the ice](screenshots/blue-run-turn.webp) halfway down and a tighter pair of turns at the bottom. The first plank sits 24 metres beyond the foot of the hill. Hop the next one separately. Follow the packed snow through the four ice fields for more grip in the turns. Bare ice lets you glide past on a straight, but the bike slides sideways if you turn hard. Leave room to settle before the next bend. In reverse you hit the tight lodge switchbacks early. This last stage also breaks ties in the standings.

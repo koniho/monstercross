@@ -1,0 +1,289 @@
+import { test } from 'node:test'
+import { strict as assert } from 'node:assert'
+import { Course, type Flyover, type RunUp } from '../src/game/course.ts'
+import { TrainingField } from '../src/game/field.ts'
+import { ride } from '../src/game/physics.ts'
+import { preview } from '../src/game/preview.ts'
+import { freshProfile } from '../src/game/profile.ts'
+import { Race } from '../src/game/race.ts'
+import { newRider, neutral, STEP } from '../src/game/rider.ts'
+import { stages } from '../src/game/stages.ts'
+import { bridgeOpacity } from '../src/view/flyover.ts'
+import { steer } from './steering.ts'
+
+const tracks = stages.flatMap((_, i) => [new Course(false, i), new Course(false, i, true)])
+const near = (a: number, b: number, limit = 1e-6) => assert.ok(Math.abs(a - b) < limit, a + ' differs from ' + b)
+
+test('The picker shows the same peaks and climbs as the forward or reverse race', () => {
+  for (const c of tracks) {
+    const { peak, profile } = preview(c.stage)
+    assert.equal(peak, [8, 32, 8.4, 12, 0.5, 23, 10, 14.5][c.stage])
+    let top = 0
+    for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
+    near(peak, top - c.height(0), 0.051)
+    for (let j = 0; j < profile.length; j += 2) {
+      const s = (profile[j] / 50) * c.length
+      near(profile[j + 1], c.height(c.reverse ? c.length - s : s) - c.height(0), 0.001)
+    }
+  }
+})
+
+test('Every dry venue has a full flyover and split stair climbs. The swamp and practice loop stay clear', () => {
+  assert.equal(new Course(true).runUps.length, 0)
+  for (const c of tracks) {
+    assert.equal(c.flyovers.length, [2, 1, 1, 1, 0, 1, 0, 1][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 1, 2, 0, 2, 0, 1][c.stage])
+    for (const run of c.runUps) {
+      const middle = (run.foot + run.crest) / 2
+      assert.ok(run.crest - run.foot >= 10)
+      assert.ok(c.height(run.crest) - c.height(run.foot) > 2.4)
+      assert.ok(c.shoulderZone(run.foot - 3, -1))
+      assert.ok(c.stairs(middle, -1) && !c.stairs(middle, 1))
+      assert.equal(c.runUpAt(middle + c.length), run)
+      assert.ok(c.boards.every((s) => s < run.foot - 14 || s > run.crest + 14))
+    }
+    for (const deck of c.flyovers) {
+      assert.ok(deck.foot < deck.crest && deck.crest < deck.lip && deck.lip < deck.drop && deck.drop < deck.end)
+      assert.ok(deck.height >= 5.25)
+      for (let s = deck.foot + 0.1; s < deck.end; s += 0.4) {
+        assert.equal(c.surface(s), 'wood')
+        assert.equal(c.deckAt(s + 2 * c.length), deck)
+        if (s < deck.crest) assert.ok(c.frame(s).slope >= -0.001)
+        if (s > deck.drop) assert.ok(c.frame(s).slope <= 0.001)
+      }
+      near(c.height(deck.top), deck.height)
+      if (deck.tunnel === undefined) continue
+      const a = c.frame(deck.top),
+        b = c.frame(deck.tunnel)
+      near(a.x, b.x, 0.005)
+      near(a.z, b.z, 0.005)
+      assert.ok(a.y - b.y >= 5.2)
+      assert.ok(Math.abs(Math.sin(a.yaw - b.yaw)) > 0.8)
+      assert.ok(Math.abs(c.gap(deck.tunnel, deck.top)) > 50)
+    }
+  }
+})
+
+test('The two mountain passes sustain a long climb, then descend through opposing bends', () => {
+  for (const c of tracks.filter((course) => course.bends.length)) {
+    const { start, crest, end } = c.hill!
+    const [a, b] = c.bends
+    near(crest, c.stairCrest)
+    near(c.height(crest), c.stage === 1 ? 32 : 23, 0.01)
+    assert.ok(crest - start > 95 && end - crest > 95)
+    assert.ok(Math.abs(a - crest) > 10 && b - a > 18)
+    assert.ok(c.curvature(a) * c.curvature(b) < -0.008)
+    for (let s = start + 0.5; s < crest - 0.4; s += 0.35) assert.ok(c.frame(s).slope > 0)
+    for (let s = crest + 0.4; s < end - 0.4; s += 0.35) assert.ok(c.frame(s).slope < 0)
+    // The upper and lower rails both have to fit on the mini-map.
+    const map = preview(c.stage)
+    for (let s = 0; s < c.length; s += 1)
+      for (const sign of [-1, 1]) {
+        const f = c.frame(s, sign * c.width(s))
+        assert.ok(Math.abs((f.x - map.centerX) * map.scale) < 59)
+        assert.ok(Math.abs((f.z - map.centerZ) * map.scale) < 32)
+      }
+  }
+})
+
+// Hold the surface, turns and approach constant to isolate the grade.
+function uphillSpeed(grade: number, effort: 'pedal' | 'sprint' | 'boost' | 'coast' | 'jump' = 'pedal', id = 0) {
+  const field = new TrainingField()
+  const frame = field.frame.bind(field)
+  field.frame = (x, z) => ({ ...frame(x, z), slope: grade })
+  const race = new Race(field, freshProfile(), 335)
+  const rider = newRider(id, -42, 0, 0)
+  Object.assign(rider, { launched: true, speed: 16, cans: 1 })
+  const keys = { ...neutral(), pedal: effort !== 'coast', sprint: effort === 'sprint' }
+  const duration = effort === 'jump' ? 0.1 : 1
+  for (let i = 0; i < duration / STEP; i++) {
+    keys.boost = i === 0 && effort === 'boost'
+    keys.jump = i === 0 && effort === 'jump'
+    ride(race, rider, keys)
+  }
+  if (effort === 'jump') assert.ok(rider.jump > 0)
+  return rider.speed
+}
+
+test('The whole field loses momentum as the pitch steepens, with room to sprint and boost', () => {
+  for (let id = 0; id < 8; id++) {
+    const flat = uphillSpeed(0, 'pedal', id)
+    const roll = uphillSpeed(0.1, 'pedal', id)
+    const wall = uphillSpeed(0.35, 'pedal', id)
+    assert.ok(flat > roll && roll > wall && wall < flat * 0.8 && wall > 5)
+  }
+  const pedal = uphillSpeed(0.35)
+  const sprint = uphillSpeed(0.35, 'sprint')
+  assert.ok(sprint > pedal + 1.5 && uphillSpeed(0.35, 'boost') > sprint)
+  assert.ok(uphillSpeed(0.35, 'coast') < uphillSpeed(0, 'coast') * 0.6)
+  near(uphillSpeed(0.35, 'jump'), uphillSpeed(0, 'jump'))
+})
+
+test('Both approaches give a stock rider time to read the mountain and make a move before the stairs', () => {
+  for (const c of tracks.filter((course) => course.bends.length)) {
+    const race = new Race(c, freshProfile(), 335)
+    const r = race.player
+    const { start, crest, end } = c.hill!
+    Object.assign(r, { position: start, speed: 16, launched: true })
+    const keys = { ...neutral(), pedal: true }
+    let up = 0,
+      down = 0
+    while (r.position < end && up + down < 28) {
+      const ahead = r.position + 4.4 + 0.33 * r.speed
+      const line = c.runUpAt(ahead, 9, 2) ? -1.8 : c.surface(ahead) === 'ice' ? c.snowLine(ahead) : 0
+      keys.steer = steer(race, line)
+      keys.carry = r.position > c.stairFoot - 4.5 && r.position < crest - 2 && r.side < 0
+      if (r.position < crest) up += STEP
+      else down += STEP
+      ride(race, r, keys)
+    }
+    assert.ok(r.position >= end && up > 6 && down > 4.8, [c.event.name, c.reverse, up, down].join(' '))
+    assert.ok(!r.crash && r.perfectMounts === 1)
+  }
+})
+
+test('Frostbite leaves a strip of land between the switchback and the lodge ice lane', () => {
+  for (const c of tracks.filter((c) => c.stage === 5)) {
+    const high = [],
+      low = []
+    for (let s = 0; s < c.length; s += 0.5) {
+      const f = c.frame(s)
+      if (f.y > 10) high.push(f)
+      if (f.y < 2 && c.surface(s) === 'ice') low.push(f)
+    }
+    assert.ok(high.length && low.length)
+    for (const a of high)
+      for (const b of low) {
+        assert.ok(Math.hypot(a.x - b.x, a.z - b.z) - a.width - b.width > 1.5)
+      }
+  }
+})
+
+test('The lower route fades each crossing, with a smooth approach and exit on every lap', () => {
+  for (const c of tracks) {
+    for (const deck of c.flyovers) {
+      const at = (s: number) => bridgeOpacity(c, deck, s)
+      for (let lap = 0; lap < 3; lap++) {
+        const offset = lap * c.length
+        for (let s = deck.foot; s <= deck.end; s++) assert.equal(at(offset + s), 1)
+        if (deck.tunnel === undefined) {
+          for (let s = 0; s < c.length; s += 2) assert.equal(at(offset + s), 1)
+          continue
+        }
+        const under = offset + deck.tunnel
+        const faint = at(under)
+        assert.ok(faint > 0 && faint < 0.4)
+        for (const sign of [-1, 1]) {
+          let previous = faint
+          for (let i = 1; i <= 100; i++) {
+            const next = at(under + sign * i * 0.25)
+            assert.ok(next >= previous && next - previous < 0.04)
+            previous = next
+          }
+          assert.equal(previous, 1)
+        }
+        for (const other of c.flyovers) if (other !== deck) assert.equal(bridgeOpacity(c, other, under), 1)
+      }
+    }
+  }
+})
+
+test('Each ordinary and catch-up volunteer has room to stand away from the decks and planks', () => {
+  for (const c of tracks) {
+    const race = new Race(c, freshProfile(), 32)
+    const items = race.items.slice().sort((a, b) => a.s - b.s)
+    assert.equal(items.length, 10)
+    for (const [i, item] of items.entries()) {
+      assert.ok(!c.deckAt(item.s, 2) && Math.abs(c.tunnel - item.s) >= 9)
+      assert.ok(c.boards.every((s) => Math.abs(s - item.s) >= 4))
+      if (i > 0) assert.ok(item.s - items[i - 1].s >= 11.99)
+    }
+    if (c.hasBog) assert.ok(c.inBog(items.find((a) => a.kind === 'donut' && a.chase)!.s))
+  }
+})
+
+function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
+  const race = new Race(course, freshProfile(), 3)
+  const r = race.player
+  const side = how === 'ramp' ? 2.85 : -1.9
+  Object.assign(r, { position: run.foot - 4.1, side, speed: how === 'ramp' ? 9.5 : 17, launched: true })
+  let ticks = 0
+  // Allow a second for a tumble and recovery on the longest climb.
+  const limit = how === 'ride' ? 6 : 5
+  while (r.position < run.crest + 4 && ticks++ < limit / STEP) {
+    ride(race, r, {
+      ...neutral(),
+      pedal: true,
+      // Tight inside ramps need a brake check to stay clear of the first steps.
+      brake: how === 'ramp' && r.speed > 9 && Math.abs(course.curvature(r.position + 1)) > 0.085,
+      carry: how === 'run' && r.position < run.crest - 2,
+      steer: steer(race, side),
+    })
+  }
+  if (how === 'ride') {
+    const sequence = race.events.filter((e) => ['crash', 'carry', 'mount'].includes(e.kind)).map((e) => e.kind)
+    assert.deepEqual(sequence, ['crash', 'carry', 'mount'], run.name)
+    assert.ok(!r.stairCarry, run.name)
+  }
+  assert.ok(
+    r.position >= run.crest + 4,
+    [
+      run.name,
+      course.reverse,
+      how,
+      run.foot,
+      run.crest,
+      r.position,
+      r.side,
+      r.speed,
+      r.carry,
+      r.stepsRun,
+      r.mountQueued,
+    ].join(' '),
+  )
+  assert.equal(r.perfectMounts, how === 'run' ? 1 : 0, run.name)
+  assert.ok(!r.carry)
+  return ticks
+}
+
+test('Every flight recovers from a missed dismount, rewards a timed remount and leaves the ramp rideable', () => {
+  for (const c of tracks)
+    for (const run of c.runUps) {
+      const fast = timeClimb(c, run, 'run')
+      const slow = timeClimb(c, run, 'ride')
+      const ramp = timeClimb(c, run, 'ramp')
+      assert.ok(fast < slow && ramp < slow, [run.name, c.reverse, fast, slow, ramp].join(' '))
+    }
+})
+
+function launch(c: Course, deck: Flyover, brake: boolean) {
+  const race = new Race(c, freshProfile(), 8)
+  const r = newRider(0, deck.lip - 0.025, 0, 0)
+  r.speed = 21
+  const from = c.frame(r.position),
+    to = c.frame(r.position + 9)
+  r.yaw = Math.atan2(to.z - from.z, to.x - from.x) - from.yaw
+  ride(race, r, { ...neutral(), pedal: true, sprint: true, brake })
+  assert.equal(r.deckAir, !brake, deck.name)
+  if (brake) return
+  const direction = r.travelYaw
+  let ticks = 0
+  while (r.jump && ticks++ < 1 / STEP) {
+    ride(race, r, { ...neutral(), steer: ticks < 7 ? 0.8 : 0 })
+    near(r.travelYaw, direction)
+    assert.equal(r.blocked, 0)
+    assert.ok(!r.manualHop)
+  }
+  assert.ok(ticks * STEP > 0.2 && ticks * STEP < 0.85)
+  assert.ok(!r.jump && !r.deckAir && r.landing)
+  assert.equal(race.events.filter((e) => e.kind === 'air').length, 1)
+  assert.equal(race.events.filter((e) => e.kind === 'land').length, 1)
+}
+
+test('Sprint launches use the takeoff heading and land on the sloping deck. Braking suppresses the launch', () => {
+  for (const c of tracks)
+    for (const deck of c.flyovers) {
+      launch(c, deck, false)
+      launch(c, deck, true)
+    }
+})

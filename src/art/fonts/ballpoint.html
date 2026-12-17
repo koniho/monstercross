@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MonsterCross Ballpoint</title>
+<style>
+  @font-face {
+    font-family: Ballpoint;
+    src: url("MonsterCrossBallpoint.woff2") format("woff2"),
+         url("MonsterCrossBallpoint.ttf") format("truetype");
+  }
+  * { box-sizing: border-box }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background: #271f20;
+    color: #eee2ce;
+    font: 15px/1.5 system-ui,sans-serif;
+    display: grid;
+    place-items: center;
+  }
+  main { width: min(96%, 970px); container-type: inline-size; padding: 3vh 0 }
+  article {
+    --row: 6.2cqw;
+    position: relative;
+    background:
+      linear-gradient(to right,#77614b35,transparent 4%,transparent 96%,#49391e0b),
+      linear-gradient(to right,transparent 11%,#b5473f84 11%,#b5473f84 calc(11% + 1px), transparent calc(11% + 1px)),
+      repeating-linear-gradient(to bottom,#687b863d 0 1px,transparent 1px var(--row)) 0 0.76cqw,
+      linear-gradient(130deg,#fff8e8,#f4eedf 62%,#e8dcc5);
+    color: #232128;
+    box-shadow: 0 2px #cdbb9b, 2px 4px #c9bea5, 2px 12px 30px #15070093;
+    padding: var(--row) 4cqw var(--row) 14cqw;
+    font: 3.68cqw/var(--row) Ballpoint, sans-serif;
+  }
+  article::before,article::after { content: ""; position: absolute; pointer-events: none }
+  article::before {
+    inset: 2% auto 2% 2.5%;
+    width: 4%;
+    background: radial-gradient(circle at center,#211b1c 0 0.96cqw,#a89b7f 1cqw,#fff4d7 1.19cqw,transparent 1.26cqw) center/100% 33.333%;
+  }
+  article::after {
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='181' height='191'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.23' filter='url(%23n)' d='M0 0h181v191H0z'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  h1 { margin: 0; font: inherit; font-size: 5.85cqw; position: relative; transform: rotate(-1deg) }
+  h1 svg { position: absolute; width: 85%; height: 1.85cqw; left: -2%; top: 95%; overflow: visible }
+  textarea {
+    display: block;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    border: none;
+    width: calc(100% + 2cqw);
+    padding: 0 1cqw;
+    margin: var(--row) -1cqw;
+    height: calc(3 * var(--row));
+    resize: none;
+    caret-color: #af3632;
+  }
+  textarea:focus-visible { outline: 2px dashed #af363298; outline-offset: .3cqw }
+  .set { font-size: 4.55cqw; letter-spacing: .27cqw; color: #203568 }
+  p { margin: 0; position: relative; white-space: pre }
+  small {
+    font: 700 1.7cqw/1 monospace;
+    position: absolute;
+    left: -6.6cqw;
+    top: 40%;
+    color: #a9413c;
+  }
+  footer { display:flex; gap: 12px; align-items: baseline; margin: 18px 0 0; padding: 0 .5em }
+  footer span { flex: 1 }
+  a { color: #feed89; text-underline-offset: 4px; font-weight: 650 }
+  @media (max-width: 540px) { footer { font-size: 13px } }
+  @media print { body { background:white } article { box-shadow:none } footer { display:none } }
+</style>
+<main>
+  <article>
+    <h1>MonsterCross Ballpoint<svg viewBox="0 0 710 18" aria-hidden="true"><path d="M2 11 Q369 -2 709 8 Q455 5 294 14" fill="none" stroke="#213765" stroke-width="3" stroke-linecap="round"/></svg></h1>
+    <textarea aria-label="Try the handwriting" spellcheck="false" autocapitalize="off" autocorrect="off" rows="3">Bonk owes me a beer.
+I cleared both planks on the last lap.
+He says it only counts if I stay on the bike.</textarea>
+    <p class="set"><small>A</small>ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>
+    <p class="set"><small>a</small>abcdefghijklmnopqrstuvwxyz</p>
+    <p><small>#</small>0123456789   / - . , ' ! ? # ( ) : + &amp;   È è É é</p>
+  </article>
+  <footer>
+    <span>Edit the note. Try uppercase and lowercase for two sets of capitals.</span>
+    <a download href="MonsterCrossBallpoint.ttf">TTF</a>
+    <a download href="MonsterCrossBallpoint.woff2">WOFF2</a>
+  </footer>
+</main>
+</html>

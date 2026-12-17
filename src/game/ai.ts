@@ -1,0 +1,191 @@
+import { boardGap, plankPace } from './barriers.ts'
+import type { Course } from './course.ts'
+import type { MudTracks } from './mud.ts'
+import { clamp, signed, TAU } from './math.ts'
+import { available, type Handup, type Rider } from './rider.ts'
+
+// Jett is the returning champ. A preference is a line choice, not a lane.
+export const rivals = [
+  { pace: 1, line: 0, reaction: 0, nerve: 1, specialty: 'all', mass: 1 },
+  { pace: 0.978, line: -0.7, reaction: 0.16, nerve: 0.92, specialty: 'climb', mass: 1 },
+  { pace: 0.964, line: 1.1, reaction: 0.24, nerve: 0.81, specialty: 'mud', mass: 0.92 },
+  { pace: 0.948, line: 2.1, reaction: 0.31, nerve: 0.77, specialty: 'elbows', mass: 1.24 },
+  { pace: 0.96, line: -1.7, reaction: 0.21, nerve: 0.85, specialty: 'sand', mass: 0.96 },
+  { pace: 0.935, line: 0.5, reaction: 0.38, nerve: 0.64, specialty: 'grass', mass: 0.91 },
+  { pace: 0.955, line: -2.3, reaction: 0.29, nerve: 0.72, specialty: 'sprint', mass: 0.95 },
+  { pace: 0.941, line: 1.7, reaction: 0.35, nerve: 0.71, specialty: 'mud', mass: 1.18 },
+]
+
+export function rideAI(
+  r: Rider,
+  pack: Rider[],
+  course: Course,
+  tracks: MudTracks,
+  items: Handup[],
+  time: number,
+  random: () => number,
+  difficulty: number,
+) {
+  const mind = r.ai,
+    keys = mind.controls,
+    spec = rivals[r.id]
+  keys.action = keys.boost = false
+  keys.pedal = time >= r.reaction
+  if (time < mind.nextThink) return keys
+  const skill = Math.min(0.98, spec.nerve * 0.81 + difficulty * 0.052)
+  mind.nextThink = time + 0.045 + (1 - skill) * 0.121 + random() * 0.041
+  const s = r.position
+  const local = course.local(s)
+  const look = 3.7 + r.speed * 0.34
+  const turn = signed(course.yaw(s + look) - course.yaw(s), TAU)
+  const climb = course.runUpAt(local, 13)
+  const board = course.nextBoard(s, r.passedBoard)
+  const nearBoards = boardGap(course, r, board)
+  // Overcook some corners, then gather it back up. A rider who has
+  // just recovered gets a stretch of uninterrupted decision making.
+  if (time > mind.thinkAgain && !r.blocked && !r.crash && Math.abs(turn) > 0.46 && random() < 0.08 * (1.5 - skill)) {
+    mind.mistake = time + 0.37 + random() * 0.49
+    mind.thinkAgain = mind.mistake + 2.45
+  }
+  const late = mind.mistake > time && !r.blocked
+  let target = spec.line * 0.73 + clamp(turn * 1.2, -1.4, 1.4) * skill
+  target += 0.75 * Math.sin(0.96 * time + r.id * 3.8)
+  for (const item of items) {
+    const gap = course.gap(item.s, s)
+    if (gap < 0 || gap > 14 || !available(item, r) || (item.kind === 'cash' && r.id === 1)) continue
+    if (Math.abs(item.side - r.side) < 4 || (item.kind === 'drink' && !r.cans)) {
+      target = item.side * 0.9
+    }
+  }
+
+  for (const other of pack) {
+    if (r === other || other.finish) continue
+    const delta = course.gap(other.position, s)
+    if (delta <= 0 || delta > 6 || Math.abs(r.side - other.side) > 1.9) continue
+    if (delta > 4 && !mind.effort && other.speed > r.speed) target = other.side
+    else if (r.speed > other.speed - 0.6 && (delta < 3.5 || spec.specialty !== 'elbows')) {
+      const dir = Math.abs(other.side) > 1.6 ? -Math.sign(other.side) : Math.sign(r.side - other.side) || 1
+      target = other.side + dir * 2.35
+    }
+  }
+
+  const run = r.id % 3 === 2
+  const mud = course.bogAt(s)
+  const inMud = !!mud
+  const remount = mud && course.bogs.length > 1 && local > mud.end - 2.6
+  const shoulderMud =
+    (r.id + r.lap) % 3 === 0 || (inMud && r.speed < 8.8 && r.balance < 0.38 && r.id !== 2) || (inMud && r.carry)
+  if (!shoulderMud && skill > 0.56 && course.surface(s + look) === 'mud') {
+    // The lead bike picks its own route. Following riders can read a
+    // groove that is actually there, or stay wide to overtake.
+    const rut = tracks.best(s + look, target)
+    if (rut !== undefined && Math.abs(rut - target) < 2.1 + skill)
+      target = rut + Math.sin(time * 4 + r.id) * 1.57 * (1 - skill)
+  }
+  if (Math.abs(course.camber(s + look)) > 0.06 && skill > 0.57) target -= 0.6 * course.lowSide
+  if (course.event.weather === 'Wind' && course.surface(s + look) === 'sand' && skill > 0.59)
+    target = course.sandLine(s + look) + spec.line * 0.36
+  // Take turns challenging for the packed strip. A rider who loses
+  // momentum in traffic can run through, then remount on the grass.
+  const beach = course.beach
+  const shoulderSand = beach && local >= beach.start && local < beach.end && (r.carry || r.speed < 10.5)
+  if (beach && !shoulderSand && local + look + 7 >= beach.start && local < beach.end) {
+    if (spec.specialty === 'sand' || (r.id + r.lap) % 3 !== 0) target = course.sandLine(s + look) + spec.line * 0.36
+  }
+  // Commit to a shortcut early or leave space to overtake. Different
+  // riders take chances on different laps, even at the same gate.
+  if (course.launches.some((pad, i) => Math.abs(local + look - pad) < 8 && (r.id + i + r.lap) % 4 !== 0))
+    target = course.launchLine(s + look) + spec.line * (1 - skill)
+  if (course.vegas && course.surface(s + look) === 'cobbles' && (r.id + r.lap) % 3 !== 0 && !late)
+    target = course.stripLine(s + look) + spec.line * 0.44
+  if (course.surface(s + look) === 'ice' && (skill > 0.59 || r.speed < 11))
+    target = course.snowLine(s + look) + spec.line * 0.26
+  // Once the field stretches out, even the back row has room to
+  // follow the firm, high side of the traverse.
+  if (course.highBank && Math.abs(course.camber(s + look)) > 0.1 && (skill > 0.59 || r.behind > 25))
+    target = -2 * course.lowSide + spec.line * 0.45
+  if (climb) target = run ? -1.93 : 1.9
+  if (late) target = -Math.sign(turn) * 4.8
+  if (r.blocked) {
+    target = -r.blocked
+    mind.mistake = 0
+    mind.thinkAgain = time + 2
+  }
+  const safe = course.width(s + look) - 1.28
+  mind.target = clamp(target, -safe, safe)
+  // Aim down the track in world space. Nobody gets a free rotation from
+  // the spline. At low speed the rider can pivot back off the tape.
+  const here = course.frame(s, r.side)
+  const goal = course.frame(s + look, mind.target)
+  const dx = goal.x - here.x,
+    dz = goal.z - here.z
+  const error = signed(Math.atan2(dz, dx) - here.yaw - r.yaw, TAU)
+  const gain = Math.max(1.34, (2 * r.speed) / (Math.max(3, Math.hypot(dx, dz)) * (2.65 + difficulty * 0.105)))
+  keys.steer = clamp(gain * Math.sin(clamp(error, -1.53, 1.53)) * (late ? 0.18 : 1), -1, 1)
+
+  // Decide once per plank. Sprout prefers to dismount, and the rest can
+  // miss their timing independently, including after a good first jump.
+  const plan = r.lap * course.boards.length + course.boards.indexOf(board) + 1
+  if (nearBoards < 18 && mind.plan !== plan) {
+    mind.plan = plan
+    mind.miss = random() > skill
+  }
+  const set = course.boards
+  const between = r.passedBoard > 0 && local < set.at(-1)! + 1.8
+  // Stay on foot if an elbow sends us across the seam of a split ramp.
+  // A mounted rider can meet another riser even just short of the crest.
+  const onSteps = !!climb && local >= climb.foot && (r.side < 0 || (r.carry && r.stepsRun > 0))
+  const runBoards = r.id === 5 || (course.vegas && (r.id + r.lap) % 4 === 0)
+  keys.carry =
+    (run && !!climb && course.shoulderZone(s, r.side) && local < climb.crest - 2.3 && !late) ||
+    (onSteps && (!r.carry || (!r.mountQueued && (r.stepsRun < 5.5 || local < climb.crest - 2.3)))) ||
+    (runBoards && (nearBoards < 4.2 || (r.carry && between))) ||
+    shoulderSand ||
+    (inMud && shoulderMud && !remount)
+  keys.action =
+    !keys.carry &&
+    !r.carry &&
+    (!r.jump || r.hopped) &&
+    r.hopDelay < 0.2 &&
+    !r.queuedHop &&
+    nearBoards < Math.max(1, r.speed * 0.32) &&
+    !mind.miss &&
+    !late
+  const finishing = r.lap === 2 && local > course.length - 50
+  // Chasers on mountain stages go again just over half stamina and can
+  // spend what they recovered on foot. They still have to pedal and rest.
+  const chasing = course.mountain && r.chasing
+  const startEffort = (chasing ? 0.57 : 0.85) - difficulty * 0.024
+  const reserve = 0.62 - difficulty * 0.065
+  if (!mind.effort && (r.stamina > startEffort || finishing)) mind.effort = true
+  if (r.stamina < (finishing ? 0.04 : chasing ? Math.min(0.32, reserve) : reserve) || r.crash > 0) mind.effort = false
+  keys.sprint = mind.effort && Math.abs(turn) < 0.52 && !late && !r.blocked && time > 0.85
+  if (inMud) keys.sprint = !shoulderMud && !late && r.stamina > 0.06
+  // Save a drink for the long pitches if the bunch got away. The same
+  // stock of cans and the same traction limits apply to everyone.
+  const mountain = course.mountain
+  const chaseHill = !!mountain && r.behind > 30 && local >= mountain.start && local < mountain.crest - 28
+  keys.boost =
+    r.cans > 0 &&
+    r.boost <= 0 &&
+    time > 2 &&
+    Math.abs(turn) < 0.3 &&
+    (finishing || chaseHill || (local > 56 && local < 70 && (r.id % 3 === r.lap || r.cans > 1)))
+  const ice = course.surface(s + look) === 'ice'
+  if (mountain && local >= mountain.crest - 3 && local < mountain.end && !r.carry) {
+    // Judge the next apex independently of the turn already in progress.
+    // A late read or a wide line can still send a rival into the tape.
+    const ahead = Math.abs(course.curvature(s + look * (0.42 + skill * 0.32), 5))
+    const bend = Math.max(ahead, Math.abs(course.curvature(s, 5)))
+    keys.brake = !late && !r.blocked && r.speed > 11 && r.speed * r.speed * bend > (ice ? 23 : 25) + spec.nerve * 5
+  } else
+    keys.brake =
+      !late && Math.abs(turn) > (ice ? 0.48 : 0.7) + skill * 0.31 && r.speed > (ice ? 7.2 : 8.2) + skill * 7.4
+  // Ease off before the set. The late riders can still overcook the
+  // entry, and a dismount carries through all the planks in one run.
+  if (!runBoards && !late && nearBoards < 10 + r.speed * 0.3 && board !== set.at(-1)) {
+    keys.sprint = keys.boost = false
+    keys.brake ||= r.speed > plankPace(course) - 0.85 + (1 - skill) * 3.4
+  }
+  return keys
+}

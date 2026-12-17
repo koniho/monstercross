@@ -1,0 +1,111 @@
+# Monstercross artwork
+
+The built-in OpenAI image generation tool created the original character illustrations in `couriers.webp`. The portraits appear in grid order from Trackstand through Diesel, followed by the skull mascot. The reference photos informed their clothing and accessories. The game models, animation, and lighting are built separately with Three.js.
+
+## Courier atlas prompt
+
+Use case: illustration-story. Original, mature, hardbitten underground comix illustration, circa 1972. Create an exact square sheet of NINE PORTRAITS, regular 3 x 3 grid, each head inside its own equal square. Thin black rules divide edge to edge exactly in thirds, no gutters, no outer frame. Full heads and a little shoulder, striking eyes. These are weathered, distinct ADULT bike messengers and mechanics, ages 27 to 52, human life-study anatomy, faces etched from life. Like a strange second-hand pulp horror comic printed on cheap yellowing paper. Commit to the precise imperfect black pen nib contour lines, razor thin parallel hatch strokes that describe muscles and old wrinkles, grimy ink clumps in coarse unkempt hair, bone white highlights, cracked flecks of ink, deep solid black areas, bits of broken dry brush and crusted printer's halftone. Faded flat hand-separated muted spot colors, slight registration shift, petrol blue, egg yolk, tobacco red, seafoam and yellowed ivory. Expressions of steely concentration, exhaustion and cool defiance. NO cartoon stylization or caricature, no big heads, no oversized eyes, no manic smiles, no cute features, no kid appeal, no flat vector or glossy polish, no digital airbrush, no manga. NO helmets, no spandex. No words, labels, lettering, numbers, captions, signatures, or logos.
+Precise order from upper left:
+ROW ONE, LEFT. Tall wiry lean brown-skinned male bicycle messenger, 32, chiseled long face and nose, patchy stubble, small nose ring, untidy dark curls under worn vivid YELLOW flipped-up short brim cycling cap with simple black lightning bolt patch. Open charcoal plaid flannel over wide stripes, mustard sling bag strap. Looking ahead to the right, brow furrowed with effort. Dark petrol-blue background with a few wavy sea-green lines.
+ROW ONE, CENTER. Athletic Black woman in her early forties, locs flying behind, large wire hoops, chunky square black optical eyeglasses and a RED bandanna headband tied around her forehead. Black denim vest with pins. Looks skeptically to the left. Muted yellow background.
+ROW ONE, RIGHT. Pale narrow-faced woman in slouchy TURQUOISE knit beanie, jet black undercut, old blue floral tattoo circling neck, black ear plug, nose ring, thick courier bag strap. Cool half-closed eyes. Rust background.
+ROW TWO, LEFT. Stocky hefty 50 year old white bicycle shop mechanic with a wild thick unkempt long rusty beard and mustache, round wire-rimmed spectacles, ORANGE soft work cap and black shop tee, holding a chromed bicycle wrench at his shoulder. Pale blue background.
+ROW TWO, CENTER. Young adult olive-skinned bike punk in black leather jacket with popped collar, tall unruly windblown dark VIOLET curly hair, angular cheekbones, serious deadpan look, small metal earrings. Pea green background.
+ROW TWO, RIGHT. Very lean pale punk in thirties with dyed sickly GREEN spiked mohawk, shaved sides, freckles, black studded choker, old arm tattoos, ripped vest and grimace. Faded maroon background.
+ROW THREE, LEFT. Tough street courier woman wearing black hood pulled up over a raspberry HOT PINK peaked cloth cap and gold mirrored shield sunglasses, pink pack straps. Stern face. Greenish blue background.
+ROW THREE, CENTER. Rugged blond adult man with short unruly, curly yellow BLOND hair, strong jaw with 5 o'clock shadow, COBALT BLUE and coal heavy reflective waterproof jacket, roll-top black pack, a cold intense stare. Blood orange background.
+ROW THREE, RIGHT. Macabre mascot, anatomically detailed yellowing human skull and neck bones with old cracked teeth in faded yellow mechanic's cap, stringy black hair across one eye socket, looking up. Oxblood red background. No gore.
+All portraits fill the squares. Inky yet beautifully readable fine-lined anatomy and hard shadows, colors printed on old paper. The entire image is one authentic battered underground comic page, no typography whatsoever.
+
+## Sprint portraits
+
+The built-in OpenAI image generation tool used `couriers.webp` as the identity reference for [the three sprint portraits](sprint.webp). These appear during the opening, on the rider cards and in the bike shop. The separate 3D rider rig animates the legs, upper body, hands and face.
+
+Use case: identity-preserve. Create a WIDE 3:1 triptych, a single horizontal strip of EXACTLY THREE EQUAL SQUARE close-up character portraits with thin dark vertical dividing rules at one and two thirds. Game art for the rider selection screen in MonsterCross. The attached original nine portrait sheet is the identity and style reference. Select ONLY the yellow cap man at TOP LEFT, red bandanna woman at TOP CENTER and orange cap bearded man at MIDDLE LEFT, in that order from left to right. Preserve the unmistakable faces, distinct adult ages, skin colors, outfits, hair, hats, glasses and individual background colors from the reference. This is one row. No other characters.
+
+Change their posing and expressions. Each is deep in an all-out cyclocross finishing sprint, chin forward, shoulders low and hunched bearing down over their drop bars, eyes burning with concentration aimed down-course under knotted brows, upper lip pulled back in a strained race grimace, visibly GRITTED CLENCHED TEETH, nostrils flared with effort, tendons taut and beads of sweat flying. No smiles, no screaming. Slightly varied distinct angles. Look at them face level from the front three quarters. Make each face very large, centered in its own square, with room above caps and below chins, only a little chest, no bikes, tools or hands in frame.
+
+Left: long lean wiry man with dark curls and stubble, nose ring and faded YELLOW upturned black lightning bolt cycling cap, plaid flannel on teal. Center: Black woman with flying locs, red bandanna, thick black square glasses with eyes visible, big hoop earrings, black vest on muted yellow. Right: stocky older white mechanic, long copper-red wild beard swept back, orange cap, round wire eyeglasses, black tee on pale blue. See his gritted teeth through moustache.
+
+Match this exact battered 1970s underground comic print. Mature human anatomy drawn from life in crusty scratchy black pen with intricate gritty parallel hatch marks, scuffed flat yellowing newsprint, high contrast black shadows, faded spot inks, imperfect halftone. No lettering, no names, no numbers, no typography, no helmets, no cartoon exaggeration, no glossy digital painting. The outer edges are full bleed.
+
+## Handwriting on the prints
+
+[MonsterCross Ballpoint](fonts/MonsterCrossBallpoint.ttf) is an original, all-capitals hand drawn for [Palmarès](../../docs/screenshots/palmares.jpg). The handwriting reference suggested the backward lean, long downstrokes and crossbars that run into neighboring letters. Uppercase keys give the larger set. Lowercase keys give a second set of hand-drawn capitals. The date and page numbers use the same pen.
+
+[Try the font](fonts/ballpoint.html) by typing over the note. The [download](../../docs/prints/MonsterCrossBallpoint.zip) includes that sample and both font files. Unzip the three files together to use it offline.
+
+Edit the [centerlines](fonts/ballpoint.json) in pen order. Each entry pairs an advance width with a path. Start a new stroke with `M`. The baseline is at 100. The [writing animation](../view/lettering.ts) uses the path length and direction to uncover the [web font](fonts/MonsterCrossBallpoint.woff2) as the nib moves. Both the web and desktop fonts ship with the source.
+
+To rebuild the fonts from the project root, use Python with the following packages.
+
+```sh
+python -m pip install fonttools==4.69.1 brotli==1.2.1 skia-pathops==0.9.2
+python scripts/build-ballpoint.py
+```
+
+## Title flyer and lettering
+
+[MonsterCross Cut](fonts/MonsterCrossCut.ttf) is an original display face drawn for the game. The race flyers suggested the slanted hand-cut letters, photocopied nicks and uneven cap line. Each glyph starts as a set of knife cuts in [the source](../../scripts/build-title-font.py). [See the alphabet and alternate cuts](../../docs/screenshots/monstercross-cut.webp) or install the TTF to set your own headlines. The game embeds the smaller [WOFF2](fonts/MonsterCrossCut.woff2).
+
+Use uppercase for the standard alphabet. The lowercase c, e, m, n, o, r, s and t select alternate cuts. The two lines in the title use `mOnSter` and `cRoSs`. [The lettering code](../view/ink.ts) gives each letter its own width, height, angle and movement on the beat. The title, intro captions, rider selection, help and pause headings use the new face. Race timings and small labels keep their existing fonts.
+
+The web build uses the compiled files directly. To edit the glyphs, change the coordinates in the generator and run it in a Python 3.12 environment with FontTools 4.69.1 and Brotli 1.2.1.
+
+```sh
+python -m pip install fonttools==4.69.1 brotli==1.2.1
+python scripts/build-title-font.py
+```
+
+The built-in OpenAI image generation tool created [the skeletal courier](grim-rider.webp) in two passes. The transparent cutout retains the original 1254 by 1254 resolution. [The poster](../view/poster.ts) adds the halftone pattern, spokes, course details, dialogue and navigation. The title and intro share the same live lettering.
+
+### Illustration prompt
+
+```text
+Use case: illustration-story
+Create ONE isolated fierce cycling illustration for a DIY punk cyclocross flyer game. A bold, crisply legible, hand-printed graphic that reads immediately in silhouette. Wide square composition, transparent background, no text.
+Subject: A lanky adult HUMAN SKELETON bicycle messenger, ivory skull grinning and gritting its teeth, black empty eye sockets, flyaway strands of long black hair whipping to the RIGHT, a tiny mustard-yellow flipped-bill cycling cap with a black lightning bolt above its brow. No helmet. Rolled sleeves of a turquoise-and-black horizontally striped work shirt, frayed black shorts, bright pink socks and scruffy yellow sneakers. One lean playful anatomical skeleton, no gore.
+The rider is ripping from upper right toward the lower LEFT and right out toward the viewer on a hot pink steel-frame drop-bar fat-tire cyclocross bicycle, popping off a jump. Extraordinary dynamic foreshortening and overt forward lean, hunched low, elbows bent, both bony hands grip BLACK deep curved drop handlebars, one bony knee tucked up, one pedal down. Face large, clear and expressive, slightly left of upper center. The giant round front wheel dominates the lower left, complete knobby black tire and ivory spokes, seen at three-quarters with a slight lean, the receding smaller rear wheel to right. Emphasize bicycle anatomy, TWO spoked wheels, two pedals, a chain and thin tubes with coherent geometry. Flat, diagonal composition. Show the entire bicycle and skeleton inside the canvas, centered, with narrow breathing room all around.
+Aesthetic: homemade Chicago bicycle race handbill crossed with an underground 1970s horror comic and a gritty Xerox punk gig poster. Four SPOT INKS only: rich near-black, saturated raspberry hot pink, bright turquoise teal, acid golden yellow on warm cream paper. Construct form with large chunky areas of solid ink, crisp cut-paper shapes, craggy brush outlines, scuffed block print white flecks, rough screenprint halftone patches and black-ink nib hatching in the shadows. Unapologetically handmade, visceral and joyous. Bold and graphic, selective detail, mature human skull proportions. Avoid cartoons, vector clean shapes, glossy digital rendering, soft shading, gradients, 3D and photorealism.
+Only the rider and their bicycle as a clean irregular cutout. Actual transparent alpha outside and through the spoke gaps. No background, no scenery, no ground or cast shadow, no enclosing shape, no rim border, no text, no logos, no letters, no numbers, no signatures, no watermark, no other riders.
+```
+
+### Crank and pedal correction
+
+```text
+Use case: precise-object-edit
+The source is my original transparent cycling mascot for a punk bike race flyer. Keep this beautiful exact illustration, print texture, camera angle, pose, colors, drop bars, yellow lightning cap, skull, hands, shoes, bike and alpha. Fix just the far bent leg, which is impossibly high up at the handlebar. Lower its bent KNEE so it is level with the horizontal handlebar, behind the bar, below the rider's chin. Lower its yellow shoe straight DOWN into the middle of the empty black triangle of the bicycle frame to rest on a raised far pedal, just ABOVE and to the LEFT of the crankset at the bottom bracket. The far pedal needs a real visible metal crank arm with matching length to the opposite crank so the bike works. The two pedals are opposite one another, one high and one low on the vertical axis through the crankset. The far foot is well below the top pink frame tube. Keep the pink tube visible IN FRONT of that far ankle, which should be BEHIND the frame with the knee on the far side. Preserve the stretched leg and its shoe.
+Maintain the screen printed hand-inked quality, colour and anatomy. No new elements, text, logos, graphics, surroundings, signatures or floor. Fully transparent background, including spaces between spokes.
+```
+
+## Earlier masthead
+
+The original bitmap is kept here for reference. It is no longer loaded by the game.
+
+The built-in OpenAI image generation tool also made the title lettering in `masthead.webp`. All illustrations are encoded as WebP at their original size.
+
+Use case: logo-brand. A wide, irregular die-cut MASTHEAD with completely transparent background for a crusty underground cyclocross racing arcade game. A two-line huge hand-lettered wordmark reads exactly “MONSTER” above “CROSS”. Spell MONSTER (M O N S T E R), CROSS (C R O S S). TWO WORDS ONLY. No other text, no tiny writing, no tagline, no signatures. Letterforms fill about 90% of the design, immediately legible at small scale, densely kerned, both lines optically the same width, words must not overlap each other. Dynamic slightly rising baseline. Totally original lettering from a greased-up comic artist's inky pen, irregular muscular block letters with split ends, lightning shaped chips, sharp extensions. UPPER ROW acid sickly yellow-chartreuse lettering with a few heavy onyx scuffs and cream edge highlights. LOWER ROW much larger warm cream letters with small black scratch hatches. Both rows have massive pitch black ink outlines, thin offset cream keyline, and a deep red-pink misregistered underprint. Very short black speed lines and mud specks sticking out of the sides, tiny checkered racing motifs to the sides optional, only supporting the typography. Very limited colors, old uncoated newsprint, distressed screen print halftone texture, skate-punk energy, handmade 1970s underground horror sports-comic style. NO skulls or characters. No neon glow, no gradient, no bevel or computer typesetting. No border box, no surrounding scene or mockup. It is one very compact, wide graphic sticker with aspect ratio 1.9:1. Use a wide landscape frame. Fit all tips and ink within the canvas with narrow transparent clearance on all sides. Genuinely transparent alpha outside the wordmark silhouette.
+
+## Cowbell County landscape
+
+The original concept backdrop in `county.webp` was made with the built-in OpenAI image generation tool. The rider picker, shop and podium now use the title poster's [printed spokes and road](../view/flyer.ts). The rider, bike, podium and course use live 3D geometry.
+
+Use case: illustration-story. Draw ONE SQUARE original background plate, the empty landscape behind a foreground bicycle messenger character in an underground comic. Empty establishing shot, NO PEOPLE OR BICYCLES, no text. Classic mature pen-and-ink horror comic printed cheaply on faded old paper in 1972. Medium-wide rural cyclocross course on the outskirts of a decaying industrial town in the American Midwest at the last rays of dusk. The beautifully inked older pulp-comic style is everything, controlled thin broken scratchy contours, obsessive hand hatched shadows, flat offset colors, cracked edges, coarse speckle, yellowed uncoated paper, fine irregular Lichtenstein-like printed dots and slight misregistration. Ominous but luminous.
+Composition for game art, central vertical 60% must be quite LIGHT, uncluttered and low contrast so a character can be placed over it later. The horizon line sits exactly at 65% height. Tiny gnarled silhouetted trees, a broken split rail fence along each side, a distant rust red barn, leaning wooden utility poles with sagging wires to one side, tiny distant smokestacks and water tower against the horizon in the far left and far right margins only. Empty central pale cream and strange yellow sky. At upper left and right edges the sky turns dark petrol blue with several fine, softly undulating long seafoam green streaks and ragged swirling cream clouds, giving a hand-inked supernatural atmosphere. Bottom 35% is a close view of a flat, muddy ochre dirt track with fine dry black scratchy tire marks, low gritty weeds and crosshatching dirt foreground at the very bottom edges. Relatively plain sunlit ochre at 75% height to ground an unseen bike. Ink staining the corners like a real weather-beaten page. Must read clearly and not be busy. No panel subdivisions. No characters, animals, skulls, monsters, humans, cars, bikes, or figures. No logos or writing anywhere. No cartoon, CGI, airbrush, gradient, gloss, cute drawing, anime, photorealism or modern vector work. A single perfect square comic panel, full bleed.
+
+## Crossed Heart energy drink
+
+The built-in OpenAI image generation tool drew the energy drink in `crossed-heart.webp`. The in-game pickups and cans on the bike frames use 3D geometry and the HUD has a matching mark.
+
+Use case: illustration-story. Draw a SINGLE game inventory item, a tall slim 500 ml beverage can standing upright on a perfectly transparent background. Full can, centered, portrait format with minimal transparent clearance. Exact lettering on the can in two bold lines: "CROSSED" over "HEART". Spell both words correctly. No other text, no small letters and no barcodes. This is a fictional energy drink for punk bicycle couriers. Design the can as if drawn by a really good underground horror-comix pen-and-ink artist in 1972. High contrast and easy to read. Front-on with a slightly visible silver metal pull-tab lid. Worn near-black deep petrol ink body, distressed silver rim and base, hand-lettered aggressive cream block capitals with a tiny red offset shadow reading CROSSED / HEART on the upper half, and a large crimson engraving of an anatomical heart in the center below, with two crossed cream bicycle spanners behind the heart forming an X. Narrow dirty turquoise and mustard-yellow stripes tightly around the top and bottom. Slightly dented and scratched. Fine broken black contour strokes, obsessive thin crosshatching and dry gouache spots, weathered newsprint halftone speckle, cheap pre-digital offset ink colors. Bright ivory scratchy keyline around the object to read against dark panels. This should feel like a real inked object cut from a vintage pulp magazine, no gloss filter, no photorealistic render, no caricature, no grinning faces, no eyes or arms, no gore, no dripping blood, no hearts floating around. No additional graphics or words outside the can. No background, no floor and no cast shadow. True transparent PNG.
+
+## Crossed Heart portraits
+
+The built-in OpenAI image generation tool used [the sprint portraits](sprint.webp) as a reference for [three cutouts](charge.webp). The game draws the can and animates the tab, drink and spray separately in [charge.ts](../view/charge.ts).
+
+Use case: identity-preserve
+Asset type: one very wide transparent arcade game sprite atlas of three matching ink portraits.
+Input image 1 is the exact reference for the three original MonsterCross bike couriers, their printed comic style, clothes and faces. Draw a NEW pose of all three for the energy-drink power-up. A single horizontal 3:1 strip of THREE separate cutouts, one centered in each equal third, side by side, in the exact same order. Each visible from upper chest to top of head. No dividers. Leave clear transparent gaps between the silhouettes and a little breathing room above hats and below. Keep all the hats, chins, mouths and glasses in frame.
+In each third show a different rider in RIGHT-FACING PROFILE with head thrown BACK about 48 degrees, chin high, eyes shut, mouth OPEN facing the upper RIGHT corner, about to catch a drink poured from the sky after a huge sprint. The dark opening of each mouth needs to be obvious, framing it with teeth and a tongue, with clear empty space above and to the right of the lips. We will animate the drink separately. Only heads, necks and shoulders. No liquid, no splashes, no arms, no hands, no cans or bottles, no props.
+Left third only: wiry brown-skinned adult with black curls, stubble, nose ring, yellow cycling cap with black lightning bolt, black plaid and yellow bag strap. Center third only: athletic Black adult woman with red bandanna, flying black locs and hoop earring, chunky black square eyeglasses, black denim. Right third only: stocky older white mechanic with huge wild ginger beard, round wire glasses, orange cap and black T shirt.
+Use the same gritty 1970s underground cycling comic pen and ink, vibrant worn screenprinted colors, chunky black shadows, crosshatching, flecked paper texture WITHIN the artwork, anatomical faces, realistic adult proportions. Transparent outside cutouts. No added words, stickers, borders, backgrounds or watermark.

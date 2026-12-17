@@ -1,0 +1,525 @@
+import { strict as assert } from 'node:assert'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+await mkdir('playtest', { recursive: true })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5194, hmr: false, watch: null },
+  logLevel: 'error',
+})
+await server.listen()
+const browser = await chromium.launch({
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+  headless: true,
+  args: ['--enable-gpu', '--enable-unsafe-swiftshader'],
+})
+try {
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  })
+  // Record requests at the browser boundary. A headless phone has no motor.
+  await page.addInitScript(() => {
+    window.pulses = []
+    Object.defineProperty(navigator, 'vibrate', {
+      value: (pattern) => {
+        pulses.push(pattern)
+        return true
+      },
+      configurable: true,
+    })
+  })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  const client = await page.context().newCDPSession(page)
+  const snap = async (name) => page.screenshot({ path: 'playtest/mobile-' + name + '.jpg', quality: 90 })
+  const wait = async (screen) => page.waitForFunction((screen) => window.game?.screen === screen, screen)
+  const tap = async (action, index) => {
+    await page.waitForFunction((action) => hud.hits.some((h) => h.action === action), action, { timeout: 2500 })
+    const [x, y] = await page.evaluate(
+      ([action, index]) => {
+        const hit = hud.hits.find((h) => h.action === action && (index === null || h.index === index))
+        return [(hit.x + hit.w / 2) * hud.unit, (hit.y + hit.h / 2) * hud.unit]
+      },
+      [action, index ?? null],
+    )
+    await page.touchscreen.tap(x, y)
+  }
+  async function start() {
+    await wait('title')
+    await tap('play')
+    await wait('opening')
+    await tap('riders') // Skip the rest of the title exit with a second tap.
+    await wait('riders')
+  }
+  const fingers = new Map()
+  const origins = new Map()
+  const button = (key) => page.locator('[data-control=' + key + ']')
+  const send = (type, touchPoints = [...fingers.values()]) =>
+    client.send('Input.dispatchTouchEvent', { type, touchPoints })
+  async function down(id, key, offset = 0) {
+    assert.ok(!fingers.has(id))
+    await button(key).waitFor({ state: 'visible', timeout: 2000 })
+    const rect = await button(key).boundingBox()
+    assert.ok(rect && rect.width >= 44 && rect.height >= 44, key)
+    const point = { x: rect.x + rect.width * (0.5 + offset), y: rect.y + rect.height / 2, id }
+    origins.set(id, { ...point, radius: rect.width * 0.31 })
+    fingers.set(id, point)
+    await send('touchStart')
+  }
+  async function move(id, dx, dy) {
+    const p = origins.get(id)
+    fingers.set(id, { x: p.x + p.radius * dx, y: p.y + p.radius * dy, id })
+    await send('touchMove')
+    // Wait for the browser to deliver coalesced moves before the test clock advances.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  async function lift(id) {
+    const point = fingers.get(id)
+    fingers.delete(id)
+    origins.delete(id)
+    // CDP touchEnd takes only the IDs being lifted.
+    await send('touchEnd', [point])
+  }
+  async function cancel() {
+    origins.clear()
+    fingers.clear()
+    await send('touchCancel')
+  }
+  const held = () => page.locator('.touch-pad button.held').evaluateAll((bs) => bs.map((b) => b.dataset.control))
+  async function checkFraming() {
+    await page.locator('.touch-pad').waitFor({ state: 'visible' })
+    const view = await page.evaluate(() => {
+      const { player, course } = game.race
+      const buttons = [...document.querySelectorAll('.touch-pad button')].map((el) => el.getBoundingClientRect())
+      const track = [0, 5, 9].map((ds) => {
+        const f = course.frame(player.position + ds, ds ? 0 : player.side)
+        const pt = stage.project(f.x, f.y, f.z)
+        const covered = buttons.some((b) => pt.x >= b.left && pt.x <= b.right && pt.y >= b.top && pt.y <= b.bottom)
+        return { x: pt.x / innerWidth, y: pt.y / innerHeight, covered }
+      })
+      const targets = buttons.every(
+        (b) =>
+          b.width >= 44 && b.height >= 44 && b.x >= 0 && b.right <= innerWidth && b.y >= 0 && b.bottom <= innerHeight,
+      )
+      return {
+        width: innerWidth,
+        height: innerHeight,
+        metres: Math.min(innerWidth, innerHeight) / stage.scale,
+        track,
+        targets,
+      }
+    })
+    const { x, y } = view.track[0]
+    assert.ok(view.targets && view.metres <= 63 && view.metres >= 20.99, JSON.stringify(view))
+    assert.ok(x >= 0.3 && x <= 0.7 && y > 0.27 && y < 0.66, JSON.stringify(view))
+    assert.ok(
+      view.track.every((p) => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1 && !p.covered),
+      JSON.stringify(view),
+    )
+  }
+  await page.goto(server.resolvedUrls.local[0])
+  await wait('title')
+  await snap('title')
+  await tap('help')
+  await wait('controls')
+  await snap('help')
+  assert.ok(await page.evaluate(() => game.profile.haptics))
+  await tap('haptics')
+  assert.equal(await page.evaluate(() => game.profile.haptics), false)
+  await tap('autoCamera')
+  assert.equal(await page.evaluate(() => game.profile.autoCamera), false)
+  await page.reload()
+  await wait('title')
+  assert.equal(await page.evaluate(() => game.profile.autoCamera), false)
+  await tap('help')
+  assert.equal(await page.evaluate(() => game.profile.haptics), false)
+  await tap('haptics')
+  assert.ok(await page.evaluate(() => game.profile.haptics && pulses.length === 0))
+  await tap('autoCamera')
+  assert.equal(await page.evaluate(() => game.profile.autoCamera), true)
+  await tap('back')
+  await start()
+  await tap('stages')
+  await wait('stages')
+  await tap('selectStage', 3)
+  assert.match(await page.locator('#status').textContent(), /locked/)
+  await page.waitForFunction(() => !hud.hits.some((h) => h.action === 'confirmStage' || h.action === 'direction'))
+  await snap('locked')
+  await tap('selectStage', 1)
+  await tap('direction')
+  await snap('stages')
+  await tap('back')
+  assert.equal(await page.evaluate(() => game.profile.reverse[1]), false)
+  await wait('riders')
+  await page.waitForTimeout(450)
+  await snap('riders')
+  await tap('pick', 1)
+  await tap('stages')
+  await tap('confirmStage')
+  await wait('race')
+  // Keep the first few seconds clear for the jump and dismount measurements.
+  // The full reversed race below runs with the pack at normal reaction times.
+  await page.evaluate(() => {
+    for (const rider of game.race.riders.slice(1)) rider.reaction = 5
+  })
+  await page.waitForFunction(() => game.race.phase === 'running')
+  const until = async (f) => page.waitForFunction(f, undefined, { timeout: 2700 })
+  assert.deepEqual(await page.locator('.touch-pad button').evaluateAll((bs) => bs.map((b) => b.dataset.control)), [
+    'stick',
+    'carry',
+    'hop',
+  ])
+  await checkFraming()
+  // The origin follows the thumb. An off-centre first press never steers.
+  await down(1, 'stick', -0.16)
+  await until(() => game.race.player.speed > 5)
+  assert.equal(await page.evaluate(() => game.input.touch.steer), 0)
+  await move(1, -0.57, 0.1)
+  await until(() => game.race.player.steer < -0.12)
+  const analog = await page.evaluate(() => game.input.touch.steer)
+  assert.ok(analog < -0.24 && analog > -0.38)
+  const angle = () => button('stick').evaluate((b) => parseFloat(b.style.getPropertyValue('--angle')))
+  assert.ok(Math.abs((await angle()) - analog * 62) < 0.01)
+  await move(1, 0.09, 0)
+  assert.equal(await angle(), 0)
+  await move(1, 0.74, 0)
+  await until(() => game.race.player.steer > 0.12)
+  await snap('held')
+  await checkFraming()
+  const before = await page.evaluate(() => game.race.player.speed)
+  await move(1, 0.55, 1.04)
+  await until(() => game.input.touch.brake === 1 && game.race.player.speed < 4)
+  assert.ok(before > 4 && (await page.evaluate(() => game.input.touch.steer)) > 0.2)
+  await snap('brake')
+  // Start this drill straight. An earlier steering test can otherwise
+  // put a tape collision on the very same frame as a foot plant.
+  await move(1, 0, 1)
+  await until(() => !game.race.player.steer && game.race.player.speed < 1)
+  await page.evaluate(() => {
+    const r = game.race.player
+    r.side = r.yaw = 0
+  })
+  await move(1, 0, 0)
+  await until(() => !game.race.player.steer && !game.input.touch.brake && game.race.player.speed > 5)
+  await down(2, 'hop')
+  await lift(2)
+  await until(() => game.race.player.manualHop)
+  await snap('jump')
+  assert.deepEqual(await held(), ['stick'])
+  assert.equal(await page.evaluate(() => game.race.player.cans), 1)
+  assert.ok(await page.locator('.touch-pad .rack').isVisible())
+  await until(() => !game.race.player.jump)
+  await down(2, 'hop')
+  await until(() => game.race.player.sprint)
+  await lift(2)
+  await until(() => !game.race.player.sprint)
+  assert.equal(await page.evaluate(() => game.race.player.manualHop), false)
+  await down(2, 'carry')
+  await until(() => game.race.player.carry && game.race.player.stride)
+  await lift(2)
+  await until(() => !game.race.player.carry)
+  const feedback = await page.evaluate(() => pulses)
+  assert.ok(feedback.includes(23), 'The front wheel landing should vibrate')
+  assert.ok(feedback.includes(9), 'The planted foot should give a light pulse')
+  assert.ok(
+    feedback.some((p) => Array.isArray(p) && p.join() === '14,54,25'),
+    'The shoulder lift should double tap',
+  )
+  assert.deepEqual(await held(), ['stick'])
+  // Drag right through the neighbouring Carry button. Capture must
+  // keep this one swipe on Hop and spend exactly one can.
+  await down(2, 'hop')
+  await move(2, -1.03, -2.1)
+  await until(() => game.race.player.boost > 0)
+  assert.ok(await page.locator('.touch-pad .rack').isHidden(), 'Hide the spent boost count')
+  assert.ok(await page.locator('[data-control="hop"]').isVisible(), 'Hop and sprint stay available')
+  await snap('boost')
+  await lift(2)
+  assert.deepEqual(
+    await page.evaluate(() => [game.race.player.cans, game.race.player.carry, game.race.player.manualHop]),
+    [0, false, false],
+  )
+  await move(1, 0.75, 0.8)
+  await down(2, 'hop')
+  await cancel()
+  await until(() => !game.input.touch.driving && !game.input.touch.brake && !game.race.player.steer)
+  assert.deepEqual(await held(), [])
+  assert.ok(await page.evaluate(() => !game.race.player.manualHop && !game.race.player.sprint))
+  await tap('pause')
+  await wait('pause')
+  await snap('pause')
+  const pausedAt = await page.evaluate(() => game.race.player.position)
+  await tap('autoCamera')
+  await until(() => !game.profile.autoCamera && stage.camera.top * 2 > 90)
+  await tap('resume')
+  await wait('race')
+  await snap('overview')
+  await tap('pause')
+  await wait('pause')
+  const after = await page.evaluate(() => game.race.player.position)
+  assert.ok(after >= pausedAt)
+  await tap('autoCamera')
+  await until(() => game.profile.autoCamera && stage.camera.top * 2 < 63)
+  assert.equal(await page.evaluate(() => game.race.player.position), after)
+  await tap('resume')
+  await wait('race')
+  await down(1, 'stick')
+  await down(2, 'carry')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await until(() => !game.input.touch.driving && !game.input.touch.carry)
+  await cancel()
+  await wait('pause')
+  await page.locator('#turn').waitFor({ state: 'visible' })
+  assert.equal(await page.locator('canvas:visible').count(), 0)
+  assert.equal(await page.locator('.touch-pad').isVisible(), false)
+  const frozenTime = await page.evaluate(() => game.race.time)
+  await page.keyboard.press('j')
+  await page.touchscreen.tap(190, 400)
+  await page.waitForTimeout(350)
+  assert.deepEqual(await page.evaluate(() => [game.screen, game.race.time, game.input.blocked]), [
+    'pause',
+    frozenTime,
+    true,
+  ])
+  await snap('rotate')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await until(() => !game.input.blocked && stage.width === 844)
+  await tap('resume')
+  await wait('race')
+  await checkFraming()
+  await tap('pause')
+  await wait('pause')
+  await tap('title')
+  await wait('title')
+  // Exercise a late stage with a returning player's save.
+  await page.evaluate(() => {
+    game.profile.unlocked = 8
+    game.save()
+  })
+  await snap('second-title')
+  await tap('help')
+  await wait('controls')
+  await snap('second-help')
+  await tap('back')
+  await start()
+  await page.waitForTimeout(460)
+  await snap('second-riders')
+  await tap('stages')
+  await wait('stages')
+  await tap('selectStage', 5)
+  assert.match(await page.locator('#status').textContent(), /Frostbite Pass.*Peak 23 metres/)
+  await tap('direction')
+  await snap('second-stages')
+  await tap('confirmStage')
+  await wait('race')
+  await snap('second-grid')
+  assert.deepEqual(
+    await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.race.player.avatar]),
+    [5, true, 1],
+  )
+  async function rideWithThumb(firstSet = false) {
+    // Advance the normal race clock in six-frame chunks. All driving goes
+    // through touch events dispatched to the actual browser button bounds.
+    await page.evaluate(async () => {
+      const { steer, brakeForDescent, brakeForBoards, tapForBoard } = await import('/tests/steering.ts')
+      const step = game.update.bind(game)
+      game.update = () => {}
+      while (game.race.phase === 'ready') step(1 / 60)
+      window.nextInput = () => {
+        const { race } = game,
+          r = race.player,
+          course = race.course
+        const s = course.local(r.position)
+        const d = course.nextBoard(s, r.passedBoard) - s
+        const a = steer(race, course.runUpAt(s, 10, 5) ? 1.4 : 0)
+        return {
+          carry: !!course.stairs(s, r.side),
+          lap: r.lap,
+          steer: Math.round(a * 8) / 8,
+          brake: brakeForDescent(race) || brakeForBoards(race),
+          jump: tapForBoard(race) && (!!r.passedBoard || d < r.speed * 0.47),
+          through: r.position > course.boards.at(-1) + 14,
+          done: !!r.finish,
+        }
+      }
+      window.stepGame = () => {
+        for (let i = 0; i < 6 && !game.race.player.finish; i++) step(1 / 60)
+        return nextInput()
+      }
+      window.unfreeze = () => {
+        game.update = step
+      }
+    })
+    let taps = 0
+    let state = await page.evaluate(() => nextInput())
+    let carrying = false,
+      steering = 0,
+      braking = false,
+      brakeTurns = 0,
+      moves = 0
+    await down(1, 'stick')
+    for (let tick = 0; tick < 1450 && !state.done; tick++) {
+      if (state.steer !== steering || braking !== state.brake) {
+        steering = state.steer
+        braking = state.brake
+        const amount = Math.sqrt(0.25 + 2 * Math.abs(steering)) - 0.5
+        await move(1, Math.sign(steering) * (0.17 + 0.83 * amount), braking ? 1 : 0)
+        if (braking && steering && (await page.evaluate(() => game.input.touch.brake > 0.8))) brakeTurns++
+        moves++
+      }
+      if (firstSet && state.through) break
+      if (carrying !== state.carry) {
+        carrying = state.carry
+        if (carrying) await down(2, 'carry')
+        else await lift(2)
+      }
+      if (state.jump && !carrying) {
+        taps++
+        await down(2, 'hop')
+        if (firstSet) {
+          await page.evaluate(() => stepGame())
+          await snap('vegas-tap-' + taps)
+        }
+        await lift(2)
+      }
+      if (!firstSet && tick === 61) await snap('second-turn')
+      if (tick % 63 === 0) {
+        // Several six-frame simulation chunks can pass between browser
+        // renders on a straight. Project the rider with the matching camera.
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+        await checkFraming()
+      }
+      state = await page.evaluate(() => stepGame())
+    }
+
+    await cancel()
+    await page.evaluate(() => unfreeze())
+    return { state, moves, brakeTurns, taps }
+  }
+  const { state, moves, brakeTurns } = await rideWithThumb()
+  assert.ok(state.done && state.lap === 3 && moves > 20, JSON.stringify({ state, moves }))
+  assert.ok(brakeTurns > 0, 'Use the thumb stick to brake and turn together on the descent')
+  const ride = await page.evaluate(() => [game.race.player.cleanHops, game.race.player.finish, game.race.place])
+  console.log('Reversed touch race', {
+    cleanHops: ride[0],
+    seconds: ride[1],
+    place: ride[2],
+    steeringChanges: moves,
+    brakeTurns,
+  })
+  assert.ok(ride[0] >= 3 && ride[1] < 145)
+  await page.waitForTimeout(2200)
+  await snap('second-finish')
+  await wait('podium')
+  await page.waitForTimeout(940)
+  await snap('second-results')
+  assert.deepEqual(
+    await page.evaluate(() => [
+      game.profile.round,
+      game.profile.races,
+      game.profile.records[11].race,
+      game.result.single,
+    ]),
+    [0, 1, ride[1], true],
+  )
+  await tap('shop')
+  await wait('shop')
+  await page.waitForTimeout(510)
+  await snap('second-shop')
+  await tap('buy', 5)
+  assert.equal(await page.evaluate(() => game.profile.cans), 1)
+  await tap('stages')
+  await tap('selectStage', 0)
+  await tap('confirmStage')
+  await wait('race')
+  assert.deepEqual(
+    await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.race.player.cans]),
+    [0, false, 2],
+  )
+  await page.keyboard.press('w')
+  await until(() => !game.input.usingTouch && document.querySelector('.touch-pad').hidden)
+  await page.touchscreen.tap(385, 173)
+  await until(() => game.input.usingTouch && !document.querySelector('.touch-pad').hidden)
+  await tap('pause')
+  await tap('title')
+  await wait('title')
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [768, 1024],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height })
+    if (height > width) {
+      await until(() => game.input.blocked)
+      await page.locator('#turn').waitFor({ state: 'visible' })
+      await page.touchscreen.tap(width / 2, height / 2)
+      assert.equal(await page.evaluate(() => game.screen), 'title')
+      continue
+    }
+    await page.waitForFunction(
+      ([w, h]) => innerWidth === w && innerHeight === h && stage.width === w && stage.height === h,
+      [width, height],
+    )
+    await start()
+    await tap('stages')
+    await wait('stages')
+    await tap('selectStage', 6)
+    assert.match(await page.locator('#status').textContent(), /Montrose Cross.*single race/)
+    await snap('stages-' + width)
+    await tap('selectStage', 7)
+    assert.match(await page.locator('#status').textContent(), /Vegas Inferno.*single race/)
+    await tap('direction')
+    await snap('vegas-' + width)
+    assert.ok(
+      await page.evaluate(() =>
+        hud.hits.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= hud.W && r.y + r.h <= hud.H),
+      ),
+    )
+    await tap('back')
+    await wait('riders')
+    await tap('stages')
+    await tap('confirmStage')
+    await wait('race')
+    await snap('grid-' + width)
+    await checkFraming()
+    await tap('pause')
+    await tap('title')
+    await wait('title')
+  }
+
+  // Leave the thumb on the stick. Give each plank a separate 100 ms tap.
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto(server.resolvedUrls.local[0] + '?stage=vegas-inferno')
+  await wait('riders')
+  await tap('stages')
+  await tap('confirmStage')
+  await wait('race')
+  await page.evaluate(() => {
+    window.prizes = 0
+    const cue = game.onCue
+    game.onCue = (e) => {
+      cue(e)
+      if (!e.rider && e.kind === 'clean' && e.value === 77) window.prizes++
+    }
+  })
+  const triple = await rideWithThumb(true)
+  const result = await page.evaluate(() => ({
+    clean: game.race.player.cleanHops,
+    prizes: window.prizes,
+  }))
+  console.log('Fire triple', triple, result)
+  assert.equal(triple.taps, 3)
+  assert.deepEqual(result, { clean: 3, prizes: 1 })
+  assert.deepEqual(errors, [])
+  console.log(
+    'Touch menus, camera, analog steering and braking, Hop tap, hold and swipe, carry, cancel, pause and rotation passed.',
+  )
+} finally {
+  await browser.close()
+  await server.close()
+}

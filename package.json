@@ -1,0 +1,42 @@
+{
+  "name": "monstercross",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/portable.mjs",
+    "preview": "vite preview",
+    "play:phone": "npm run build && node scripts/phone.mjs",
+    "test": "node --test tests/*.test.ts",
+    "test:browser": "node tests/browser.mjs",
+    "test:photos": "node tests/photos.mjs",
+    "test:audio": "node tests/audio.mjs",
+    "test:touch": "node tests/touch.mjs",
+    "test:training": "node tests/training.mjs",
+    "test:montrose": "node tests/montrose.mjs",
+    "test:vegas": "node tests/vegas.mjs",
+    "test:cup": "node tests/cup.mjs",
+    "test:camera": "node scripts/camera-bench.ts",
+    "test:stages": "node scripts/stage-bench.ts && node scripts/stage-touch.ts",
+    "test:offline": "node tests/portable.mjs",
+    "test:pages": "node tests/pages.mjs",
+    "format:check": "prettier --check src/**/*.ts src/*.ts scripts/*.mjs scripts/*.ts tests/*.mjs tests/*.ts vite.config.ts"
+  },
+  "dependencies": {
+    "@fontsource/bangers": "5.3.1",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2",
+    "vite": "8.4.3"
+  }
+}

@@ -1,0 +1,137 @@
+// Keep the original recordings inside the game in both editions. The
+// browser can decode these data URLs without requesting any audio files.
+import theme from './assets/Monstercross.mp3?inline'
+import race from './assets/Tire_Treads_and_Teeth.mp3?inline'
+import results from './assets/databend-liquid-dnb-jungle-gaming-549761.mp3?inline'
+import rail from './assets/rail.mp3?inline'
+import field from './assets/field.mp3?inline'
+import banter from './assets/banter.mp3?inline'
+import heckles from './assets/heckles.mp3?inline'
+import clank from './assets/clank.mp3?inline'
+import lapBell from './assets/bell-lap.mp3?inline'
+import cheer from './assets/cheer.mp3?inline'
+import jeer from './assets/jeer.mp3?inline'
+import whistle from './assets/whistle.wav?inline'
+import foley from './assets/foley.mp3?inline'
+import gasp from './assets/gasp.mp3?inline'
+
+const urls = { theme, race, results, rail, field, cheer, jeer, heckles, banter, clank, lapBell, whistle, gasp, foley }
+export type Recording = keyof typeof urls
+export type Recordings = Partial<Record<Recording, AudioBuffer>>
+
+// Trim the silent tails at playback, preserving the originals. The race
+// starts just before the first attack and wraps after 40 bars at 150 bpm.
+const loops = { theme: [0.054, 68.054], race: [0.054, 64.054], results: [0, 84.15] } as const
+export type LoopName = keyof typeof loops | 'rail' | 'field' | 'cheer' | 'jeer'
+const musical = (name: Recording): name is keyof typeof loops => Object.hasOwn(loops, name)
+
+export async function loadRecordings(): Promise<Recordings> {
+  const sounds: Recordings = {}
+  if (!window.OfflineAudioContext || !window.AudioContext) return sounds
+  let decoder: OfflineAudioContext
+  try {
+    decoder = new OfflineAudioContext(2, 1, 44100)
+  } catch (error) {
+    console.warn('Could not load MonsterCross audio', error)
+    return sounds
+  }
+  await Promise.all(
+    (Object.keys(urls) as Recording[]).map(async (name) => {
+      try {
+        const response = await fetch(urls[name])
+        if (!response.ok) throw new Error(response.statusText)
+        const buffer = await decoder.decodeAudioData(await response.arrayBuffer())
+        if (musical(name)) {
+          // Soften the last few milliseconds of the tail at the loop splice.
+          const end = Math.round(loops[name][1] * buffer.sampleRate)
+          const length = Math.round(0.015 * buffer.sampleRate)
+          for (let i = 0; i < buffer.numberOfChannels; i++) {
+            const pcm = buffer.getChannelData(i)
+            for (let j = 1; j < length; j++) pcm[end - j] *= (j / length) ** 2
+          }
+        }
+        sounds[name] = buffer
+      } catch (error) {
+        console.warn('Could not load MonsterCross audio', name, error)
+      }
+    }),
+  )
+  return sounds
+}
+
+/** One continuously mixed voice per recording. Stop stores the playhead
+ * so a pause and resume need no new downloads or wall-clock timers. */
+export class Loop {
+  private source?: AudioBufferSourceNode
+  private volume?: GainNode
+  private started = 0
+  private offset = 0
+  private target = 0
+  private readonly output: AudioNode
+  private readonly ac: AudioContext
+  private readonly sound?: AudioBuffer
+  private readonly pan: number
+  readonly name: LoopName
+
+  constructor(ac: AudioContext, sounds: Recordings, name: LoopName, output: AudioNode, pan = 0) {
+    this.ac = ac
+    this.output = output
+    this.name = name
+    this.sound = sounds[name]
+    this.pan = pan
+  }
+
+  get elapsed() {
+    return this.offset + (this.source ? Math.max(0, this.ac.currentTime - this.started) : 0)
+  }
+
+  get position() {
+    const node = this.source
+    if (!node) return this.offset
+    const at = this.elapsed
+    if (at < node.loopEnd) return at
+    return node.loopStart + ((at - node.loopStart) % (node.loopEnd - node.loopStart))
+  }
+
+  get playing() {
+    return !!this.source
+  }
+
+  start(offset = this.offset) {
+    if (!this.sound || this.source) return
+    const ac = this.ac
+    const node = (this.source = ac.createBufferSource())
+    node.buffer = this.sound
+    node.loop = true
+    node.loopStart = musical(this.name) ? loops[this.name][0] : 0
+    node.loopEnd = musical(this.name) ? Math.min(loops[this.name][1], this.sound.duration) : this.sound.duration
+    const volume = (this.volume = ac.createGain())
+    volume.gain.value = this.target = 0
+    node.connect(volume)
+    if (this.pan && ac.createStereoPanner) {
+      const pan = ac.createStereoPanner()
+      pan.pan.value = this.pan
+      volume.connect(pan).connect(this.output)
+    } else volume.connect(this.output)
+    this.offset = offset
+    this.started = ac.currentTime
+    node.start(this.started, offset)
+  }
+
+  level(value: number, smoothing = 0.06) {
+    if (!this.volume || Math.abs(this.target - value) < 0.002) return
+    this.target = value
+    this.volume.gain.setTargetAtTime(value, this.ac.currentTime, smoothing)
+  }
+
+  stop(reset = false, fade = 0.06) {
+    this.offset = reset ? 0 : this.position
+    if (!this.source || !this.volume) return
+    const time = this.ac.currentTime
+    const gain = this.volume.gain
+    gain.cancelScheduledValues(time)
+    gain.setTargetAtTime(0, time, fade / 5)
+    this.source.stop(time + fade)
+    this.source = this.volume = undefined
+  }
+}

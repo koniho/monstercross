@@ -1,0 +1,1151 @@
+import { notebook } from './notebook.ts'
+import { boardGap, plankPace } from '../game/barriers.ts'
+import * as T from 'three'
+import { bikeSlope } from '../game/course.ts'
+import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
+import { roster, playable, equipment, price, bindingKeys, type Binding } from '../game/profile.ts'
+import { options, pauseRows, type Session } from '../game/session.ts'
+import type { Race } from '../game/race.ts'
+import { tabSnap, type Flash } from '../game/feedback.ts'
+import { effortMeter } from './meters.ts'
+import { drinkInset, rackSlide } from './charge.ts'
+import { bogReleaseWindow, releaseLead, releaseWindow } from '../game/physics.ts'
+import { available, hopNow, LAPS, type HandupKind } from '../game/rider.ts'
+import { boostChord, keyTapLead, keyName, padNames } from '../input.ts'
+import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
+import { mascot, wear } from './art.ts'
+import { sauceMark, stamp } from './handups.ts'
+import { handupPanel, racePanel, shoulderPanel } from './showcase.ts'
+import { helperScale, offering, railOffset } from './volunteer.ts'
+import {
+  Ink,
+  dark,
+  paper,
+  pink,
+  gold,
+  teal,
+  rose,
+  empty,
+  muted,
+  aqua,
+  titleFont,
+  bodyFont,
+  duration,
+  money,
+  ordinal,
+  flyerFont,
+} from './ink.ts'
+import type { Stage } from './stage.ts'
+import { circuit, radioMap } from './circuit.ts'
+import { lapBell } from './badges.ts'
+import { phoneHelp } from './mobile.ts'
+import { weatherFX } from './weather.ts'
+import { pulse } from './opening.ts'
+import { poster } from './poster.ts'
+import { drillMenu, trainingHud } from './training.ts'
+import { results } from './results.ts'
+
+function token(g: Ink, kind: HandupKind, x: number, y: number, r: number) {
+  const c = g.c
+  c.save()
+  c.translate(x, y)
+  c.scale(r / 18, r / 18)
+  const face = { cash: teal, drink: dark, waffle: gold, sauce: pink, donut: rose, bell: gold }[kind]
+  g.circle(0, 1, 19, dark, paper, 3.6)
+  g.circle(0, 0, 16, face)
+  if (kind === 'drink') stamp(g, 0, 0, 28)
+  if (kind === 'cash') g.text('$', 0, 0, 32, dark, 'center')
+  if (kind === 'waffle') {
+    for (let i = -1; i < 2; i++) {
+      g.line([-10, 6 * i, 10, 6 * i], dark, 2)
+      g.line([6 * i, -10, 6 * i, 10], dark, 2)
+    }
+  }
+  if (kind === 'donut') {
+    g.circle(0, 0, 6, dark)
+    for (let i = 0; i < 9; ++i)
+      g.circle(Math.cos((i * TAU) / 9) * 11, Math.sin((i * TAU) / 9) * 11, 1.6, i % 2 ? aqua : paper)
+  }
+  if (kind === 'sauce') sauceMark(g)
+  if (kind === 'bell') {
+    g.poly([-11, 7, -8, 4, -6, -6, -2, -9, 2, -9, 6, -6, 8, 4, 11, 7], dark)
+    g.circle(0, 9, 3, dark)
+  }
+  c.restore()
+}
+
+// A small, fast burst from the hot shoe. Leave the rest of the track visible.
+function strobe(c: CanvasRenderingContext2D, x: number, y: number, strength: number) {
+  c.save()
+  c.translate(x, y)
+  c.globalAlpha = Math.sqrt(strength)
+  const r = 97 * (0.64 + 0.36 * strength)
+  const light = c.createRadialGradient(0, 0, 0, 0, 0, r)
+  light.addColorStop(0, '#ffffff')
+  light.addColorStop(0.09, '#fffffc')
+  light.addColorStop(0.21, '#ffecc7b8')
+  light.addColorStop(0.49, '#ffeed658')
+  light.addColorStop(1, '#fffbee00')
+  c.fillStyle = light
+  c.fillRect(-r, -r, 2 * r, 2 * r)
+  c.rotate(-0.105)
+  c.scale(1.6, 0.064)
+  c.fillRect(-r, -r, 2 * r, 2 * r)
+  c.restore()
+}
+
+function flare(g: Ink, flash: Flash, x: number, y: number, headline: boolean, motion: boolean) {
+  const c = g.c
+  const k = flash.age / flash.duration
+  const size = headline ? 66 : 30
+  c.save()
+  c.translate(x, y - (headline || !motion ? 0 : k * 31))
+  const scale = motion ? Math.min(1, k * 13) * (1 + 0.21 * Math.sin(Math.min(1, k * 4) * Math.PI)) : 1
+  c.scale(scale, scale)
+  c.globalAlpha *= Math.min(1, (1 - k) * 5)
+  c.rotate(headline ? -0.05 : -0.14)
+  if (headline) {
+    g.burst(0, -2, Math.min(164, 65 + flash.text.length * 12), 47, pink, dark, 13)
+    if (flash.sub) {
+      g.panel(-123, 26, 246, 32, dark, 14)
+      g.label(flash.sub, 0, 41, 22, paper, 'center', 221)
+    }
+  }
+  const max = headline ? 338 : 172
+  // Reserve the cut lettering for race calls that span the top of the
+  // screen. Short pop-ups next to the bike need the condensed face.
+  const font = headline ? flyerFont : titleFont
+  g.text(flash.text, 0, 3, size, dark, 'center', font, max, headline ? 13 : 7)
+  g.text(flash.text, 0, -1, size, flash.color, 'center', font, max, headline ? 10 : 6)
+  c.restore()
+}
+
+export class Hud extends Ink {
+  readonly surface: HTMLCanvasElement
+  private readonly texture: T.CanvasTexture
+  private readonly scene = new T.Scene()
+  private readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
+  private readonly stage: Stage
+  private readonly game: Session
+  W = 0
+  H = 0
+  unit = 1
+  fps = 60
+  private pixel = 1
+  private readonly textureWear: CanvasPattern
+
+  constructor(stage: Stage, game: Session) {
+    const surface = document.createElement('canvas')
+    super(surface.getContext('2d')!)
+    this.surface = surface
+    this.stage = stage
+    this.game = game
+    this.textureWear = this.c.createPattern(wear, 'repeat')!
+    this.texture = new T.CanvasTexture(surface)
+    this.texture.generateMipmaps = false
+    this.texture.minFilter = T.LinearFilter
+    this.texture.colorSpace = T.SRGBColorSpace
+    const mat = new T.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false })
+    const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
+    mesh.position.z = -1
+    this.scene.add(mesh)
+    this.resize()
+    const canvas = stage.renderer.domElement
+    canvas.addEventListener('pointermove', (e) => {
+      this.pointer = [e.clientX / this.unit, e.clientY / this.unit]
+      canvas.style.cursor = this.hits.some((h) => this.hot(h.x, h.y, h.w, h.h)) ? 'pointer' : 'default'
+    })
+    canvas.addEventListener('pointerleave', () => {
+      this.pointer = [-1, -1]
+    })
+    // Wait for release only on a print. The other controls still fire on press.
+    let drag: { id: number; x: number; y: number; screen: Session['screen']; step: number } | undefined
+    canvas.addEventListener('pointerup', (e) => {
+      if (e.pointerId !== drag?.id) return
+      const { x, y, screen, step } = drag
+      drag = undefined
+      if (screen !== game.screen) return
+      const dx = e.clientX - x,
+        dy = e.clientY - y
+      if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) game.act('flip', dx < 0 ? 1 : -1)
+      else if (Math.hypot(dx, dy) <= 24) game.act('flip', step)
+    })
+    canvas.addEventListener('lostpointercapture', (e) => {
+      if (drag?.id === e.pointerId) drag = undefined
+    })
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return
+      game.input.unlock()
+      if (e.pointerType === 'touch') game.input.enableTouch()
+      this.pointer = [e.clientX / this.unit, e.clientY / this.unit]
+      const hit = this.hits.findLast((h) => this.hot(h.x, h.y, h.w, h.h))
+      // A click on the autoplay prompt is the user's sound-enabling
+      // gesture. The keyboard mute shortcut always toggles the preference.
+      const enable = hit?.action === 'toggleMute' && game.soundBlocked && !game.profile.muted
+      if (hit?.action === 'holdPrint') {
+        game.act('holdPrint')
+        drag = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          screen: game.screen,
+          step: game.screen === 'podium' && this.pointer[0] < hit.x + hit.w / 2 ? -1 : 1,
+        }
+        canvas.setPointerCapture(e.pointerId)
+      } else if (hit && !enable) game.act(hit.action, hit.index)
+      canvas.focus()
+    })
+  }
+  resize() {
+    this.unit = Math.min(this.stage.width / 1440, this.stage.height / 810)
+    this.W = this.stage.width / this.unit
+    this.H = this.stage.height / this.unit
+    this.pixel = Math.min(1.6, 1900 / this.W, 1500 / this.H, this.unit * devicePixelRatio)
+    this.surface.width = Math.ceil(this.W * this.pixel)
+    this.surface.height = Math.ceil(this.H * this.pixel)
+    this.texture.dispose()
+  }
+  private project(s: number, side: number, h: number) {
+    const f = this.game.race.course.frame(s, side)
+    const v = this.stage.project(f.x, f.y + h, f.z)
+    return { x: v.x / this.unit, y: v.y / this.unit }
+  }
+
+  draw() {
+    const { c, W: w, H: h, game } = this
+    this.hits.length = 0
+    this.showButtonKeys = !game.input.usingTouch
+    c.setTransform(this.pixel, 0, 0, this.pixel, 0, 0)
+    c.clearRect(0, 0, w, h)
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    const base = game.underlay
+    if (base === 'title' || base === 'opening') this.title()
+    if (game.screen === 'stages') circuit(this, game, w, h)
+    if (game.screen === 'riders') this.riders()
+    if (game.screen === 'grid') {
+      const p = this.project(game.race.player.position, game.race.player.side, 3.5)
+      this.marker(p.x, p.y, true)
+    }
+    if (game.screen === 'race') {
+      const flash = this.stage.effects.flash
+      if (flash) {
+        const at = this.stage.project(flash.x, flash.y, flash.z)
+        strobe(c, at.x / this.unit, at.y / this.unit, flash.strength)
+      }
+      if (game.race.phase === 'coast' && game.profile.motion) this.finishPanel()
+      else if (game.race.training) {
+        const { coach } = game.race.training
+        const p = game.race.player
+        this.handupTokens(game.race)
+        trainingHud(
+          this,
+          game,
+          w,
+          h,
+          this.unit,
+          this.project(coach.position, coach.side, 3.55 + coach.jump),
+          this.project(p.position, p.side, 3.55 + p.jump),
+        )
+      } else this.raceUI(game.race)
+      this.drinkRack(game.race)
+      const age = game.feedback.drinkAge
+      if (age !== undefined && !game.race.player.finish && !game.race.player.crash) {
+        drinkInset(this, game.race.player.avatar, age, game.profile.motion, game.input.usingTouch, w, h)
+      }
+    }
+    if (game.screen === 'drills') drillMenu(this, game, w, h)
+    if (game.screen === 'pause') this.pause()
+    if (game.screen === 'controls') {
+      this.controls()
+      if (game.resetChoice) this.confirmEquipmentReset()
+    }
+    if (base === 'podium') results(this, game, w, h)
+    if (game.screen === 'shop') this.shop()
+    if (game.screen === 'album') {
+      this.hits.length = 0
+      notebook(this, game, w, h)
+    }
+    if (game.debug && game.screen === 'race') this.debug()
+    if (game.notice && game.screen !== 'controls' && game.screen !== 'shop') {
+      this.plate(w / 2 - 132, h - 141, 264, 42, dark, teal, 9, 4, 2)
+      this.label(game.notice, w / 2, h - 121, 22, paper, 'center', 238)
+    }
+    if (!game.storage) this.label('Storage blocked • This session only', w / 2, 10, 16, pink, 'center')
+    c.save()
+    c.globalCompositeOperation = 'source-atop'
+    if (game.screen === 'title') c.globalAlpha = 0.77
+    if (game.screen === 'album') c.globalAlpha = 0.22
+    this.rect(0, 0, w, h, this.textureWear)
+    c.restore()
+    this.texture.needsUpdate = true
+    this.stage.renderer.render(this.scene, this.camera)
+  }
+
+  private tools(pause: boolean) {
+    const w = this.W
+    const muted = this.game.profile.muted
+    const blocked = !pause && !muted && this.game.soundBlocked && this.game.profile.music
+    const touch = !pause && this.game.input.usingTouch
+    // Scale the printed icons and their tap targets together. A finger
+    // gets the full square even in a short landscape viewport.
+    const scale = touch ? Math.max(1.48, 44 / (this.unit * 68)) : 1
+    const top = touch ? scale * 15 : 24
+    if (blocked && !touch) {
+      const x = w - 414
+      this.panel(x, 8, 178, 36, gold, 8, dark, 3)
+      this.label('Click for sound', x + 88, 25, 21, dark, 'center')
+      this.hit('toggleMute', x, 8, 178, 44)
+    }
+    const items = pause ? (['pause'] as const) : (['help', 'toggleMute', 'fullscreen'] as const)
+    const available = touch && !document.fullscreenEnabled ? items.slice(0, 2) : items
+    available.forEach((action, i) => {
+      const x = w - (touch ? 14 * scale : 26) - (available.length - i) * 68 * scale
+      const over = this.hit(
+        action,
+        x,
+        top - (touch ? 9 * scale : 0),
+        (touch ? 68 : 62) * scale,
+        (touch ? 68 : 50) * scale,
+      )
+      const bright = touch ? blocked && action === 'toggleMute' : over
+      const color = bright ? dark : paper
+      this.c.save()
+      this.c.translate(x, top)
+      this.c.scale(scale, scale)
+      this.panel(0, 0, 63, 50, bright ? gold : dark, 8, paper, 3)
+      const u = 31,
+        v = 25
+      if (action === 'pause') {
+        this.rect(u - 9, v - 10, 7, 20, color)
+        this.rect(u + 3, v - 10, 7, 20, color)
+      } else if (action === 'help') {
+        this.text('?', u, v, 34, color, 'center', flyerFont)
+      } else if (action === 'toggleMute') {
+        this.poly([u - 15, v - 5, u - 9, v - 5, u - 2, v - 12, u - 2, v + 12, u - 9, v + 5, u - 15, v + 5], color)
+        if (muted || (blocked && touch)) {
+          this.line([u + 3, v - 5, u + 13, v + 5], color, 3)
+          this.line([u + 3, v + 5, u + 13, v - 5], color, 3)
+        } else {
+          this.line([u + 3, v - 6, u + 6, v, u + 3, v + 6], color, 3)
+          this.line([u + 9, v - 10, u + 13, v, u + 9, v + 10], color, 3)
+        }
+      } else {
+        for (const a of [-1, 1])
+          for (const b of [-1, 1])
+            this.line([u + 4 * a, v + 11 * b, u + 12 * a, v + 11 * b, u + 12 * a, v + 3 * b], color, 3)
+      }
+      this.c.restore()
+      if (over && !touch) {
+        const label = {
+          pause: 'Pause  [P]',
+          help: 'Controls  [H]',
+          toggleMute: blocked ? 'Enable sound' : 'Sound  [M]',
+          fullscreen: 'Full screen  [F]',
+        }[action]
+        const pos = Math.min(w - 168, x + u - 71)
+        this.panel(pos, 84, 148, 32)
+        this.label(label, pos + 74, 99, 17, paper, 'center')
+      }
+    })
+  }
+
+  private title() {
+    const { W: w, H: h, game } = this
+    poster(this, game, w, h, this.unit)
+    if (game.underlay === 'title') this.tools(false)
+  }
+
+  private riders() {
+    const { W: w, H: h, game } = this
+    const pick = game.riderIndex,
+      kit = roster[pick],
+      pad = game.input.usingPad
+    const x = w / 2 + 18,
+      y = h / 2 - 366
+    const center = w / 2 - 366
+    const beat = game.profile.motion ? pulse(game.titleTime) : 0
+    const row = y + (game.input.usingTouch ? 564 : 614)
+    splitFlyer(this, w, h, x, center - 5, h / 2 - 66, 547, game.profile.motion ? game.titleTime : 0, beat)
+    tear(this, w, h, row - 36)
+    riderName(this, kit.name, center - 25, y + 654, 90, 529)
+    const enter = game.profile.motion ? smooth(game.elapsed / 0.24) : 1
+    const choose = game.profile.motion ? 1 - smooth(game.chosenTime / 0.26) : 0
+    const c = this.c
+    this.headline('PICK YOUR RIDER', x + 4, y + 51 - beat * 3, 61 + beat * 2, 466)
+    this.button('title', 'BACK', x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
+    this.checkers(x + 7, y + 113, 58, 11, pink)
+    for (const [i, id] of playable.entries()) {
+      const a = x + 100 + 220 * i,
+        b = y + 327
+      const chosen = pick === id
+      const hover = this.hit('pick', a - 105, b - 146, 210, 299, id)
+      const color = chosen ? gold : hover ? teal : dark
+      const ink = chosen || hover ? dark : paper
+      const lift = chosen ? 13 + 6 * beat + 12 * choose : hover ? 5 : 0
+      c.save()
+      c.translate(a + (1 - enter) * (124 + 48 * i), b - lift)
+      c.rotate((chosen ? -0.04 - 0.063 * choose : 0.018) + (1 - enter) * 0.066)
+      if (chosen) {
+        this.splatter(42, 47, 143, pink)
+        this.splatter(-52, 106, 109, gold)
+      }
+      this.plate(-104, -145, 208, 294, color, chosen ? pink : teal, 9, chosen ? 13 : 6, chosen ? 7 : 3)
+      this.portrait(id, -94, -134, 188, 199, 7, true)
+      this.text(roster[id].name, 0, 107, 46, ink, 'center', titleFont, 183)
+      if (chosen) {
+        this.circle(82, -130, 25, gold, dark, 7)
+        this.line([71, -130, 79, -122, 95, -141], dark, 6)
+      }
+      c.restore()
+    }
+    if (!game.input.usingTouch) {
+      const a = x + 330
+      const v = y + 552
+      const gap = (pad ? 76 : 16) + beat * 6
+      this.chevron(a + gap, v - 14, 15, 28, pink)
+      c.save()
+      c.translate(a - gap, v - 14)
+      c.scale(-1, 1)
+      this.chevron(0, 0, 15, 28, pink)
+      c.restore()
+      if (pad) this.label('D-pad', a, v, 23, dark, 'center', 126)
+    }
+    this.button('stages', 'Choose a stage', x + 98, row, 461, 87, '', true)
+  }
+
+  private marker(x: number, y: number, full = false) {
+    const s = full ? 1 : 0.83
+    this.c.save()
+    this.c.translate(x, y)
+    this.c.scale(s, s)
+    this.poly([-11, -11, 11, -11, 0, 0], gold, dark, 5)
+    this.plate(-27, -35, 56, 24, gold, pink, 5, 3, 4)
+    this.text('YOU', 0, -23, 21, dark, 'center')
+    this.c.restore()
+  }
+  private finishPanel() {
+    const { game, W: w, H: h, c } = this
+    const race = game.race
+    const best = race.place === 1
+    const elapsed = race.time - race.player.finish
+    const close = race.riders.some(
+      (other) => other.id && other.finish && Math.abs(other.finish - race.player.finish) < 0.16,
+    )
+    weatherFX(this, race.weather, w, h, game.clock)
+    const edge = c.createRadialGradient(w * 0.52, h * 0.55, Math.min(w, h) * 0.15, w / 2, h * 0.5, w * 0.59)
+    edge.addColorStop(0, '#120c1900')
+    edge.addColorStop(1, '#120c19b8')
+    this.rect(0, 0, w, h, edge)
+    const frame = [11, 14, w - 15, 9, w - 8, h - 14, 15, h - 9]
+    this.line(frame, dark, 22, true)
+    this.line(frame, paper, 6, true)
+    const scale = game.input.usingTouch && h > w ? 2.4 : 1
+    c.save()
+    c.scale(scale, scale)
+    this.plate(9, 31, 425, 109, dark, teal, 26)
+    this.checkers(43, 55, 6, 17, paper)
+    this.text(best ? 'VICTORY!' : ordinal(race.place) + ' PLACE', 177, 84, 73, gold, 'left', flyerFont, 223)
+    this.panel(4, 135, 324, 43, pink, 15, dark, 6)
+    this.label(close ? 'PHOTO FINISH!' : race.course.event.name, 160, 155, 29, dark, 'center')
+    c.restore()
+    c.save()
+    c.translate(w, h)
+    c.scale(scale, scale)
+    c.translate(-w, -h)
+    this.plate(w - 410, h - 125, 419, 105, dark, pink, 16)
+    this.label(race.kit(0).name, w - 200, h - 98, 27, aqua, 'center')
+    this.text(duration(race.player.finish), w - 200, h - 56, 48, paper, 'center')
+    c.restore()
+    if (elapsed < 0.096) {
+      c.save()
+      c.globalAlpha = (1 - elapsed / 0.096) * 0.43
+      this.rect(0, 0, w, h, paper)
+      c.restore()
+    }
+  }
+  // Project onto the same reaching hand as the spectator mesh. The open
+  // field allows another approach from either direction.
+  private handupTokens(race: Race) {
+    const { c, game, W: w, H: h } = this
+    const motion = game.profile.motion
+    const t = motion ? game.clock : 0
+    const scale = race.training
+      ? Math.max(1.25, 10 / (this.unit * 14.6))
+      : game.input.usingTouch
+        ? h > w
+          ? 1.58
+          : 1.08
+        : 1
+    const p = race.player
+    for (const [i, item] of race.items.entries()) {
+      if (!available(item, p)) continue
+      if (!race.training && p.position > item.s + item.lap * race.course.length + 1.15) continue
+      const pose = offering(race, item, t, motion)
+      const side = Math.sign(item.side) * (race.course.width(item.s) + railOffset - pose.z * helperScale)
+      const xy = this.project(item.s, side, helperScale * pose.y)
+      c.save()
+      c.translate(xy.x, xy.y)
+      c.scale(scale, scale)
+      // On the whole-field phone view the tents sit immediately below
+      // the speech bubble. Hang the tokens just inside the fence there.
+      const below = race.training && !game.profile.autoCamera && game.input.usingTouch && w > h
+      const sign = below ? 1 : -1
+      const y = sign * (29 - 3 * Math.sin(t * 4.6 + i))
+      const edge = y - sign * 13
+      this.poly([-7, edge, 0, sign, 7, edge], item.chase ? aqua : paper, dark, 3)
+      token(this, item.kind, 0, y, item.chase ? 16.8 : 14.6)
+      c.restore()
+    }
+  }
+
+  private drinkRack(race: Race) {
+    const { game, W: w } = this
+    const input = game.input,
+      p = race.player
+    if (input.usingTouch || p.finish) return
+    const age = game.feedback.drinkAge
+    const slide = rackSlide(age, game.profile.motion)
+    const lifting = age !== undefined && age < tabSnap
+    if (slide === 1 || (!p.cans && !lifting)) return
+    const footer = this.H - 80 + 90 * slide
+    const t = game.profile.motion ? game.clock : 0
+    this.plate(w - 319, footer, 346, 84, dark, pink, 16, 6, 3)
+    this.key(input.label('boost'), w - 257, footer + 42, 74, 34, gold)
+    if (!lifting) this.can(w - 188, footer + 41, 66 + (p.boost ? 5 * Math.sin(21 * t) : 0), 0.21)
+    this.label('Crossed Heart', w - 156, footer + 21, 21, paper, 'left', 145)
+    for (let i = 0; i < Math.max(3, p.cans); i++) stamp(this, w - 142 + i * 29, footer + 52, 29, i < p.cans)
+  }
+
+  private raceUI(race: Race) {
+    const { c, W: w, H: h, game } = this
+    const p = race.player,
+      input = game.input
+    const touch = input.usingTouch
+    const bottom = h
+    const statusScale = touch ? 1.12 : 1
+    const telemetryScale = touch ? 1.15 : 1
+    const magnify = (x: number, y: number, scale: number) => {
+      c.translate(x, y)
+      c.scale(scale, scale)
+      c.translate(-x, -y)
+    }
+    const motion = game.profile.motion
+    const t = motion ? game.clock : 0
+    const jumpKey = input.label('jump')
+    const practice = race.course.practice
+    const ready = race.phase === 'ready'
+    const here = race.course.local(p.position)
+    const nextBoard = race.course.nextBoard(p.position, p.passedBoard)
+    const boardNumber = race.course.boards.indexOf(nextBoard) + 1
+    const distance = boardGap(race.course, p, nextBoard)
+    const takeoff = hopNow(p, distance, touch || input.usingPad ? 0 : keyTapLead)
+    const approach =
+      distance > 0 &&
+      distance < Math.max(19, 1.65 * p.speed) &&
+      !p.carry &&
+      !p.crash &&
+      (!p.jump || takeoff) &&
+      !p.finish
+    const player = this.project(p.position, p.side, p.jump + 3.26)
+    const foot = this.project(p.position, p.side, 0.14)
+    weatherFX(this, race.weather, w, h, t)
+
+    this.handupTokens(race)
+    const f = race.course.frame(p.position, p.side)
+    const angle = f.yaw + p.yaw
+    const dx = Math.cos(angle),
+      dz = Math.sin(angle)
+    const bikePoint = (along: number, across: number, up: number) => {
+      const point = this.stage.project(
+        f.x + dx * along - dz * across,
+        f.y + p.jump + up + bikeSlope(f, p.yaw) * along + f.camber * across,
+        f.z + dz * along + dx * across,
+      )
+      return { x: point.x / this.unit, y: point.y / this.unit }
+    }
+    const charge = p.spicy ? pink : aqua
+    if (p.boost || p.sprint || p.remount) {
+      const max = p.boost || p.remount ? 6 : 3
+      for (let i = 0; i < max; i++) {
+        const offset = (i - max / 2) * 0.44,
+          tail = 1.21 + Math.sin(i * 22 + t * 33)
+        const a = bikePoint(-1.66, offset, 0.92)
+        const b = bikePoint(-2 - tail * (p.boost || p.remount ? 1.8 : 0.62), offset, 0.82)
+        this.line([a.x, a.y, b.x, b.y], p.boost ? (i % 3 === 1 ? (p.spicy ? gold : pink) : charge) : gold, 2.6)
+      }
+    }
+    if (motion && (p.boost || game.feedback.impact)) {
+      const random = randomSource(16)
+      c.save()
+      c.globalAlpha = game.feedback.impact ? game.feedback.impact * 3.1 : 0.24
+      for (let i = 0; i < 48; i++) {
+        const a = random() * TAU,
+          b = Math.cos(a) * w,
+          d = Math.sin(a) * h
+        const f = 0.46 + ((t * 1.6 + random()) % 1) * 0.33
+        this.poly(
+          [w / 2 + b * f, h / 2 + d * f, w / 2 + b, h / 2 + d, w / 2 + b + d * 0.019, h / 2 + d - b * 0.011],
+          paper,
+        )
+      }
+      c.restore()
+    }
+    const markerY = player.y - 3 + Math.sin(t * 5.3) * 2.2
+    const below =
+      ready || race.time < 0.35 || (markerY < 145 && (player.x < 490 || player.x > w - 310 || game.feedback.header))
+    c.save()
+    if (touch) magnify(player.x, below ? foot.y : markerY, 1.13)
+    if (below) {
+      this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)
+      this.poly([player.x - 9, foot.y + 18, player.x, foot.y + 10, player.x + 9, foot.y + 18], gold, dark, 3)
+      this.text('YOU', player.x, foot.y + 29, 21, dark, 'center')
+    } else this.marker(player.x, markerY)
+    c.restore()
+    if (game.feedback.pop) {
+      const popX = Math.max(95, Math.min(w - 95, player.x))
+      const popY = markerY < 190 || below ? foot.y + 100 * statusScale : markerY - 53 * statusScale
+      c.save()
+      flare(this, game.feedback.pop, popX, popY, false, motion)
+      c.restore()
+    }
+
+    c.save()
+    magnify(0, 0, statusScale)
+    this.plate(-14, 18, 317, 81, dark, pink, 15, 7, 3)
+    this.panel(209, 18, 94, 81, teal, 15)
+    this.panel(70, 18, 112, 81, gold, 15)
+    this.portrait(p.crash ? mascot : p.avatar, 7, 14, 90, 89, 10)
+    this.text(practice ? 'TEST' : ordinal(race.place), 131, 56, 56, dark, 'center', titleFont, 75)
+    this.text(practice ? 'LAP' : '/ 8', 194, 59, 24, paper, 'center')
+    this.label('LAP', 257, 36, 18, dark, 'center')
+    this.text(practice ? String(p.lap + 1) : race.lap + ' / 3', 257, 69, 34, dark, 'center')
+    this.plate(305, 18, 155, 54, dark, teal, 11, 4, 2)
+    this.label(duration(p.finish || race.time), 379, 43, 32, paper, 'center')
+    const bellBanner = game.feedback.header?.text === 'BELL LAP!'
+    if (!practice && race.lap === LAPS && !p.finish && !bellBanner) {
+      this.panel(302, 71, 149, 32, gold, 7, dark, 4)
+      this.label('BELL LAP', 389, 86, 22, dark, 'center')
+      this.circle(328, 87, 16, dark)
+      lapBell(this, 328, 87, 25, 0.19 * Math.sin(t * 6))
+    }
+    c.restore()
+    c.save()
+    const rightScale = statusScale
+    magnify(w, 0, rightScale)
+    this.plate(w - 276, 24, 165, 51, teal, pink, 10, 5)
+    this.label(money(p.cash), w - 194, 48, 32, dark, 'center', 140)
+    if (touch) {
+      this.plate(w - 98, 12, 86, 84, dark, teal, 10, 5)
+      this.hit('pause', w - 110 * rightScale, 0, 110 * rightScale, 110 * rightScale)
+      for (const d of [-1, 1]) this.rect(w - 61 + 12 * d, 36, 12, 38, paper)
+    } else this.tools(true)
+    c.restore()
+
+    if (game.profile.autoCamera && !practice) {
+      if (touch) radioMap(this, game, w - 128, 159, 1.86)
+      else radioMap(this, game, w - 148, 156, 2.06)
+    }
+
+    const effortHeight = effortMeter(this, p, touch ? w / 2 : 155, bottom - 20 * telemetryScale, telemetryScale)
+
+    const course = race.course
+    const climb = course.runUpAt(here, 5, 2.5)
+    const bog = course.bogAt(here)
+    const shoreExit = course.beach && p.carry && here >= course.beach.end - 1 && here <= course.beach.end + 5
+    const now = (releaseWindow(course, p) || bogReleaseWindow(course, p) || shoreExit) && !p.mountQueued
+    const handup = handupPanel(game)
+    if (now && game.feedback.drinkAge !== undefined && motion) {
+      // The drink owns the inset, but keep the timed remount cue above its gauge.
+      this.panel(w / 2 - 76, bottom - 133, 152, 37, gold, 8, dark, 4)
+      this.text('RELEASE!', w / 2, bottom - 114, 32, dark, 'center', titleFont, 133)
+    }
+    if (handup || shoulderPanel(game)) {
+      const frame = racePanel(game, w, h, handup)
+      c.save()
+      c.translate(frame.x, frame.y)
+      c.scale(frame.scale, frame.scale)
+      const panel = [31, -2, 322, 15, 322, 221, 7, 221]
+      this.poly(panel, paper, dark, 12)
+      c.save()
+      c.clip()
+      spotlight(this, 330, 230, 175, 106, 211)
+      const rng = randomSource(7)
+      for (let i = 0; i < 26; i++) {
+        const x = (rng() * 365 + t * (100 + rng() * 270)) % 365
+        const v = 23 + rng() * 219
+        this.line([x - 32, v, x + 24 + rng() * 36, v + 11], i % 3 ? paper : dark, rng() * 2.3)
+      }
+      c.restore()
+      this.line(panel, paper, 4, true)
+      const tag = handup
+        ? p.reach
+          ? 'GOT IT!'
+          : handup.chase
+            ? 'CHASE!'
+            : 'HANDUP!'
+        : p.remount
+          ? 'NAILED IT!'
+          : now
+            ? 'RELEASE!'
+            : p.carry
+              ? 'SHOULDER!'
+              : 'REMOUNT!'
+      c.translate(150, 8)
+      c.rotate(0.054)
+      this.panel(-19, -18, 201, 39, now ? gold : handup?.chase ? aqua : pink, 12, dark, 4)
+      this.text(tag, 65, 0, 34, dark, 'center', titleFont, 152)
+      c.restore()
+    }
+    // Give timed actions a gauge only for their actual window.
+    // The race line stays clear of tutorial text. Mika covers technique in Training.
+    if (
+      !p.crash &&
+      !p.finish &&
+      !p.jump &&
+      ((climb && p.carry && !p.mountQueued && !p.stairCarry) || (bog && !p.carry))
+    ) {
+      c.save()
+      const spacing = touch && effortHeight ? effortHeight + 6 : 0
+      c.translate(w / 2, bottom - (43 + spacing) * telemetryScale)
+      c.scale(telemetryScale, telemetryScale)
+      if (climb && p.carry) {
+        const span = climb.crest - climb.foot + 5
+        const at = 1 - clamp((climb.crest - here) / span, 0, 1)
+        this.panel(-151, -12, 302, 24, dark, 5)
+        this.rect(-141, -5, 282, 10, empty)
+        this.rect(141 - (282 * releaseLead) / span, -5, (282 * releaseLead) / span, 10, gold)
+        this.rect(-145 + 282 * at, -10, 8, 20, paper)
+      } else {
+        const color = p.balance > 0.65 ? (p.powering ? aqua : gold) : paper
+        this.panel(-110, -13, 220, 26, dark, 6)
+        this.rect(-95, -5, 190, 10, empty)
+        this.rect(-95, -5, 190 * p.balance, 10, color)
+        this.rect(28, -9, 4, 18, gold)
+      }
+      c.restore()
+    }
+    if (approach && !p.queuedHop && !input.hopPending) {
+      const key = input.usingPad && !input.actionHeld ? 'A' : jumpKey
+      const slow = boardNumber === 1 && p.speed > plankPace(course) + 0.7
+      const lift = takeoff && !slow
+      const point = this.project(nextBoard, 0, 0.75)
+      const cx = touch ? clamp(point.x - 88, 84, w - 84) : point.x - 88,
+        cy = touch ? clamp(point.y + 55, 152, bottom - 98 * telemetryScale) : point.y + 55
+      const bg = lift ? gold : slow ? pink : dark
+      const fg = lift || slow ? dark : paper
+      if (!touch || (Math.abs(cx - point.x) < 95 && Math.abs(cy - point.y) < 70))
+        this.poly([cx + 35, cy - 14, cx + 53, cy - 14, point.x - 19, point.y + 9], bg, fg, 4)
+      this.panel(cx - 75, cy - 18, 150, 36, bg, 9, fg, 4)
+      this.label(
+        slow ? 'Brake!' : lift ? 'Tap ' + key + '!' : 'Plank ' + boardNumber + '/' + course.boards.length,
+        cx,
+        cy - 1,
+        24,
+        fg,
+        'center',
+        134,
+      )
+    }
+    c.save()
+    // Leave the clock clear even at the peak of the 1.21× title pop.
+    c.translate(Math.max(0, 470 * statusScale + 292 - w / 2), 0)
+    if (game.waitingForPedal) {
+      this.panel(w / 2 - 179, 19, 358, 56, dark, 10)
+      this.label('Pedal or carry to resume', w / 2, 46, 29, paper, 'center', 330)
+    } else if (ready) {
+      const bad = race.launch === 'early'
+      this.plate(w / 2 - 207, 20, 414, bad ? 75 : 60, dark, bad ? pink : teal, 13, 6, 3)
+      this.text(
+        bad ? 'FALSE START!' : 'READY...',
+        w / 2,
+        bad ? 45 : 50,
+        42,
+        bad ? rose : gold,
+        'center',
+        flyerFont,
+        360,
+      )
+      if (bad) this.label('Keep pedaling', w / 2, 78, 20, paper, 'center')
+    } else if (game.feedback.header) {
+      const flash = game.feedback.header
+      const badge = flash.sub.includes('HOLESHOT')
+        ? race.riders[race.holeshot].avatar
+        : flash.text === 'WINNER!' || flash.text === 'HOLESHOT!'
+          ? p.avatar
+          : bellBanner
+            ? mascot
+            : -1
+      flare(this, flash, w / 2 - (badge < 0 ? 0 : 50), 72, true, motion)
+      if (badge >= 0) {
+        const k = motion ? Math.min(1, flash.age * 8, (flash.duration - flash.age) * 9) : 1
+        c.save()
+        c.translate(w / 2 + 230, 67)
+        c.rotate(0.064)
+        c.scale(k, k)
+        if (bellBanner) {
+          this.circle(0, 0, 51, dark, paper, 7)
+          lapBell(this, 0, 0, 86, motion ? 0.54 * Math.sin(flash.age * 21) * Math.exp(-flash.age * 1.34) : 0)
+        } else this.portrait(badge, -51, -51, 102)
+        c.restore()
+      }
+    } else if (!p.launched && race.time > 0.54) {
+      this.text('PEDAL!', w / 2, 62, 63, gold, 'center', flyerFont, 381, 9)
+    } else if (game.unranked) {
+      this.label('PRACTICE', w / 2, 48, 19, paper, 'center')
+    }
+    c.restore()
+  }
+  private pause() {
+    const { W: w, H: h, game } = this
+    this.rect(0, 0, w, h, dark + 'be')
+    const mode = game.profile.autoCamera ? 'Auto' : 'Fixed'
+    const labels = [
+      'Resume',
+      'Camera  /  ' + mode,
+      game.race.training ? 'Try again' : 'Restart',
+      'Controls',
+      game.race.training ? 'Title' : 'Quit to grid',
+    ]
+    if (game.input.usingTouch) {
+      const k = h > w ? Math.min(2.3, h / 760) : 1
+      this.plate(w / 2 - 259 * k, h / 2 - 315 * k, 518 * k, 119 * k, paper, pink, 18 * k, 7 * k)
+      this.headline('PAUSED', w / 2, h / 2 - 256 * k, 98 * k, 469 * k, 'center')
+      for (let i = 0; i < pauseRows.length; i++)
+        this.button(
+          pauseRows[i],
+          labels[i],
+          w / 2 - 241 * k,
+          h / 2 + (-181 + i * 107) * k,
+          482 * k,
+          92 * k,
+          '',
+          i === game.cursor,
+        )
+      return
+    }
+    const y = h / 2 - 169
+    this.plate(w / 2 - 215, y - 139, 430, 113, paper, pink, 20)
+    this.headline('PAUSED', w / 2, y - 83, 94, 385, 'center')
+    for (let i = 0; i < pauseRows.length; i++)
+      this.button(pauseRows[i], labels[i], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor)
+    this.label(
+      game.input.usingTouch
+        ? 'Tap a button to choose'
+        : game.input.usingPad
+          ? 'D-pad   Select       A   Confirm'
+          : '↑  ↓   Select       J / K   Confirm',
+      w / 2,
+      y + 424,
+      20,
+      paper,
+      'center',
+    )
+  }
+
+  private confirmEquipmentReset() {
+    const { W: w, H: h, game } = this
+    this.hits.length = 0
+    this.rect(0, 0, w, h, dark + 'd9')
+    const k = game.input.usingTouch ? Math.min(w / 902, h / 690) : 1
+    const x = w / 2,
+      y = h / 2
+    this.plate(x - 391 * k, y - 192 * k, 782 * k, 384 * k, paper, pink, 20 * k, 10 * k, 6 * k)
+    this.checkers(x - 338 * k, y - 155 * k, 52, 13 * k, teal)
+    this.headline('RESET EQUIPMENT?', x, y - 89 * k, 61 * k, 681 * k, 'center')
+    this.label('Remove all permanent upgrades. No refunds.', x, y - 18 * k, 33 * k, dark, 'center', 703 * k)
+    this.text(
+      'Cash, cans and race progress stay. Applies next race.',
+      x,
+      y + 26 * k,
+      25 * k,
+      dark,
+      'center',
+      bodyFont,
+      680 * k,
+    )
+    this.button(
+      'cancelReset',
+      'Cancel',
+      x - 334 * k,
+      y + 72 * k,
+      319 * k,
+      81 * k,
+      '',
+      game.resetChoice === 'cancelReset',
+    )
+    this.button(
+      'clearEquipment',
+      'Reset',
+      x + 13 * k,
+      y + 72 * k,
+      319 * k,
+      81 * k,
+      '',
+      game.resetChoice === 'clearEquipment',
+    )
+  }
+
+  private controls() {
+    const { W: w, H: h, game } = this
+    if (game.input.usingTouch) return phoneHelp(this, game, w, h)
+    const pad = game.input.usingPad
+    const p = game.profile
+    const x = w / 2 - 534,
+      y = h / 2 - 353
+    this.rect(0, 0, w, h, dark + 'cf')
+    this.plate(x - 42, y - 6, 1159, 717, paper, pink, 25, 9, 5)
+    this.headline('HOW TO RACE', x + 5, y + 48, 64, 600)
+    this.checkers(x + 466, y + 29, 26, 12, pink)
+    this.button('back', 'BACK', x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
+    const controls: Record<Binding, string> = {
+      pedal: 'Pedal',
+      brake: 'Brake',
+      left: 'Steer left',
+      right: 'Steer right',
+      sprint: 'Tap to hop / hold to sprint',
+      boost: 'Crossed Heart',
+      carry: 'Hold to carry',
+    }
+    const conflict = game.swapWith
+    const assigned = conflict && keyName(p.bindings[conflict])
+    this.label('Action', x + 21, y + 118, 21, dark)
+    this.label('Key', x + 302, y + 118, 21, dark, 'center')
+    this.label('Pad', x + 420, y + 118, 21, dark, 'center')
+    bindingKeys.forEach((k, i) => {
+      const row = y + 142 + i * 53
+      const selected = this.hit('remap', x, row, 478, 52, i) || game.cursor === i
+      this.panel(x, row, 478, 48, selected ? gold : dark, 6)
+      if (selected) this.panel(x - 2, row, 10, 48, pink, 6)
+      this.label(controls[k], x + 20, row + 23, 23, selected ? dark : paper, 'left', 211)
+      const direct = keyName(p.bindings[k])
+      const key = k === 'boost' ? boostChord(p.bindings) + ' / ' + direct : direct
+      this.key(
+        game.rebind === k ? (assigned ? assigned + '?' : 'Press key') : key,
+        x + 302,
+        row + 22,
+        112,
+        29,
+        selected ? dark : paper,
+        selected ? paper : dark,
+      )
+      this.label(padNames[k], x + 420, row + 23, 21, selected ? dark : aqua, 'center')
+    })
+    this.label('Arrow keys always work. Select a key to change it.', x + 8, y + 542, 18, dark)
+    this.button(
+      'defaults',
+      'RESET KEYS',
+      x + 5,
+      y + 566,
+      198,
+      48,
+      '',
+      game.cursor === bindingKeys.length + options.length,
+    )
+    this.button(
+      'resetEquipment',
+      'RESET EQUIPMENT',
+      x + 218,
+      y + 566,
+      257,
+      48,
+      '',
+      game.cursor === bindingKeys.length + options.length + 1,
+    )
+    this.label('Tips from the pit', x + 550, y + 118, 24, dark)
+    const tips = [
+      'At GO, press ' + (pad ? 'A' : game.input.label('sprint').toUpperCase()) + ' or pedal. Keep pedaling.',
+      'Turn each bend. Let go to hold your heading.',
+      'Twist in the air to skid on landing.',
+      'Press ' + game.input.label('boost').toUpperCase() + ' to boost on foot or on the bike.',
+      'Brake, then tap ' +
+        (pad ? 'A or Y' : game.input.label('jump').toUpperCase()) +
+        ' per plank. Or hold ' +
+        game.input.label('carry').toUpperCase() +
+        ' to run.',
+      'Hold ' + game.input.label('carry').toUpperCase() + ' on the left steps. Release on yellow.',
+      'Ride up to a hand. Extra offers open if you trail.',
+    ]
+    tips.forEach((text, i) => {
+      this.chevron(x + 548, y + 150 + i * 29, 13, 15, pink)
+      this.text(text, x + 571, y + 156 + i * 29, 20, dark, 'left', bodyFont, 476)
+    })
+    this.label(p.muted ? 'Options   /   M to unmute' : 'Options', x + 550, y + 368, 24, dark)
+    const shortcut = !pad && !Object.values(p.bindings).includes('KeyV')
+    const names = ['Extra motion', 'Sound effects', 'Music', shortcut ? 'Camera   /   V' : 'Camera']
+    options.forEach((act, i) => {
+      const row = y + 391 + i * 59,
+        selected = this.hit(act, x + 537, row, 521, 52) || game.cursor === bindingKeys.length + i
+      this.panel(x + 537, row, 521, 52, selected ? gold : dark, 7)
+      this.label(names[i], x + 555, row + 26, 22, selected ? dark : paper)
+      const on = p[act]
+      this.label(
+        act === 'autoCamera' ? (on ? 'Auto' : 'Fixed') : on ? 'ON' : 'OFF',
+        x + 1033,
+        row + 26,
+        22,
+        selected ? dark : on ? aqua : muted,
+        'right',
+      )
+    })
+    const swap =
+      conflict && assigned
+        ? assigned +
+          ' is bound to ' +
+          controls[conflict] +
+          '. Press ' +
+          assigned +
+          ' again to swap, or Esc to cancel.'
+        : ''
+    this.panel(x, y + 636, 1072, 48, swap ? gold : teal, 10)
+    this.label(
+      swap ||
+        game.notice ||
+        (game.rebind
+          ? 'Press a new key  /  Esc to cancel'
+          : pad
+            ? 'D-pad   Select     /     A   Confirm     /     B   Back'
+            : 'Esc   Back     /     R   Restart     /     P   Pause     /     M   Sound     /     F   Full screen'),
+      w / 2,
+      y + 661,
+      21,
+      dark,
+      'center',
+      1036,
+    )
+  }
+
+  private shop() {
+    const { game, W: w, H: h } = this
+    const profile = game.profile
+    const page = w / 2 - 702,
+      top = h / 2 - 390,
+      x = page + 708
+    const pad = game.input.usingPad
+    const center = page + 336,
+      cy = top + 363
+    splitFlyer(this, w, h, x, center, cy - 8, 426)
+    tear(this, w, h, top + 632)
+    this.portrait(profile.avatar, page + 494, top + 12, 126, 126, 6, true)
+    this.headline('BIKE SHOP', page + 33, top + 78, 91, 435)
+    this.plate(page + 33, top + 596, 593, 137, dark, teal, 21)
+    this.plate(x, top + 16, 656, 64, teal, pink, 11)
+    this.label('Balance', x + 23, top + 46, 28, dark)
+    this.text(money(profile.cash), x + 625, top + 47, 49, dark, 'right')
+    const selected = game.selection
+    if (selected === 5) {
+      this.burst(center - 4, cy, 222, 145, pink, dark, 16)
+      this.can(center - 9, cy + 1, 387, 0.208)
+    }
+    equipment.forEach((part, i) => {
+      const y = top + 104 + i * 78
+      const hot = this.hit('buy', x, y, 656, 68, i) || selected === i
+      if (hot) this.plate(x, y, 655, 68, gold, pink, 11, 5)
+      else this.panel(x, y, 655, 68, dark, 11)
+      const currency = price(profile, i)
+      const amount = profile.levels[i] ?? profile.cans
+      this.text(part.name, x + 23, y + 33, 32, hot ? dark : paper, 'left', titleFont, 208)
+      if (i === 5) this.can(x + 247, y + 32, 56, 0.18)
+      for (let l = 0; l < (i === 5 ? 3 : 5); ++l) {
+        this.panel(x + 274 + l * 32, y + 22, 27, 24, l < amount ? (hot ? dark : teal) : hot ? paper : empty, 5)
+      }
+      this.label(
+        currency === Infinity ? 'MAX' : money(currency),
+        x + 613,
+        y + 31,
+        29,
+        hot ? dark : currency <= profile.cash ? aqua : muted,
+        'right',
+      )
+    })
+    const desc = equipment[selected]?.effect ?? ''
+    this.text(game.notice || desc, x + 324, top + 602, 21, dark, 'center', bodyFont, 647)
+    if (game.input.usingTouch) {
+      // The rows already buy on tap. Keep a way back to the title in landscape.
+      this.button('title', 'Title', x + 2, top + 650, 245, 92)
+      this.button('next', 'NEXT RACE', x + 262, top + 650, 391, 92, '', true)
+    } else {
+      this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < 6)
+      this.button('next', 'NEXT RACE', x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === 6)
+    }
+    this.label(
+      game.input.usingTouch
+        ? 'Tap a part to buy it'
+        : pad
+          ? 'D-pad   Select a part   /   B   Title screen'
+          : '↑  ↓   Select a part   /   Esc   Title screen',
+      x + 318,
+      top + 761,
+      18,
+      muted,
+      'center',
+    )
+    this.label(game.reverse ? 'Next  /  Reverse' : 'Next', center - 119, top + 635, 24, aqua, 'center')
+    this.text(game.event.name, center - 120, top + 681, 46, paper, 'center', titleFont, 297)
+    this.button('stages', 'Stages', center + 43, top + 626, 210, 76, pad ? 'X' : 'T')
+  }
+
+  private debug() {
+    const { game, H: h } = this
+    const { course, riders, player: p } = game.race
+    if (game.lines) {
+      course.gates.forEach((s, i) => {
+        const a = this.project(s, -course.width(s), 0.4),
+          b = this.project(s, course.width(s), 0.4)
+        this.line([a.x, a.y, b.x, b.y], i === p.nextGate ? gold : aqua, 3)
+        this.text('' + i, a.x, a.y, 22, paper, 'center', titleFont, 88, 5)
+      })
+      for (const r of riders.slice(1)) {
+        const a = this.project(r.position, r.side, 2),
+          b = this.project(r.position + 9, r.ai.target, 0)
+        this.line([a.x, a.y, b.x, b.y], game.race.kit(r.id).color, 4)
+        this.circle(b.x, b.y, 5, game.race.kit(r.id).color, dark)
+      }
+    }
+    if (game.collisions) {
+      for (const r of riders) {
+        const points: number[] = []
+        for (let i = 0; i < 24; i++) {
+          const pt = this.project(
+            r.position + 1.525 * Math.cos((i * TAU) / 24),
+            r.side + 0.81 * Math.sin((i * TAU) / 24),
+            r.jump,
+          )
+          points.push(pt.x, pt.y)
+        }
+        this.line(points, r.lastBump ? pink : aqua, 2, true)
+      }
+    }
+    if (game.editor) {
+      const s = course.segments[game.segment].start
+      const end = course.segments[game.segment + 1]?.start ?? course.length
+      for (let i = s; i < end; i += 1) {
+        const k = this.project(i, 0, 0.7)
+        this.circle(k.x, k.y, 4, gold)
+      }
+    }
+    const stats = this.stage.renderer.info.render
+    const rows = [
+      Math.round(this.fps) +
+        ' FPS    /    ' +
+        stats.calls +
+        ' DRAWS    /    ' +
+        Math.round(stats.triangles / 1000) +
+        'K TRI',
+      'S ' +
+        p.position.toFixed(1) +
+        '    LINE ' +
+        p.side.toFixed(1) +
+        '    ' +
+        p.surface +
+        '    ' +
+        game.race.weather,
+      'F2 TEST OVAL   F3 LINES   F4 CONTACT   F6 WEATHER',
+      game.editor
+        ? '[ / ]   SECTOR ' + game.segment + '     \\   PAINT  ' + course.segments[game.segment].surface
+        : 'F7 SURFACES    R RESTART     ` HIDE',
+    ]
+    this.rect(14, h - 234, 430, 123, dark + 'ed')
+    rows.forEach((s, i) => this.label(s, 27, h - 215 + 28 * i, 18, i === 0 ? gold : paper))
+  }
+}

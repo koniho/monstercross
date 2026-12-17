@@ -1,0 +1,342 @@
+import type { PerspectiveCamera } from 'three'
+import type { Race } from '../game/race.ts'
+import { clamp, mix, smooth } from '../game/math.ts'
+import { fence, sideline } from '../game/field.ts'
+import { LAPS } from '../game/rider.ts'
+
+// Both views look down from the same side. Project elevations onto the
+// ground plane so the rider stays framed on both decks and on the wall.
+export const eyeY = 106
+export const eyeZ = 85
+const elevation = eyeZ / eyeY
+export const vertical = eyeY / Math.hypot(eyeY, eyeZ)
+const plane = (p: { y: number; z: number }) => p.z - p.y * elevation
+
+export interface View {
+  x: number
+  z: number
+  height: number
+  pitch?: number
+  bearing?: number
+}
+
+type Point = { x: number; y: number; z: number }
+
+// A small, fixed offset per hillside exposes the side of the grade.
+// No camera roll or tracking the bars, including on reverse laps.
+const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28]
+
+export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
+  const amount = pitch < 0.006 ? 0 : pitch
+  const angle = Math.atan2(eyeY, eyeZ) - amount * 0.413
+  return {
+    sin: Math.sin(angle),
+    cos: Math.cos(angle),
+    bearing: amount ? bearing : 0,
+    side: amount ? Math.sin(bearing) : 0,
+    front: amount ? Math.cos(bearing) : 1,
+    distance: amount ? height / (amount * 0.78) : Infinity,
+  }
+}
+
+// Perspective projection onto the plane through the tyres. Use it to
+// look ahead into the next bend, even when the approach is foreshortened.
+function relative(lens: ReturnType<typeof raceLens>, here: Point, p: Point) {
+  const dx = p.x - here.x,
+    dy = p.y - here.y,
+    dz = p.z - here.z
+  const along = dx * lens.side + dz * lens.front
+  const depth = along * lens.cos + dy * lens.sin
+  const scale = 1 / Math.max(0.25, 1 - depth / lens.distance)
+  return {
+    x: (dx * lens.front - dz * lens.side) * scale,
+    y: (along * lens.sin - dy * lens.cos) * scale,
+  }
+}
+
+export function screenOffset(view: View, here: Point, p: Point = here) {
+  const shift = here === p ? { x: 0, y: 0 } : relative(raceLens(view), here, p)
+  return { x: here.x - view.x + shift.x, y: (plane(here) - view.z) * vertical + shift.y }
+}
+
+// Shift the image plane for look-ahead. The lens pivots about the tyres,
+// so a change in perspective alone cannot jerk the rider across the screen.
+export function frameHill(camera: PerspectiveCamera, view: View, here: Point) {
+  const { distance, side, front, cos, sin } = raceLens(view)
+  if (!Number.isFinite(distance)) return
+  const shift = screenOffset(view, here)
+  camera.position.set(here.x + side * cos * distance, here.y + sin * distance, here.z + front * cos * distance)
+  camera.lookAt(here.x, here.y, here.z)
+  camera.fov = (360 / Math.PI) * Math.atan(view.height / (2 * distance))
+  camera.near = Math.max(distance * 0.07, distance - 140)
+  camera.far = distance + 320
+  camera.updateProjectionMatrix()
+  camera.projectionMatrix.elements[8] = (-2 * shift.x) / (view.height * camera.aspect)
+  camera.projectionMatrix.elements[9] = (2 * shift.y) / view.height
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  // Keep haze continuous as the focus shifts from the ground to the bike.
+  return distance + (1 - (view.pitch ?? 0)) * (here.y * sin + (here.z - view.z) * cos)
+}
+
+// Measure both rails in screen space. A distant summit can project well
+// beyond the north edge of a map drawn at ground level.
+const courseBounds = new WeakMap<Race['course'], View & { width: number }>()
+function roadBounds(course: Race['course']) {
+  let result = courseBounds.get(course)
+  if (result) return result
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity
+  for (let i = 0; i < course.length; i += 0.75) {
+    for (const sign of [-1, 1]) {
+      const p = course.frame(i, sign * course.width(i))
+      left = Math.min(left, p.x)
+      right = Math.max(right, p.x)
+      top = Math.min(top, plane(p))
+      bottom = Math.max(bottom, plane(p))
+    }
+  }
+  result = { x: (left + right) / 2, z: (top + bottom) / 2, width: right - left, height: (bottom - top) * vertical }
+  courseBounds.set(course, result)
+  return result
+}
+
+// Fit the entire circuit between the thumb controls in landscape, or
+// below the lap strip when the phone is held upright.
+export function fixedView(race: Race, aspect: number, touch: boolean): View {
+  if (race.training) {
+    const portrait = touch && aspect < 1
+    const height = Math.max(
+      (fence.x * 2 + sideline + 5) / aspect,
+      (fence.z * 2 + 2) * vertical * (portrait ? 2.5 : touch ? 1.94 : 1.67),
+    )
+    return { x: -sideline / 2, z: ((portrait ? 0.052 : touch ? -0.014 : -0.035) * height) / vertical, height }
+  }
+  const box = roadBounds(race.course)
+  const portrait = touch && aspect < 1
+  const width = (box.width + 8) * (touch && !portrait ? 2 : 1)
+  if (race.course.hill) {
+    // Keep the entire road between the timer and the tallest possible
+    // remount prompt, including on the narrowest touch display.
+    const top = portrait ? 0.21 : touch ? 0.14 : 0.115
+    const bottom = portrait ? 0.715 - 206 * Math.min(1 / 935, (2.37 * aspect) / 1440) : touch ? 0.705 : 0.805
+    const height = Math.max(width / aspect, box.height / (bottom - top))
+    const lift = (1 - top - bottom) / 2
+    return { x: box.x, z: box.z + (height * lift) / vertical, height }
+  }
+  const clearance = portrait ? 3.1 : touch ? 1.59 : 1.17
+  const height = Math.max(width / aspect, (box.height + 3) * clearance)
+  const lift = !touch ? 0 : portrait ? 0.07 : 0.046
+  return { x: box.x, z: box.z + (height * lift) / vertical, height }
+}
+
+// Plan by course distance, including the approach across the line on
+// laps 2 and 3. Never cue a feature from before the start or after the finish.
+function ahead(race: Race, marker: number) {
+  if (!Number.isFinite(marker)) return Infinity
+  const { course, player } = race
+  const gap = course.gap(marker, player.position)
+  const at = player.position + gap
+  return at >= 0 && at < LAPS * course.length ? gap : Infinity
+}
+
+function remountCue(race: Race) {
+  const { course } = race
+  let cue = 0,
+    hold = false
+  for (const climb of course.runUps) {
+    const crest = ahead(race, climb.crest)
+    cue = Math.max(cue, smooth((41 - crest) / 23) * smooth((crest + 23) / 17))
+    if (crest <= 6 && crest >= -3) hold = true
+  }
+  if (course.beach) {
+    // Approach at speed, then hold the framing for the shared exit even
+    // when the rider slows to run or accelerates back onto the grass.
+    const exit = ahead(race, course.beach.end)
+    if (exit <= 5 && exit >= -2.5) hold = true
+    cue = Math.max(cue, smooth((48 - exit) / 24) * smooth((exit + 19) / 15))
+  }
+  if (course.bogs.length > 1) {
+    for (const { end } of course.bogs) {
+      const exit = ahead(race, end)
+      if (exit <= 5 && exit >= -2.5) hold = true
+      cue = Math.max(cue, smooth((37 - exit) / 21) * smooth((exit + 19) / 15))
+    }
+  }
+  return { cue, hold }
+}
+
+// Most sets run across the screen. The diagonal under the bridge
+// needs more headroom in landscape and much less width in portrait.
+function barrierSize({ course }: Race) {
+  if (!course.boards.length) return { width: 0, height: 0 }
+  const first = course.boards[0],
+    last = course.boards.at(-1)!
+  const start = course.frame(first - 10)
+  let width = 0,
+    height = 0
+  for (const side of [-1, 1]) {
+    const end = course.frame(last, side * course.width(last))
+    width = Math.max(width, Math.abs(end.x - start.x))
+    height = Math.max(height, Math.abs(plane(end) - plane(start)) * vertical)
+  }
+  return { width: Math.max(48, width * 1.72), height: Math.max(39, height * 1.98) }
+}
+
+export class RaceCamera {
+  private race?: Race
+  private aspect = 0
+  private touch = false
+  private automatic = true
+  private zoom = 0
+  private pitch = 0
+  private blend = 1
+  private barrierSize = { width: 0, height: 0 }
+  private retry = 0
+  private follow: View = { x: 0, z: 0, height: 0 }
+
+  update(race: Race, aspect: number, touch: boolean, automatic: boolean, dt: number, motion: boolean): View {
+    const retry = race.training?.retry ?? 0
+    const changed = this.race !== race || aspect !== this.aspect || touch !== this.touch || retry !== this.retry
+    this.retry = retry
+    const cut = changed || !motion || (dt === 0 && this.automatic !== automatic)
+    if (this.race !== race) this.barrierSize = barrierSize(race)
+    this.race = race
+    this.aspect = aspect
+    this.touch = touch
+    this.automatic = automatic
+    // A live V switch eases between views. The pause menu can preview
+    // its new framing immediately, without advancing the simulation.
+    this.blend = cut ? Number(automatic) : clamp(this.blend + ((automatic ? 1 : -1) * dt) / 0.46, 0, 1)
+    const { course, player: r } = race
+    const portrait = touch && aspect < 1
+    const speed = r.launched ? r.speed : 11.5
+    // Don't lurch into the back of the bike when it lands, rubs the
+    // tape or loses a wheel. Open the lens faster than it closes.
+    const target = smooth((Math.max(speed, r.launch ? 11.5 : 0) - 5) / 20)
+    if (changed) this.zoom = target
+    else if (!r.crash && !r.jump) {
+      const rate = target > this.zoom ? 4.6 : 1.65
+      this.zoom = mix(this.zoom, target, 1 - Math.exp(-rate * dt))
+    }
+    // Treat a set as one obstacle. Reveal the last plank before
+    // takeoff, then keep the same scale through the last landing.
+    if (race.training) {
+      // An open field has no road to sample. Lead the tyres, with a short
+      // pan so pivots at the fence and skids never spin the camera.
+      const height = touch ? Math.max(22, (portrait ? 24 : 32) / aspect) : Math.max(25, 39 / aspect)
+      const ease = changed ? 1 : 1 - Math.exp(-dt * 5)
+      const lead = 2.4 + 0.16 * Math.min(r.speed, 19)
+      const guard = (v: number, current: number, limit: number) => clamp(mix(current, v, ease), -limit, limit)
+      // Look diagonally across the practice lanes. The angle is independent
+      // of the handlebars, including when the rider skids or doubles back.
+      const t = smooth(this.blend)
+      const pitch = 0.95 * t,
+        bearing = -0.42 * t
+      const lens = raceLens({ height, pitch, bearing })
+      const heading = r.travelYaw + lens.bearing
+      const width = height * aspect
+      const pan = guard(Math.cos(heading) * lead, this.follow.x - r.position, width * 0.132)
+      // The coach stays by the drill. Keep the view with the player.
+      const x = r.position + pan
+      const z =
+        r.side +
+        guard(
+          (Math.sin(heading) * lead * lens.sin) / vertical + height * (portrait ? 0.054 : -0.061),
+          this.follow.z - r.side,
+          height * (portrait ? 0.113 : 0.083),
+        )
+      this.follow = { x, z, height }
+      const fixed = fixedView(race, aspect, touch)
+      return { x: mix(fixed.x, x, t), z: mix(fixed.z, z, t), height: mix(fixed.height, height, t), pitch, bearing }
+    }
+    const gap = ahead(race, course.boards[0])
+    const { cue, hold } = remountCue(race)
+    const barriers = smooth((70 - gap) / 48) * smooth((gap + 70) / 32)
+    const approach = barriers * smooth((gap + 20) / 20)
+    const speedZoom = this.zoom * (1 - cue)
+    // Move in as the course rises, then let the valley open beyond the
+    // crest. The plank takeoffs and remount lens remain protected.
+    const hill = course.hill
+    const s = course.local(r.position)
+    let reveal = 0
+    if (motion && !course.practice && !course.deckAt(s) && r.launched) {
+      if (hill && s >= hill.start && s <= hill.end) {
+        const rise = Math.min(48, (hill.crest - hill.start) * 0.65)
+        const drop = Math.min(65, (hill.end - hill.crest) * 0.89)
+        const strength = course.mountain ? 1 : course.stage === 0 ? 0.64 : 0.8
+        const valley = 1 - 0.31 * smooth((s - hill.crest - 6) / 35)
+        reveal = strength * smooth((s - hill.start) / rise) * smooth((hill.end - s) / drop) * valley
+      } else if (course.highBank) {
+        // The second summit sits on the traverse beyond the main wall.
+        reveal = 0.52 * smooth((course.height(s) - 6.5) / 8)
+      } else if (!hill || course.stage === 3) {
+        const mound = course.stage === 4 ? 0.14 : 0.34
+        reveal = mound * smooth(course.height(s) / (course.stage === 4 ? 0.55 : 2.6))
+      }
+      reveal *= 1 - smooth((55 - gap) / 38) * smooth((gap + 58) / 22)
+    }
+    if (changed || !motion) this.pitch = reveal
+    else if (!r.jump && !r.crash && !hold) this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
+    // Keep the whole plank set in view and preserve the minimum sight
+    // distance when both the climb and a slow rider bring the lens in.
+    const minHeight = touch ? 21 : 0
+    const cruise = touch
+      ? Math.max(minHeight + 8 * speedZoom, (23 + 8 * speedZoom) / aspect)
+      : Math.max(35 + 18 * speedZoom, (54 + 16 * speedZoom) / aspect)
+    const wide = touch
+      ? Math.max(this.barrierSize.height, this.barrierSize.width / aspect)
+      : Math.max(54, 70 / aspect)
+    const desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    // Limit the fractional change per second, even when the rider
+    // suddenly lands, brakes or uses a can in the middle of a cue.
+    let height = this.follow.height
+    if (changed) height = desired
+    else if (!r.jump && !r.crash && !hold && (gap > 9.5 || gap < -38)) {
+      const speedLimit = 0.38 * dt
+      const step = Math.log(desired / height) * (1 - Math.exp(-10 * dt))
+      height *= Math.exp(clamp(step, -speedLimit, speedLimit))
+      if (Math.abs(height - desired) < height * 0.0002 && dt > 0) height = desired
+    }
+    const width = height * aspect
+    const here = course.frame(r.position, r.side)
+    const z = plane(here)
+    // Sample the next arc of road, not the moving bars. Counter-steering,
+    // a shoulder check or turning in the air must not whip the camera.
+    const look = mix(10 + 12 * speedZoom, 26, approach)
+    const turn = course.frame(r.position + look * 0.62)
+    const far = course.frame(r.position + look * 1.15)
+    const bearing = this.pitch * hillsideAngle[course.stage]
+    const lens = raceLens({ height, pitch: this.pitch, bearing })
+    const nearPoint = relative(lens, here, turn)
+    const exitPoint = relative(lens, here, far)
+    const aheadX = mix(nearPoint.x, exitPoint.x, 0.58)
+    const aheadZ = mix(nearPoint.y, exitPoint.y, 0.58) / vertical
+    const maxX = width * (touch ? 0.19 : 0.176)
+    const maxZ = (height * (portrait ? 0.092 : touch ? 0.141 : 0.163)) / vertical
+    const lift = portrait ? (0.068 * height) / vertical : 0
+    const lead = mix((touch ? 0.55 : 0.49) + speedZoom * 0.055, 0.63, approach)
+    const aimX = here.x + clamp(aheadX * lead, -maxX, maxX)
+    const aimZ = z + lift + clamp(aheadZ * lead, -maxZ, maxZ)
+    const ease = changed ? 1 : 1 - Math.exp(-dt * 11)
+    this.follow = {
+      x: clamp(mix(this.follow.x, aimX, ease), here.x - maxX, here.x + maxX),
+      z: clamp(mix(this.follow.z, aimZ, ease), z + lift - maxZ, z + lift + maxZ),
+      height,
+      pitch: this.pitch,
+      bearing,
+    }
+    if (this.blend === 1) return this.follow
+    const fixed = fixedView(race, aspect, touch)
+    if (!this.blend) return fixed
+    const t = smooth(this.blend)
+    return {
+      x: mix(fixed.x, this.follow.x, t),
+      z: mix(fixed.z, this.follow.z, t),
+      height: mix(fixed.height, height, t),
+      pitch: this.pitch * t,
+      bearing: bearing * t,
+    }
+  }
+}

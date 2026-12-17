@@ -1,0 +1,422 @@
+import { clamp, randomSource } from '../game/math.ts'
+import type { Line } from '../game/banter.ts'
+import { tabSnap } from '../game/feedback.ts'
+import type { Session, Sound } from '../game/session.ts'
+import type { Cue } from '../game/rider.ts'
+import type { Race } from '../game/race.ts'
+import { Loop, type Recordings } from './recordings.ts'
+import { Stands } from './stands.ts'
+import { TrackSound } from './track.ts'
+
+// Start and duration in seconds on one short effects reel. Keep the
+// mechanical transients intact, including the gap between the two tyres.
+const foley = {
+  lift: [0.01, 0.27],
+  land: [0.32, 0.43],
+  deck: [0.79, 0.32],
+  step: [1.15, 0.21],
+  plank: [1.4, 0.48],
+  slide: [1.92, 0.68],
+  shift: [2.64, 0.19],
+  grab: [2.87, 0.37],
+  tab: [3.28, 0.73],
+  water: [4.05, 0.53],
+  gust: [4.62, 0.84],
+  shutter: [5.5, 0.31],
+  paper: [5.85, 0.35],
+} as const
+
+// A short, damped body impact with a little sand settling behind it.
+// Band-limit the grit so the attack has no plank click or tyre scrape.
+function sandThud(ac: BaseAudioContext, noise: Float32Array) {
+  const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * 0.34), ac.sampleRate)
+  const out = buffer.getChannelData(0)
+  const cutoff = 1 - Math.exp((-2 * Math.PI * 830) / ac.sampleRate)
+  let low = 0,
+    grit = 0
+  for (let i = 0; i < out.length; i++) {
+    const t = i / ac.sampleRate
+    low += (noise[i] - low) * cutoff
+    grit += (low - grit) * cutoff
+    const body = Math.sin(2 * Math.PI * 86 * t) * 0.65 + Math.sin(2 * Math.PI * 153 * t) * 0.33
+    const attack = 1 - Math.exp(-490 * t)
+    out[i] = attack * (body * Math.exp(-27 * t) + grit * 1.5 * Math.exp(-16 * t))
+  }
+  return buffer
+}
+
+/** Recorded music, spectators and course sounds share the master compressor.
+ * Music and effects have separate buses. */
+export class Mixer {
+  private ctx?: AudioContext
+  private effects!: GainNode
+  private track!: TrackSound
+  private music!: GainNode
+  private noise!: AudioBuffer
+  private thud!: AudioBuffer
+  private readonly sounds: Recordings
+  private theme!: Loop
+  private score!: Loop
+  private results!: Loop
+  private stands!: Stands
+  private activeRace?: Race
+  private lastUpdate = 0
+  private caller?: { line: Line; voice: AudioBufferSourceNode; level: GainNode }
+  private ringing?: { at: number; level: GainNode; source: AudioBufferSourceNode; bus: GainNode }
+  private nextChurn = 0
+  private lastBump = 0
+  private nextDraft = 0
+  private readonly game: Session
+  private readonly random = randomSource(986)
+
+  constructor(game: Session, sounds: Recordings) {
+    this.sounds = sounds
+    this.game = game
+  }
+
+  suspend() {
+    if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {})
+  }
+
+  unlock() {
+    if (this.game.input.blocked || !window.AudioContext) return
+    if (!this.ctx) {
+      const ac = (this.ctx = new AudioContext({ latencyHint: 'interactive' }))
+      const compressor = ac.createDynamicsCompressor()
+      compressor.threshold.value = -12
+      compressor.ratio.value = 5
+      compressor.knee.value = 10
+      compressor.connect(ac.destination)
+      this.effects = ac.createGain()
+      this.music = ac.createGain()
+      this.effects.gain.value = !this.game.profile.muted && this.game.profile.sfx ? 0.67 : 0
+      this.music.gain.value = !this.game.profile.muted && this.game.profile.music ? 1 : 0
+      this.effects.connect(compressor)
+      this.music.connect(compressor)
+      this.theme = new Loop(ac, this.sounds, 'theme', this.music)
+      this.score = new Loop(ac, this.sounds, 'race', this.music)
+      this.results = new Loop(ac, this.sounds, 'results', this.music)
+      // Roll off the close-mic edge of the field, bikes and course cues.
+      const outdoors = ac.createBiquadFilter()
+      outdoors.type = 'lowpass'
+      outdoors.frequency.value = 4950
+      outdoors.Q.value = -2.4
+      outdoors.connect(this.effects)
+      this.noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate)
+      const samples = this.noise.getChannelData(0)
+      for (let j = 0; j < samples.length; j++) samples[j] = this.random() * 2 - 1
+      this.thud = sandThud(ac, samples)
+      this.track = new TrackSound(ac, this.noise, outdoors)
+      this.stands = new Stands(ac, this.sounds, outdoors, this.track.bells)
+    }
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
+  }
+
+  private sound(name: 'whistle' | 'gasp' | 'clank' | 'thud' | keyof typeof foley, gain: number, rate = 1, delay = 0) {
+    const ac = this.ctx
+    const whole = name === 'thud' || name === 'whistle' || name === 'gasp' || name === 'clank'
+    const buffer = name === 'thud' ? this.thud : whole ? this.sounds[name] : this.sounds.foley
+    if (!ac || !buffer) return
+    const source = ac.createBufferSource()
+    const volume = ac.createGain()
+    volume.gain.value = gain
+    source.buffer = buffer
+    source.playbackRate.value = whole ? rate : rate * (0.954 + this.random() * 0.092)
+    const bus =
+      name === 'clank' ? this.track.bells : this.activeRace && !this.game.frozen ? this.track.cues : this.effects
+    source.connect(volume).connect(bus)
+    const [offset, seconds] = whole ? [0, buffer.duration] : foley[name]
+    source.start(ac.currentTime + delay, offset, seconds)
+  }
+
+  // One marshal shakes the bell for the whole field. Start each rider's
+  // downstroke distinctly, even if several cross on the same render frame.
+  private lastLap(ac: AudioContext, rider: number) {
+    const buffer = this.sounds.lapBell ?? this.sounds.clank
+    if (!buffer) return
+    this.stands.clearLine()
+    const previous = this.ringing
+    const bus = previous?.bus ?? ac.createGain()
+    if (!previous) bus.connect(this.track.bells)
+    const at = previous ? Math.max(ac.currentTime, previous.at + 0.065) : ac.currentTime
+    if (previous) {
+      previous.level.gain.setTargetAtTime(0, at, 0.024)
+      previous.source.stop(at + 0.14)
+    }
+    const source = ac.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = rider ? 0.914 + this.random() * 0.077 : 0.895
+    const level = ac.createGain()
+    level.gain.value = rider ? 1.11 : 1.38
+    source.connect(level).connect(bus)
+    source.onended = () => {
+      if (this.ringing?.source === source) this.ringing = undefined
+    }
+    this.ringing = { at, level, source, bus }
+    source.start(at)
+  }
+
+  private silenceBell() {
+    if (!this.ringing) return
+    // Also fade any strokes already scheduled for a bunch crossing.
+    const { bus } = this.ringing
+    bus.gain.setTargetAtTime(0, bus.context.currentTime, 0.01)
+    this.ringing = undefined
+  }
+
+  get titlePosition() {
+    if (this.ctx?.state !== 'running' || !this.theme.playing) return undefined
+    return Math.max(0, this.theme.elapsed - (this.ctx.outputLatency || 0))
+  }
+
+  menu(name: Sound) {
+    if (!this.ctx) return
+    if (name === 'start') {
+      this.silenceBell()
+      this.theme.stop(true, 0.48)
+      this.score.stop(true)
+      this.activeRace = this.game.race
+      this.stands.start()
+      return
+    }
+    if (this.game.profile.muted || !this.game.profile.sfx) return
+    switch (name) {
+      case 'navigate':
+        this.sound('shift', 0.17, 1.08)
+        break
+      case 'confirm':
+      case 'spend':
+        this.sound('shift', 0.28)
+        this.sound('shift', 0.2, 0.81, 0.064)
+        break
+      case 'pause':
+        this.sound('shift', 0.19, 1.07)
+        break
+      case 'deny':
+        this.sound('grab', 0.23, 0.87)
+        break
+      case 'paper':
+        this.sound('paper', 0.23)
+        break
+      case 'shutter':
+        this.sound('shutter', 0.31)
+        break
+    }
+  }
+
+  cue(event: Cue) {
+    const { kind, rider, value } = event
+    const p = this.game.profile
+    if (p.muted) return
+    // Only the physical bell is shared. Spectator calls follow the player.
+    if (kind === 'last' && p.sfx && this.ctx) this.lastLap(this.ctx, rider)
+    if (rider && kind !== 'holeshot') return
+    if (!p.sfx || !this.ctx) return
+    const { player, course } = this.game.race
+    if (kind === 'crash' && (player.sandFallTime || player.stairFallTime)) {
+      this.sound('thud', 0.94)
+      if (player.stairFallTime) this.sound('deck', 0.37, 0.84)
+      return
+    }
+    this.stands.cue(kind)
+    const ground = course.surface(player.position, player.side)
+    const wet = ground === 'mud' || ground === 'water'
+    switch (kind) {
+      case 'tread':
+        this.sound('deck', 0.055 + value * 0.068, 1.17 + this.random() * 0.16)
+        break
+      case 'step':
+        this.sound(ground === 'wood' ? 'deck' : 'step', 0.22, player.stride?.side === 1 ? 1.16 : 1.07)
+        if (wet) this.sound('water', 0.14, 1.32)
+        break
+      case 'go':
+        this.sound('whistle', 1.04)
+        this.stands.react(0.96)
+        break
+      case 'early':
+        this.stands.react(0.91, true)
+        break
+      case 'perfect':
+      case 'good':
+      case 'late':
+        this.sound('shift', kind === 'perfect' ? 0.34 : 0.23)
+        break
+      case 'holeshot':
+        this.stands.react(rider ? 0.62 : 1.13)
+        break
+      case 'sprint':
+        this.sound('shift', 0.21)
+        break
+      case 'draft':
+        if (this.game.race.time > 3 && this.ctx.currentTime > this.nextDraft) {
+          this.sound('gust', 0.13)
+          this.nextDraft = this.ctx.currentTime + 5
+        }
+        break
+      case 'air':
+        this.sound('gust', 0.19)
+        break
+      case 'hurdle':
+      case 'hop':
+        this.sound('lift', 0.203, wet ? 0.89 : 1)
+        break
+      case 'clean':
+        // The landing already played on this tick.
+        this.stands.react(value ? 1 : 0.43)
+        break
+      case 'carry':
+        this.sound('grab', 0.34)
+        this.sound('shift', 0.16, 0.85, 0.12)
+        break
+      case 'mount':
+        if (!player.landing) this.sound('step', 0.29, 0.79)
+        this.sound('shift', value ? 0.38 : 0.23, 1, 0.048)
+        break
+      case 'land':
+        this.sound(ground === 'wood' ? 'deck' : 'land', value ? 0.67 : 0.49, ground === 'sand' ? 0.82 : 1)
+        if (wet) this.sound('water', 0.32, 0.95)
+        break
+      case 'plank':
+        this.sound('plank', clamp(value / 19, 0.34, 0.93))
+        break
+      case 'crash':
+        this.sound('slide', 0.7, 0.92, 0.057)
+        this.sound('gasp', 0.89, 1, 0.12)
+        this.stands.react(1.06, true)
+        break
+      case 'bog':
+      case 'splash':
+        this.sound('water', 0.56, kind === 'bog' ? 0.78 : 0.96)
+        break
+      case 'rail':
+        this.sound('paper', 0.34, 0.72)
+        break
+      case 'check':
+        this.sound('grab', 0.47, 0.84)
+        this.sound('step', 0.29, 0.78, 0.03)
+        break
+      case 'bump':
+        if (this.lastBump < this.ctx.currentTime) {
+          this.sound('step', 0.27, 0.85)
+          this.lastBump = this.ctx.currentTime + 0.23
+        }
+        break
+      case 'boost':
+        // The snap is 65 ms into the clip. Match the tab lifting in the inset.
+        if (!value) this.sound('tab', 0.395, 1, p.motion ? tabSnap - 0.065 : 0)
+        this.sound('gust', value ? 0.2 : 0.087, 0.96, value ? 0 : 0.174)
+        break
+      case 'sauce':
+      case 'drink':
+        this.sound('grab', 0.25)
+        this.sound('shift', 0.21, 0.91, 0.075)
+        break
+      case 'cash':
+      case 'waffle':
+      case 'donut':
+        this.sound('paper', 0.24, 1.09)
+        break
+      case 'bell':
+        this.sound('grab', 0.33)
+        this.sound('clank', 0.48)
+        break
+      case 'pass':
+        this.stands.react(value === 1 ? 0.93 : this.game.race.lap === 3 ? 0.73 : 0.32)
+        break
+      case 'lap':
+        this.sound('clank', 0.46, 0.92)
+        this.stands.react(0.76)
+        break
+      case 'last':
+        this.stands.react(0.91)
+        break
+      case 'finish':
+      case 'win':
+      case 'podium':
+        this.stands.react(1.31)
+        break
+    }
+  }
+
+  private banter(live: boolean) {
+    const ac = this.ctx!
+    const exchange = live && ac.state === 'running' ? this.game.banter : undefined
+    if (this.caller && exchange?.line !== this.caller.line) {
+      this.caller.level.gain.setTargetAtTime(0, ac.currentTime, 0.012)
+      this.caller.voice.stop(ac.currentTime + 0.065)
+      this.caller = undefined
+    }
+    const buffer = this.sounds.banter
+    if (!buffer || !exchange || this.caller || exchange.age > 0.24) return
+    const { line } = exchange
+    const [id, , start, length] = line
+    const voice = ac.createBufferSource()
+    voice.buffer = buffer
+    const level = ac.createGain()
+    // Dry, direct voices over the continuous field and trackside chatter.
+    // Place each speaker across the grid without a delayed return.
+    level.gain.value = 0.735
+    const pan = ac.createStereoPanner()
+    const rider = this.game.race.riders.find((r) => r.avatar === id)
+    pan.pan.value = clamp(-(rider?.side ?? 0) * 0.118, -0.56, 0.56)
+    voice.connect(level).connect(pan).connect(this.effects)
+    voice.start(ac.currentTime, start, length)
+    this.caller = { line, voice, level }
+  }
+
+  update() {
+    if (!this.ctx) return
+    const { profile: p, screen, race, frozen } = this.game
+    this.game.soundBlocked = this.ctx.state === 'suspended'
+    const time = this.ctx.currentTime
+    const dt = Math.max(0, time - this.lastUpdate)
+    this.lastUpdate = time
+    const live = !this.game.input.blocked && !p.muted && !document.hidden && document.hasFocus()
+    const effects = p.sfx && live ? 0.67 : 0,
+      music = p.music && live ? 1 : 0
+    if (Math.abs(this.effects.gain.value - effects) > 0.001) this.effects.gain.setTargetAtTime(effects, time, 0.01)
+    if (Math.abs(this.music.gain.value - music) > 0.001) this.music.gain.setTargetAtTime(music, time, 0.016)
+
+    // Fade out in-flight tyre and impact tails on pause as well as the bell.
+    const cues = this.track.cues.gain
+    if (Math.abs(cues.value - Number(!frozen)) > 0.001) cues.setTargetAtTime(Number(!frozen), time, 0.012)
+    if (!effects || screen !== 'race') this.silenceBell()
+    this.banter(live && p.sfx)
+    const riding = screen === 'race' || screen === 'grid'
+    if (this.activeRace && (this.activeRace !== race || (!riding && !frozen))) {
+      this.activeRace = undefined
+      this.score.stop(true, screen === 'podium' ? 1.15 : 0.3)
+      this.stands.stop(screen === 'podium' ? 1.4 : 0.1)
+    }
+    if (!this.activeRace && riding) this.menu('start')
+    // Keep one continuous loop for the prints, shop and its stage picker.
+    const postRide = this.game.postRide
+    if (postRide) {
+      if (this.theme.playing) this.theme.stop(true, 0.42)
+      this.results.start()
+      this.results.level(0.235, 0.22)
+    } else if (this.results.playing) this.results.stop(true, 0.42)
+    if (!postRide && (screen === 'title' || screen === 'opening' || screen === 'riders' || screen === 'stages')) {
+      this.theme.start()
+      this.theme.level(screen === 'riders' ? 0.315 : this.caller ? 0.267 : 0.406, this.caller ? 0.048 : 0.11)
+    }
+    const canCall = live && p.sfx
+    this.stands.update(this.activeRace, frozen, canCall, time, dt)
+    this.track.update(live && p.sfx && riding ? this.activeRace : undefined)
+    if (!this.activeRace) return
+
+    if (riding && race.phase !== 'ready') {
+      if (!this.score.playing) this.score.start()
+      const underWhistle = (!race.course.practice || race.training?.station === 'pedal') && race.time < 0.42
+      this.score.level(underWhistle ? 0.066 : race.phase === 'coast' ? 0.17 : 0.263, underWhistle ? 0.035 : 0.16)
+    } else if (this.score.playing) this.score.stop()
+    if (!live || !p.sfx || screen !== 'race') return
+    const r = race.player
+    // Wheel churn fades as the tyres settle in a groove. On foot the
+    // actual touchdowns above trigger each splash instead.
+    if (!r.carry && race.course.inBog(r.position) && !r.jump && !r.crash && r.speed > 2 && time >= this.nextChurn) {
+      this.sound('water', 0.07 + 0.153 * (1 - r.balance), 1.14)
+      this.nextChurn = time + (1.6 + this.random() * 0.85) / r.speed
+    }
+  }
+}

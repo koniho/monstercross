@@ -1,0 +1,357 @@
+import { strict as assert } from 'node:assert'
+import { mkdir, readFile, readdir } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { dark, paper, teal, gold, pink } from '../src/palette.ts'
+import { checkLettering } from './typeface.mjs'
+
+// Exercise the production files without access to the development game objects.
+const live = process.argv.includes('--live')
+const site = 'https://koniho.github.io/monstercross/'
+const training = site + '?stage=training'
+const montrose = site + '?stage=montrose-cross'
+const swamp = site + '?stage=blackwater'
+const vegas = site + '?stage=vegas-inferno'
+const citadel = site + '?stage=citadel-grind'
+const files = new Map([
+  [site, 'index.html'],
+  [training, 'index.html'],
+  [swamp, 'index.html'],
+  [montrose, 'index.html'],
+  [citadel, 'index.html'],
+  [vegas, 'index.html'],
+])
+for (const file of await readdir('dist/assets')) files.set(site + 'assets/' + file, 'assets/' + file)
+await mkdir('playtest', { recursive: true })
+const browser = await chromium.launch({
+  ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+  headless: true,
+  args: ['--enable-gpu', '--enable-unsafe-swiftshader'],
+})
+try {
+  for (const mobile of [false, true]) {
+    const device = mobile ? 'phone' : 'desktop'
+    const page = await browser.newPage({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 768 },
+      isMobile: mobile,
+      hasTouch: mobile,
+      deviceScaleFactor: mobile ? 2 : 1,
+    })
+    const issues = []
+    const loaded = new Set()
+    page.on('pageerror', (error) => issues.push(String(error)))
+    page.on('requestfailed', (request) => issues.push(request.url()))
+    page.on('response', (res) => {
+      if (!res.ok() || !files.has(res.url())) issues.push([res.status(), res.url()])
+      loaded.add(res.url())
+    })
+    if (!live) {
+      // No server fallback for missing files or root-relative URLs.
+      await page.route('**/*', (route) => {
+        const file = files.get(route.request().url())
+        return file ? route.fulfill({ path: 'dist/' + file }) : route.fulfill({ status: 404 })
+      })
+    }
+    const shot = (stage) =>
+      page.screenshot({
+        path: 'playtest/pages-' + (live ? 'live-' : '') + device + '-' + stage + '.jpg',
+        quality: 90,
+      })
+    const status = (s) =>
+      page.waitForFunction((s) => document.querySelector('#status').textContent.startsWith(s), s, { timeout: 9000 })
+    const entry = await page.goto(site, { timeout: 45000 })
+    assert.equal(entry.status(), 200)
+    assert.equal(await entry.text(), await readFile('dist/index.html', 'utf8'), 'Unexpected Pages build')
+    if (mobile) {
+      await page.locator('#turn').waitFor({ state: 'visible' })
+      await page.locator('canvas').waitFor({ state: 'attached', timeout: 25000 })
+      assert.equal(await page.locator('canvas:visible').count(), 0)
+      await page.touchscreen.tap(190, 400)
+      await page.keyboard.press('j')
+      await shot('rotate')
+      await page.setViewportSize({ width: 844, height: 390 })
+    }
+    await page.locator('canvas').waitFor({ timeout: 25000 })
+    assert.equal(await page.locator('#turn').isVisible(), false)
+    const pick = async (x, y, key) => (mobile ? page.touchscreen.tap(x, y) : page.keyboard.press(key))
+    const openStages = async () => {
+      await status('Choose a rider')
+      await pick(589, 311, 'k')
+    }
+    const startRace = async () => {
+      await pick(650, 345, 'j')
+      await status('Wait for the whistle')
+      await status('Go! Pedal now.')
+    }
+    await checkLettering(page)
+    await page.waitForTimeout(440)
+    // Check what the compiled game actually paints. Sampling the draw calls
+    // avoids matching screenshots with animated riders or random paper grain.
+    const printed = async (screen, fullPalette = true) => {
+      const frame = await page.evaluate(async () => {
+        const labels = new Set(),
+          colors = new Set()
+        const proto = CanvasRenderingContext2D.prototype
+        const { fillText, fill } = proto
+        try {
+          proto.fillText = function (text, ...args) {
+            labels.add(text)
+            colors.add(this.fillStyle)
+            return fillText.call(this, text, ...args)
+          }
+          proto.fill = function (...args) {
+            if (typeof this.fillStyle === 'string') colors.add(this.fillStyle)
+            return fill.apply(this, args)
+          }
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return { text: [...labels].join(' '), colors: [...colors] }
+        } finally {
+          proto.fillText = fillText
+          proto.fill = fill
+        }
+      })
+      for (const ink of fullPalette ? [dark, paper, teal, gold, pink] : [dark, paper])
+        assert.ok(frame.colors.includes(ink), device + ' ' + screen + ' missing ' + ink)
+      return frame.text
+    }
+    const title = await printed('title')
+    for (const label of ['START!', 'PALMARÈS', 'PHOTO ALBUM']) assert.ok(title.includes(label), device + ' ' + label)
+    assert.doesNotMatch(
+      title,
+      /\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
+    )
+    await shot('title')
+    if (mobile) await page.touchscreen.tap(59, 27)
+    else {
+      await page.keyboard.press('h')
+      await status('controls')
+      const help = await printed('keyboard')
+      assert.match(help, /TAP TO HOP \/ HOLD TO SPRINT/)
+      assert.match(help, /J\+K \/ SHIFT/)
+      assert.match(help, /tap J per plank/i)
+      assert.doesNotMatch(help, /\bSPACE\b|\bL\b/)
+      await shot('controls')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('l')
+    }
+    await status('Album empty')
+    // Let the cover settle before tapping Back on the paper.
+    await page.waitForTimeout(1200)
+    await shot('album')
+    if (mobile) await page.touchscreen.tap(264, 324)
+    else await page.keyboard.press('Escape')
+    await status('title')
+    if (!mobile) for (const key of ['Space', 'c', 't']) await page.keyboard.press(key)
+    await status('title')
+    await pick(422, 356, 'j')
+    await status('Choose a rider')
+    const picker = await printed('rider selection')
+    assert.match(picker, /PICK YOUR RIDER/)
+    assert.doesNotMatch(picker, /\b(SPACE|ENTER|J|K|ARROW KEYS)\b|Cowbell County/i)
+    await pick(585, 178, 'ArrowRight')
+    await status('Jett')
+    await pick(589, 311, 'k')
+    await status('Cowbell County')
+    const menu = await printed('stage menu')
+    assert.match(menu, /CHOOSE A STAGE/)
+    assert.match(menu, /Training/i)
+    assert.doesNotMatch(menu, /\b(SPACE|ENTER|J|K)\b/i)
+    await pick(640, 107, 'ArrowRight')
+    await status('Citadel Grind forward')
+    assert.match(await page.locator('#status').textContent(), /Peak 32 metres/)
+    await shot('peaks')
+    await pick(471, 345, 'Tab')
+    await status('Reverse')
+    await shot('reverse')
+    await pick(204, 191, 'ArrowRight')
+    await status('Costa Blanca locked')
+    await pick(650, 345, 'j')
+    await status('Costa Blanca locked')
+    assert.doesNotMatch(await printed('locked'), /START RACE/)
+    await shot('locked')
+    await pick(694, 23, 'Escape')
+    await openStages()
+    await status('Cowbell County')
+    await startRace()
+    const raceText = await printed('HUD')
+    const oldFooter = /KM\/H|AT THE WHISTLE|TO START|RELEASE THEN TAP TO HOP|TURN (LEFT|RIGHT) OFF THE TAPE/i
+    assert.doesNotMatch(raceText, oldFooter)
+    if (!mobile) {
+      assert.match(raceText, /J\+K/)
+      for (const key of ['Space', 'c', 'l']) await page.keyboard.press(key)
+      await page.waitForTimeout(325)
+      const still = await printed('grid shortcuts')
+      assert.match(still, /\bLAP\b/)
+      assert.doesNotMatch(still, oldFooter)
+      assert.doesNotMatch(still, /BUNNY HOP|HOP QUEUED|SPRINT!|PHOTO ALBUM/)
+    }
+    if (mobile) {
+      const inks = await page.locator('.touch-pad').evaluate((node) => {
+        const style = getComputedStyle(node)
+        return ['ink', 'paper', 'teal', 'gold', 'pink'].map((name) => style.getPropertyValue('--' + name).trim())
+      })
+      assert.deepEqual(inks, [dark, paper, teal, gold, pink])
+      const client = await page.context().newCDPSession(page)
+      const touchPoints = []
+      for (const [id, key] of ['stick', 'hop'].entries()) {
+        const box = await page.locator('[data-control=' + key + ']').boundingBox()
+        assert.ok(box && box.width >= 40 && box.height >= 40)
+        touchPoints.push({ id: id + 1, x: box.x + box.width / 2, y: box.y + box.height / 2 })
+        await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+        if (key === 'stick') {
+          touchPoints[0].x -= 22
+          await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints })
+        }
+        await page.waitForTimeout(330)
+      }
+      assert.equal(await page.locator('.touch-pad .held').count(), 2)
+      assert.doesNotMatch(await printed('in motion'), oldFooter)
+      await shot('race')
+      // Rotate in the middle of a sprint. Returning to landscape must
+      // leave the game paused with both thumbs released.
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.locator('#turn').waitFor({ state: 'visible' })
+      assert.equal(await page.locator('canvas:visible, .touch-pad:visible').count(), 0)
+      await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+      await page.touchscreen.tap(190, 400)
+      await page.keyboard.press('j')
+      await page.setViewportSize({ width: 844, height: 390 })
+      await status('pause')
+      assert.match(await printed('rotation pause', false), /RESUME/i)
+      await shot('resume')
+      await page.touchscreen.tap(422, 124)
+      await page.locator('.touch-pad').waitFor({ state: 'visible' })
+      assert.equal(await page.locator('.touch-pad .held').count(), 0)
+      await page.touchscreen.tap(822, 22)
+    } else {
+      await page.keyboard.down('w')
+      await page.waitForTimeout(620)
+      await page.keyboard.down('a')
+      await page.waitForTimeout(280)
+      assert.doesNotMatch(await printed('in motion'), oldFooter)
+      await shot('race')
+      await page.keyboard.press('Escape')
+    }
+    await status('pause')
+    await page.goto(citadel, { timeout: 45000 })
+    await openStages()
+    await status('Citadel Grind forward')
+    await startRace()
+    await shot('citadel')
+    await page.goto(vegas, { timeout: 45000 })
+    await openStages()
+    await status('Vegas Inferno locked')
+    await pick(650, 345, 'k')
+    await status('Vegas Inferno locked')
+    // This isolated browser context now represents a returning rider.
+    await page.evaluate(() => {
+      const key = 'monstercross.cowbell.v1'
+      const profile = JSON.parse(localStorage.getItem(key))
+      profile.unlocked = 8
+      localStorage.setItem(key, JSON.stringify(profile))
+    })
+    for (const [url, name, city, peak] of [
+      [montrose, 'Montrose Cross', 'montrose', 10],
+      [vegas, 'Vegas Inferno', 'vegas', 14.5],
+      [swamp, 'Blackwater', 'blackwater'],
+    ]) {
+      const entry = await page.goto(url, { timeout: 45000 })
+      assert.equal(await entry.text(), await readFile('dist/index.html', 'utf8'), 'Unexpected ' + city + ' build')
+      await openStages()
+      await status(name + ' forward')
+      const selected = await page.locator('#status').textContent()
+      assert.ok(selected.includes('single race'))
+      if (peak) assert.ok(selected.includes('Peak ' + peak + ' metres'))
+      await shot('pick-' + city)
+      await startRace()
+      await shot(city)
+    }
+    if (!mobile) {
+      await page.keyboard.press('v')
+      await status('Fixed course view')
+      await page.waitForTimeout(520)
+      await shot('fixed')
+      await page.keyboard.press('v')
+      await status('Automatic race camera')
+    }
+    const field = await page.goto(training, { timeout: 45000 })
+    assert.equal(await field.text(), await readFile('dist/index.html', 'utf8'), 'Unexpected training build')
+    await status('Coach Mika. Take it for a spin!')
+    assert.match(await page.locator('#status').textContent(), mobile ? /Hold Pedal/ : /Hold W /)
+    const practice = await printed('training', false)
+    assert.doesNotMatch(practice, /KM\/H/i)
+    if (mobile) assert.ok(await page.locator('.touch-pad .rack').isVisible())
+    else {
+      assert.match(practice, /CROSSED HEART/i)
+      assert.match(practice, /J\+K/)
+    }
+    await shot('training')
+    if (mobile) {
+      await page.touchscreen.tap(114, 156)
+      await status('Coach Mika. Point where you want to go!')
+      await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
+      await shot('point')
+    }
+    if (mobile) await page.touchscreen.tap(61, 27)
+    else await page.keyboard.press('t')
+    await status('Choose a drill')
+    await shot('drills')
+    if (!mobile) {
+      // Use the public drill menu and Mika's announcements in the
+      // production build. No access to simulation internals here.
+      await page.keyboard.press('ArrowLeft')
+      await status('Taped turns')
+      await page.keyboard.press('ArrowLeft')
+      await status('Crossed Heart')
+      await page.keyboard.press('j')
+      const cue = 'Coach Mika. Crack a Crossed Heart! '
+      for (const [hold, tap] of [
+        ['k', 'j'],
+        ['j', 'k'],
+      ]) {
+        await status(cue + 'Press J+K together.')
+        await page.keyboard.down(hold)
+        await status(cue + 'Hold ' + hold.toUpperCase() + ' and tap ' + tap.toUpperCase())
+        // Let the shoulders or hands settle before boosting, then check
+        // that the stance survives past the initial charge and particles.
+        await page.waitForTimeout(300)
+        await page.keyboard.press(tap)
+        await status('Coach Mika. See you at the fence! Crossed Heart complete')
+        await page.waitForTimeout(645)
+        await shot(hold === 'k' ? 'carry-boost' : 'sprint-boost')
+        await page.keyboard.up(hold)
+        await page.keyboard.press('r')
+      }
+      await page.keyboard.press('t')
+      await status('Choose a drill')
+      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowLeft']) await page.keyboard.press(key)
+      await status('Carry & remount')
+      await page.keyboard.press('j')
+      await status('Coach Mika. Bike on your shoulder!')
+      await page.keyboard.down('k')
+      await status('Coach Mika. Run it through!')
+      await page.waitForTimeout(1360)
+      await shot('hurdle')
+      await status('Coach Mika. Back on the bike!')
+      await page.keyboard.up('k')
+    }
+    if (mobile) {
+      await page.touchscreen.tap(232, 260)
+      await status('Coach Mika. First bend goes right!')
+      await shot('turns')
+    }
+    for (const url of files.keys()) {
+      if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
+    }
+    assert.deepEqual(issues, [])
+    console.log(
+      live ? 'Live' : 'Local',
+      device,
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause and the Citadel, Montrose, Vegas and Blackwater race links.',
+      loaded.size,
+      'requests.',
+    )
+    await page.close()
+  }
+} finally {
+  await browser.close()
+}
