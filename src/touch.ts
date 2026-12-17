@@ -18,13 +18,12 @@ export class TouchControls {
   private pulse = false
   private boost = false
 
-  // Screen directions cover a full turn. Correct for the foreshortened
-  // ground in the practice field, then feed a normal steering command to
-  // the bike. There is no line to follow and the tyres still limit the turn.
-  point(x: number, y: number, vertical: number, bearing = 0) {
+  // Measure thumb travel in screen space and undo the projection only
+  // for direction. The tyres still limit how quickly the rider can turn.
+  point(x: number, y: number, lens: { vertical: number; across: number; bearing: number }) {
     this.driving = true
     this.weight = smooth((Math.hypot(x, y) - 0.2) / 0.31)
-    this.aim = this.weight ? Math.atan2(y / vertical, x) - bearing : undefined
+    this.aim = this.weight ? Math.atan2((y + lens.across * x) / lens.vertical, x) - lens.bearing : undefined
     if (!this.weight) this.steer = 0
   }
 

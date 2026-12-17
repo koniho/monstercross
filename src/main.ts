@@ -91,7 +91,6 @@ async function start() {
     }
     game.input.pollPad()
     game.update(dt, t)
-    touch.update(stage.fieldLens)
     if (usingTouch !== game.input.usingTouch) {
       usingTouch = game.input.usingTouch
       stage.frameCourse(usingTouch)
@@ -130,6 +129,7 @@ async function start() {
       )
       if (shutter) audio.menu('shutter')
     }
+    touch.update(stage.steeringLens)
     // The results and photos sit in front of the riders. Elsewhere the
     // showcase is a cutout above the printed interface.
     const podium = game.underlay === 'podium'

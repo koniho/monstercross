@@ -41,6 +41,22 @@ function withBrowser(data: string | null, check: () => void) {
   }
 }
 
+test('Mobile steering defaults to Rider, validates old saves and remembers either choice', () => {
+  for (const steering of [undefined, null, false, 'invalid', ['screen']]) {
+    withBrowser(JSON.stringify({ cash: 125, steering }), () => {
+      const p = loadProfile()
+      assert.equal(p.steering, 'rider')
+      p.steering = 'screen'
+      assert.ok(saveProfile(p))
+      assert.deepEqual(loadProfile(), p)
+      p.steering = 'rider'
+      assert.ok(saveProfile(p))
+      assert.deepEqual(loadProfile(), p)
+      assert.equal(p.cash, 125)
+    })
+  }
+})
+
 test('Reduced motion defaults to Fixed, and an explicit camera choice survives reloading', () => {
   assert.equal(freshProfile().autoCamera, true)
   for (const data of [null, JSON.stringify({ motion: false })])

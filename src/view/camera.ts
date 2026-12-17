@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three'
+import type { Frame } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
 import { clamp, mix, smooth } from '../game/math.ts'
 import { fence, sideline } from '../game/field.ts'
@@ -37,6 +38,24 @@ export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height'
     front: amount ? Math.cos(bearing) : 1,
     distance: amount ? height / (amount * 0.78) : Infinity,
   }
+}
+
+// Invert the screen projection at the tyres. A hillside changes the
+// apparent direction of the bike even with a fixed camera. Resolve the
+// local grade along the camera's two axes, independently of course direction.
+export function steeringProjection(
+  view: Parameters<typeof raceLens>[0],
+  ground?: Pick<Frame, 'yaw' | 'slope' | 'camber'>,
+) {
+  const { sin, cos, bearing } = raceLens(view)
+  if (!ground) return { vertical: sin, across: 0, bearing }
+  const angle = ground.yaw + bearing
+  const dx = Math.cos(angle),
+    dz = Math.sin(angle)
+  const across = cos * (ground.slope * dx - ground.camber * dz)
+  const toward = cos * (ground.slope * dz + ground.camber * dx)
+  // Keep the mapping stable where a steep bank is nearly edge-on.
+  return { vertical: Math.max(0.18, sin - toward), across, bearing }
 }
 
 // Perspective projection onto the plane through the tyres. Use it to

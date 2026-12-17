@@ -24,8 +24,6 @@ export class Training {
   readonly turns = new TurnPractice()
   readonly done = new Set<Drill>()
   readonly coach = newRider(1, 0, 0, 0)
-  steering: 'rider' | 'screen' = 'rider'
-  explainSteering = 0
   station?: Drill
   focus?: Drill
   last?: Drill
@@ -60,7 +58,6 @@ export class Training {
     })
     this.sandEntry = this.first = this.last = undefined
     this.celebrate = this.run = this.turning = this.slowing = this.refill = 0
-    this.explainSteering = 0
     this.retry++
     Object.assign(r, newRider(0, spot.x, spot.z, 0), {
       avatar: r.avatar,
@@ -85,7 +82,6 @@ export class Training {
 
   tick(r: Rider, input: Controls, previousSpeed: number, events: Cue[], start: number) {
     this.celebrate = Math.max(0, this.celebrate - STEP)
-    this.explainSteering = Math.max(0, this.explainSteering - STEP)
     // Extra cans are practice stock. Refill an empty rack even if the
     // rider is learning to swipe on the other side of the field.
     if (r.cans || r.boost) this.refill = 0

@@ -1,7 +1,7 @@
 import type { Session } from '../game/session.ts'
 import { clamp } from '../game/math.ts'
 import { dark, gold, paper, pink, teal } from '../palette.ts'
-import { raceLens } from './camera.ts'
+import { steeringProjection } from './camera.ts'
 import './touch.css'
 
 type Control = 'stick' | 'hop' | 'carry' | 'brake'
@@ -13,7 +13,7 @@ export class TouchPad {
   private root = document.createElement('div')
   private fingers = new Map<Control, Finger>()
   private game: Session
-  private lens = raceLens({ height: 1 })
+  private lens = steeringProjection({ height: 1 })
   private retry?: number
   private pointing = false
   private brake = this.button('brake', 'Brake. Hold to slow down, release to pedal again.')
@@ -98,7 +98,7 @@ export class TouchPad {
         f.lastY = e.clientY
         const dx = this.pointing ? x : touch.drag(x, y)
         const dy = this.pointing ? y : clamp(y, -1, 1)
-        if (this.pointing) touch.point(x, y, this.lens.sin, this.lens.bearing)
+        if (this.pointing) touch.point(x, y, this.lens)
         const scale = f.travel / Math.max(1, Math.hypot(dx, dy))
         const angle = this.pointing
           ? Math.hypot(x, y) > 0.2
@@ -141,39 +141,30 @@ export class TouchPad {
     for (const b of [this.stick, this.carry, this.hop, this.brake]) b.classList.remove('held', 'swiped', 'braking')
   }
 
-  update(lens: ReturnType<typeof raceLens>) {
+  update(lens: ReturnType<typeof steeringProjection>) {
     const g = this.game
-    if (this.lens.sin !== lens.sin || this.lens.bearing !== lens.bearing) {
+    if (
+      this.lens.vertical !== lens.vertical ||
+      this.lens.across !== lens.across ||
+      this.lens.bearing !== lens.bearing
+    ) {
       this.lens = lens
       const f = this.fingers.get('stick')
-      if (f && this.pointing)
-        g.input.touch.point((f.lastX - f.x) / f.travel, (f.lastY - f.y) / f.travel, lens.sin, lens.bearing)
+      if (f && this.pointing) g.input.touch.point((f.lastX - f.x) / f.travel, (f.lastY - f.y) / f.travel, lens)
     }
-    const pointing = g.race.training?.steering === 'screen'
+    const pointing = g.profile.steering === 'screen'
     if (pointing !== this.pointing) {
+      this.clear()
       this.pointing = pointing
       this.root.classList.toggle('pointing', pointing)
       if (pointing) this.root.append(this.brake)
-      else {
-        this.fingers.delete('brake')
-        this.brake.classList.remove('held')
-        this.brake.remove()
-      }
+      else this.brake.remove()
       this.stick.setAttribute(
         'aria-label',
         pointing
           ? 'Pedal. Drag in the direction you want to ride.'
           : 'Pedal. Drag sideways to steer. Pull down to brake.',
       )
-      // Changing mode while holding the stick starts from the current
-      // contact, just as a fresh press would. Don't stop pedaling in sand.
-      const finger = this.fingers.get('stick')
-      if (finger) {
-        finger.x = finger.lastX
-        finger.y = finger.lastY
-        this.stick.classList.remove('braking')
-        for (const key of ['--angle', '--x', '--y']) this.stick.style.removeProperty(key)
-      }
     }
     const retry = g.race.training?.retry
     if (retry !== this.retry) {

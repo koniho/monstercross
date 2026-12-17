@@ -1,15 +1,26 @@
+import { steeringModes } from '../game/profile.ts'
 import { options, type Session } from '../game/session.ts'
 import { mesh } from './flyer.ts'
-import { dark, paper, teal, pink, aqua, shade, titleFont, bodyFont, type Ink } from './ink.ts'
+import { dark, paper, teal, pink, gold, aqua, shade, titleFont, bodyFont, type Ink } from './ink.ts'
 
 export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   const top = h / 2 - 359
   const x = w / 2 - 666
   g.rect(0, 0, w, h, paper)
   mesh(g, false)
-  g.headline('HOW TO RACE', x, top + 54, 85, 820)
+  g.headline('HOW TO RACE', x, top + 54, 85, 490)
   g.button('back', 'Back', w - x - 254, top + 5, 254, 94)
-  const pointing = game.race.training?.steering === 'screen'
+  const pointing = game.profile.steering === 'screen'
+  const left = x + 527
+  g.plate(left, top + 5, 516, 94, dark, teal, 13, 7, 4)
+  g.label('Steering', left + 94, top + 52, 34, paper, 'center', 149)
+  for (const [i, mode] of steeringModes.entries()) {
+    const sx = left + 172 + i * 166
+    g.hit('steering', sx, top - 4, 166, 112, i)
+    const selected = game.profile.steering === mode
+    if (selected) g.panel(sx, top + 13, 166, 78, gold, 11)
+    g.text(mode, sx + 83, top + 52, 43, selected ? dark : paper, 'center', titleFont, 137)
+  }
   const tips = [
     ['Pedal', 'Hold the circle to ride. Lift to coast.'],
     ['Steer', pointing ? 'Point Pedal where you want to go.' : 'Drag left or right to turn.'],

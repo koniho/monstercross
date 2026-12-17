@@ -152,44 +152,7 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     titleFont,
     85 * scale,
   )
-  let clearance = margin + keyH + margin
-  if (touch) {
-    // Both choices stay in reach of the left thumb. On a phone held
-    // upright, use a single strip beneath the drill and retry buttons.
-    const caption = tall ? 125 * scale : 0
-    const stripW = tall ? drillW + 21 * scale + retryW : drillW
-    const section = (stripW - caption) / 2
-    const y = retryY + keyH + (tall ? 16 : 43) * scale
-    const top = tall ? y : y - 33 * scale
-    g.plate(margin, top, stripW, y + keyH - top, dark, teal, 8 * scale, 4 * scale, 3 * scale)
-    g.label(
-      'Steering',
-      margin + (tall ? caption : stripW) / 2,
-      tall ? y + keyH / 2 : top + 17 * scale,
-      24 * scale,
-      paper,
-      'center',
-      tall ? caption - 14 * scale : stripW,
-    )
-    const modes = ['rider', 'screen'] as const
-    for (const [i, mode] of modes.entries()) {
-      const x = margin + caption + i * section
-      g.hit('steering', x, y, section, keyH, i)
-      const selected = training.steering === mode
-      if (selected) g.panel(x + 4 * scale, y + 3 * scale, section - 8 * scale, keyH - 6 * scale, gold, 6 * scale)
-      g.text(
-        mode.toUpperCase(),
-        x + section / 2,
-        y + keyH / 2,
-        31 * scale,
-        selected ? dark : paper,
-        'center',
-        titleFont,
-        section - 16 * scale,
-      )
-    }
-    if (tall) clearance = y + keyH + margin * 1.42
-  }
+  const clearance = margin + keyH + margin
   const pauseX = w - keyH - margin
   g.hit('pause', pauseX, margin, keyH, keyH)
   g.plate(pauseX, margin, keyH, keyH, dark, teal, 8 * scale, 5 * scale, 3 * scale)

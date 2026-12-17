@@ -176,15 +176,15 @@ The next check used the current 16 routes and the tighter planks. Over the same 
 
 ### Rider and Screen steering
 
-Run `node scripts/steering-bench.ts --compare` to try six other seeds on all 16 routes. Each row covers 96 laps. The middle row isolates the effect of a brake button in the simulation. The two choices in [Training](https://koniho.github.io/monstercross/?stage=training) are Rider with pull-down braking and Screen with a button.
+Run `node scripts/steering-bench.ts --compare` to try six other seeds on all 16 routes. Each row covers 96 laps. The middle row isolates the effect of a brake button in the simulation. Choose Rider or Screen in [mobile Controls](../README.md#play-on-a-phone). The same choice applies to Training and every stage.
 
 | Mean per lap | Stick travel in CSS pixels | Tape hits | Steering reversals | Braking outside intended pulls | Distance from center | Time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rider, pull down | 2,550 | 0.281 | 18.5 | 0.198 s | 0.764 m | 33.222 s |
-| Rider, button (simulation only) | 2,315 | 0.260 | 18.1 | 0 s | 0.776 m | 33.210 s |
-| Screen, button | 1,813 | 0.510 | 16.0 | 0 s | 0.767 m | 33.732 s |
+| Rider, pull down | 2,610 | 0.323 | 18.8 | 0.194 s | 0.781 m | 35.539 s |
+| Rider, button (simulation only) | 2,401 | 0.240 | 18.6 | 0 s | 0.788 m | 35.460 s |
+| Screen, button | 1,868 | 0.531 | 21.8 | 0 s | 0.772 m | 35.776 s |
 
-Screen used 29% less stick travel than Rider with pull-down braking. The simulated rider hit more tape and took half a second longer per lap. This driver already knows which way to turn when the bike is coming toward the camera. It aims from the Training camera angle and presses the brake button with perfect timing. A person might find it easier to point into a turn or harder to reach that brake. Try riding through the cones toward the bottom of the screen, then switch modes and retry the same drill.
+Screen used 28% less stick travel than Rider with pull-down braking. It averaged 0.21 more tape hits and took 0.24 seconds longer per lap. The simulation points at the next stretch of track through the moving race camera. It knows which way to turn when the bike faces the camera and always finds the brake button. To compare the two layouts by feel, try the same [Training](https://koniho.github.io/monstercross/?stage=training) drill twice. Change modes in **Pause → Controls** between attempts.
 
 ## Slower reactions and recovery
 

@@ -33,7 +33,7 @@ export function coachLine(game: Session) {
     carry = input.label('carry'),
     jump = input.label('jump')
   const sprint = input.label('sprint')
-  const pointing = touch && t.steering === 'screen'
+  const pointing = touch && game.profile.steering === 'screen'
   const brake = pointing ? 'Hold Brake' : touch ? 'Pull down on Pedal' : 'Hold ' + input.label('brake')
   const turn = pointing
     ? 'Point Pedal where you want to ride'
@@ -91,7 +91,7 @@ export function coachLine(game: Session) {
     return say(double ? 'One hop per plank.' : 'Line up the plank.', 'Tap ' + jump + ' when I call it.')
   }
   if (r.reach && r.heldItem) return say('Good catch!', itemText[r.heldItem.kind], 'win')
-  if (next === 'boost' && r.surface !== 'sand' && !t.explainSteering && (t.focus || !t.celebrate)) {
+  if (next === 'boost' && r.surface !== 'sand' && (t.focus || !t.celebrate)) {
     const tip = touch
       ? 'Swipe up from Hop.'
       : pad
@@ -113,10 +113,6 @@ export function coachLine(game: Session) {
     return say('Back on the bike!', 'Release ' + carry + ' to remount.')
   }
   if (r.surface === 'sand') return say('Don’t coast in the sand!', 'Hold ' + pedal + ' on the dark strip.')
-  if (touch && t.explainSteering)
-    return pointing
-      ? say('Point where you want to go!', 'Drag Pedal to aim. Hold Brake to slow.')
-      : say('Turn the bars!', 'Drag Pedal sideways. Pull down to brake.')
   if (t.celebrate && t.last && !t.focus) {
     if (t.done.size === drills.length)
       return say('You nailed all ' + drills.length + '!', 'Stay and ride as long as you like.', 'win')

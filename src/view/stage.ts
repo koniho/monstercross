@@ -10,7 +10,7 @@ import { finishPose } from './finish.ts'
 import { Batch } from './batch.ts'
 import { Effects } from './effects.ts'
 import { Showcase } from './showcase.ts'
-import { eyeY, eyeZ, RaceCamera, frameHill, raceLens } from './camera.ts'
+import { eyeY, eyeZ, RaceCamera, frameHill, steeringProjection } from './camera.ts'
 import { PrintPass } from './print.ts'
 import { cyclist } from './bike.ts'
 import { descentPose } from './descent.ts'
@@ -92,7 +92,7 @@ export class Stage {
   )
   private ground!: ReturnType<typeof lawn>
   private readonly raceCamera = new RaceCamera()
-  fieldLens = raceLens({ height: 1 })
+  steeringLens = steeringProjection({ height: 1 })
   private touch = false
   private portrait = false
   private surface?: ReturnType<typeof track>
@@ -297,7 +297,6 @@ export class Stage {
     const fog = this.scene.fog as T.Fog
     const t = smooth(1 - intro)
     const view = this.raceCamera.update(race, this.width / this.height, this.touch, automatic, dt, motion)
-    if (race.training) this.fieldLens = raceLens(view)
     const { x: focusX, z: focusZ, height: viewHeight } = view
     this.frameView(viewHeight)
     this.fill.position.set(4, 3, 7)
@@ -396,6 +395,7 @@ export class Stage {
       this.active = near
     } else {
       const here = race.course.frame(race.player.position, race.player.side)
+      if (this.touch) this.steeringLens = steeringProjection(view, here)
       const focus = frameHill(this.nearCamera, view, here)
       const top = focus === undefined ? this.camera : this.nearCamera
       const haze = race.weather === 'Mist'

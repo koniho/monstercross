@@ -48,6 +48,7 @@ export const defaults = {
 export type Binding = keyof typeof defaults
 export type Bindings = Record<Binding, string>
 export const bindingKeys = Object.keys(defaults) as Binding[]
+export const steeringModes = ['rider', 'screen'] as const
 
 export function freshProfile() {
   return {
@@ -76,6 +77,7 @@ export function freshProfile() {
     sfx: true,
     music: true,
     haptics: true,
+    steering: 'rider' as (typeof steeringModes)[number],
     motion: true,
     autoCamera: true,
     bindings: { ...defaults },
@@ -142,6 +144,7 @@ export function loadProfile(): Profile {
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'motion', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]
     }
+    if (steeringModes.includes(v.steering)) p.steering = v.steering
     // Migrate reduced-motion saves to the stationary course overview.
     // An explicit camera choice always wins, independently of effects.
     p.autoCamera = typeof v.autoCamera === 'boolean' ? v.autoCamera : p.motion && p.autoCamera

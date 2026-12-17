@@ -7,7 +7,7 @@ import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { STEP, neutral } from '../src/game/rider.ts'
 import { stages } from '../src/game/stages.ts'
-import { vertical } from '../src/view/camera.ts'
+import { RaceCamera, screenOffset, steeringProjection } from '../src/view/camera.ts'
 import { TouchControls } from '../src/touch.ts'
 import { brakeForBoards, brakeForDescent, steer, tapForBoard } from '../tests/steering.ts'
 
@@ -23,6 +23,7 @@ function lap(course: Course, seed: number, mode: Mode) {
   race.phase = 'running'
   const player = race.player
   const touch = new TouchControls()
+  const camera = new RaceCamera()
   const noise = randomSource(seed * 562 + 2 * course.stage * 19 + Number(course.reverse) * 19)
   const jitter = () => (noise() + noise() + noise() + noise() + noise() + noise() - 3) * 4.5
   let x = 0,
@@ -37,18 +38,21 @@ function lap(course: Course, seed: number, mode: Mode) {
     queued = target
   while (player.position < course.length && ticks < 150 / STEP) {
     const s = course.local(player.position)
+    const view = mode === 'screen' ? camera.update(race, 844 / 390, true, true, STEP, true) : undefined
     if (ticks % reaction === 0) {
       const lane = course.runUpAt(s, 10, 5) ? 1.25 : 0
       const turn = clamp(steer(race, lane), -1, 1)
       // Overshoot, downward thumb arc on a turn, and hand jitter on both axes.
       const reach = Math.sign(turn) * Math.sqrt(Math.abs(turn)) * 45 * 1.15
       const brake = brakeForDescent(race) || brakeForBoards(race)
-      if (mode === 'screen') {
-        // Aim at the same point as steer() from the training camera angle.
+      if (view) {
+        // Aim at the same point as steer() through the current race camera.
         // Keep this test-only target out of the player's input code.
         const a = course.frame(player.position, player.side)
         const b = course.frame(player.position + 4.4 + 0.33 * player.speed, lane)
-        const angle = Math.atan2((b.z - a.z) * vertical, b.x - a.x)
+        const origin = screenOffset(view, a)
+        const ahead = screenOffset(view, a, b)
+        const angle = Math.atan2(ahead.y - origin.y, ahead.x - origin.x)
         queued = {
           x: Math.cos(angle) * radius * 1.15 + jitter(),
           y: Math.sin(angle) * radius * 1.15 + jitter(),
@@ -68,8 +72,10 @@ function lap(course: Course, seed: number, mode: Mode) {
       distance += Math.hypot(dx, dy)
       x += dx
       y += dy
-      if (mode === 'screen') touch.point(x / radius, y / radius, vertical)
-      else touch.drag(x / radius, y / radius)
+      if (view) {
+        const lens = steeringProjection(view, course.frame(player.position, player.side))
+        touch.point(x / radius, y / radius, lens)
+      } else touch.drag(x / radius, y / radius)
     }
     const input = neutral()
     const heading = mode === 'screen' ? course.yaw(player.position) + player.yaw : undefined

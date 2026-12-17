@@ -1,6 +1,6 @@
 import { upcomingGap } from './game/barriers.ts'
 import type { Race } from './game/race.ts'
-import { bindingKeys, retiredKey, type Binding, type Bindings } from './game/profile.ts'
+import { bindingKeys, retiredKey, type Binding, type Bindings, type Profile } from './game/profile.ts'
 import { clamp } from './game/math.ts'
 import { hopCue, type Controls } from './game/rider.ts'
 import { tapLimit, TouchControls } from './touch.ts'
@@ -105,12 +105,15 @@ export class Input {
   remapping = false
   tabSelects = false
   racing = false
-  bindings: Bindings
+  private readonly profile: Pick<Profile, 'bindings' | 'steering'>
+  get bindings() {
+    return this.profile.bindings
+  }
   command: (key: string, binding?: Binding) => void = () => {}
   unlock: () => void = () => {}
 
-  constructor(bindings: Bindings) {
-    this.bindings = bindings
+  constructor(profile: Pick<Profile, 'bindings' | 'steering'>) {
+    this.profile = profile
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
       if ((!this.remapping && retiredKey(e.code)) || (this.racing && e.code === 'KeyL')) return
@@ -342,7 +345,12 @@ export class Input {
     }
     this.down.clear()
     this.up.clear()
-    if (this.usingTouch) this.touch.apply(input, dt, race.training?.steering === 'screen' ? r.yaw : undefined)
+    if (this.usingTouch) {
+      // Rider yaw is relative to the local track tangent. The thumb targets
+      // a world heading, including on reversed courses and through bends.
+      const heading = this.profile.steering === 'screen' ? route.yaw(r.position) + r.yaw : undefined
+      this.touch.apply(input, dt, heading)
+    }
     return input
   }
 }

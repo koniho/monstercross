@@ -232,10 +232,26 @@ try {
       await page.keyboard.press('Escape')
     }
     await status('pause')
+    if (mobile) {
+      await page.touchscreen.tap(422, 285)
+      await status('controls')
+      const menu = await printed('phone controls', false)
+      assert.match(menu, /STEERING/i)
+      assert.match(menu, /Pull down/i)
+      await page.touchscreen.tap(558, 47)
+      await status('Screen steering')
+      assert.match(await printed('Screen steering', false), /Hold Brake/i)
+      await shot('screen-controls')
+      await page.touchscreen.tap(681, 47)
+      await status('pause')
+      await page.touchscreen.tap(422, 124)
+      await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
+    }
     await page.goto(citadel, { timeout: 45000 })
     await openStages()
     await status('Citadel Grind forward')
     await startRace()
+    if (mobile) await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
     await shot('citadel')
     await page.goto(vegas, { timeout: 45000 })
     await openStages()
@@ -278,7 +294,7 @@ try {
     await status('Coach Mika. Take it for a spin!')
     assert.match(await page.locator('#status').textContent(), mobile ? /Hold Pedal/ : /Hold W /)
     const practice = await printed('training', false)
-    assert.doesNotMatch(practice, /KM\/H/i)
+    assert.doesNotMatch(practice, /KM\/H|\bSTEERING\b/i)
     if (mobile) assert.ok(await page.locator('.touch-pad .rack').isVisible())
     else {
       assert.match(practice, /CROSSED HEART/i)
@@ -286,8 +302,8 @@ try {
     }
     await shot('training')
     if (mobile) {
-      await page.touchscreen.tap(114, 156)
-      await status('Coach Mika. Point where you want to go!')
+      // The same saved layout follows a direct link into Training.
+      assert.ok(await page.locator('.touch-pad.pointing').isVisible())
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
       await shot('point')
     }

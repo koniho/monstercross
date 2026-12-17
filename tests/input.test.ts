@@ -7,6 +7,7 @@ import { stages } from '../src/game/stages.ts'
 import { hopNow, STEP } from '../src/game/rider.ts'
 import { boardGap } from '../src/game/barriers.ts'
 import { keyTapLead, Input } from '../src/input.ts'
+import { RaceCamera, screenOffset, steeringProjection } from '../src/view/camera.ts'
 import { brakeForBoards, steer } from './steering.ts'
 
 const course = new Course()
@@ -25,7 +26,7 @@ function setup(start = 201, speed = 14, track = course) {
   let keys: Input
   try {
     Object.defineProperty(globalThis, 'window', { value: target, configurable: true })
-    keys = new Input(profile.bindings)
+    keys = new Input(profile)
     keys.racing = true
   } finally {
     if (previous) Object.defineProperty(globalThis, 'window', previous)
@@ -52,8 +53,58 @@ function setup(start = 201, speed = 14, track = course) {
   }
   const hops = () => race.events.filter((e) => e.kind === 'hop').length
   key('KeyW', true)
-  return { r, race, key, tap, frames, hops, keys }
+  return { r, race, key, tap, frames, hops, keys, profile }
 }
+
+test('Screen steering follows the projected bike on hills, banks and reverse courses', () => {
+  for (const i of stages.keys())
+    for (const reverse of [false, true]) {
+      const track = new Course(false, i, reverse)
+      const { r, race, keys, key, profile } = setup(0, 12, track)
+      key('KeyW', false)
+      profile.steering = 'screen'
+      keys.enableTouch()
+      // Sample the full course. Aim along the projected tangent while
+      // approaching it from both sides, then point straight ahead.
+      for (let s = 0; s < track.length; s += 13) {
+        r.position = s
+        const here = track.frame(s)
+        const ahead = { x: here.x + Math.cos(here.yaw), y: here.y + here.slope, z: here.z + Math.sin(here.yaw) }
+        for (const auto of [false, true]) {
+          const view = new RaceCamera().update(race, 844 / 390, true, auto, STEP, true)
+          const a = screenOffset(view, here)
+          const b = screenOffset(view, here, ahead)
+          const angle = Math.atan2(b.y - a.y, b.x - a.x)
+          keys.touch.point(Math.cos(angle), Math.sin(angle), steeringProjection(view, here))
+          for (const yaw of [-0.55, 0, 0.55]) {
+            r.yaw = yaw
+            const input = keys.read(race, STEP)
+            assert.ok(input.pedal && !input.brake)
+            assert.ok(
+              Math.abs(input.steer + Math.sign(yaw)) < 0.01,
+              [track.event.name, reverse, s, auto, yaw, input.steer].join(' '),
+            )
+          }
+        }
+      }
+    }
+})
+
+test('Switching from Screen steering to keyboard leaves the keys in charge', () => {
+  const { keys, key, race, profile } = setup()
+  key('KeyW', false)
+  profile.steering = 'screen'
+  keys.enableTouch()
+  keys.touch.point(0, 1, steeringProjection({ height: 1 }))
+  keys.touch.brakeHeld = true
+  const braking = keys.read(race, STEP)
+  assert.ok(braking.brake && !braking.pedal)
+  key('KeyA', true)
+  key('KeyW', true)
+  const keyboard = keys.read(race, STEP)
+  assert.ok(keyboard.pedal && !keyboard.brake && !keyboard.touchSteering)
+  assert.equal(keyboard.steer, -1)
+})
 
 test('Space, C and L neither drive the bike, fire shortcuts nor steal touch focus', () => {
   for (const code of ['Space', 'KeyC', 'KeyL']) {

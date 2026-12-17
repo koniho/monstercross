@@ -21,6 +21,7 @@ import {
   roster,
   saveProfile,
   settle,
+  steeringModes,
   trainingStage,
   validBinding,
   weatherCycle as weatherOrder,
@@ -64,7 +65,6 @@ export type Action =
   | 'next'
   | 'practice'
   | 'training'
-  | 'steering'
   | 'drills'
   | 'drill'
   | 'toggleMute'
@@ -76,6 +76,7 @@ export type Action =
   | 'clearEquipment'
   | 'sfx'
   | 'haptics'
+  | 'steering'
   | 'motion'
   | 'autoCamera'
   | 'music'
@@ -98,7 +99,7 @@ const resultsSeconds = 8
 
 export class Session {
   readonly profile = loadProfile()
-  readonly input = new Input(this.profile.bindings)
+  readonly input = new Input(this.profile)
   readonly haptics = new TouchHaptics()
   county = new Course()
   readonly arena = new Course(true)
@@ -643,22 +644,6 @@ export class Session {
       case 'practice':
         this.begin(true)
         return
-      case 'steering': {
-        const t = this.race.training
-        if (this.screen !== 'race' || !t || !this.input.usingTouch) return
-        const mode = index === 1 ? 'screen' : 'rider'
-        if (t.steering !== mode) {
-          t.steering = mode
-          const stick = this.input.touch
-          const held = stick.driving
-          stick.coast()
-          stick.brakeHeld = false
-          if (held) stick.drag(0, 0)
-          this.onMenu('navigate')
-        }
-        t.explainSteering = 3.6
-        return
-      }
       case 'training':
         if (this.screen === 'title') this.begin('training')
         return
@@ -811,6 +796,17 @@ export class Session {
         this.save()
         this.announce(p.haptics ? 'Haptics on' : 'Haptics off')
         break
+      case 'steering': {
+        if (this.screen !== 'controls' || !this.input.usingTouch || index === undefined) return
+        const mode = steeringModes[index]
+        if (!mode || mode === p.steering) return
+        p.steering = mode
+        this.save()
+        this.announce(
+          mode === 'screen' ? 'Screen steering. Hold Brake to slow down.' : 'Rider steering. Pull down to brake.',
+        )
+        break
+      }
       case 'motion':
       case 'sfx':
       case 'music':

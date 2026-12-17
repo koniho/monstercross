@@ -9,7 +9,7 @@ import { STEP, neutral, type Controls } from '../src/game/rider.ts'
 import { coachLine } from '../src/game/coach.ts'
 import type { Session } from '../src/game/session.ts'
 import { TouchControls } from '../src/touch.ts'
-import { RaceCamera, raceLens, screenOffset, vertical } from '../src/view/camera.ts'
+import { RaceCamera, raceLens, screenOffset, steeringProjection, vertical } from '../src/view/camera.ts'
 import { boardGap } from '../src/game/barriers.ts'
 
 function field(station?: Drill) {
@@ -194,13 +194,13 @@ test('Screen steering aims at a point on the ground throughout the camera change
       const camera = new RaceCamera()
       let view = camera.update(race, 390 / 844, true, true, 1 / 60, true)
       for (let n = 0; n < frames; n++) view = camera.update(race, 390 / 844, true, false, 1 / 60, true)
-      const lens = raceLens(view)
+      const lens = steeringProjection(view)
       const target = (i * Math.PI) / 4
       const p = course.frame(r.position, r.side)
       const a = screenOffset(view, p)
       const b = screenOffset(view, p, course.frame(p.x + 3 * Math.cos(target), p.z + 3 * Math.sin(target)))
       const thumb = new TouchControls()
-      thumb.point(b.x - a.x, b.y - a.y, lens.sin, lens.bearing)
+      thumb.point(b.x - a.x, b.y - a.y, lens)
       r.yaw = r.travelYaw = target - 1.38
       for (let tick = 0; tick < 1.15 / STEP; tick++) {
         const input = neutral()
@@ -454,7 +454,7 @@ test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap,
         label: () => '-',
         hopPending: false,
       }
-      const session = { race, input } as unknown as Session
+      const session = { race, input, profile: freshProfile() } as unknown as Session
       let jumpAt = Infinity
       let calls = 0
       for (let time = 0; time < 3.7; time += STEP) {
@@ -476,6 +476,7 @@ test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap,
 test('Screen input points the rider on all eight bearings, without an instant turn or a brake on the downstroke', () => {
   const { race, r, start } = field()
   const thumb = new TouchControls()
+  const lens = steeringProjection({ height: 1 })
   const tick = () => {
     const input = neutral()
     thumb.apply(input, STEP, r.yaw)
@@ -487,12 +488,12 @@ test('Screen input points the rider on all eight bearings, without an instant tu
     const target = (i * Math.PI) / 4
     const base = target - 1.38
     r.yaw = r.travelYaw = base
-    thumb.point(Math.cos(target), Math.sin(target) * vertical, vertical)
+    thumb.point(Math.cos(target), Math.sin(target) * vertical, lens)
     tick()
     assert.ok(Math.cos(r.yaw - base) > Math.cos(0.03))
     for (let j = 0; j < 1.15 / STEP; j++) tick()
     assert.ok(Math.cos(target - r.yaw) > 0.99, 'missed bearing ' + i)
-    thumb.point(0.06, 0.06, vertical)
+    thumb.point(0.06, 0.06, lens)
     tick()
     assert.equal(thumb.steer, 0)
     thumb.coast()
@@ -500,12 +501,12 @@ test('Screen input points the rider on all eight bearings, without an instant tu
   // An about-face is ambiguous. Preserve the chosen direction across
   // sub-pixel jitter, then reset it on lifting a finger.
   for (const y of [0.02, -0.02, 0.03]) {
-    thumb.point(-1, y, vertical)
+    thumb.point(-1, y, lens)
     thumb.apply(neutral(), STEP, 0)
     assert.ok(thumb.steer > 0.9)
   }
   thumb.clear()
-  thumb.point(-1, -0.03, vertical)
+  thumb.point(-1, -0.03, lens)
   thumb.apply(neutral(), STEP, 0)
   assert.ok(thumb.steer < -0.9)
 })
