@@ -25,7 +25,7 @@ The 49 English calls in `assets/heckles.mp3` were written for MonsterCross and r
 
 The eight exchanges in `assets/banter.mp3` were written for the three fictional racers and rendered locally with the same Qwen3-TTS VoiceDesign model and MLX Audio. We used the dry takes without added echoes and placed each speaker across the grid over the wind and spectators. The [dialogue cue sheet](../game/banter.ts) gives the speaker, line, start time and length in seconds.
 
-The game plays these voices as sound effects. The optional race announcer uses an English voice installed on the device. The bike, drink, timber, shutter and paper sounds in `assets/foley.mp3` were synthesized for this game from filtered noise and damped impacts. The [cue sheet](mixer.ts) gives their offsets and lengths. Web Audio also generates continuous tyre, wind and marsh sounds.
+The game plays these voices as sound effects. The optional race announcer uses an English voice installed on the device. The bike, drink, timber, shutter and paper sounds in `assets/foley.mp3` were synthesized for this game from filtered noise and damped impacts. The [cue sheet](mixer.ts) gives their offsets and lengths. Web Audio also generates the soft thud when a rider hits sand and the continuous tyre, wind and marsh sounds.
 
 
 three
