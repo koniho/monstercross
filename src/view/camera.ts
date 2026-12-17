@@ -26,6 +26,7 @@ type Point = { x: number; y: number; z: number }
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
 const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28]
+const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
 export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
   const amount = pitch < 0.006 ? 0 : pitch
@@ -186,8 +187,8 @@ function remountCue(race: Race) {
   return { cue, hold }
 }
 
-// Most sets run across the screen. The diagonal under the bridge
-// needs more headroom in landscape and much less width in portrait.
+// Fit both ends of the last plank from the approach. The diagonal
+// under the bridge needs more height, the Vegas triple more width.
 function barrierSize({ course }: Race) {
   if (!course.boards.length) return { width: 0, height: 0 }
   const first = course.boards[0],
@@ -200,7 +201,7 @@ function barrierSize({ course }: Race) {
     width = Math.max(width, Math.abs(end.x - start.x))
     height = Math.max(height, Math.abs(plane(end) - plane(start)) * vertical)
   }
-  return { width: Math.max(48, width * 1.72), height: Math.max(39, height * 1.98) }
+  return { width: width * 1.72, height: height * 1.98 }
 }
 
 export class RaceCamera {
@@ -230,6 +231,7 @@ export class RaceCamera {
     this.blend = cut ? Number(automatic) : clamp(this.blend + ((automatic ? 1 : -1) * dt) / 0.46, 0, 1)
     const { course, player: r } = race
     const portrait = touch && aspect < 1
+    const phone = touch && !portrait
     const speed = r.launched ? r.speed : 11.5
     // Don't lurch into the back of the bike when it lands, rubs the
     // tape or loses a wheel. Open the lens faster than it closes.
@@ -244,9 +246,12 @@ export class RaceCamera {
     if (race.training) {
       // An open field has no road to sample. Lead the tyres, with a short
       // pan so pivots at the fence and skids never spin the camera.
-      const height = touch ? Math.max(22, (portrait ? 24 : 32) / aspect) : Math.max(25, 39 / aspect)
+      const height = touch ? Math.max(phoneHeight, (portrait ? 24 : 32) / aspect) : Math.max(25, 39 / aspect)
       const ease = changed ? 1 : 1 - Math.exp(-dt * 5)
-      const lead = 2.4 + 0.16 * Math.min(r.speed, 19)
+      // Start closer to centre on a phone to keep Mika in frame. Look
+      // farther ahead as the rider picks up speed across the field.
+      const pace = Math.min(r.speed, 19)
+      const lead = phone ? 1 + 0.23 * pace : 2.4 + 0.16 * pace
       const guard = (v: number, current: number, limit: number) => clamp(mix(current, v, ease), -limit, limit)
       // Look diagonally across the practice lanes. The angle is independent
       // of the handlebars, including when the rider skids or doubles back.
@@ -300,14 +305,24 @@ export class RaceCamera {
     else if (!r.jump && !r.crash && !hold) this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
     // Keep the whole plank set in view and preserve the minimum sight
     // distance when both the climb and a slow rider bring the lens in.
-    const minHeight = touch ? 21 : 0
+    const minHeight = touch ? phoneHeight : 0
     const cruise = touch
-      ? Math.max(minHeight + 8 * speedZoom, (23 + 8 * speedZoom) / aspect)
+      ? Math.max(minHeight + 6 * speedZoom, (20 + 6 * speedZoom) / aspect)
       : Math.max(35 + 18 * speedZoom, (54 + 16 * speedZoom) / aspect)
     const wide = touch
-      ? Math.max(this.barrierSize.height, this.barrierSize.width / aspect)
+      ? Math.max(22, this.barrierSize.height, (portrait ? 48 : 32) / aspect, this.barrierSize.width / aspect)
       : Math.max(54, 70 / aspect)
-    const desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    let desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    const here = course.frame(r.position, r.side)
+    const z = plane(here)
+    const bearing = this.pitch * hillsideAngle[course.stage]
+    // A steep descent towards the camera can hide the road even at
+    // walking pace. Leave room for the next nine metres before easing.
+    const sight = phone ? course.frame(r.position + 9) : undefined
+    if (sight) {
+      const p = relative(raceLens({ height: desired, pitch: this.pitch, bearing }), here, sight)
+      desired = Math.max(desired, Math.abs(p.y) / 0.54, Math.abs(p.x) / (0.54 * aspect))
+    }
     // Limit the fractional change per second, even when the rider
     // suddenly lands, brakes or uses a can in the middle of a cue.
     let height = this.follow.height
@@ -319,29 +334,40 @@ export class RaceCamera {
       if (Math.abs(height - desired) < height * 0.0002 && dt > 0) height = desired
     }
     const width = height * aspect
-    const here = course.frame(r.position, r.side)
-    const z = plane(here)
     // Sample the next arc of road, not the moving bars. Counter-steering,
     // a shoulder check or turning in the air must not whip the camera.
     const look = mix(10 + 12 * speedZoom, 26, approach)
     const turn = course.frame(r.position + look * 0.62)
     const far = course.frame(r.position + look * 1.15)
-    const bearing = this.pitch * hillsideAngle[course.stage]
     const lens = raceLens({ height, pitch: this.pitch, bearing })
     const nearPoint = relative(lens, here, turn)
     const exitPoint = relative(lens, here, far)
     const aheadX = mix(nearPoint.x, exitPoint.x, 0.58)
     const aheadZ = mix(nearPoint.y, exitPoint.y, 0.58) / vertical
     const maxX = width * (touch ? 0.19 : 0.176)
-    const maxZ = (height * (portrait ? 0.092 : touch ? 0.141 : 0.163)) / vertical
+    const maxZ = (height * (portrait ? 0.092 : touch ? 0.15 : 0.163)) / vertical
     const lift = portrait ? (0.068 * height) / vertical : 0
     const lead = mix((touch ? 0.55 : 0.49) + speedZoom * 0.055, 0.63, approach)
-    const aimX = here.x + clamp(aheadX * lead, -maxX, maxX)
+    // Centre the starting rows between the thumbs before looking into
+    // turn one. Only the initial roll-out has a negative race distance.
+    const rollout = phone ? smooth((r.position + 3.5) / 16) : 1
+    const aimX = here.x + clamp(aheadX * lead, -maxX, maxX) * rollout
     const aimZ = z + lift + clamp(aheadZ * lead, -maxZ, maxZ)
     const ease = changed ? 1 : 1 - Math.exp(-dt * 11)
+    let panX = mix(this.follow.x, aimX, ease)
+    let panZ = mix(this.follow.z, aimZ, ease)
+    if (sight) {
+      // Pan just enough to keep that stretch clear of the screen edge
+      // while the zoom catches up. Keep the rider inside the usual bounds.
+      const p = relative(lens, here, sight)
+      const xEnd = here.x + p.x,
+        zEnd = z + p.y / vertical
+      panX = clamp(panX, xEnd - 0.44 * width, xEnd + 0.44 * width)
+      panZ = clamp(panZ, zEnd - (0.44 * height) / vertical, zEnd + (0.44 * height) / vertical)
+    }
     this.follow = {
-      x: clamp(mix(this.follow.x, aimX, ease), here.x - maxX, here.x + maxX),
-      z: clamp(mix(this.follow.z, aimZ, ease), z + lift - maxZ, z + lift + maxZ),
+      x: clamp(panX, here.x - maxX, here.x + maxX),
+      z: clamp(panZ, z + lift - maxZ, z + lift + maxZ),
       height,
       pitch: this.pitch,
       bearing,

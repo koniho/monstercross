@@ -150,7 +150,7 @@ test('The hill angle pivots on the rider, eases and holds through jumps and remo
   }
 })
 
-test('A slow climb or a stall keeps at least 21 metres in view on a landscape phone', () => {
+test('Phone Auto comes close on climbs while retaining road ahead during a stall', () => {
   for (const course of courses) {
     if (!course.hill) continue
     const race = new Race(course, freshProfile(), 1)
@@ -158,7 +158,52 @@ test('A slow climb or a stall keeps at least 21 metres in view on a landscape ph
     const { start, crest } = course.hill
     Object.assign(race.player, { launched: true, position: (start + crest) / 2, speed: 0 })
     const view = cam.update(race, 844 / 390, true, true, 1 / 60, true)
-    assert.ok(view.height >= 21, course.event.name + ' ' + view.height)
+    assert.ok(view.height >= 16 && view.height <= 17, course.event.name + ' ' + view.height)
+    const player = course.frame(race.player.position, race.player.side)
+    const ahead = screenOffset(view, player, course.frame(race.player.position + 9))
+    assert.ok(Math.abs(ahead.y) < view.height / 2, course.event.name)
+  }
+})
+
+test('Mobile Auto centres the start and scales the pullback to the actual plank set', () => {
+  const aspect = 844 / 390
+  for (const course of courses) {
+    const race = new Race(course, freshProfile(), 1)
+    const r = race.player
+    const camera = new RaceCamera()
+    const view = camera.update(race, aspect, true, true, 1 / 60, true)
+    const why = course.event.name + (course.reverse ? ' reverse' : ' forward')
+    const row = project(view, aspect, course.frame(r.position, r.side))
+    assert.ok(Math.abs(row.x - 0.5) < 0.01, why)
+    // A set close to the line can already be widening the view.
+    if (course.boards[0] > 70) assert.ok(view.height < 18, why)
+    Object.assign(r, { position: course.boards[0] - 9, side: 0, launched: true, speed: 16 })
+    const set = new RaceCamera().update(race, aspect, true, true, 1 / 60, true)
+    const first = course.frame(course.boards[0])
+    const last = course.frame(course.boards.at(-1)!)
+    const horizontal = Math.abs(last.z - first.z) < 4
+    assert.ok(set.height <= (horizontal ? 24 : 33), why + ' ' + set.height)
+  }
+})
+
+test('The next nine metres stay visible on a phone when riding near either tape', () => {
+  const aspect = 844 / 390
+  for (const course of courses) {
+    const race = new Race(course, freshProfile(), 1)
+    for (const lane of [-0.7, 0.7])
+      for (const speed of [4, 25]) {
+        const camera = new RaceCamera()
+        for (let s = 0; s < course.length; s += speed / 30) {
+          const side = course.width(s) * lane
+          Object.assign(race.player, { position: s, side, speed, launched: true })
+          const view = camera.update(race, aspect, true, true, 1 / 30, true)
+          const { x, y } = screenOffset(view, course.frame(s, side), course.frame(s + 9))
+          assert.ok(
+            Math.max(Math.abs(x) / aspect, Math.abs(y)) < view.height * 0.5,
+            [course.event.name, course.reverse, s, side, speed].join(' '),
+          )
+        }
+      }
   }
 })
 

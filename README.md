@@ -77,6 +77,8 @@ Tap the pause icon to take a break. Using a keyboard or gamepad switches the pro
 
 ### Race camera
 
+On a phone, **Auto** starts with the pack centered between your thumbs. It stays close in Training and through tight turns, then pulls back at speed and on steep drops to keep the next nine metres of track in view.
+
 **Auto** lowers the camera and moves a little to the side as you climb. At the crest the view opens up so you can see the next bend. The angle follows the land, and steering stays in your hands. At the [planks](docs/screenshots/camera-planks.webp) you can see the whole set before the first hop, including the [Vegas triple](docs/screenshots/vegas.webp). The camera holds steady through jumps and timed remounts. Fixed view and reduced motion keep the overhead angle.
 
 Switch to [**Fixed**](docs/screenshots/camera-fixed.webp) for a stationary overview of the course. Press **V** during a race, or choose **Camera** in [Pause](docs/screenshots/camera-pause.webp) or Controls on any device. A custom riding control on V takes priority. The game remembers the view. Players who use reduced motion start with Fixed unless they already chose a camera.

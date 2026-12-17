@@ -136,6 +136,7 @@ test('Every drill starts with Mika parked on grass, clear of the run-in and visi
       [1024, 950],
     ]) {
       const view = new RaceCamera().update(race, w / h, w !== 1440, true, 1 / 60, true)
+      if (w === 844 || w === 568) assert.ok(view.height >= 16 && view.height < 19)
       const here = course.frame(r.position, r.side)
       for (const y of [0, 3.55]) {
         const pt = screenOffset(view, here, { ...course.frame(c.position, c.side), y })

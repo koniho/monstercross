@@ -114,7 +114,7 @@ try {
       }
     })
     const { x, y } = view.track[0]
-    assert.ok(view.targets && view.metres <= 63 && view.metres >= 20.99, JSON.stringify(view))
+    assert.ok(view.targets && view.metres <= 34 && view.metres >= 15.99, JSON.stringify(view))
     assert.ok(x >= 0.3 && x <= 0.7 && y > 0.27 && y < 0.66, JSON.stringify(view))
     assert.ok(
       view.track.every((p) => p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1 && !p.covered),
