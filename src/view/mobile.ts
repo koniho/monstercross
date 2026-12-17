@@ -39,7 +39,7 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
     g.text(key, x + keyW / 2, y, 43, dark, 'center', titleFont, keyW - 28)
     g.text(tip, x + keyW + 25, y, 28, dark, 'left', bodyFont, 539)
   }
-  g.button('resetEquipment', 'Reset equipment', x, top + 596, 640, 94)
+  g.button('resetAll', 'Reset All', x, top + 596, 640, 94)
   const items = ['toggleMute', ...options, ...(game.haptics.available ? ['haptics' as const] : [])] as const
   const names = ['Sound', 'Extra motion', 'Sound effects', 'Music', 'Camera', 'Haptics']
   const ox = w / 2 + 152,

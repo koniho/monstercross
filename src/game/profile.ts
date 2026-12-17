@@ -50,7 +50,8 @@ export type Bindings = Record<Binding, string>
 export const bindingKeys = Object.keys(defaults) as Binding[]
 export const steeringModes = ['rider', 'screen'] as const
 
-export function freshProfile() {
+// Reset the career in place without changing the player's controls or preferences.
+export function freshProgress() {
   return {
     races: 0,
     unlocked: startingCourses,
@@ -73,6 +74,12 @@ export function freshProfile() {
     scores: roster.map(() => 0),
     levels: equipment.slice(0, -1).map(() => 0),
     cans: 0,
+  }
+}
+
+export function freshProfile() {
+  return {
+    ...freshProgress(),
     muted: false,
     sfx: true,
     music: true,

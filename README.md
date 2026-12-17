@@ -121,9 +121,13 @@ Every race goes through the shop. On a phone, tap a part to buy it. With a keybo
 
 If your next Cup race is locked, the shop offers an open course you haven’t cleared yet. Earn a podium to open the next course. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
 
-To remove upgrades, open **Controls** with **H** or the **?** button. Choose [**Reset equipment**](docs/screenshots/equipment-reset.webp) and confirm. From the next race your equipment is back to stock. There’s no refund. You keep cash, packed cans, records, photos and stage progress.
-
 The Cup pays out at Frostbite Pass. Montrose and Vegas follow for cash and records. After Vegas, the next Cup begins at Cowbell County with every course reversed, in the same order. Finish that pass to return to forward racing. The next stop and direction survive a reload with browser storage enabled.
+
+### Start over
+
+Open **Controls** with **H**, the **?** button or **Pause → Controls**. Choose [**Reset All**](docs/screenshots/reset-all.webp). The confirmation starts on **Cancel**. Tap **Reset All** again or press **→** then **J** to confirm.
+
+**This permanently deletes every Palmarès photo in this browser’s game save.** Download any prints you want to keep first. Reset All ends the current ride, clears upgrades, cash, packed cans, Cup points, unlocks and records, and returns you to the title. You start with a stock bike, beginner rivals, Training and the first two stages. Your controls, sound, haptics, motion and camera settings stay the same.
 
 ## Vegas Inferno
 

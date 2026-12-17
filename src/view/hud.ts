@@ -4,7 +4,7 @@ import * as T from 'three'
 import { bikeSlope } from '../game/course.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
 import { roster, playable, equipment, price, bindingKeys, type Binding } from '../game/profile.ts'
-import { options, pauseRows, type Session } from '../game/session.ts'
+import { options, pauseRows, resetWarning, type Session } from '../game/session.ts'
 import type { Race } from '../game/race.ts'
 import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
@@ -258,7 +258,7 @@ export class Hud extends Ink {
     if (game.screen === 'pause') this.pause()
     if (game.screen === 'controls') {
       this.controls()
-      if (game.resetChoice) this.confirmEquipmentReset()
+      if (game.resetChoice) this.confirmReset()
     }
     if (base === 'podium') results(this, game, w, h)
     if (game.screen === 'shop') this.shop()
@@ -268,8 +268,12 @@ export class Hud extends Ink {
     }
     if (game.debug && game.screen === 'race') this.debug()
     if (game.notice && game.screen !== 'controls' && game.screen !== 'shop') {
-      this.plate(w / 2 - 132, h - 141, 264, 42, dark, teal, 9, 4, 2)
-      this.label(game.notice, w / 2, h - 121, 22, paper, 'center', 238)
+      // Leave Start unobstructed on return from Reset All.
+      const title = game.screen === 'title'
+      const k = title && game.input.usingTouch ? 1.5 : 1
+      const top = title ? 28 : h - 141
+      this.plate(w / 2 - 132 * k, top, 264 * k, 42 * k, dark, teal, 9, 4, 2)
+      this.label(game.notice, w / 2, top + 20 * k, 22 * k, paper, 'center', 238 * k)
     }
     if (!game.storage) this.label('Storage blocked • This session only', w / 2, 10, 16, pink, 'center')
     c.save()
@@ -843,46 +847,42 @@ export class Hud extends Ink {
     )
   }
 
-  private confirmEquipmentReset() {
+  private confirmReset() {
     const { W: w, H: h, game } = this
     this.hits.length = 0
     this.rect(0, 0, w, h, dark + 'd9')
-    const k = game.input.usingTouch ? Math.min(w / 902, h / 690) : 1
+    const k = game.input.usingTouch ? Math.min(w / 980, h / 594) : 1
     const x = w / 2,
       y = h / 2
-    this.plate(x - 391 * k, y - 192 * k, 782 * k, 384 * k, paper, pink, 20 * k, 10 * k, 6 * k)
-    this.checkers(x - 338 * k, y - 155 * k, 52, 13 * k, teal)
-    this.headline('RESET EQUIPMENT?', x, y - 89 * k, 61 * k, 681 * k, 'center')
-    this.label('Remove all permanent upgrades. No refunds.', x, y - 18 * k, 33 * k, dark, 'center', 703 * k)
-    this.text(
-      'Cash, cans and race progress stay. Applies next race.',
-      x,
-      y + 26 * k,
-      25 * k,
-      dark,
-      'center',
-      bodyFont,
-      680 * k,
-    )
+    this.plate(x - 420 * k, y - 227 * k, 840 * k, 454 * k, paper, pink, 20 * k, 10 * k, 6 * k)
+    this.checkers(x - 364 * k, y - 195 * k, 56, 13 * k, teal)
+    if (game.resetChoice === 'resetting') {
+      this.headline('RESETTING...', x, y, 62 * k, 700 * k, 'center')
+      return
+    }
+    this.headline('RESET ALL?', x, y - 119 * k, 68 * k, 700 * k, 'center')
+    resetWarning.forEach((line, i) => {
+      this.text(line, x, y + (i * 41 - 48) * k, 31 * k, dark, 'center', bodyFont, 734 * k)
+    })
     this.button(
       'cancelReset',
       'Cancel',
-      x - 334 * k,
-      y + 72 * k,
-      319 * k,
-      81 * k,
+      x - 361 * k,
+      y + 85 * k,
+      345 * k,
+      98 * k,
       '',
       game.resetChoice === 'cancelReset',
     )
     this.button(
-      'clearEquipment',
-      'Reset',
-      x + 13 * k,
-      y + 72 * k,
-      319 * k,
-      81 * k,
+      'confirmReset',
+      'Reset All',
+      x + 16 * k,
+      y + 85 * k,
+      345 * k,
+      98 * k,
       '',
-      game.resetChoice === 'clearEquipment',
+      game.resetChoice === 'confirmReset',
     )
   }
 
@@ -943,8 +943,8 @@ export class Hud extends Ink {
       game.cursor === bindingKeys.length + options.length,
     )
     this.button(
-      'resetEquipment',
-      'RESET EQUIPMENT',
+      'resetAll',
+      'RESET ALL',
       x + 218,
       y + 566,
       257,

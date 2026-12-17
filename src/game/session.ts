@@ -15,6 +15,7 @@ import {
   cupSize,
   defaults,
   equipment,
+  freshProgress,
   loadProfile,
   nextCourse,
   playable,
@@ -71,9 +72,9 @@ export type Action =
   | 'fullscreen'
   | 'remap'
   | 'defaults'
-  | 'resetEquipment'
+  | 'resetAll'
   | 'cancelReset'
-  | 'clearEquipment'
+  | 'confirmReset'
   | 'sfx'
   | 'haptics'
   | 'steering'
@@ -93,7 +94,12 @@ export interface UICommand {
 export type Sound = 'navigate' | 'confirm' | 'deny' | 'spend' | 'start' | 'pause' | 'paper' | 'shutter'
 export const pauseRows: Action[] = ['resume', 'autoCamera', 'restart', 'help', 'title']
 export const options = ['motion', 'sfx', 'music', 'autoCamera'] as const
-const settings = [...options, 'defaults', 'resetEquipment'] as const
+const settings = [...options, 'defaults', 'resetAll'] as const
+export const resetWarning = [
+  'This permanently erases upgrades, cash, cans,',
+  'stage progress, records and every Palmarès photo.',
+  'Rival difficulty resets to zero. Your settings stay.',
+]
 
 const resultsSeconds = 8
 
@@ -145,7 +151,7 @@ export class Session {
   segment = 0
   revision = 0
   rebind?: Binding
-  resetChoice?: 'cancelReset' | 'clearEquipment'
+  resetChoice?: 'cancelReset' | 'confirmReset' | 'resetting'
   swapWith?: Binding
   onCue: (event: Cue) => void = () => {}
   onMenu: (name: Sound) => void = () => {}
@@ -342,6 +348,30 @@ export class Session {
     this.notice = text
     this.noticeTime = 1.4
   }
+
+  private async resetAll() {
+    this.resetChoice = 'resetting'
+    this.announce('Resetting progress and Palmarès.')
+    const photosCleared = await this.album.clear()
+    Object.assign(this.profile, freshProgress())
+    this.save()
+
+    // Discard any paused race, pending shop visit and single-race route.
+    // Returning to the old screen could settle that race against the fresh save.
+    this.previous = 'title'
+    this.pausedFrom = 'race'
+    this.stageReturn = 'riders'
+    this.single = this.singleReverse = undefined
+    this.selection = this.pickedStage = 0
+    this.riderIndex = this.profile.avatar
+    this.reversed = this.autoShop = this.waitingForPedal = false
+    this.resetChoice = undefined
+    this.act('title')
+    this.note(!this.storage ? 'Reset for this session' : photosCleared ? 'Progress reset' : 'Photos may remain')
+    this.noticeTime = this.storage && photosCleared ? 2 : 5
+    this.announce(this.notice)
+  }
+
   private command(key: string, binding?: Binding) {
     if (this.rebind) {
       if (key !== 'Escape') {
@@ -374,11 +404,12 @@ export class Session {
     const down = key === 'ArrowDown' || key === 'PadRight' || binding === 'brake' || binding === 'right'
     const step = Number(down) - Number(up)
     if (this.resetChoice) {
+      if (this.resetChoice === 'resetting') return
       if (back || key === 'KeyH') return this.act('cancelReset')
       if (select || accept) return this.act(this.resetChoice)
       if (step) {
-        this.resetChoice = this.resetChoice === 'cancelReset' ? 'clearEquipment' : 'cancelReset'
-        this.announce(this.resetChoice === 'cancelReset' ? 'Cancel' : 'Reset equipment. No refunds.')
+        this.resetChoice = this.resetChoice === 'cancelReset' ? 'confirmReset' : 'cancelReset'
+        this.announce(this.resetChoice === 'cancelReset' ? 'Cancel' : 'Reset all. This cannot be undone.')
         this.onMenu('navigate')
       }
       return
@@ -499,7 +530,8 @@ export class Session {
 
   act(action: Action, index?: number): void {
     const p = this.profile
-    if (this.resetChoice && action !== 'cancelReset' && action !== 'clearEquipment') return
+    if (this.resetChoice === 'resetting') return
+    if (this.resetChoice && action !== 'cancelReset' && action !== 'confirmReset') return
     // A queued pointer press from the previous screen can't act through
     // the moving cover. Back can reverse it before it has landed.
     if (this.screen === 'album' && action !== 'toggleMute' && action !== 'fullscreen') {
@@ -750,28 +782,19 @@ export class Session {
         this.cursor = index!
         this.remap(bindingKeys[index!])
         return
-      case 'resetEquipment':
+      case 'resetAll':
         if (this.screen !== 'controls') return
         this.remap()
-        if (!p.levels.some(Boolean)) {
-          this.note('No equipment upgrades to reset')
-          this.announce(this.notice)
-          break
-        }
         this.resetChoice = 'cancelReset'
-        this.announce(
-          'Reset all equipment upgrades for the next race? No refunds. Cash, cans and progress stay. Cancel selected.',
-        )
+        this.announce('Reset all? ' + resetWarning.join(' ') + ' Cancel selected.')
         break
+      case 'confirmReset':
+        if (this.resetChoice && this.screen === 'controls') void this.resetAll()
+        return
       case 'cancelReset':
-      case 'clearEquipment':
         if (!this.resetChoice || this.screen !== 'controls') return
         this.resetChoice = undefined
-        if (action === 'clearEquipment') {
-          p.levels.fill(0)
-          this.save()
-          this.note('Equipment reset for the next race')
-        } else this.note('Equipment kept')
+        this.note('Reset cancelled')
         this.announce(this.notice)
         break
       case 'defaults':

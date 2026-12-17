@@ -474,20 +474,46 @@ for (const code of ['KeyJ', 'KeyK']) {
   })
 }
 
-test('Equipment reset defaults to Cancel and only clears permanent levels on confirmation', (t) => {
+test('Reset All defaults to Cancel, waits for Palmarès, and resets only the career across reloads', async (t) => {
   const profile = freshProfile()
+  profile.avatar = 3
   profile.levels = [5, 2, 1, 4, 3]
   profile.cash = 225
   profile.cans = 2
   profile.races = 13
   profile.wins = 3
-  profile.bindings.carry = 'KeyB'
+  profile.cups = 1
+  profile.scores[0] = 45
+  profile.round = 3
+  profile.next = { stage: 3, reverse: true }
+  profile.unlocked = stages.length
+  profile.cleared.fill(true)
+  profile.reverse.fill(true)
+  profile.records[7] = { lap: 21, race: 65 }
+  profile.shortBeachRecords[1] = { lap: 18, race: 57 }
+  profile.bestLap = 18
+  profile.bestRace = 57
+  profile.shopDue = true
+  const settings = {
+    bindings: { ...profile.bindings, carry: 'KeyB' },
+    steering: 'screen' as const,
+    music: false,
+    sfx: false,
+    muted: true,
+    haptics: false,
+    motion: false,
+    autoCamera: false,
+  }
+  Object.assign(profile, settings)
   environment(t, profile)
   const game = new Session()
+  const clearing = Promise.withResolvers<boolean>()
+  const clear = t.mock.method(game.album, 'clear', () => clearing.promise)
   const send = (key: string) => game.input.command(key, fixed[key])
   const before = structuredClone(game.profile)
-  game.act('clearEquipment')
+  game.act('confirmReset')
   game.act('help')
+  game.act('confirmReset')
   send('ArrowUp')
   send('KeyJ')
   assert.equal(game.resetChoice, 'cancelReset')
@@ -498,17 +524,78 @@ test('Equipment reset defaults to Cancel and only clears permanent levels on con
   send('Escape')
   assert.equal(game.screen, 'controls')
   assert.deepEqual(game.profile, before)
+  assert.equal(clear.mock.callCount(), 0)
   send('KeyJ')
   send('ArrowRight')
-  assert.equal(game.resetChoice, 'clearEquipment')
+  assert.equal(game.resetChoice, 'confirmReset')
   send('KeyK')
-  assert.equal(game.resetChoice, undefined)
-  assert.deepEqual(game.profile, { ...before, levels: [0, 0, 0, 0, 0] })
-  assert.deepEqual(new Session().profile, game.profile)
   send('Escape')
+  send('ArrowLeft')
+  game.act('confirmReset')
   game.act('next')
+  assert.equal(clear.mock.callCount(), 1)
+  assert.equal(game.screen, 'controls')
+  assert.equal(game.resetChoice, 'resetting')
+  clearing.resolve(true)
+  await clearing.promise
+  assert.equal(game.screen, 'title')
+  assert.equal(game.resetChoice, undefined)
+  assert.deepEqual(game.profile, { ...freshProfile(), ...settings })
+  assert.deepEqual(new Session().profile, game.profile)
+  assert.equal(game.input.bindings.carry, 'KeyB')
+  assert.equal(game.riderIndex, game.profile.avatar)
+  game.act('next')
+  assert.equal(game.screen, 'grid')
+  assert.equal(game.race.difficulty, 0)
   assert.deepEqual(game.race.levels, [0, 0, 0, 0, 0])
-  assert.equal(game.race.player.cans, 3)
+  assert.equal(game.race.player.cans, 1)
+  finish(game)
+  game.act('shop')
+  game.act('next')
+  assert.equal(game.race.difficulty, 0.28)
+  assert.equal(game.profile.unlocked, 3)
+})
+
+test('Reset from a paused single race discards the old route even without upgrades', async (t) => {
+  const profile = freshProfile()
+  profile.unlocked = stages.length
+  profile.races = 9
+  environment(t, profile)
+  const game = new Session()
+  game.act('riders')
+  game.act('stages')
+  game.act('selectStage', stages.length - 1)
+  game.act('direction')
+  game.act('confirmStage')
+  game.update(0.8)
+  assert.ok(game.race.difficulty > 0 && game.race.course.reverse)
+  const previous = game.race
+  game.act('pause')
+  game.act('help')
+  game.act('resetAll')
+  game.input.command('PadB')
+  game.act('back')
+  game.act('resume')
+  assert.equal(game.race, previous)
+  game.act('help')
+  game.act('resetAll')
+  game.input.command('PadRight')
+  game.input.command('PadA')
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(game.screen, 'title')
+  assert.notEqual(game.race, previous)
+  assert.equal(game.result, undefined)
+  assert.equal(game.stageIndex, 0)
+  assert.equal(game.reverse, false)
+  assert.equal(game.scoring, true)
+  assert.deepEqual(game.profile, freshProfile())
+  game.act('riders')
+  game.act('stages')
+  assert.equal(game.pickedStage, 0)
+  game.act('selectStage', 2)
+  assert.equal(game.locked, true)
+  game.act('selectStage', -1)
+  assert.equal(game.pickedMode, 'Training')
 })
 
 test('Training comes first on the stage sheet, uses the chosen rider and never advances a Cup', (t) => {

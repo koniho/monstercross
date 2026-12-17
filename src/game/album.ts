@@ -63,11 +63,12 @@ export class Album {
 
   // One thumbnail for the title flyer. Don't fetch the rest of the album.
   async loadCover() {
+    const rev = this.revision
     try {
       const latest = await transaction(false, (store) => store.openCursor(null, 'prev'))
       if (!latest) return
       const photo = await develop(latest.value)
-      if (!this.cover) this.setCover(photo.image)
+      if (rev === this.revision && !this.cover) this.setCover(photo.image)
     } catch {
       // A private tab can start a session album with its first save.
     }
@@ -113,6 +114,7 @@ export class Album {
   }
 
   private readonly memory = new Map<string, Negative>()
+  private readonly pending = new Set<Promise<string>>()
   private keys: string[] = []
   private revision = 0
   index = 0
@@ -129,21 +131,45 @@ export class Album {
   async keep(film: Film, print: RacePrint, place: number) {
     if (film.saving || film.saved === print) return
     film.saving = true
+    const write = this.savePrint(film, print, place)
+    this.pending.add(write)
     try {
-      const negative = await encode(print, place)
-      try {
-        await transaction(true, (store) => store.put(negative, film.id))
-        this.memory.delete(film.id)
-      } catch {
-        // Private or storage-restricted tabs still get a working session album.
-        this.memory.set(film.id, negative)
-      }
-      this.thumbnails.delete(film.id)
-      this.setCover(print.image)
-      film.saved = print
-      return this.memory.has(film.id) ? 'Kept for this session' : 'Saved to album'
+      return await write
     } finally {
+      this.pending.delete(write)
       film.saving = false
+    }
+  }
+
+  private async savePrint(film: Film, print: RacePrint, place: number) {
+    const negative = await encode(print, place)
+    try {
+      await transaction(true, (store) => store.put(negative, film.id))
+      this.memory.delete(film.id)
+    } catch {
+      // Private or storage-restricted tabs still get a working session album.
+      this.memory.set(film.id, negative)
+    }
+    this.thumbnails.delete(film.id)
+    this.setCover(print.image)
+    film.saved = print
+    return this.memory.has(film.id) ? 'Kept for this session' : 'Saved to album'
+  }
+
+  async clear() {
+    // A save can still be encoding after the player leaves the podium.
+    // Let it finish before clearing both persistent and session-only prints.
+    await Promise.allSettled(this.pending)
+    this.close()
+    this.memory.clear()
+    this.cover = undefined
+    this.index = 0
+    this.error = ''
+    try {
+      await transaction(true, (store) => store.clear())
+      return true
+    } catch {
+      return false
     }
   }
 

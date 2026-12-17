@@ -128,6 +128,7 @@ try {
       assert.match(help, /TAP TO HOP \/ HOLD TO SPRINT/)
       assert.match(help, /J\+K \/ SHIFT/)
       assert.match(help, /tap J per plank/i)
+      assert.match(help, /RESET ALL/)
       assert.doesNotMatch(help, /\bSPACE\b|\bL\b/)
       await shot('controls')
       await page.keyboard.press('Escape')
@@ -238,6 +239,7 @@ try {
       const menu = await printed('phone controls', false)
       assert.match(menu, /STEERING/i)
       assert.match(menu, /Pull down/i)
+      assert.match(menu, /Reset All/i)
       await page.touchscreen.tap(558, 47)
       await status('Screen steering')
       assert.match(await printed('Screen steering', false), /Hold Brake/i)
@@ -355,6 +357,31 @@ try {
       await status('Coach Mika. First bend goes right!')
       await shot('turns')
     }
+    // This disposable profile has all stages unlocked and an active ride.
+    // Reset from Controls, then verify the new career after a full reload.
+    if (mobile) {
+      await page.touchscreen.tap(822, 22)
+      await status('pause')
+      await page.touchscreen.tap(422, 285)
+    } else await page.keyboard.press('h')
+    await status('controls')
+    if (!mobile) await page.keyboard.press('ArrowUp')
+    await pick(255, 332, 'j')
+    await status('Reset all?')
+    const warning = await printed('reset all')
+    assert.match(warning, /Palmarès photo/)
+    assert.match(warning, /Rival difficulty resets to zero/)
+    await shot('reset-all')
+    if (!mobile) await page.keyboard.press('ArrowRight')
+    await pick(545, 282, 'k')
+    await status('Progress reset')
+    await shot('reset-title')
+    await page.goto(vegas, { timeout: 45000 })
+    await openStages()
+    await status('Vegas Inferno locked')
+    const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
+    assert.equal(fresh.unlocked, 2)
+    assert.equal(fresh.steering, mobile ? 'screen' : 'rider')
     for (const url of files.keys()) {
       if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
     }

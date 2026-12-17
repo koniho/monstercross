@@ -383,6 +383,47 @@ try {
   assert.ok(samples[1][0] > 0 && samples[1][0] < samples[2][0] && samples[2][1] === 0)
   assert.ok(samples[3][1] > 0 && samples[3][1] < samples[4][1])
   assert.deepEqual(samples[4], samples[5])
+
+  // Hold a third print in the encoder while resetting from the podium.
+  // A late IndexedDB write must not put it back in the empty album.
+  await page.evaluate(() => game.act('shop'))
+  await run(page, 0)
+  await page.evaluate(() => {
+    const image = game.film.current.image
+    const encode = image.toBlob.bind(image)
+    image.toBlob = (...args) => {
+      window.finishPrint = () => encode(...args)
+    }
+    localStorage.setItem('unrelated', 'untouched')
+  })
+  await press('j')
+  await page.waitForFunction(() => game.film.saving && window.finishPrint)
+  await press('h')
+  await screen(page, 'controls')
+  await press('ArrowUp')
+  await press('j')
+  await page.waitForFunction(() => game.resetChoice === 'cancelReset')
+  await page.screenshot({ path: 'playtest/reset-all.png' })
+  await press('ArrowRight')
+  await press('k')
+  await page.waitForFunction(() => game.resetChoice === 'resetting' && hud.hits.length === 0)
+  await page.evaluate(() => window.finishPrint())
+  await screen(page, 'title')
+  assert.ok(await page.evaluate(() => !game.album.cover && !game.film.current && !game.result && !game.postRide))
+  assert.equal(await page.evaluate(() => game.notice), 'Progress reset')
+  await page.reload()
+  await screen(page, 'title')
+  assert.equal(await page.evaluate(() => localStorage.getItem('unrelated')), 'untouched')
+  assert.ok(
+    await page.evaluate(() => !game.profile.shopDue && game.profile.races === 0 && game.profile.unlocked === 2),
+  )
+  await press('l')
+  await screen(page, 'album')
+  await page.waitForFunction(() => !game.album.loading)
+  assert.ok(
+    await page.evaluate(() => !game.album.count && !game.album.error && !game.album.note && !game.album.cover),
+  )
+  console.log('Reset All cleared the stored album and a pending print, including after reload.')
   await page.close()
   const phone = await visit(true, true)
   await phone.evaluate(() => {
@@ -445,6 +486,28 @@ try {
   await tap(phone, 'holdPrint', 64)
   await phone.waitForFunction(() => game.album.index === 0 && !game.album.loading)
   assert.equal(await phone.evaluate(() => game.album.current.course), recent)
+  await tap(phone, 'closePhotos')
+  await tap(phone, 'help')
+  await tap(phone, 'resetAll')
+  await tap(phone, 'cancelReset')
+  await tap(phone, 'back')
+  await tap(phone, 'album')
+  await waitForPrint(phone, 2)
+  await tap(phone, 'closePhotos')
+  await tap(phone, 'help')
+  await tap(phone, 'resetAll')
+  await phone.waitForFunction(() => hud.hits.some((h) => h.action === 'confirmReset'))
+  assert.ok(
+    await phone.evaluate(() => hud.hits.length === 2 && hud.hits.every((h) => Math.min(h.w, h.h) * hud.unit >= 44)),
+  )
+  await phone.screenshot({ path: 'playtest/reset-all-phone.png' })
+  await tap(phone, 'confirmReset')
+  await screen(phone, 'title')
+  assert.ok(await phone.evaluate(() => !game.album.cover && !game.profile.motion && !game.profile.races))
+  await tap(phone, 'album')
+  await screen(phone, 'album')
+  await phone.waitForFunction(() => !game.album.loading)
+  assert.equal(await phone.evaluate(() => game.album.count), 0)
   await phone.close()
   assert.deepEqual(errors, [])
   console.log('Animated caption, touch, blocked storage, shop and final race place independent of Cup rank passed.')
