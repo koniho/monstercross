@@ -1,6 +1,6 @@
 # MonsterCross sound
 
-The two music tracks were supplied for this game. The title and rider selection use **Monstercross**. Racing uses **Tire Treads and Teeth**. Both files are preserved as supplied. The playback engine handles their loop points and fades.
+The title and rider selection use **Monstercross**. Racing uses **Tire Treads and Teeth**. The post-ride summary uses **Liquid DnB Jungle Gaming** by Databend (`databend-liquid-dnb-jungle-gaming-549761.mp3`). All three recordings are embedded as supplied. The playback engine handles their loop points and fades.
 
 ## Along the tape
 
