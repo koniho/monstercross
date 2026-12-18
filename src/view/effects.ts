@@ -366,7 +366,7 @@ export class Effects extends T.Group {
       if (motion) {
         const drag =
           course.beach && r.surface === 'sand'
-            ? 1 - course.sandShelter(r.position, r.side) * sandMomentum(r.speed)
+            ? 1 - course.sandShelter(r.position, r.side) * sandMomentum(r)
             : course.inBog(r.position)
               ? 1 - r.balance
               : 0

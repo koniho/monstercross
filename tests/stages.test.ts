@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { Course } from '../src/game/course.ts'
 import { stages } from '../src/game/stages.ts'
-import { buy, freshProfile } from '../src/game/profile.ts'
+import { buy, freshProfile, part } from '../src/game/profile.ts'
 import { ride } from '../src/game/physics.ts'
 import { FINISH_RATE, Race } from '../src/game/race.ts'
-import { LAPS, neutral, newRider, STEP } from '../src/game/rider.ts'
+import { LAPS, neutral, STEP } from '../src/game/rider.ts'
 import { finishPose } from '../src/view/finish.ts'
 import { steer, brakeForBoards, tapForBoard } from './steering.ts'
 
@@ -150,31 +150,58 @@ test('Each shop purchase changes an observable metric for the very next start', 
     p.cash = 500
     if (bought) assert.ok(buy(p, slot))
     const race = new Race(track, p, 5566)
-    const r = newRider(0, from, 0, 0)
-    r.speed = speed
+    const r = race.player
+    Object.assign(r, { position: from, side: 0, speed })
     const keys = { ...neutral(), pedal: true, steer, sprint }
-    for (let i = 0; i < seconds / STEP; i++) ride(race, r, keys)
+    for (let i = 0; i < seconds / STEP; i++) {
+      keys.jump = slot === part.skills && i === 0
+      ride(race, r, keys)
+    }
     return {
       speed: r.speed,
       angle: r.yaw + track.yaw(r.position) - track.yaw(from),
       legs: r.stamina,
+      height: r.jump,
       cans: race.player.cans,
     }
   }
-  function stats(paid: boolean) {
-    return [
-      measure(0, paid, 11, 0.85, 0, false, mud, mud.bog.start + 1).speed,
-      measure(1, paid, 0, 0.8).speed,
-      measure(2, paid, 15, 2.5, 0, true).legs,
-      measure(3, paid, 15, 2.5).speed,
-      measure(4, paid, 16, 0.29, 1).angle,
-      measure(5, paid, 0, 0).cans,
-    ]
+  function improves(name: string, metric: (bought: boolean) => number) {
+    assert.ok(metric(true) > metric(false), name)
   }
-  const stock = stats(false),
-    upgraded = stats(true)
-  upgraded.forEach((value, i) => assert.ok(value > stock[i], 'slot ' + i))
-  assert.equal(upgraded[5] - stock[5], 1)
+  improves('mud grip', (paid) => measure(part.wheels, paid, 11, 0.85, 0, false, mud, mud.bog.start + 1).speed)
+  improves('rolling speed', (paid) => measure(part.wheels, paid, 15, 2.5).speed)
+  improves('turning', (paid) => measure(part.wheels, paid, 16, 0.29, 1).angle)
+  improves('acceleration', (paid) => measure(part.drivetrain, paid, 0, 0.8).speed)
+  improves('stamina', (paid) => measure(part.fitness, paid, 15, 2.5, 0, true).legs)
+  improves('hop height', (paid) => measure(part.skills, paid, 15, 0.32).height)
+  assert.equal(measure(part.drink, true, 0, 0).cans - measure(part.drink, false, 0, 0).cans, 1)
+})
+
+test('Each Monster Wheels level improves braking and crash recovery and counts once toward rival pace', () => {
+  const course = new Course()
+  const p = freshProfile()
+  p.races = 20
+  p.cash = 1200
+  let previousSpeed = Infinity
+  let previousCrash = Infinity
+  for (let level = 0; level <= 5; ++level) {
+    if (level) assert.ok(buy(p, part.wheels))
+    const race = new Race(course, p, 42)
+    near(race.difficulty, 0.9 + 0.25 * level)
+    const r = race.player
+    Object.assign(r, { position: 0, side: 0, speed: 15 })
+    for (let i = 0; i < 20; ++i) ride(race, r, { ...neutral(), brake: true })
+    assert.ok(r.speed > 0 && r.speed < previousSpeed)
+    previousSpeed = r.speed
+
+    race.phase = 'running'
+    race.riders.length = 1
+    Object.assign(r, { position: course.boards[0] - 3, speed: 15, launched: true })
+    for (let i = 0; i < 30 && !r.crash; ++i) race.tick({ ...neutral(), pedal: true })
+    assert.ok(r.boardHit && r.crash > 0 && r.crash < previousCrash)
+    previousCrash = r.crash
+  }
+  assert.equal(p.cash, 0)
 })
 
 test('A rider pushed back onto the last Drawbridge step shoulders again, even after an earlier run', () => {

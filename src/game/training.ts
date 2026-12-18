@@ -61,6 +61,7 @@ export class Training {
     this.retry++
     Object.assign(r, newRider(0, spot.x, spot.z, 0), {
       avatar: r.avatar,
+      skills: r.skills,
       freeRide: true,
       launched: true,
       cans: 2,

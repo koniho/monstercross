@@ -19,15 +19,20 @@ export const contactLead = (frontAxle + tyreRadius) * riderScale + plankDepth / 
 
 export const hopVelocity = 10.8
 export const hopGravity = 34
-// The rider compresses on landing for another 180 ms between planks.
-// Free hops retain their normal cadence.
-export const plankCycle = (2 * hopVelocity) / hopGravity + 0.18
-export function plankPace(course: Course) {
+// Higher hops add a little airtime. A quicker landing leaves more room
+// to set up the next lift, which still needs its own tap.
+export function hopImpulse(skills: number, mud = false) {
+  return (mud ? 6.8 : hopVelocity) + 0.13 * skills
+}
+export function plankCycle(skills: number) {
+  return (2 * hopImpulse(skills)) / hopGravity + 0.18 - 0.019 * skills
+}
+export function plankPace(course: Course, skills = 0) {
   const boards = course.boards
   if (boards.length < 2) return Infinity
   // A typical lift starts 340 ms ahead of the plank. Budget a further
   // 66 ms for the speed gained on each clean landing before the last.
-  return (boards[1] - boards[0] - contactLead) / (plankCycle - 0.34 + 0.066 * (boards.length - 1))
+  return (boards[1] - boards[0] - contactLead) / (plankCycle(skills) - 0.34 + 0.066 * (boards.length - 1))
 }
 
 type Pose = Pick<Rider, 'position' | 'side' | 'yaw' | 'steer'>

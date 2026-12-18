@@ -4,6 +4,7 @@ import {
   buy,
   defaults,
   equipment,
+  part,
   freshProfile,
   loadProfile,
   price,
@@ -95,7 +96,7 @@ test('Round-trip keeps the rider, remap, audio channels, records, purchases and 
     settle(p, [1, 0, 3, 2, 4, 5, 6, 7], 125, 53.4, 17.6)
     assert.equal(p.cash, 390)
     assert.equal(buy(p, 0), true)
-    assert.equal(buy(p, 5), true)
+    assert.equal(buy(p, part.drink), true)
     assert.equal(p.cash, 235)
     assert.equal(saveProfile(p), true)
     assert.deepEqual(loadProfile(), p)
@@ -140,7 +141,7 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
     const p = loadProfile()
     assert.equal(p.avatar, 0)
     assert.equal(p.cash, 920)
-    assert.deepEqual(p.levels, [2, 4, 0, 1, 1])
+    assert.deepEqual(p.levels, [2, 4, 0, 0])
   })
   withBrowser('broken!', () => {
     const p = loadProfile()
@@ -173,7 +174,7 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
       assert.equal(p.cash, 0)
       assert.equal(p.cans, 3)
       assert.equal(p.bestLap, 0)
-      assert.deepEqual(p.levels, [5, 0, 0, 0, 0])
+      assert.deepEqual(p.levels, [5, 0, 0, 0])
       assert.deepEqual(p.scores, [8, 45, 0, 0, 0, 0, 0, 0])
       assert.deepEqual(p.bindings, defaults)
     },
@@ -181,6 +182,66 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
   for (const k of ['KeyP', 'KeyR', 'KeyM', 'KeyF', 'KeyH', 'KeyL', 'KeyC', 'Space', 'ArrowUp', 'Escape', 'Tab'])
     assert.ok(!validBinding(k))
   for (const k of [...Object.values(defaults), 'Digit1', 'KeyZ']) assert.ok(validBinding(k))
+})
+
+test('Old Training becomes Fitness and the highest bike upgrade carries over to Monster Wheels', () => {
+  const old = { ...freshProfile(), levels: [1, 2, 3, 4, 5], cans: 2, cash: 120, races: 8 }
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.deepEqual(p, { ...old, levels: [5, 2, 3, 0] })
+    assert.equal(equipment[part.fitness].name, 'Fitness')
+    assert.equal(equipment[part.skills].name, 'Skills')
+    assert.equal(equipment[part.wheels].name, 'Monster Wheels')
+    assert.equal(price(p, part.wheels), Infinity)
+    assert.equal(price(p, part.skills), 120)
+    assert.ok(buy(p, part.skills))
+    assert.deepEqual(p.levels, [5, 2, 3, 1])
+    assert.equal(p.cash, 0)
+    assert.equal(p.cans, 2)
+    assert.ok(saveProfile(p))
+    assert.deepEqual(loadProfile(), p)
+  })
+})
+
+test('Monster Wheels keeps the best old rank without folding Skills or cans into it on reload', () => {
+  for (const [levels, expected] of [
+    [
+      [4, 1, 3, 2, 0],
+      [4, 1, 3, 0],
+    ],
+    [
+      [1, 2, 3, 4, 2],
+      [4, 2, 3, 0],
+    ],
+    [
+      [1, 2, 3, 5, 4, 2],
+      [4, 2, 3, 5],
+    ],
+    [
+      [2, 1, 0, 2, 1, 3],
+      [3, 1, 0, 2],
+    ],
+    [
+      [4, 3, 2, 1, 0, 1],
+      [4, 3, 2, 1],
+    ],
+    [
+      [1, 2, 3, 5],
+      [1, 2, 3, 5],
+    ],
+    [
+      [-1, 2, 3, 5, 9, 1.5],
+      [5, 2, 3, 5],
+    ],
+  ]) {
+    const old = { ...freshProfile(), levels, cash: 370, cans: 3 }
+    withBrowser(JSON.stringify(old), () => {
+      const p = loadProfile()
+      assert.deepEqual(p, { ...old, levels: expected })
+      assert.ok(saveProfile(p))
+      assert.deepEqual(loadProfile(), p)
+    })
+  }
 })
 
 test('Older saves keep points, keys, levels and the original course records', () => {
@@ -271,7 +332,7 @@ test('A single event pays out, consumes cans and tracks a separate time without 
     order = [0, 1, 2, 3, 4, 5, 6, 7]
   settle(p, order, 25, 81, 26)
   const scores = [...p.scores]
-  assert.ok(buy(p, 5))
+  assert.ok(buy(p, part.drink))
   for (const reverse of [true, false]) {
     const result = settle(p, order, 20, 85, 27, 4, reverse, true)
     assert.equal(result.single, true)
@@ -293,7 +354,7 @@ test('Shop denies overspending and caps five levels and three extra cans', () =>
   assert.equal(p.cash, 0)
   p.cash = 100000
   for (let slot = 0; slot < equipment.length; slot++) {
-    const limit = slot === 5 ? 3 : 5
+    const limit = slot === part.drink ? 3 : 5
     for (let i = 0; i < limit; i++) {
       const prev = p.cash
       const cost = price(p, slot)
@@ -309,7 +370,7 @@ test('Shop denies overspending and caps five levels and three extra cans', () =>
   assert.equal(p.cans, 3)
   settle(p, [7, 6, 5, 4, 3, 2, 1, 0], 0, 67, 21)
   assert.equal(p.cans, 0)
-  assert.deepEqual(p.levels, [5, 5, 5, 5, 5])
+  assert.deepEqual(p.levels, [5, 5, 5, 5])
 })
 
 test('Cup winner, final race winner and times are independent. A new cup keeps upgrades and cash', () => {

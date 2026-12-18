@@ -174,7 +174,7 @@ Press **J** to start the intro on the beat. Press it again to skip, or use **Tab
 
 Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [bike shop](docs/screenshots/shop.webp). Watch their bikes rock away from the pedal on each downstroke. With extra motion off, they hold the sprint pose.
 
-On the forward course, start turning left with **A** as you cross the stripe. Tap **A** or **D** to trim your heading, hold to turn and release to ease the bars straight. Keyboard steering follows the rider’s left and right, including when you’re racing back across the screen. Steer at a stop to shoulder the bike and turn on foot. Pedal to remount or hold **K** to run. The [course tape](docs/screenshots/tape.webp) bends around either tire and springs back as you pull away. A graze lets you keep rolling along it. Steer away to get clear. Hitting it head-on costs more speed. All eight riders start with gentler acceleration, steering and top speed. Upgrades make the bike quicker. Rival difficulty starts at 0 and rises by 0.28 per completed race. It stops at the lower of 5 or 0.9 plus 0.25 per fitted upgrade level. Cans and finishing place have no effect.
+On the forward course, start turning left with **A** as you cross the stripe. Tap **A** or **D** to trim your heading, hold to turn and release to ease the bars straight. Keyboard steering follows the rider’s left and right, including when you’re racing back across the screen. Steer at a stop to shoulder the bike and turn on foot. Pedal to remount or hold **K** to run. The [course tape](docs/screenshots/tape.webp) bends around either tire and springs back as you pull away. A graze lets you keep rolling along it. Steer away to get clear. Hitting it head-on costs more speed. All eight riders start with gentler acceleration, steering and top speed. Upgrades make the bike quicker. Rival difficulty starts at 0 and rises by 0.28 per completed race. The cap starts at 0.9 and rises by 0.25 for each level of Monster Wheels, Drivetrain or Fitness. Skills, cans and finishing place have no effect.
 
 A good start helps you get to the inside. The first rider through the checkpoint after the bend earns the $50 holeshot. Reacting before the whistle costs a little time.
 
@@ -257,18 +257,24 @@ Ride close to an outstretched hand to grab the item without slowing down. Seven 
 
 **[Catch-up handups](docs/screenshots/chase.webp).** Fall ten metres behind the leader and three extra handups open on the opposite side of the last regular offer. Take the can in the sand, the donut in the mud or the hot sauce before the finish. The prompt shows which way to steer. The offers stay open until you close to within six metres. Volunteers restock after 0.55 seconds. Each rider can claim each offer once per lap. The computer riders follow the same rules.
 
-You start each race with one free can of [Crossed Heart](docs/screenshots/boost.webp). The [bike shop](docs/screenshots/crossed-heart.webp) sells up to three extras at $45 apiece for the next race. You can carry five during a race. Tires, drivetrain, training, wheels and handling have five permanent levels each. Pick a rider for their look. Your bike upgrades and Cup points follow you.
+Your upgrades and Cup points stay with you when you switch riders. The [bike shop](docs/screenshots/shop.webp) has four permanent upgrades with five levels each. Each level costs $65 more than the previous one. Older saves keep the highest of the tires, wheels and handling levels as **Monster Wheels**. Training carries over to **Fitness**. Riders who already bought **Skills** keep those levels too.
 
-Upgrades take effect in your next race. The [shop tests](tests/stages.test.ts) compare the same bike and inputs before and after buying each first level. The measurements below isolate one part at a time.
+| Purchase | First price | What changes | Stock | Level 1 | Level 5 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Monster Wheels | $110 | More grip, faster rolling and sharper turns. Speed after 0.85 s in fresh mud | 5.45 m/s | 5.77 m/s | 7.10 m/s |
+| Drivetrain | $105 | Faster starts and exits. Speed after 0.8 s from rest | 11.36 m/s | 12.98 m/s | 15.47 m/s |
+| Fitness | $145 | Faster pace and recovery. Stamina left after a 2.5 s sprint | 24% | 29.6% | 45.7% |
+| Skills | $120 | Time to shoulder the bike or get back in the saddle | 167 ms | 158 ms | 117 ms |
 
-| Purchase | Test | Stock | First level |
-| --- | --- | ---: | ---: |
-| Monster tires | Speed after 0.85 s in fresh mud | 5.45 m/s | 5.70 m/s |
-| Drivetrain | Speed after pedaling from rest for 0.8 s | 11.36 m/s | 12.98 m/s |
-| Training | Stamina left after a 2.5 s sprint | 24% | 29.6% |
-| Race wheels | Speed after 2.5 s on the flat from 15 m/s | 16.20 m/s | 16.62 m/s |
-| Handling | Turn in 0.29 s from 16 m/s | 29.4° | 31.3° |
-| Crossed Heart | Cans at the next start | 1 | 2 |
+The [shop tests](tests/stages.test.ts) change one purchase at a time. Speeds are internal simulation values.
+
+**Monster Wheels** also improves braking and landing grip, cuts time lost in a crash and helps you hold your line in a crowd. At 16 m/s, the same 0.29-second turn covers 29.4° stock, 32.1° at level one and 42.3° at level five. On the flat, speed after 2.5 seconds from 15 m/s rises from 16.20 to 16.62 and 18.31 m/s respectively.
+
+**Fitness** also helps you run up steps and through bogs and beach sand. At level five, one full sprint lasts about 4.6 seconds, up from 3.3.
+
+**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. In the [Montrose test](tests/skills.test.ts), the same fast approach took 6.27 seconds through the runout on a stock bike and 5.84 seconds with max Skills. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
+
+You start each race with one free can of [Crossed Heart](docs/screenshots/boost.webp). Buy up to three [extra cans](docs/screenshots/crossed-heart.webp) for $45 each. Each gives a 1.38-second boost on the bike or on foot. You can hold five with handups. The extras expire at the end of the race.
 
 Each Cup has six stages. Race prizes range from $85 to $350. [Cup points](docs/screenshots/cup.webp) run 15, 12, 10, 8, 6, 4, 2, 1. The last race breaks ties. Winning the Cup adds $400. A new Cup keeps your cash and equipment.
 

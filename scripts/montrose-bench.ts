@@ -8,9 +8,9 @@ import { steer } from '../tests/steering.ts'
 // All three choices start mounted, two metres before the sand. Time the
 // full-width exit stripe, then include six metres of the firm runout so
 // the clock doesn't stop partway through swinging a leg over the saddle.
-export function timeBeach(course: Course, speed: number, mode: 'ride' | 'run' | 'loose') {
+export function timeBeach(course: Course, speed: number, mode: 'ride' | 'run' | 'loose', profile = freshProfile()) {
   const { start, end } = course.beach!
-  const race = new Race(course, freshProfile(), 335)
+  const race = new Race(course, profile, 335)
   const r = race.player
   const line = (s: number) => (mode === 'loose' ? 0 : course.sandLine(s))
   Object.assign(r, { position: start - 2, speed, side: line(start), launched: true })

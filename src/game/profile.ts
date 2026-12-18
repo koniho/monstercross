@@ -28,12 +28,13 @@ export function nextCourse(stage: number, reverse: boolean) {
   return { stage: next, reverse: next === 0 ? !reverse : reverse }
 }
 export const weatherCycle: Weather[] = stages.map((stage) => stage.weather)
+// The order is shared by the shop, saved levels and the race simulation.
+export const part = { wheels: 0, drivetrain: 1, fitness: 2, skills: 3, drink: 4 } as const
 export const equipment = [
-  { name: 'Monster tires', effect: 'More grip in turns. Float over mud and sand.', cost: 110 },
-  { name: 'Drivetrain', effect: 'Jump off the line and out of corners faster.', cost: 105 },
-  { name: 'Training', effect: 'More speed. Longer sprints. Faster recovery.', cost: 145 },
-  { name: 'Race wheels', effect: 'Roll faster on the flats and flick between lines.', cost: 125 },
-  { name: 'Handling', effect: 'Hold your line in a crowd and bounce back faster.', cost: 90 },
+  { name: 'Monster Wheels', effect: 'More grip and speed, sharper turns and faster crash recovery.', cost: 110 },
+  { name: 'Drivetrain', effect: 'Get up to speed faster from the start and out of turns.', cost: 105 },
+  { name: 'Fitness', effect: 'Ride faster, sprint longer and recover stamina sooner.', cost: 145 },
+  { name: 'Skills', effect: 'Get on and off faster. Hop higher. Hold speed in sand.', cost: 120 },
   { name: 'Crossed Heart', effect: 'One extra boost. Pack up to 3 cans for the next race.', cost: 45 },
 ]
 export const defaults = {
@@ -155,10 +156,17 @@ export function loadProfile(): Profile {
     // Migrate reduced-motion saves to the stationary course overview.
     // An explicit camera choice always wins, independently of effects.
     p.autoCamera = typeof v.autoCamera === 'boolean' ? v.autoCamera : p.motion && p.autoCamera
-    for (const k of ['scores', 'levels'] as const) {
-      p[k] = p[k].map((_, i) =>
-        Number.isInteger(v[k]?.[i]) ? clamp(v[k][i], 0, k === 'levels' ? 5 : legacy ? 45 : cupSize * points[0]) : 0,
-      )
+    p.scores = p.scores.map((_, i) =>
+      Number.isInteger(v.scores?.[i]) ? clamp(v.scores[i], 0, legacy ? 45 : cupSize * points[0]) : 0,
+    )
+    const levels = Array.isArray(v.levels) ? v.levels : []
+    const level = (i: number) => (Number.isInteger(levels[i]) ? clamp(levels[i], 0, 5) : 0)
+    p.levels = p.levels.map((_, i) => level(i))
+    // Both older shops put tires first and wheels and handling last.
+    // Five slots predate Skills. Training already occupies the Fitness slot.
+    if (levels.length === 5 || levels.length === 6) {
+      p.levels[part.wheels] = Math.max(level(0), level(levels.length - 2), level(levels.length - 1))
+      if (levels.length === 5) p.levels[part.skills] = 0
     }
     // Keep custom controls across both the original C/J and later J/K/L layouts.
     // Tap and hold now follow sprint. Reserve surviving assignments before
@@ -216,7 +224,7 @@ export function saveProfile(p: Profile) {
 
 export function price(p: Profile, slot: number) {
   if (!equipment[slot]) return Infinity
-  if (slot === 5) return p.cans < 3 ? equipment[slot].cost : Infinity
+  if (slot === part.drink) return p.cans < 3 ? equipment[slot].cost : Infinity
   const level = p.levels[slot]
   return level < 5 ? equipment[slot].cost + level * 65 : Infinity
 }
@@ -225,7 +233,7 @@ export function buy(p: Profile, slot: number) {
   const cost = price(p, slot)
   if (!Number.isFinite(cost) || cost > p.cash) return false
   p.cash -= cost
-  if (slot === 5) p.cans++
+  if (slot === part.drink) p.cans++
   else p.levels[slot]++
   return true
 }

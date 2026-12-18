@@ -1,8 +1,9 @@
 import { brushTape, onTape } from './turns.ts'
-import { boardGap, upcomingGap, hopVelocity, hopGravity, plankCycle } from './barriers.ts'
+import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle } from './barriers.ts'
 import { fence, fieldPlank } from './field.ts'
 import { advanceHurdle, startHurdle, stepRunner } from './stride.ts'
 import { rivals } from './ai.ts'
+import { part } from './profile.ts'
 import type { MudTracks } from './mud.ts'
 import { bikeSlope, surfaces, treads, type Course, type Weather } from './course.ts'
 import { clamp, mix, signed, smooth, TAU } from './math.ts'
@@ -35,13 +36,13 @@ const dt = STEP
 // A critically damped bar response. Integrate the spring analytically to
 // keep it stable even when both keys are flicked within a single frame.
 // Reverse quickly through centre, then ease into the new side normally.
-function steerBars(r: Rider, target: number, handling: number, touch = false) {
+function steerBars(r: Rider, target: number, wheels: number, touch = false) {
   const delta = r.steer - target
   const reverse = r.steer * target < 0
   // A dragging thumb already travels through the intermediate steering
   // values. Shorten the spring's lag without changing maximum turn speed.
   const response = reverse ? 35 : Math.abs(target) < Math.abs(r.steer) ? 27 : 18
-  const rate = response * (touch ? 2 : 1) + handling * 1.05
+  const rate = response * (touch ? 2 : 1) + wheels * 1.05
   const fade = Math.exp(-rate * dt)
   const travel = (r.steerRate + rate * delta) * dt
   const next = (delta + travel) * fade
@@ -61,10 +62,10 @@ export function startBoost(r: Rider, seconds: number) {
 }
 
 function crash(p: Physics, r: Rider, stalled = false) {
-  const handling = r.id ? p.difficulty : p.levels[4]
-  r.stairFallTime = stalled ? 0.96 - handling * 0.045 : 0
-  r.sandFallTime = !stalled && r.surface === 'sand' ? 1.28 - handling * 0.045 : 0
-  r.crash = r.stairFallTime || r.sandFallTime || 0.76 - handling * 0.057
+  const wheels = r.id ? p.difficulty : p.levels[part.wheels]
+  r.stairFallTime = stalled ? 0.96 - wheels * 0.045 : 0
+  r.sandFallTime = !stalled && r.surface === 'sand' ? 1.28 - wheels * 0.045 : 0
+  r.crash = r.stairFallTime || r.sandFallTime || 0.76 - wheels * 0.057
   r.recovery = r.crash + 0.7
   r.speed *= 0.22
   r.lateral *= 0.3
@@ -81,26 +82,40 @@ function crash(p: Physics, r: Rider, stalled = false) {
 // transition until both wheels can clear the final riser. A distance-based
 // window gives runners more time to release at the slower climbing pace.
 export const releaseLead = 5.1
-export const releaseGrace = 2.4
+// The paint stays put. A practiced rider can commit a stride before
+// the stripe or recover a late release without losing the flying mount.
+export function releaseMargin(r: Rider) {
+  return r.skills * 0.24
+}
+export function releaseGrace(r: Rider) {
+  return 2.4 + releaseMargin(r)
+}
 function toCrest(course: Course, r: Rider) {
-  const run = course.runUpAt(r.position, 4.5, releaseGrace + 0.5)
+  const run = course.runUpAt(r.position, 4.5, releaseGrace(r) + 0.5)
   return run ? run.crest - course.local(r.position) : -Infinity
 }
 export function releaseWindow(course: Course, r: Rider) {
   const left = toCrest(course, r)
-  return r.carry && !r.stairCarry && r.stepsRun >= 5.5 && left <= releaseLead && left >= -releaseGrace
+  return (
+    r.carry &&
+    !r.stairCarry &&
+    r.stepsRun >= 5.5 &&
+    left <= releaseLead + releaseMargin(r) &&
+    left >= -releaseGrace(r)
+  )
 }
 
 export function bogReleaseWindow(course: Course, r: Rider) {
   if (!r.carry || r.bogRun < 7 || course.bogs.length < 2) return false
   const here = course.local(r.position)
-  return course.bogs.some(({ end }) => here >= end - 4 && here <= end + 1.5)
+  const margin = releaseMargin(r)
+  return course.bogs.some(({ end }) => here >= end - 4 - margin && here <= end + 1.5 + margin)
 }
 
 // Fast wheels stay on top of the packed shoreline. Once they sink,
 // pedalling alone cannot recover the lost momentum in a few metres.
-export function sandMomentum(speed: number) {
-  return smooth((speed - 9.3) / 1.35)
+export function sandMomentum(r: Rider) {
+  return smooth((r.speed - (9.3 - r.skills * 0.22)) / 1.35)
 }
 
 function shoulder(p: Physics, r: Rider, input: Controls) {
@@ -125,7 +140,7 @@ function shoulder(p: Physics, r: Rider, input: Controls) {
     r.pivoting = pivot
     r.stepsRun = r.bogRun = r.queuedHop = 0
     r.mountQueued = false
-    r.carryTimer = 0.21
+    r.carryTimer = 0.21 - r.skills * 0.016
     p.emit('carry', r.id)
   }
   // A release in flight can only put the bike down after the boot lands.
@@ -143,12 +158,12 @@ function shoulder(p: Physics, r: Rider, input: Controls) {
     }
   }
   const left = toCrest(course, r)
-  // Only a release on yellow commits the last strides to the crest.
-  // Let go lower down and the front wheel meets the next riser.
+  // The release window commits the last strides to the crest. Let go
+  // too early and the front wheel meets the next riser.
   if (input.carry) return
   if (releaseWindow(course, r)) r.mountQueued = true
   if (r.carryTimer || (r.mountQueued && left >= 0)) return
-  const cleared = r.mountQueued && left >= -releaseGrace - 0.4 && !input.brake && r.speed > 4
+  const cleared = r.mountQueued && left >= -releaseGrace(r) - 0.4 && !input.brake && r.speed > 4
   // The last yellow plank of each bog in a chain is firm enough to
   // vault back on. Require a real run so tapping carry cannot farm kicks.
   mount(p, r, cleared || (!input.brake && bogReleaseWindow(course, r)))
@@ -158,7 +173,7 @@ function mount(p: Physics, r: Rider, flying: boolean) {
   r.carry = false
   r.carryTimer = 0
   r.stepsRun = 0
-  r.hopDelay = 0.16
+  r.hopDelay = 0.16 - r.skills * 0.012
   r.mountQueued = false
   if (flying) {
     r.speed = Math.min(31, r.speed + 5.6)
@@ -187,7 +202,7 @@ function controls(p: Physics, r: Rider, input: Controls) {
   }
   // Remember one fresh press across touchdown, a crest or the short
   // remount lockout. Holding a key can never clear the second plank.
-  if (!r.carry && r.hopDelay < hopBuffer && (input.jump || input.action)) r.queuedHop = hopBuffer
+  if (!r.carry && (input.jump || input.action) && r.hopDelay < hopBuffer(r)) r.queuedHop = hopBuffer(r)
   if (r.queuedHop && !r.jump && !r.carry && !r.hopDelay) {
     const gap = upcomingGap(course, r)
     // Just ahead of the cue, let the front wheel reach the takeoff point.
@@ -196,7 +211,7 @@ function controls(p: Physics, r: Rider, input: Controls) {
       r.queuedHop = 0
       r.manualHop = true
       const mud = course.inBog(r.position)
-      r.jumpVelocity = mud ? 6.8 : hopVelocity
+      r.jumpVelocity = hopImpulse(r.skills, mud)
       r.jump = 0.01
       r.hopDelay = mud ? 0.43 : 0.65
       p.emit('hop', r.id)
@@ -274,11 +289,11 @@ function groundDirection(r: Rider, heading: number) {
   return r.skid ? heading + residual : heading
 }
 
-function touchDown(p: Physics, r: Rider, heading: number, tires: number) {
+function touchDown(p: Physics, r: Rider, heading: number, wheels: number) {
   const angle = Math.abs(signed(r.travelYaw - heading, TAU))
   if (r.crash || r.speed < 4 || angle < 0.17) return
   const ground = surfaces[p.course.surface(r.position, r.side)]
-  const grip = ground.grip * (1 + tires * 0.048) * (p.weather === 'Rain' ? 1 - ground.wetLoss : 1)
+  const grip = ground.grip * (1 + wheels * 0.048) * (p.weather === 'Rain' ? 1 - ground.wetLoss : 1)
   const scrub = Math.sin(Math.min(angle, Math.PI / 2)) * Math.min(1, r.speed / 14)
   r.skid = Math.min(0.68, (0.11 + 0.39 * scrub) / grip)
   r.speed *= 1 - 0.21 * scrub ** 2
@@ -287,7 +302,7 @@ function touchDown(p: Physics, r: Rider, heading: number, tires: number) {
 
 // Both the field and the race tape resist motion only across the ribbon.
 // Race coordinates can also represent a small lateral rebound as slip.
-function rubTape(p: Physics, r: Rider, speed: number, angle: number, side: number, handling: number, load: number) {
+function rubTape(p: Physics, r: Rider, speed: number, angle: number, side: number, wheels: number, load: number) {
   const contact = side || onTape
   const hit = r.blocked !== contact && !r.rail
   r.blocked = contact
@@ -297,7 +312,7 @@ function rubTape(p: Physics, r: Rider, speed: number, angle: number, side: numbe
     // the verge. A glancing touch keeps the usual soft rebound.
     const impact = load * smooth((speed * angle - 3.5) / 5.2)
     const scrub = Math.min(0.56, 0.045 + 0.25 * angle * angle + 0.45 * impact)
-    r.speed *= 1 - scrub * (1 - handling * 0.05)
+    r.speed *= 1 - scrub * (1 - wheels * 0.05)
     r.slip -= side * (r.speed * angle + Math.min(6, 2 + 5 * angle))
     r.rail = 0.48 + 0.05 * impact
     if (angle > 0.58 || impact > 0.16) r.wobble = 0.11 + impact * 0.42
@@ -312,11 +327,9 @@ function rubTape(p: Physics, r: Rider, speed: number, angle: number, side: numbe
 export function ride(p: Physics, r: Rider, input: Controls) {
   const { course } = p
   const spec = rivals[r.id]
-  const tires = r.id ? p.difficulty : p.levels[0]
-  const gears = r.id ? p.difficulty : p.levels[1]
-  const training = r.id ? p.difficulty : p.levels[2]
-  const wheels = r.id ? p.difficulty : p.levels[3]
-  const handling = r.id ? p.difficulty : p.levels[4]
+  const gears = r.id ? p.difficulty : p.levels[part.drivetrain]
+  const fitness = r.id ? p.difficulty : p.levels[part.fitness]
+  const wheels = r.id ? p.difficulty : p.levels[part.wheels]
   const frame = course.frame(r.position, r.side)
   const surface = course.surface(r.position, r.side)
   if (surface === 'water' && r.surface !== surface && r.jump < 0.3) p.emit('splash', r.id)
@@ -372,13 +385,14 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   r.hopLoad = clamp(r.hopLoad + (loading ? 8 : -16) * dt, 0, 1)
   const onDrops = r.sprint && !r.carry && !r.remount && !r.crash && !r.jump
   r.drops = clamp(r.drops + (onDrops ? 5.6 : -7) * dt, 0, 1)
-  r.onFoot = clamp(r.onFoot + (r.carry ? 6 : -6) * dt, 0, 1)
+  const transition = 6 + r.skills * 0.55
+  r.onFoot = clamp(r.onFoot + (r.carry ? transition : -transition) * dt, 0, 1)
   r.stamina = clamp(
     r.stamina +
       dt *
         (r.sprint
-          ? -0.304 / (1 + training * 0.08)
-          : (input.pedal ? 0.124 : 0.22) * (1 + training * 0.08) + (r.draft ? 0.12 : 0)),
+          ? -0.304 / (1 + fitness * 0.08)
+          : (input.pedal ? 0.124 : 0.22) * (1 + fitness * 0.08) + (r.draft ? 0.12 : 0)),
     0,
     1,
   )
@@ -398,8 +412,14 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const gust = dunes ? course.gust(r.position, p.time) : 0
   const ice = surface === 'ice' && !r.carry
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
-  let roll = terrain.roll + (soft ? tires * 0.027 : 0) + (affinity ? 0.055 : 0)
-  let grip = terrain.grip * (1 + tires * 0.048) * (wet ? 1 - terrain.wetLoss : 1)
+  // Keep pedalling with a quiet front wheel to carry momentum. Tires
+  // still help on a messy line. Skills never steer or pedal for the rider.
+  const sandSkill =
+    surface === 'sand' && input.pedal && !input.brake && !r.carry && !r.jump && !r.crash
+      ? r.skills * (1 - smooth((Math.abs(r.steer) - 0.22) / 0.55))
+      : 0
+  let roll = terrain.roll + (soft ? wheels * 0.027 : 0) + (affinity ? 0.055 : 0) + sandSkill * 0.013
+  let grip = terrain.grip * (1 + wheels * 0.048) * (wet ? 1 - terrain.wetLoss : 1)
   if (r.jump > 0) {
     grip *= 0.6
     roll = 1
@@ -450,7 +470,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const dabbing =
     !r.carry && !r.jump && !r.crash && speed < 10 && (r.wobble || (input.brake && Math.abs(steer) > 0.4))
   r.footDab = mix(r.footDab, dabbing ? Math.sign(steer || r.lean || 1) : 0, dt * 14)
-  steerBars(r, steer, handling, input.touchSteering)
+  steerBars(r, steer, wheels, input.touchSteering)
   // Resolve gravity across the hillside, independently of the bars.
   // Wheels and shoes bite into dry turf, while the low rut washes out.
   if (!r.jump) {
@@ -459,7 +479,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // Gusts blow inland across the exposed dunes. On ice, the tyres
     // need time to redirect momentum. Neither force turns the bars.
     const wind = dunes && !r.carry ? Math.cos(frame.yaw) * (4.2 + 10 * gust) * (1 - 0.72 * packed) : 0
-    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + tires * 0.13) : 0
+    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + wheels * 0.13) : 0
     const drag = frame.camber ? contact : ice ? 2.9 + 4 * snow : wind ? 3.6 : 7
     r.slide = (r.slide + (gravity + wind + drift) * dt * Math.min(1, r.speed / 6)) * Math.exp(-drag * dt)
   }
@@ -471,7 +491,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const pivot = !course.field && r.blocked && steer * r.blocked < 0 ? 1 + 0.64 * Math.abs(Math.sin(r.yaw)) : 1
   const rate =
     pivot *
-    (2.75 + handling * 0.09 + wheels * 0.025) *
+    (2.75 + wheels * 0.115) *
     (0.65 + 0.35 * Math.min(grip, 1.16)) *
     (r.jump ? 0.7 : 1) *
     (r.blocked || r.pivoting ? 1 : clamp(speed / 9, course.field ? 0.6 : 0.25, 1))
@@ -486,7 +506,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Ease from the bars to the planted foot as the rider dismounts.
   const canTurn = r.carry || r.jump || speed > 0
   const requested = canTurn ? rate * r.steer * (r.pivoting ? smooth(r.onFoot * 2) : 1) : 0
-  const limitRate = (31 * (0.6 + 0.4 * grip) + handling * 0.62) / Math.max(1, speed)
+  const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
   if (turn) r.yaw = course.field ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
   // Let the tyre rasp and throw grit just as the front starts to push.
@@ -503,7 +523,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const uphill = r.jump || !grade ? 0 : (9.81 * grade) / Math.hypot(1, grade)
   const climb = course.runUpAt(r.position)
   const stairs = !!climb && r.side < 0
-  const pace = 1 + training * 0.041 + wheels * 0.026 + gears * 0.008
+  const pace = 1 + fitness * 0.041 + wheels * 0.026 + gears * 0.008
   // The field is mixed. The front group is quick, the back row gives
   // itself room to react, especially in a first race on stock equipment.
   // Cautious riders hold back at speed. On a mountain the gradient
@@ -531,7 +551,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Stay in the firm groove with the front wheel settled. Sprinting or
   // using a can converts that balance into drive. Never steer to the rut.
   if (bog && !r.carry && !r.crash && !r.jump) {
-    const gripLine = smooth((groove - 0.05) / (0.74 - tires * 0.022))
+    const gripLine = smooth((groove - 0.05) / (0.74 - wheels * 0.022))
     const steady = (1 - smooth((Math.abs(r.steer) - 0.46) / 0.49)) * (1 - smooth((Math.abs(r.lateral) - 4.3) / 4.75))
     r.balance = mix(r.balance, gripLine * steady, dt * (r.wobble ? 3 : 9))
     r.powering = !!(r.sprint || r.boost || r.bell || r.launch)
@@ -540,7 +560,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       (5.4 +
         (r.launch ? 2.35 : 0) +
         2.25 * r.balance +
-        tires * 0.25 +
+        wheels * 0.25 +
         groove * 0.87 +
         (affinity ? 0.76 : 0) +
         (r.powering ? 1 : 0)) *
@@ -554,18 +574,18 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.powering = false
   }
   if (beach && !r.carry && !r.jump) {
-    const plow = 6.6 + 0.16 * tires + (r.sprint ? 0.65 : 0) + (r.boost ? 3.2 : 0)
-    target = mix(plow, target, packed * sandMomentum(speed))
+    const plow = 6.6 + 0.16 * wheels + 0.12 * sandSkill + (r.sprint ? 0.65 : 0) + (r.boost ? 3.2 : 0)
+    target = mix(plow, target, packed * sandMomentum(r))
   }
   if (r.carry) {
     // Climbing is limited by footwork. A fast approach buys a few
     // metres of momentum, never a bike-speed run up the whole flight.
     target = stairs
-      ? 7.6 + training * 0.22
+      ? 7.6 + fitness * 0.22
       : beach
-        ? 9.7 + training * 0.24
+        ? 9.7 + fitness * 0.24
         : bog
-          ? 12.35 + training * 0.32
+          ? 12.35 + fitness * 0.32
           : soft
             ? 11
             : 10.5
@@ -587,14 +607,23 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     const at = course.local(r.position)
     if (at > course.beach.start - 5 && at < course.beach.end + 5) target = Math.min(target, speed)
   }
-  if (r.stepsRun && surface !== 'wood' && (!r.carry || !course.runUpAt(r.position, 0, releaseGrace + 0.5)))
+  if (r.stepsRun && surface !== 'wood' && (!r.carry || !course.runUpAt(r.position, 0, releaseGrace(r) + 0.5)))
     r.stepsRun = 0
   if (r.crash) target = 0
   // The foot dab after a hard hit interrupts the first pedal stroke.
   const drive = 1 - 0.88 * smooth((Math.min(r.rail, r.wobble) - 0.11) / 0.18)
+  // Pick up the first pedal stroke sooner on a rolling remount. No
+  // impulse for tapping carry, and no acceleration above the normal target.
+  const pickup = !r.carry && r.onFoot && input.pedal ? r.skills * 1.6 : 0
   const accel =
     drive *
-    (14.2 + gears * 2.1 + (r.launch ? 9.5 : 0) + (r.sprint ? 4.5 : 0) + (r.boost ? 18 : 0) - (r.carry ? 0 : uphill))
+    (14.2 +
+      gears * 2.1 +
+      pickup +
+      (r.launch ? 9.5 : 0) +
+      (r.sprint ? 4.5 : 0) +
+      (r.boost ? 18 : 0) -
+      (r.carry ? 0 : uphill))
   // Pedalling, steering drag and braking need tyre contact.
   if (!r.jump) {
     if (stairs && !r.carry) {
@@ -641,7 +670,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     next.side = z
     const angle = brushTape(next, r.travelYaw)
     if (angle === undefined) r.blocked = Number(hit)
-    else rubTape(p, r, speed, angle, 0, handling, 0)
+    else rubTape(p, r, speed, angle, 0, wheels, 0)
   } else if (Math.abs(next.side) > limit) {
     // Keep the distance actually rolled along the tape. Only the motion
     // through it is blocked, so a graze doesn't bring the bike to a halt.
@@ -650,7 +679,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     next.side = side * limit
     if (r.slip * side > 0) r.slip = 0
     if (r.slide * side > 0) r.slide = 0
-    rubTape(p, r, speed, angle, side, handling, load)
+    rubTape(p, r, speed, angle, side, wheels, load)
   } else if (r.blocked * next.side < limit - 0.32 || r.blocked * Math.sin(r.travelYaw - frame.yaw) < 0) r.blocked = 0
   if (!r.jump && !r.carry && !r.crash) p.mud.roll(r.position, r.side, next.position, next.side)
   if (r.carry && stairs) r.stepsRun += next.position - r.position
@@ -766,7 +795,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
         r.cash += prize
         p.emit('clean', r.id, prize)
       }
-      touchDown(p, r, heading, tires)
+      touchDown(p, r, heading, wheels)
       r.hopped = false
     }
   }
@@ -790,9 +819,8 @@ export function crossBoard(p: Physics, r: Rider, from: number, lane: number, yaw
   if ((r.jump >= 0.42 || (r.manualHop && r.jumpVelocity > 0)) && !r.hopped) {
     r.hopped = true
     if (course.field ? !!fieldPlank(r) : board !== course.boards.at(-1)) {
-      // Count the settling time from touchdown. Keep the normal input
-      // buffer so a fresh tap just before landing still starts hop two.
-      r.hopDelay = Math.max(r.hopDelay, plankCycle - r.airTime)
+      // Count settling from touchdown. Only a fresh press can queue hop two.
+      r.hopDelay = Math.max(r.hopDelay, plankCycle(r.skills) - r.airTime)
     }
     return
   }
@@ -827,7 +855,8 @@ function kick(r: Rider, velocity: number) {
   r.lateral += velocity
 }
 
-const mass = (p: Physics, r: Rider) => rivals[r.id].mass + (r.id ? 0 : p.levels[4] * 0.058) + (r.bell ? 1.1 : 0)
+const mass = (p: Physics, r: Rider) =>
+  rivals[r.id].mass + (r.id ? 0 : p.levels[part.wheels] * 0.058) + (r.bell ? 1.1 : 0)
 
 // Claim a parallel line with the steering input already held. The rider
 // has to commit before contact. The extra impulse is always sideways.
@@ -844,7 +873,9 @@ function leanIn(p: Physics, rider: Rider, other: Rider, dir: number) {
     return false
   const surface = surfaces[rider.surface]
   const grip =
-    surface.grip * (p.weather === 'Rain' ? 1 - surface.wetLoss : 1) * (1 + (rider.id ? 0 : p.levels[0] * 0.048))
+    surface.grip *
+    (p.weather === 'Rain' ? 1 - surface.wetLoss : 1) *
+    (1 + (rider.id ? 0 : p.levels[part.wheels] * 0.048))
   const leverage = (grip * mass(p, rider)) / mass(p, other)
   rider.check = 0.25
   rider.checkSide = dir

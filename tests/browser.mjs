@@ -360,12 +360,12 @@ try {
   await snap('shop')
   await press('ArrowUp')
   await press('ArrowUp')
-  assert.equal(await page.evaluate(() => game.selection), 5)
+  assert.equal(await page.evaluate(() => game.selection), 4)
   await snap('crossed-heart')
   await press('ArrowDown')
   await press('ArrowDown')
   const gear = summary.cash >= 105
-  const slot = gear ? 1 : 5
+  const slot = gear ? 1 : 4
   for (let i = 0; i < slot; i++) await press('ArrowDown')
   for (const key of ['Space', 'c']) await press(key)
   assert.equal(await page.evaluate(() => game.profile.cash), summary.cash)

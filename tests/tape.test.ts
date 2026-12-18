@@ -30,7 +30,7 @@ function fixture(mobile = false) {
     riders.begin()
     for (const r of bikes) {
       riders.push(r.position, 0.049 + r.jump, r.side, 0, -r.yaw, 0, riderScale)
-      cyclist(riders, r, 0, [0, 0, 0, 0, 0])
+      cyclist(riders, r, 0, [0, 0, 0, 0])
       riders.pop()
     }
     riders.end()
@@ -142,7 +142,7 @@ test('A clear inside bend keeps its shape and the loose end of a press gate catc
     r.yaw = yaw
     const f = c.frame(s, r.side)
     riders.push(f.x, f.y + 0.049, f.z, 0, -f.yaw - yaw, Math.atan(bikeSlope(f, yaw)), riderScale)
-    cyclist(riders, r, 0, [0, 0, 0, 0, 0])
+    cyclist(riders, r, 0, [0, 0, 0, 0])
     riders.pop()
     riders.end()
     const boxes = venue.instances('box')!.instanceMatrix

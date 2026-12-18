@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { part } from '../game/profile.ts'
 import { type Session } from '../game/session.ts'
 import { reach, stance, trackWidth } from '../game/stride.ts'
 import { riderScale } from './running.ts'
@@ -126,7 +127,7 @@ export class Showcase {
     const handup = handupPanel(game)
     const running = !!handup || shoulderPanel(game)
     if (!running && game.underlay !== 'podium' && game.screen !== 'shop' && game.screen !== 'riders') return
-    if (game.screen === 'shop' && game.selection === 5) return
+    if (game.screen === 'shop' && game.selection === part.drink) return
     const b = this.batch
     // The mobile race inset is around 150 CSS pixels wide. Use the
     // regular ride rig there and keep the close-up rig in the menus.

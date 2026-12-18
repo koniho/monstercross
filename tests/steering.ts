@@ -1,5 +1,6 @@
 import { boardGap, plankPace } from '../src/game/barriers.ts'
 import { hopNow } from '../src/game/rider.ts'
+import { part } from '../src/game/profile.ts'
 import type { Race } from '../src/game/race.ts'
 
 // Test-only driver. Aim at a point down the road and issue ordinary
@@ -12,7 +13,7 @@ export function steer(race: Race, target = 0) {
     dz = b.z - a.z
   const turn = Math.atan2(dz, dx) - a.yaw - r.yaw
   const diff = Math.atan2(Math.sin(turn), Math.cos(turn))
-  const rate = 2.75 + race.levels[4] * 0.09 + race.levels[3] * 0.025
+  const rate = 2.75 + race.levels[part.wheels] * 0.115
   const gain = Math.max(1.35, (2 * r.speed) / Math.max(3, Math.hypot(dx, dz)) / rate)
   return Math.max(-1, Math.min(1, gain * Math.sin(Math.min(1.5, Math.max(-1.5, diff)))))
 }
@@ -21,7 +22,11 @@ export function steer(race: Race, target = 0) {
 // test rider's brake button, separate from the player's manual controls.
 export function brakeForBoards({ course, player: r }: Race) {
   const board = course.nextBoard(r.position, r.passedBoard)
-  return board < course.boards.at(-1)! && board - course.local(r.position) < 21 && r.speed > plankPace(course) - 1
+  return (
+    board < course.boards.at(-1)! &&
+    board - course.local(r.position) < 21 &&
+    r.speed > plankPace(course, r.skills) - 1
+  )
 }
 export function tapForBoard({ course, player: r }: Race, lead = 0) {
   const board = course.nextBoard(r.position, r.passedBoard)

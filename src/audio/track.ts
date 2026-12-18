@@ -154,7 +154,7 @@ export class TrackSound {
       w.hz.setTargetAtTime(hz * near, time, skid ? 0.022 : 0.092)
       const beach = race.course.beach && r.surface === 'sand'
       const churn = beach
-        ? 1.86 - race.course.sandShelter(r.position, r.side) * sandMomentum(r.speed)
+        ? 1.86 - race.course.sandShelter(r.position, r.side) * sandMomentum(r)
         : race.course.inBog(r.position)
           ? 1 + 0.72 * (1 - r.balance)
           : 1

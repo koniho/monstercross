@@ -463,7 +463,7 @@ for (const code of ['KeyJ', 'KeyK']) {
     press()
     press(true)
     release()
-    assert.deepEqual(game.profile.levels, [0, 1, 0, 0, 0])
+    assert.deepEqual(game.profile.levels, [0, 1, 0, 0])
     assert.equal(game.profile.cash, 495)
     game.input.command('ArrowUp')
     game.input.command('ArrowUp')
@@ -477,7 +477,7 @@ for (const code of ['KeyJ', 'KeyK']) {
 test('Reset All defaults to Cancel, waits for Palmarès, and resets only the career across reloads', async (t) => {
   const profile = freshProfile()
   profile.avatar = 3
-  profile.levels = [5, 2, 1, 4, 3]
+  profile.levels = [5, 2, 1, 5]
   profile.cash = 225
   profile.cans = 2
   profile.races = 13
@@ -547,7 +547,7 @@ test('Reset All defaults to Cancel, waits for Palmarès, and resets only the car
   game.act('next')
   assert.equal(game.screen, 'grid')
   assert.equal(game.race.difficulty, 0)
-  assert.deepEqual(game.race.levels, [0, 0, 0, 0, 0])
+  assert.deepEqual(game.race.levels, [0, 0, 0, 0])
   assert.equal(game.race.player.cans, 1)
   finish(game)
   game.act('shop')

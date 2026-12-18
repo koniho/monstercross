@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { boardGap, boardLift, upcomingGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
 import { signed, TAU } from '../src/game/math.ts'
-import { freshProfile } from '../src/game/profile.ts'
+import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
 import { stages } from '../src/game/stages.ts'
@@ -11,8 +11,10 @@ import { brakeForBoards, steer, tapForBoard } from './steering.ts'
 
 const pedal = { ...neutral(), pedal: true }
 
-function solo(course: Course, position: number, speed: number) {
-  const race = new Race(course, freshProfile(), 987)
+function solo(course: Course, position: number, speed: number, skills = 0) {
+  const p = freshProfile()
+  p.levels[part.skills] = skills
+  const race = new Race(course, p, 987)
   race.phase = 'running'
   race.riders.length = 1
   Object.assign(race.player, { launched: true, position, speed, side: 0, boost: speed > 30 ? 1 : 0 })
@@ -118,12 +120,12 @@ test('A last instant lift, a short mud hop and a free hop each have one launch a
 
 // Hold the actual speed at takeoff constant across different approaches.
 // A long run-in on Frostbite scrubs speed in the bend before the planks.
-function attempt(c: Course, mode: 'sprint' | 'brake' | 'carry', lead: number) {
+function attempt(c: Course, mode: 'sprint' | 'brake' | 'carry', lead: number, skills = 0) {
   const first = c.boards[0],
     last = c.boards.at(-1)!
   const sprint = mode === 'sprint'
   const speed = sprint ? 19.65 : mode === 'brake' ? 21 : 26
-  const race = solo(c, first - (sprint ? speed * lead : 19), speed)
+  const race = solo(c, first - (sprint ? speed * lead : 19), speed, skills)
   const r = race.player
   if (sprint) {
     const entry = c.frame(r.position),
@@ -193,6 +195,30 @@ test('Full-speed hops usually catch plank two. Braking or carrying clears each s
       total += times.length
     }
   console.log('Plank two sprint crashes', sprints, '/', total, 'clean sets under braking', controlled, '/', total)
+})
+
+test('Max Skills helps with a close pair but still needs braking and one deliberate tap per plank', () => {
+  let crashes = 0,
+    controlled = 0,
+    total = 0
+  for (const stage of stages.keys()) {
+    for (const reverse of [false, true]) {
+      const c = new Course(false, stage, reverse)
+      for (const time of [0.26, 0.29, 0.32, 0.35, 0.38, 0.41, 0.43]) {
+        const hot = attempt(c, 'sprint', time, 5)
+        if (hot.r.crash && hot.r.boardHit && hot.r.passedBoard === c.boards[1]) crashes++
+        const slow = attempt(c, 'brake', time, 5)
+        if (slow.clear) {
+          controlled++
+          assert.equal(slow.presses, c.boards.length)
+          assert.equal(slow.r.cleanHops, c.boards.length)
+        }
+        total++
+      }
+    }
+  }
+  assert.ok(crashes > total / 2 && crashes < total * 0.9)
+  assert.ok(controlled >= total * 0.95)
 })
 
 test('Vegas has the same physical planks, fast strip and dirt chute from either end', () => {

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { timeBeach } from '../scripts/montrose-bench.ts'
 import { Course } from '../src/game/course.ts'
 import { ride } from '../src/game/physics.ts'
-import { freshProfile } from '../src/game/profile.ts'
+import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { neutral, sandContact, fallPose, STEP } from '../src/game/rider.ts'
 import { steer } from './steering.ts'
@@ -102,10 +102,10 @@ test('A slow rider can choose to pedal the whole beach without forced steering o
 })
 
 test('Sand falls tip in quietly and cue one thud when the shoulder touches down, even with upgrades', () => {
-  for (const handling of [0, 3]) {
+  for (const wheels of [0, 3]) {
     const c = routes[0]
     const race = new Race(c, freshProfile(), 10)
-    race.levels[4] = handling
+    race.levels[part.wheels] = wheels
     const bike = race.player
     Object.assign(bike, { position: c.beach!.start + 4, side: 0, speed: 11 })
     ride(race, bike, neutral())

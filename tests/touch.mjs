@@ -514,15 +514,30 @@ try {
   await wait('shop')
   await page.waitForTimeout(510)
   await snap('second-shop')
-  await tap('buy', 5)
+  // Use a fixed budget so the taps below work for an eighth-place rider too.
+  await page.evaluate(() => {
+    game.profile.cash = 420
+  })
+  await tap('buy', 0)
+  await tap('buy', 2)
+  await tap('buy', 3)
+  assert.deepEqual(await page.evaluate(() => game.profile.levels), [1, 0, 1, 1])
+  await snap('shop-skills')
+  await tap('buy', 4)
   assert.equal(await page.evaluate(() => game.profile.cans), 1)
+  assert.equal(await page.evaluate(() => game.profile.cash), 0)
   await tap('stages')
   await tap('selectStage', 0)
   await tap('confirmStage')
   await wait('race')
   assert.deepEqual(
-    await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.race.player.cans]),
-    [0, false, 2],
+    await page.evaluate(() => [
+      game.race.course.stage,
+      game.race.course.reverse,
+      game.race.player.cans,
+      game.race.player.skills,
+    ]),
+    [0, false, 2, 1],
   )
   await page.keyboard.press('w')
   await until(() => !game.input.usingTouch && document.querySelector('.touch-pad').hidden)

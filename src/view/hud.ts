@@ -3,13 +3,13 @@ import { boardGap, plankPace } from '../game/barriers.ts'
 import * as T from 'three'
 import { bikeSlope } from '../game/course.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
-import { roster, playable, equipment, price, bindingKeys, type Binding } from '../game/profile.ts'
+import { roster, playable, equipment, part, price, bindingKeys, type Binding } from '../game/profile.ts'
 import { options, pauseRows, resetWarning, type Session } from '../game/session.ts'
 import type { Race } from '../game/race.ts'
 import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
 import { drinkInset, rackSlide } from './charge.ts'
-import { bogReleaseWindow, releaseLead, releaseWindow } from '../game/physics.ts'
+import { bogReleaseWindow, releaseGrace, releaseLead, releaseMargin, releaseWindow } from '../game/physics.ts'
 import { available, hopNow, LAPS, type HandupKind } from '../game/rider.ts'
 import { boostChord, keyTapLead, keyName, padNames } from '../input.ts'
 import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
@@ -678,7 +678,7 @@ export class Hud extends Ink {
     const effortHeight = effortMeter(this, p, touch ? w / 2 : 155, bottom - 20 * telemetryScale, telemetryScale)
 
     const course = race.course
-    const climb = course.runUpAt(here, 5, 2.5)
+    const climb = course.runUpAt(here, 5, releaseGrace(p) + 0.1)
     const bog = course.bogAt(here)
     const shoreExit = course.beach && p.carry && here >= course.beach.end - 1 && here <= course.beach.end + 5
     const now = (releaseWindow(course, p) || bogReleaseWindow(course, p) || shoreExit) && !p.mountQueued
@@ -770,7 +770,8 @@ export class Hud extends Ink {
         const at = 1 - clamp((climb.crest - here) / span, 0, 1)
         this.panel(-151, -12, 302, 24, dark, 5)
         this.rect(-141, -5, 282, 10, empty)
-        this.rect(141 - (282 * releaseLead) / span, -5, (282 * releaseLead) / span, 10, gold)
+        const zone = (282 * (releaseLead + releaseMargin(p))) / span
+        this.rect(141 - zone, -5, zone, 10, gold)
         this.rect(-145 + 282 * at, -10, 8, 20, paper)
       } else {
         const color = p.balance > 0.65 ? (p.powering ? aqua : gold) : paper
@@ -783,7 +784,7 @@ export class Hud extends Ink {
     }
     if (approach && !p.queuedHop && !input.hopPending) {
       const key = input.usingPad && !input.actionHeld ? 'A' : jumpKey
-      const slow = boardNumber === 1 && p.speed > plankPace(course) + 0.7
+      const slow = boardNumber === 1 && p.speed > plankPace(course, p.skills) + 0.7
       const lift = takeoff && !slow
       const point = this.project(nextBoard, 0, 0.75)
       const cx = touch ? clamp(point.x - 88, 84, w - 84) : point.x - 88,
@@ -1085,27 +1086,27 @@ export class Hud extends Ink {
     this.label('Balance', x + 23, top + 46, 28, dark)
     this.text(money(profile.cash), x + 625, top + 47, 49, dark, 'right')
     const selected = game.selection
-    if (selected === 5) {
+    if (selected === part.drink) {
       this.burst(center - 4, cy, 222, 145, pink, dark, 16)
       this.can(center - 9, cy + 1, 387, 0.208)
     }
-    equipment.forEach((part, i) => {
-      const y = top + 104 + i * 78
-      const hot = this.hit('buy', x, y, 656, 68, i) || selected === i
-      if (hot) this.plate(x, y, 655, 68, gold, pink, 11, 5)
-      else this.panel(x, y, 655, 68, dark, 11)
+    equipment.forEach((item, i) => {
+      const y = top + 98 + i * 96
+      const hot = this.hit('buy', x, y, 656, 84, i) || selected === i
+      if (hot) this.plate(x, y, 655, 84, gold, pink, 11, 5)
+      else this.panel(x, y, 655, 84, dark, 11)
       const currency = price(profile, i)
       const amount = profile.levels[i] ?? profile.cans
-      this.text(part.name, x + 23, y + 33, 32, hot ? dark : paper, 'left', titleFont, 208)
-      if (i === 5) this.can(x + 247, y + 32, 56, 0.18)
-      for (let l = 0; l < (i === 5 ? 3 : 5); ++l) {
-        this.panel(x + 274 + l * 32, y + 22, 27, 24, l < amount ? (hot ? dark : teal) : hot ? paper : empty, 5)
+      this.text(item.name, x + 23, y + 41, 36, hot ? dark : paper, 'left', titleFont, 208)
+      if (i === part.drink) this.can(x + 247, y + 41, 62, 0.18)
+      for (let l = 0; l < (i === part.drink ? 3 : 5); ++l) {
+        this.panel(x + 274 + l * 32, y + 27, 27, 30, l < amount ? (hot ? dark : teal) : hot ? paper : empty, 5)
       }
       this.label(
         currency === Infinity ? 'MAX' : money(currency),
         x + 613,
-        y + 31,
-        29,
+        y + 41,
+        34,
         hot ? dark : currency <= profile.cash ? aqua : muted,
         'right',
       )
@@ -1117,15 +1118,24 @@ export class Hud extends Ink {
       this.button('title', 'Title', x + 2, top + 650, 245, 92)
       this.button('next', 'NEXT RACE', x + 262, top + 650, 391, 92, '', true)
     } else {
-      this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < 6)
-      this.button('next', 'NEXT RACE', x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === 6)
+      this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
+      this.button(
+        'next',
+        'NEXT RACE',
+        x + 262,
+        top + 662,
+        391,
+        72,
+        pad ? 'Y' : 'Enter',
+        selected === equipment.length,
+      )
     }
     this.label(
       game.input.usingTouch
-        ? 'Tap a part to buy it'
+        ? 'Tap to buy'
         : pad
-          ? 'D-pad   Select a part   /   B   Title screen'
-          : '↑  ↓   Select a part   /   Esc   Title screen',
+          ? 'D-pad   Select   /   B   Title screen'
+          : '↑  ↓   Select   /   Esc   Title screen',
       x + 318,
       top + 761,
       18,

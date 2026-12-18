@@ -7,7 +7,7 @@ import { MudTracks } from './mud.ts'
 import { mix, randomSource, smooth } from './math.ts'
 import { contact, crossBoard, ride, startBoost } from './physics.ts'
 import { rideAI, rivals } from './ai.ts'
-import { roster, weatherCycle, type Profile } from './profile.ts'
+import { part, roster, weatherCycle, type Profile } from './profile.ts'
 import {
   available,
   CHASE_GAP,
@@ -106,7 +106,9 @@ export class Race {
     this.weather = view === 'title' || course.practice ? weatherCycle[profile.round] : course.event.weather
     // Rivals also start on stock parts. A string of rough finishes or
     // spending all the prize money on cans won't out-level the player.
-    const fitted = this.levels.reduce((sum, level) => sum + level, 0)
+    // Monster Wheels counts once. Learning a technique doesn't buy the
+    // whole field a faster bike.
+    const fitted = this.levels[part.wheels] + this.levels[part.drivetrain] + this.levels[part.fitness]
     this.difficulty = Math.min(5, profile.races * 0.28, 0.9 + fitted / 4)
     this.mud = new MudTracks(course)
     this.wear = new Float32Array(Math.ceil(course.length / 2) * (course.field ? fence.z : 9))
@@ -127,6 +129,7 @@ export class Race {
       r.avatar = id === 0 ? profile.avatar : id === profile.avatar ? 0 : id
       return r
     })
+    this.player.skills = this.levels[part.skills]
     this.player.cans += profile.cans
     this.place = this.rank()
     if (course.field) {

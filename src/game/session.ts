@@ -18,7 +18,9 @@ import {
   freshProgress,
   loadProfile,
   nextCourse,
+  part,
   playable,
+  price,
   roster,
   saveProfile,
   settle,
@@ -774,12 +776,12 @@ export class Session {
         if (buy(p, this.selection)) {
           this.save()
           this.onMenu('spend')
-          this.note(this.selection === 5 ? 'Crossed Heart packed!' : 'Upgrade fitted!')
+          this.note(
+            this.selection === part.drink ? 'Crossed Heart packed!' : equipment[this.selection].name + ' upgraded!',
+          )
         } else {
           this.onMenu('deny')
-          this.note(
-            p.levels[this.selection] === 5 || (this.selection === 5 && p.cans === 3) ? 'Maxed out' : 'Need more cash',
-          )
+          this.note(price(p, this.selection) === Infinity ? 'Maxed out' : 'Need more cash')
         }
         return
       case 'remap':

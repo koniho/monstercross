@@ -9,7 +9,7 @@ import {
   steerPivot,
 } from '../game/barriers.ts'
 import { clamp, mix, smooth, TAU } from '../game/math.ts'
-import { roster } from '../game/profile.ts'
+import { part, roster } from '../game/profile.ts'
 import { crankAngle, fallPose, type Rider } from '../game/rider.ts'
 import { Batch, type XYZ } from './batch.ts'
 import type { Course } from '../game/course.ts'
@@ -29,12 +29,12 @@ const sides = [-1, 1]
 const half = Math.PI * 0.5
 export { crankPerWheel } from '../game/rider.ts'
 export type Kit = (typeof roster)[number]
-const stock = [0, 0, 0, 0, 0]
+const stock = Array<number>(part.drink).fill(0)
 const point = (a: XYZ, b: XYZ, t: number): XYZ => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
 
 function wheel(b: Batch, color: string, spin: number, mud: number, levels: number[], detail: boolean) {
-  const [tires, , , wheels] = levels
-  const width = 1.25 + tires * 0.091
+  const wheels = levels[part.wheels]
+  const width = 1.25 + wheels * 0.091
   const sidewall = mud > 0.46 ? '#4c312c' : rubber
   b.push(0, 0, 0, 0, 0, -spin)
   b.part('tire', sidewall, 0, 0, 0, 1, 1, width)
@@ -100,12 +100,12 @@ function wheel(b: Batch, color: string, spin: number, mud: number, levels: numbe
   b.pop()
 }
 
-function cockpit(b: Batch, color: string, trim: string, handling: number, detail: boolean) {
+function cockpit(b: Batch, color: string, trim: string, wheels: number, detail: boolean) {
   // The tops run out to the hoods. Each taped hook flares further outward
   // below the brake lever so the lower grip clears the rider's wrist.
   b.beam(ink, [0.6, 1.73, 0], [0.82, 1.81, 0], 0.067)
   b.beam(ink, [0.82, 1.81, -0.41], [0.82, 1.81, 0.41], 0.052)
-  const tape = handling >= 2 ? color : color === roster[0].color ? '#ea3266' : '#24273a'
+  const tape = wheels >= 2 ? color : color === roster[0].color ? '#ea3266' : '#24273a'
   for (const side of sides) {
     const path: XYZ[] = [
       [0.82, 1.81, side * 0.21],
@@ -191,11 +191,11 @@ export function bike(
     b.beam(ink, point(shoulder, fork, 0.18), point(shoulder, fork, 0.32), 0.072)
     b.ball(ink, ...fork, 0.069)
   }
-  cockpit(b, c, trim, levels[4], detail)
+  cockpit(b, c, trim, levels[part.wheels], detail)
   b.pop()
   b.pop()
-  const alloy = levels[1] >= 2 ? '#ffbe3e' : metallic
-  const size = 0.165 + levels[1] * 0.009
+  const alloy = levels[part.drivetrain] >= 2 ? '#ffbe3e' : metallic
+  const size = 0.165 + levels[part.drivetrain] * 0.009
   b.part('disc', ink, bb[0], bb[1], 0.19, size, 0.04, size, half)
   b.part('rim', alloy, bb[0], bb[1], 0.21, size, size, 0.2)
   for (let i = 0; i < (detail ? 6 : 1); i++) {

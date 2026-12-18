@@ -61,6 +61,7 @@ export function newRider(id: number, position: number, side: number, reaction: n
     lastLapAt: 0,
     splits: [] as number[],
     finish: 0,
+    skills: 0,
     stamina: 1,
     exhausted: false,
     sprint: false,
@@ -168,7 +169,7 @@ export function spinWheels(r: Rider, spin: number, downSteps = false) {
 }
 
 // From the front wheel stopping to the shoulder touching down. Hitting a
-// riser is quicker than sinking into sand. Handling shortens only the recovery.
+// riser is quicker than sinking into sand. Monster Wheels shortens only the recovery.
 export const sandContact = 64 * STEP
 export const stairContact = 36 * STEP
 export function fallPose(r: Rider) {
@@ -218,16 +219,20 @@ export function hopWindow(rider: Rider) {
 }
 // Let the player preload a jump just before takeoff. Input, the HUD and
 // the simulation all use the same boundary, even when speed is changing.
-export const hopBuffer = 0.24
+// Allow an earlier press as technique improves, leaving takeoff at the
+// same distance from the board. Reserve 60 ms to finish the preload.
+export function hopBuffer(rider: Rider) {
+  return 0.24 + rider.skills * 0.016
+}
 export function hopCue(rider: Rider) {
-  return hopWindow(rider) + rider.speed * 0.18
+  return hopWindow(rider) + rider.speed * (hopBuffer(rider) - 0.06)
 }
 // On a boosted run there may be very little road between landing and the
 // next plank. Show its cue once a fresh press can survive the first hop.
 export function hopNow(rider: Rider, distance: number, lead = 0) {
   return (
     distance <= hopCue(rider) + rider.speed * lead &&
-    rider.hopDelay < hopBuffer + lead &&
+    rider.hopDelay < hopBuffer(rider) + lead &&
     (!rider.jump || rider.hopped)
   )
 }
