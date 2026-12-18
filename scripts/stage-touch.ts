@@ -23,6 +23,7 @@ function simulate(course: Course, seed: number) {
   const r = race.player
   let lastBoard = 0,
     release = -1,
+    brakeUntil = -1,
     near = 0,
     samples = 0,
     pinned = 0,
@@ -37,7 +38,9 @@ function simulate(course: Course, seed: number) {
       const aim = course.runUpAt(s, 10, 5) ? 1.25 : 0
       const turn = steer(race, aim)
       const dx = (Math.sign(turn) * Math.round(Math.sqrt(Math.abs(turn)) * 8)) / 8
-      touch.drag(dx, (lastBoard || r.lap) && brakeForBoards(race) ? 0.62 : 0)
+      touch.drag(dx, -1)
+      // Dab the separate Brake button on approach. The thumb stays up.
+      if ((lastBoard || r.lap) && brakeForBoards(race)) brakeUntil = k + Math.round(0.067 / STEP)
       const bog = course.bogAt(s, 2)
       touch.carry = course.stairs(s, r.side) || (!!bog && s < bog.end - 1)
       const board = course.nextBoard(s, r.passedBoard)
@@ -52,6 +55,7 @@ function simulate(course: Course, seed: number) {
         if (race.riders.some((a) => a.id && !a.finish && Math.abs(a.position - r.position) <= 12)) near++
       }
     }
+    touch.brakeHeld = k < brakeUntil
     const input = neutral()
     touch.apply(input, STEP)
     const start = race.events.length

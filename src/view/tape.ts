@@ -58,8 +58,8 @@ export class CourseTape {
   }
 
   ribbon(a: Knot, b: Knot, color: string, height: number, border?: string) {
-    const strip = this.batch.movable('box', color)
-    const ink = border && this.batch.movable('box', border)
+    const strip = this.batch.movable('box', color, a.at)
+    const ink = border && this.batch.movable('box', border, a.at)
     const length = Math.hypot(b.x - a.x, b.z - a.z)
     const span = { a, b, tx: (b.x - a.x) / length, tz: (b.z - a.z) / length, length, half: height / 2 }
     a.next = b.prev = span
@@ -91,8 +91,8 @@ export class CourseTape {
   // the upper part with the ribbon so a straight post never splits the tyre.
   stake(p: Knot, body: string, tip: string, square = false) {
     const shape = square ? 'box' : 'tube'
-    const stem = this.batch.movable(shape, body)
-    const cap = this.batch.movable(shape, tip)
+    const stem = this.batch.movable(shape, body, p.at)
+    const cap = this.batch.movable(shape, tip, p.at)
     const base = p.y - (square ? 0.89 : 0.91)
     const width = square ? 0.14 : 0.058
     const capWidth = square ? 0.17 : 0.071

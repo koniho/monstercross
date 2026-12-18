@@ -90,6 +90,21 @@ test('Screen steering follows the projected bike on hills, banks and reverse cou
     }
 })
 
+test('Rider steering continues through a Brake hold and release', () => {
+  const { keys, key, race, profile } = setup()
+  key('KeyW', false)
+  profile.steering = 'rider'
+  keys.enableTouch()
+  keys.touch.drag(-0.6, -1)
+  keys.touch.brakeHeld = true
+  const braking = keys.read(race, STEP)
+  assert.ok(braking.brake && !braking.pedal && braking.steer < 0)
+  assert.equal(braking.brakePressure, 1)
+  keys.touch.brakeHeld = false
+  const rolling = keys.read(race, STEP)
+  assert.ok(rolling.pedal && !rolling.brake && rolling.steer < 0)
+})
+
 test('Switching from Screen steering to keyboard leaves the keys in charge', () => {
   const { keys, key, race, profile } = setup()
   key('KeyW', false)
@@ -170,7 +185,7 @@ test('Lifting W or the pedal stick drops the rider in Montrose sand unless Carry
       if (mode === 'stick' || mode === 'brake') {
         key('KeyW', false)
         keys.enableTouch()
-        keys.touch.drag(0, 0)
+        keys.touch.drag(0, -1)
       }
       frames(4)
       assert.ok(!r.crash && r.speed > 11)
@@ -179,7 +194,7 @@ test('Lifting W or the pedal stick drops the rider in Montrose sand unless Carry
         if (save) key(mode, true)
       } else {
         keys.touch.carry = save
-        if (mode === 'brake') keys.touch.drag(0, 1)
+        if (mode === 'brake') keys.touch.brakeHeld = true
         else keys.touch.coast()
       }
       frames()

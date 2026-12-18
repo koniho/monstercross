@@ -1,14 +1,15 @@
-import { clamp, mix, signed, smooth, TAU } from './game/math.ts'
+import { clamp, signed, smooth, TAU } from './game/math.ts'
 import type { Controls } from './game/rider.ts'
 
 export const tapLimit = 0.24
 
 // Thumb movement is measured from the initial contact, in stick radii.
-// Steering and braking use independent axes so a diagonal can do both.
+// Rider maps the upper half to pedaling and the horizontal axis to steering.
+// Screen uses all directions for aiming. Both modes use the Brake button.
 export class TouchControls {
   driving = false
+  pedaling = false
   steer = 0
-  brake = 0
   carry = false
   brakeHeld = false
   private aim?: number
@@ -21,7 +22,7 @@ export class TouchControls {
   // Measure thumb travel in screen space and undo the projection only
   // for direction. The tyres still limit how quickly the rider can turn.
   point(x: number, y: number, lens: { vertical: number; across: number; bearing: number }) {
-    this.driving = true
+    this.driving = this.pedaling = true
     this.weight = smooth((Math.hypot(x, y) - 0.2) / 0.31)
     this.aim = this.weight ? Math.atan2((y + lens.across * x) / lens.vertical, x) - lens.bearing : undefined
     if (!this.weight) this.steer = 0
@@ -38,6 +39,9 @@ export class TouchControls {
 
   drag(x: number, y: number) {
     this.driving = true
+    // Two thresholds keep small jitters along the flat edge from
+    // flicking the pedals on and off while the rider is coasting.
+    this.pedaling = y < (this.pedaling ? -0.14 : -0.25)
     this.aim = undefined
     // Allow a little travel past the rim to hold full lock. Absorb the
     // rest so long swipes unwind promptly, but never steer the other way
@@ -50,18 +54,13 @@ export class TouchControls {
     const amount = clamp((Math.abs(dx) - 0.18) / 0.82, 0, 1)
     const gain = 0.16 + amount * (1.26 - 0.42 * amount)
     this.steer = amount ? Math.sign(dx) * amount * gain : 0
-    // The thumb naturally arcs down on a long sideways sweep. Curve the
-    // brake threshold with it, preserving the full simultaneous brake/turn.
-    const arc = 0.18 * clamp((Math.abs(x) - 0.45) / 0.55, 0, 1)
-    const slow = y > (this.brake ? 0.34 : 0.58) + arc
-    this.brake = slow ? mix(0.26, 1, clamp((y - 0.58 - arc) / (0.42 - arc), 0, 1)) : 0
     return dx
   }
 
   coast() {
-    this.driving = false
+    this.driving = this.pedaling = false
     this.aim = undefined
-    this.steer = this.brake = this.overshoot = 0
+    this.steer = this.overshoot = 0
   }
 
   pressHop(launch: boolean) {
@@ -100,16 +99,14 @@ export class TouchControls {
       if (heading !== undefined) this.steer = this.steerTo(heading)
       input.touchSteering = true
       input.steer = this.steer
-      input.brake = this.brake > 0
-      if (this.brake) input.brakePressure = this.brake
-      input.pedal = !input.brake
+      input.pedal = this.pedaling && !input.brake
     }
-    if (this.brakeHeld && heading !== undefined) {
+    if (this.brakeHeld) {
       input.brake = true
       input.brakePressure = 1
       input.sprint = input.pedal = false
     }
-    if (sprint && !input.brake) input.pedal = input.sprint = true
+    if (sprint && !input.brake && (this.pedaling || heading !== undefined)) input.pedal = input.sprint = true
     input.carry ||= this.carry
     input.action ||= this.pulse
     input.boost ||= this.boost && !input.brake

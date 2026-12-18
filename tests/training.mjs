@@ -262,7 +262,9 @@ try {
     await said('Take it for a spin!')
     assert.match(await page.locator('#status').textContent(), /Hold Pedal/)
     const steering = async (index) => {
-      await tap('pause')
+      assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'pause')))
+      await page.goBack()
+      await screen('pause')
       await tap('help')
       await screen('controls')
       await tap('steering', index)
@@ -276,8 +278,7 @@ try {
     assert.ok(await rack.isVisible())
     assert.match(await rack.textContent(), /×2/)
     await snap('field')
-    await steering(1)
-    await said('Take it for a spin!')
+    assert.equal(await page.evaluate(() => game.profile.steering), 'screen')
     const brakeButton = page.locator('[data-control="brake"]')
     await brakeButton.waitFor({ state: 'visible' })
     await snap('point')
@@ -316,7 +317,7 @@ try {
     await page.waitForFunction(() => game.race.player.speed > 6)
     await touch('touchMove', down)
     await page.waitForFunction(() => game.race.player.yaw > 0.45)
-    assert.ok(await page.evaluate(() => game.input.touch.brake === 0 && !game.input.touch.brakeHeld))
+    assert.ok(await page.evaluate(() => !game.input.touch.brakeHeld))
     await snap('down')
     const right = { x: stick.x + 49, y: stick.y }
     await touch('touchMove', right)
@@ -334,7 +335,7 @@ try {
     await steering(0)
     await said('Try a turn!')
     assert.match(await page.locator('#status').textContent(), /Drag Pedal sideways/)
-    assert.equal(await brakeButton.count(), 0)
+    await brakeButton.waitFor({ state: 'visible', timeout: 2000 })
     assert.ok(
       await page.evaluate(
         () =>
@@ -344,9 +345,16 @@ try {
           game.race.training.done.has('steer'),
       ),
     )
-    await touch('touchStart', stick)
-    await touch('touchMove', down)
-    await page.waitForFunction(() => game.input.touch.brake > 0.8)
+    const base = await button('stick')
+    const up = { x: base.x, y: base.y - 44 }
+    await touch('touchStart', base)
+    await touch('touchMove', { x: base.x, y: base.y + 32 })
+    await page.waitForFunction(() => game.input.touch.driving && !game.input.touch.pedaling)
+    await touch('touchMove', up)
+    await page.waitForFunction(() => game.race.player.speed > 5 && game.input.touch.pedaling)
+    assert.ok(await page.evaluate(() => !game.input.touch.brakeHeld && !game.input.touch.steer))
+    await touch('touchStart', up, brake)
+    await page.waitForFunction(() => game.input.touch.brakeHeld && game.race.player.speed < 1)
     await touch('touchEnd')
     await tap('drills')
     await tap('drill', 6)
@@ -365,7 +373,8 @@ try {
     await tap('drill', 9)
     await said('Cross the sand pit.')
     await snap('sand')
-    await touch('touchStart', stick)
+    await touch('touchStart', base)
+    await touch('touchMove', up)
     await page.waitForFunction(() => game.race.player.surface === 'sand')
     await said('Don’t coast in the sand!')
     await page.evaluate(() => {
@@ -398,9 +407,10 @@ try {
     await said('Get some air!')
     assert.match(await page.locator('#status').textContent(), /Tap Hop/)
     const jump = await button('hop')
-    await touch('touchStart', stick)
+    await touch('touchStart', base)
+    await touch('touchMove', up)
     await page.waitForFunction(() => game.race.player.speed > 5)
-    await touch('touchStart', stick, jump)
+    await touch('touchStart', up, jump)
     // CDP touchEnd lists the lifted finger. Keep pedaling while Hop comes up.
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ ...jump, id: 2 }] })
     await page.waitForFunction(() => game.race.training.done.has('hop'))
@@ -428,7 +438,7 @@ try {
     assert.ok(await page.evaluate(() => !game.race.training && !hud.hits.some((h) => h.action === 'steering')))
     await snap('race-screen')
     await steering(0)
-    assert.equal(await brakeButton.count(), 0)
+    await brakeButton.waitFor({ state: 'visible', timeout: 2000 })
     await page.close()
     console.log(
       name,

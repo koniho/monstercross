@@ -30,6 +30,9 @@ export class Ink {
   readonly hits: Hit[] = []
   pointer = [-1, -1]
   showButtonKeys = true
+  safeLeft = 0
+  safeRight = 0
+  safeBottom = 0
   constructor(c: CanvasRenderingContext2D) {
     this.c = c
   }

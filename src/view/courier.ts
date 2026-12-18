@@ -177,6 +177,13 @@ export function face(
     b.ball('#74452c', 0.231, -0.307, 0, 0.034, 0.038, 0.083)
   }
   for (const sign of sides) {
+    if (b.compact) {
+      // At race distance one ink stroke reads as the whole eye and brow.
+      b.ball(skin, -0.069, -0.051, sign * 0.227, 0.064, 0.09, 0.035)
+      if (glasses) b.beam(beard ? steel : black, [0.26, 0.047, sign * 0.17], [-0.084, 0.067, sign * 0.25], 0.029)
+      if (style !== 'kit') b.ball(black, 0.264, 0.023, sign * 0.113, 0.031, 0.036, 0.093, -sign * 0.3, -sign * 0.411)
+      continue
+    }
     b.ball(skin, -0.069, -0.051, sign * 0.227, 0.061, 0.092, 0.033, 0, 0, 0.242)
     b.ball('#843827', -0.069, -0.048, sign * 0.254, 0.027, 0.049, 0.012)
     if (style !== 'kit') {
@@ -346,7 +353,7 @@ export function face(
     }
   } else {
     b.ball(hair, -0.146, 0.119, 0, 0.256, 0.269, 0.319)
-    for (let j = 0; j < 10; j++) {
+    for (let j = 0; j < 10; j += b.compact ? 2 : 1) {
       const a = 1.18 + j * 0.416
       b.part(
         'round',

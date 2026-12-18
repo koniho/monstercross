@@ -234,7 +234,7 @@ function fan(
     shoulder = hip + 0.71
   const shirt = pose < 0.22 ? '#493537' : top
   b.part('coat', shirt, 0, hip, 0, 0.193, 0.704, 0.205, 0, -half)
-  b.beam(complexion, [0, shoulder - 0.076, 0], [0, shoulder + 0.124, 0.039], 0.091)
+  if (!b.compact) b.beam(complexion, [0, shoulder - 0.076, 0], [0, shoulder + 0.124, 0.039], 0.091)
   const skull = shoulder + 0.251
   b.part('face', complexion, 0, skull, 0.068, 0.546, 0.557, 0.55, 0, -half)
   b.ball(cap ? top : '#312426', 0, skull + 0.107, 0.04, 0.164, 0.135, 0.189)
@@ -242,20 +242,20 @@ function fan(
   for (const sign of [-1, 1]) {
     const foot: XYZ = [0.21 * sign, 0.04, Math.sin(pose * 24) * sign * 0.14]
     b.beam(ink, [sign * 0.111, hip, 0], foot, 0.117, 'taper')
-    b.box(ink, foot[0], 0.052, foot[2] + 0.062, 0.154, 0.144, 0.287)
+    if (!b.compact) b.box(ink, foot[0], 0.052, foot[2] + 0.062, 0.154, 0.144, 0.287)
     const swing = wave * (sign === 1 || pose < 0.42 ? 1 : -0.67)
     const y = Math.sin(pose * 23 + sign * 71) * 0.35 + raise + swing * 0.58
     const elbow: XYZ = [(0.47 + 0.08 * wave) * sign, shoulder - 0.244 + y * 0.42, 0.143]
     const hand: XYZ = [sign * (0.54 + 0.22 * swing), shoulder + 0.073 + y * 0.71, 0.341 + 0.16 * wave]
     b.beam(shirt, [sign * 0.206, shoulder - 0.066, 0], elbow, 0.109, 'taper')
     b.beam(complexion, elbow, hand, 0.074, 'taper')
-    b.ball(complexion, ...hand, 0.076)
+    if (!b.compact) b.ball(complexion, ...hand, 0.076)
     if (bell && sign === 1) {
       b.push(hand[0], hand[1] + 0.157, hand[2], 0.31 + wave * 1.15, 0, Math.PI - y * 0.47, 0.95)
       provision(b, 'bell')
       b.pop()
     }
-    b.box(ink, sign * 0.054, skull + 0.013, 0.211, 0.067, 0.018, 0.026, 0, sign * 0.34)
+    if (!b.compact) b.box(ink, sign * 0.054, skull + 0.013, 0.211, 0.067, 0.018, 0.026, 0, sign * 0.34)
   }
 }
 
@@ -359,6 +359,7 @@ export function tent(b: Batch, x: number, z: number, color: string, angle: numbe
 
 export interface Spectator {
   s: number
+  origin?: Frame
   draw: (batch: Batch, time: number, volume: number, raceTime: number) => void
 }
 
@@ -501,6 +502,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
           cap = random() < 0.6
         trackside.push({
           s: t,
+          origin: f,
           draw(batch, time, volume) {
             const wave = Math.sin(time * (6.4 + pose * 4) + pose * 41)
             const jump = Math.sin(time * (9 + pose * 4.6) + pose * 67)

@@ -20,32 +20,55 @@ function setup(position = 42, speed = 14) {
   const r = race.player
   Object.assign(r, { launched: true, position, speed, side: 0 })
   const touch = new TouchControls()
-  touch.drag(0, 0)
+  touch.drag(0, -1)
   function frames(n = 1) {
     for (let k = 0; k < n; k++) race.tick(read(touch))
   }
   return { race, r, touch, frames }
 }
 
-test('Thumb stick has a neutral steering band, fine analog control, a brake dead band and simultaneous full lock', () => {
+test('Rider pedals only in the upper half, steers along the flat edge and never brakes on a pull', () => {
   const t = new TouchControls()
-  t.drag(-0.16, 0.55)
+  for (const x of [0, -0.8, 0.8]) {
+    for (const y of [0, -0.1, 1.2, -0.2, -0.7, -0.2, 0]) {
+      const wasPedaling = t.pedaling
+      t.drag(x, y)
+      const input = read(t)
+      assert.equal(input.pedal, y === -0.7 || (wasPedaling && y === -0.2))
+      assert.equal(input.brake, false)
+      assert.equal(Math.sign(input.steer), Math.sign(x))
+    }
+  }
+  t.pressHop(false)
+  t.drag(0, -1)
+  for (let i = 0; i < 36; i++) read(t)
+  assert.ok(read(t).sprint)
+  t.drag(0, 0)
+  assert.deepEqual(read(t), { ...neutral(), touchSteering: true })
+  t.brakeHeld = true
+  assert.ok(read(t).brake)
+  t.brakeHeld = false
+  assert.ok(!read(t).pedal)
+  t.coast()
+  assert.deepEqual(read(t), neutral())
+})
+
+test('Rider steering keeps its dead band and fine control with an independent Brake button', () => {
+  const t = new TouchControls()
+  t.drag(-0.16, -1)
   assert.deepEqual(read(t), { ...neutral(), touchSteering: true, pedal: true })
-  t.drag(-0.5, 0.1)
+  t.drag(-0.5, -0.6)
   const partial = read(t)
   assert.ok(partial.pedal && partial.steer > -0.5 && partial.steer < -0.2)
-  t.drag(0.5, 0.64)
+  t.drag(0.5, -0.6)
+  t.brakeHeld = true
   const turning = read(t)
   assert.equal(turning.steer, -partial.steer)
-  assert.ok(turning.brake && !turning.pedal && turning.brakePressure! > 0.3 && turning.brakePressure! < 0.7)
-  t.drag(0.1, 0.37)
-  assert.equal(read(t).brake, true)
-  t.drag(1, 0.48)
-  assert.equal(read(t).brake, false)
-  t.drag(1, 0.25)
-  assert.deepEqual(read(t), { ...neutral(), touchSteering: true, steer: 1, pedal: true })
-  t.drag(-2, 4)
+  assert.ok(turning.brake && !turning.pedal)
+  t.drag(-2, -1)
   assert.deepEqual(read(t), { ...neutral(), touchSteering: true, steer: -1, brake: true, brakePressure: 1 })
+  t.brakeHeld = false
+  assert.deepEqual(read(t), { ...neutral(), touchSteering: true, steer: -1, pedal: true })
   t.coast()
   assert.deepEqual(read(t), neutral())
 })
@@ -56,7 +79,7 @@ test('A long swipe unwinds close to the rim and never turns the opposite way on 
   for (const side of [-1, 1]) {
     const t = new TouchControls()
     const drag = (pixels: number) => {
-      t.drag((side * pixels) / radius, 0.5)
+      t.drag((side * pixels) / radius, -1)
       const input = read(t)
       assert.ok(input.pedal && !input.brake)
       return side * input.steer
@@ -78,12 +101,12 @@ test('A long swipe unwinds close to the rim and never turns the opposite way on 
 
 test('Dragging reaches a turn and unwinds sooner while keys and gamepad retain their response', () => {
   const { touch, r, frames } = setup()
-  touch.drag(1, 0)
+  touch.drag(1, -1)
   frames(6)
   assert.ok(r.steer > 0.5 && r.steer < 0.6)
   frames(36)
   assert.equal(r.steer, 1)
-  touch.drag(0, 0)
+  touch.drag(0, -1)
   frames(9)
   assert.ok(r.steer > 0 && r.steer < 0.1)
   frames(20)
@@ -97,23 +120,19 @@ test('Dragging reaches a turn and unwinds sooner while keys and gamepad retain t
   }
 })
 
-test('A deeper pull slows the bike more, full pull matches a key brake and overrides a sprint', () => {
-  const speeds = [0, 0.6, 0.8, 1].map((y) => {
-    const { touch, frames, r } = setup()
+test('Holding Brake matches a key brake and overrides a sprint', () => {
+  const mobile = setup()
+  const keyboard = setup()
+  for (const { touch, frames, r } of [mobile, keyboard]) {
     touch.pressHop(false)
     frames(33)
     assert.ok(r.sprint)
-    touch.drag(0, y)
-    frames(18)
-    assert.equal(r.sprint, y === 0)
-    return r.speed
-  })
-  for (let i = 1; i < speeds.length; i++) assert.ok(speeds[i] < speeds[i - 1])
-  const { race, frames, touch, r } = setup()
-  touch.pressHop(false)
-  frames(33)
-  for (let i = 0; i < 18; i++) race.tick({ ...neutral(), brake: true })
-  assert.equal(r.speed, speeds.at(-1))
+  }
+  mobile.touch.brakeHeld = true
+  mobile.frames(18)
+  for (let i = 0; i < 18; i++) keyboard.race.tick({ ...neutral(), brake: true })
+  assert.ok(!mobile.r.sprint)
+  assert.equal(mobile.r.speed, keyboard.r.speed)
 })
 
 test('Hop launches once, short taps hop on release, holds sprint without a hop, cancellation does neither', () => {
@@ -156,19 +175,20 @@ test('A swipe at a plank spends one can without jumping, even if the finger cros
     assert.ok(!r.jump && !r.queuedHop && !r.sprint)
   }
   const t = new TouchControls()
-  t.drag(0, 1)
+  t.drag(0, -1)
+  t.brakeHeld = true
   t.pressHop(false)
   t.swipeUp()
   t.releaseHop()
   assert.ok(!read(t).boost)
-  t.drag(0, 0)
+  t.brakeHeld = false
   assert.deepEqual(read(t), { ...neutral(), touchSteering: true, pedal: true })
 })
 
 test('Carry is held independently of steering, lifting it remounts and clearing drops all pending actions', () => {
   const { touch, r, frames } = setup()
   touch.carry = true
-  touch.drag(0.42, 0)
+  touch.drag(0.42, -1)
   frames(34)
   assert.ok(r.carry && r.steer > 0)
   touch.carry = false

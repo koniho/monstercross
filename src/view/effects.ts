@@ -49,8 +49,60 @@ const itemColors: Record<HandupKind, string> = {
   sauce: '#fa432e',
 }
 
+// A tyre mark stays where the wheel left it. Only replace the oldest
+// instances, even when all eight riders are laying fresh tracks.
+const trackCapacity = 1160
+class TyreMarks extends T.InstancedMesh {
+  private head = 0
+  private readonly pose = new T.Object3D()
+
+  constructor() {
+    super(
+      new T.BoxGeometry(),
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0.31, depthWrite: false }),
+      trackCapacity,
+    )
+    this.count = 0
+    this.frustumCulled = false
+    this.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    this.instanceColor = new T.InstancedBufferAttribute(new Float32Array(trackCapacity * 3), 3)
+    this.instanceColor.setUsage(T.DynamicDrawUsage)
+  }
+
+  reset() {
+    this.head = this.count = 0
+    this.instanceMatrix.clearUpdateRanges()
+    this.instanceColor!.clearUpdateRanges()
+  }
+
+  addMark(x: number, y: number, z: number, yaw: number, slope: number, width: number, color: T.Color) {
+    const { pose, head } = this
+    pose.position.set(x, y, z)
+    pose.rotation.set(0, -yaw, slope, 'YZX')
+    pose.scale.set(1.18, 0.018, width)
+    pose.updateMatrix()
+    this.setMatrixAt(head, pose.matrix)
+    this.setColorAt(head, color)
+    this.instanceMatrix.addUpdateRange(head * 16, 16)
+    this.instanceColor!.addUpdateRange(head * 3, 3)
+    this.instanceMatrix.needsUpdate = this.instanceColor!.needsUpdate = true
+    this.count = Math.min(this.count + 1, trackCapacity)
+    this.head = (head + 1) % trackCapacity
+  }
+}
+const skidMark = new T.Color('#261426'),
+  grassMark = new T.Color('#476018'),
+  dirtMark = new T.Color('#824332')
+
 export class Effects extends T.Group {
   spectators: Spectator[] = []
+  private readonly bounds = new T.Sphere(new T.Vector3(), 5)
+
+  private inView(view: T.Frustum, origin: Frame) {
+    // Allow for the rail offset, raised arms and a jumping spectator.
+    this.bounds.center.set(origin.x, origin.y + 2, origin.z)
+    return view.intersectsSphere(this.bounds)
+  }
   flash?: ReturnType<typeof photographer>
   private readonly particles: Particle[] = []
   readonly press = new Batch(false)
@@ -61,17 +113,8 @@ export class Effects extends T.Group {
   private readonly carry: number[] = []
   private trailClock = 0
   private last?: Race
-  private tracks = new Batch(false, new T.MeshBasicMaterial({ transparent: true, opacity: 0.31, depthWrite: false }))
-  private readonly marks: {
-    x: number
-    y: number
-    z: number
-    yaw: number
-    slope: number
-    width: number
-    color: string
-  }[] = []
-  private head = 0
+  private readonly tracks = new TyreMarks()
+  private crowdFrame = -1
   constructor() {
     super()
     this.add(this.bits, this.people, this.tracks, this.marker, this.press)
@@ -235,24 +278,36 @@ export class Effects extends T.Group {
     }
   }
 
-  update(race: Race, time: number, dt: number, motion: boolean, close: boolean) {
+  update(race: Race, time: number, dt: number, motion: boolean, close: boolean, view?: T.Frustum) {
     if (this.last !== race) {
-      this.particles.length = this.marks.length = this.carry.length = this.head = 0
-      this.tracks.begin()
-      this.tracks.end()
+      this.particles.length = this.carry.length = this.trailClock = 0
+      this.tracks.reset()
+      this.crowdFrame = -1
       this.last = race
     }
     const b = this.people
-    b.begin()
     const clock = motion ? time : 0
-    const finish = finishCrowd(race)
-    for (const fan of this.spectators) fan.draw(b, clock, motion ? crowdAt(race, fan.s, finish) : 0, race.time)
+    // Pose distant fans at 30 Hz on reduced detail. The camera, riders,
+    // photographer and handup volunteers still move on every frame.
+    const frame = b.compact && view && !close ? Math.floor(time * 30) : -1
+    const reuse = frame >= 0 && frame === this.crowdFrame
+    b.begin(reuse)
+    if (!reuse) {
+      const finish = finishCrowd(race)
+      for (const fan of this.spectators) {
+        if (view && fan.origin && !this.inView(view, fan.origin)) continue
+        fan.draw(b, clock, motion ? crowdAt(race, fan.s, finish) : 0, race.time)
+      }
+      if (frame >= 0) b.retain()
+      this.crowdFrame = frame
+    }
     this.press.begin()
     this.flash = race.photographer ? photographer(this.press, race, race.photographer, motion) : undefined
     this.press.end()
     for (const item of race.items) {
       const side = Math.sign(item.side)
       const f = race.course.frame(item.s + 0.265, (race.course.width(item.s) + railOffset) * side)
+      if (view && !this.inView(view, f)) continue
       b.push(f.x, f.y, f.z, 0, -f.yaw + (side > 0 ? Math.PI : 0), 0, helperScale)
       volunteer(b, item, offering(race, item, clock, motion))
       b.pop()
@@ -340,24 +395,16 @@ export class Effects extends T.Group {
         const s = race.course.frame(r.position, r.side)
         const yaw = s.yaw + r.yaw,
           slope = bikeSlope(s, r.yaw)
-        this.marks[this.head] = {
-          x: s.x - Math.cos(yaw) * 1.06,
-          y: s.y + 0.045 - slope * 1.06,
-          z: s.z - Math.sin(yaw) * 1.06,
-          yaw: skid ? r.travelYaw : yaw,
-          slope: Math.atan(skid ? bikeSlope(s, r.travelYaw - s.yaw) : slope),
-          width: 0.142 + skid * 0.29,
-          color: skid ? '#261426' : r.surface === 'grass' ? '#476018' : '#824332',
-        }
-        this.head = (this.head + 1) % 1160
+        this.tracks.addMark(
+          s.x - Math.cos(yaw) * 1.06,
+          s.y + 0.045 - slope * 1.06,
+          s.z - Math.sin(yaw) * 1.06,
+          skid ? r.travelYaw : yaw,
+          Math.atan(skid ? bikeSlope(s, r.travelYaw - s.yaw) : slope),
+          0.142 + skid * 0.29,
+          skid ? skidMark : r.surface === 'grass' ? grassMark : dirtMark,
+        )
       }
-    }
-    if (track) {
-      this.tracks.begin()
-      for (const m of this.marks) {
-        this.tracks.box(m.color, m.x, m.y, m.z, 1.18, 0.018, m.width, 0, -m.yaw, m.slope)
-      }
-      this.tracks.end()
     }
     for (let i = this.particles.length - 1; i >= 0; --i) {
       const p = this.particles[i]

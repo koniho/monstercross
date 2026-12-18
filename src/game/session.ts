@@ -124,6 +124,7 @@ export class Session {
   photoAt = 0
   flipDirection = 0
   onDownload: (photo: Photograph) => void = () => {}
+  fullscreenHelp?: () => void
   clock = 0
   elapsed = 0
   titleTime = 0
@@ -155,6 +156,7 @@ export class Session {
   swapWith?: Binding
   onCue: (event: Cue) => void = () => {}
   onMenu: (name: Sound) => void = () => {}
+  onScreenChange: () => void = () => {}
   private coachSaid = ''
   private buffer = 0
   private edited = false
@@ -313,6 +315,7 @@ export class Session {
       this.announce('Bike shop. Next race at ' + this.nextLabel + '. Enter to race. J or K to buy.')
     } else if (screen === 'drills') this.announce('Choose a drill. Use arrows and J, or tap one. Escape to ride.')
     else this.announce(screen)
+    this.onScreenChange()
   }
   private begin(practice: boolean | 'training' = false) {
     // A reload, a direct stage link or a stale Next action must still
@@ -541,7 +544,12 @@ export class Session {
     switch (action) {
       case 'fullscreen':
         if (document.fullscreenElement) void document.exitFullscreen()
-        else void document.documentElement.requestFullscreen?.().catch(() => this.note('Fullscreen unavailable'))
+        else if (!document.fullscreenEnabled && this.fullscreenHelp) this.fullscreenHelp()
+        else
+          void document.documentElement.requestFullscreen?.().catch(() => {
+            if (this.fullscreenHelp) this.fullscreenHelp()
+            else this.note('Fullscreen unavailable')
+          })
         return
       case 'play': {
         // Start the reveal on the nearest beat of the running 150 BPM song.
@@ -826,7 +834,7 @@ export class Session {
         p.steering = mode
         this.save()
         this.announce(
-          mode === 'screen' ? 'Screen steering. Hold Brake to slow down.' : 'Rider steering. Pull down to brake.',
+          mode === 'screen' ? 'Screen steering. Hold Brake to slow down.' : 'Rider steering. Push up to pedal.',
         )
         break
       }

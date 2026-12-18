@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { riderScale } from '../src/game/barriers.ts'
-import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
+import { InstancedMesh, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import { bikeSlope, Course } from '../src/game/course.ts'
 import { newRider, type Rider } from '../src/game/rider.ts'
 import { turnTape } from '../src/game/turns.ts'
@@ -13,9 +13,11 @@ import { Signs, tapeAndObstacles } from '../src/view/venue.ts'
 const step = 1 / 60
 const edge = turnTape[1]
 
-function fixture() {
+function fixture(mobile = false) {
   const venue = new Batch(),
     riders = new Batch(false)
+  venue.spatial = mobile
+  riders.quality = mobile ? 'performance' : 'high'
   const tape = new CourseTape(venue)
   const knots = edge.map(({ x, z }, i) => tape.knot([x, 0.89 - 0.11 * Math.sin(((i % 4) * Math.PI) / 4), z]))
   for (const [i, p] of knots.entries()) {
@@ -34,7 +36,10 @@ function fixture() {
     riders.end()
     tape.update(riders, step, true)
   }
-  const boxes = () => venue.instances('box')!.instanceMatrix.array.slice()
+  const boxes = () =>
+    venue.children
+      .filter((mesh) => mesh instanceof InstancedMesh)
+      .map((mesh) => mesh.instanceMatrix.array.slice(0, mesh.count * 16))
   return { venue, tape, riders, knots, pose, boxes }
 }
 
@@ -60,6 +65,25 @@ test('Either tyre displaces the ribbon away from the bike, including hits on a s
       venue.showRail(42, true)
       assert.deepEqual(boxes(), loaded)
     }
+})
+
+test('On mobile, tape flexes in its own patch and can be hidden for a photo and restored', () => {
+  const { pose, knots, boxes, venue } = fixture(true)
+  assert.ok(venue.children.length > 1)
+  assert.ok(venue.children.every((m) => m.frustumCulled))
+  const rest = boxes()
+  for (const wheel of [-1, 1]) {
+    pose(at(8, -0.74, (wheel * Math.PI) / 2))
+    assert.ok(knots[8].offset > 0.97)
+    const loaded = boxes()
+    assert.notDeepEqual(loaded, rest)
+    venue.showRail(42, false)
+    assert.notDeepEqual(boxes(), loaded)
+    venue.showRail(42, true)
+    assert.deepEqual(boxes(), loaded)
+    for (let i = 0; i < 45; i++) pose()
+    assert.deepEqual(boxes(), rest)
+  }
 })
 
 test('A curved ribbon pulls together, releases on a damped spring and settles back exactly', () => {

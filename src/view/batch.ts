@@ -1,12 +1,13 @@
 import * as T from 'three'
 import { celMaterial } from './print.ts'
-import { human } from './anatomy.ts'
+import type { Quality } from './frameBudget.ts'
+import { distant, human } from './anatomy.ts'
 
 export type XYZ = [number, number, number]
 
 // Frayed silhouettes for the clumps of leaves along the edge of the fair.
-function crown() {
-  const mesh = new T.SphereGeometry(1, 13, 10)
+function crown(sides = 13, rows = 10) {
+  const mesh = new T.SphereGeometry(1, sides, rows)
   const p = mesh.getAttribute('position')
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
@@ -35,6 +36,36 @@ const geometry = {
   disc: new T.CylinderGeometry(1, 1, 1, 24),
   plane: new T.PlaneGeometry(1, 1),
 }
+// Keep the same transforms and contact radii on small screens. At race
+// distance a round hub and a handlebar bend span only a couple of pixels.
+const compactGeometry = {
+  ...geometry,
+  ...distant,
+  crown: crown(7, 5),
+  rock: new T.IcosahedronGeometry(1, 0),
+  cone: new T.ConeGeometry(1, 1, 6),
+  taper: new T.CylinderGeometry(0.74, 1, 1, 6),
+  ball: new T.SphereGeometry(1, 6, 4),
+  tube: new T.CylinderGeometry(1, 1, 1, 6),
+  tire: new T.TorusGeometry(0.49, 0.149, 6, 20),
+  rim: new T.TorusGeometry(1, 0.06, 4, 24),
+  disc: new T.CylinderGeometry(1, 1, 1, 10),
+}
+// On Balanced, retain every rider part, the detailed body contours and
+// both rims. Reduce subdivisions on round hardware and unseen seams.
+const shapes = {
+  high: geometry,
+  balanced: {
+    ...geometry,
+    ball: new T.SphereGeometry(1, 8, 5),
+    tube: compactGeometry.tube,
+    taper: compactGeometry.taper,
+    disc: compactGeometry.disc,
+    tire: new T.TorusGeometry(0.49, 0.149, 8, 32),
+    rim: compactGeometry.rim,
+  },
+  performance: compactGeometry,
+}
 export const tyreProfile = geometry.tire.parameters
 type Shape = keyof typeof geometry
 const shades = new Map<string, T.Color>()
@@ -46,6 +77,7 @@ function paint(value: string) {
 interface Pool {
   shape: Shape
   count: number
+  retained: number
   transforms: Float32Array
   colors: Float32Array
   mesh?: T.InstancedMesh
@@ -62,7 +94,18 @@ const euler = new T.Euler(),
 export class Batch extends T.Group {
   private readonly stack = [new T.Matrix4()]
   private depth = 0
-  private readonly pools = new Map<Shape, Pool>()
+  private readonly pools = new Map<string, Pool>()
+  // Group venue pieces by location so the camera can skip distant patches.
+  spatial = false
+  private geometry = shapes.high
+  get compact() {
+    return this.geometry === shapes.performance
+  }
+  set quality(level: Quality) {
+    if (this.geometry === shapes[level]) return
+    this.geometry = shapes[level]
+    for (const p of this.pools.values()) if (p.mesh) p.mesh.geometry = this.geometry[p.shape]
+  }
   readonly material: T.Material
   private readonly shadows: boolean
 
@@ -90,8 +133,14 @@ export class Batch extends T.Group {
     this.shadows = shadows
   }
 
-  begin() {
-    for (const pool of this.pools.values()) pool.count = 0
+  begin(reuse = false) {
+    for (const pool of this.pools.values()) pool.count = reuse ? pool.retained : 0
+  }
+
+  // Preserve the first group of instances while rebuilding the rest.
+  // Spectators and handups can then share draws at different animation rates.
+  retain() {
+    for (const pool of this.pools.values()) pool.retained = pool.count
   }
 
   end() {
@@ -102,9 +151,9 @@ export class Batch extends T.Group {
           this.remove(p.mesh)
           p.mesh.dispose()
         }
-        const m = (p.mesh = new T.InstancedMesh(geometry[p.shape], this.material, p.transforms.length / 16))
+        const m = (p.mesh = new T.InstancedMesh(this.geometry[p.shape], this.material, p.transforms.length / 16))
         m.castShadow = m.receiveShadow = this.shadows
-        m.frustumCulled = false
+        m.frustumCulled = this.spatial
         m.instanceColor = new T.InstancedBufferAttribute(p.colors, 3)
         m.instanceMatrix.setUsage(T.DynamicDrawUsage)
         m.instanceColor.setUsage(T.DynamicDrawUsage)
@@ -117,6 +166,11 @@ export class Batch extends T.Group {
       mesh.instanceMatrix.needsUpdate = true
       mesh.instanceColor!.array = p.colors
       mesh.instanceColor!.needsUpdate = true
+      if (this.spatial) {
+        mesh.computeBoundingSphere()
+        // A tyre can stretch tape and posts beyond their resting bounds.
+        mesh.boundingSphere!.radius += 2
+      }
     }
   }
 
@@ -145,10 +199,9 @@ export class Batch extends T.Group {
 
   // Reserve a world-space part in a static batch. Repositioning it only
   // uploads this instance, even when the pool also holds the entire venue.
-  movable(shape: Shape, color: string) {
-    temp.identity()
-    this.addPart(shape, color)
-    const pool = this.pools.get(shape)!
+  movable(shape: Shape, color: string, origin: XYZ) {
+    temp.makeTranslation(...origin)
+    const pool = this.addPart(shape, color)
     const offset = (pool.count - 1) * 16
     return (x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, pitch: number) => {
       rotation.setFromEuler(euler.set(0, yaw, pitch, 'YZX'))
@@ -162,10 +215,16 @@ export class Batch extends T.Group {
   }
 
   private addPart(shape: Shape, color: string) {
-    let p = this.pools.get(shape)
+    temp.premultiply(this.stack[this.depth])
+    let key: string = shape
+    if (this.spatial) {
+      const e = temp.elements
+      key += ':' + Math.floor(e[12] / 36) + ':' + Math.floor(e[14] / 36)
+    }
+    let p = this.pools.get(key)
     if (!p) {
-      p = { shape, count: 0, transforms: new Float32Array(1024), colors: new Float32Array(192) }
-      this.pools.set(shape, p)
+      p = { shape, count: 0, retained: 0, transforms: new Float32Array(1024), colors: new Float32Array(192) }
+      this.pools.set(key, p)
     }
     if (p.count * 16 === p.transforms.length) {
       const old = p.transforms,
@@ -175,13 +234,14 @@ export class Batch extends T.Group {
       p.transforms.set(old)
       p.colors.set(colors)
     }
-    temp.premultiply(this.stack[this.depth]).toArray(p.transforms, p.count * 16)
+    temp.toArray(p.transforms, p.count * 16)
     if (this.occluder !== undefined) {
       const offset = p.count * 16 + 13
       this.occluders.push({ mark: this.occluder, pool: p, offset, y: p.transforms[offset] })
     }
     paint(color).toArray(p.colors, p.count * 3)
     p.count++
+    return p
   }
   part(
     shape: Shape,
@@ -196,8 +256,10 @@ export class Batch extends T.Group {
     ry = 0,
     rz = 0,
   ) {
-    rotation.setFromEuler(euler.set(rx, ry, rz, 'YZX'))
-    temp.compose(position.set(x, y, z), rotation, scale.set(w, h, d))
+    if (rx || ry || rz) {
+      rotation.setFromEuler(euler.set(rx, ry, rz, 'YZX'))
+      temp.compose(position.set(x, y, z), rotation, scale.set(w, h, d))
+    } else temp.makeScale(w, h, d).setPosition(x, y, z)
     this.addPart(shape, color)
   }
 
@@ -217,7 +279,7 @@ export class Batch extends T.Group {
     const dx = to[0] - from[0],
       dy = to[1] - from[1],
       dz = to[2] - from[2]
-    const length = Math.hypot(dx, dy, dz)
+    const length = Math.sqrt(dx * dx + dy * dy + dz * dz)
     if (length < 0.0001) return
     rotation.setFromUnitVectors(up, position.set(dx / length, dy / length, dz / length))
     position.set(from[0] + dx / 2, from[1] + dy / 2, from[2] + dz / 2)

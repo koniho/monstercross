@@ -50,30 +50,36 @@ Both editions embed **Monstercross**, **Tire Treads and Teeth** and Databend’s
 
 ## Play on a phone
 
-Open [the game](https://koniho.github.io/monstercross/) on your phone or scan this code. You can play over Wi-Fi or mobile data.
+Open [the game](https://koniho.github.io/monstercross/) on your phone or scan this code. Turn sideways and play directly in the browser. Adding a Home Screen icon is optional.
 
 ![QR code for the public game](docs/monstercross-qr.png)
 
-[Turn the phone sideways](docs/screenshots/rotate-phone.webp). Tap **Start!** on the flyer and tap again to skip the intro. Choose a courier, tap **Choose a stage**, then select a map and **Start race** or **Train**. Turning upright during a ride clears the controls and pauses the race. Turn back and tap **Resume** when you’re ready. The camera follows your bike and looks into the next bend. Auto widens the view before paired barriers.
+**Want more room on iPhone?** In Safari, tap [**Page Menu → Hide Toolbar**](https://support.apple.com/guide/iphone/customize-your-safari-settings-iphb3100d149/ios). To launch without the browser bars each time, open the [public game](https://koniho.github.io/monstercross/) in Safari, tap **Share → Add to Home Screen**, enable **Open as Web App** if shown, and tap **Add**. Launch **MonsterCross** from that icon. If the action is missing, use **Edit Actions** in the Share menu. [Apple’s guide](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) shows the steps. Tap the corners icon on the title screen to see the instructions again.
+
+The [Home Screen version](public/manifest.webmanifest) requests landscape and launches without the browser toolbar. iOS decides whether to rotate. Use a stable game URL for the icon. A temporary test server must stay running for its link to work, and saved games may be separate between Safari and a Home Screen app.
+
+[Turn the phone sideways](docs/screenshots/rotate-phone.webp) or tap **Play in landscape** if available. If it stays upright, turn off **Portrait Orientation Lock** in Control Center on iPhone or turn on **Auto-rotate** in Quick Settings on Android. Tap **Start!** on the flyer and tap again to skip the intro. Choose a courier, tap **Choose a stage**, then select a map and **Start race** or **Train**. Turning upright during a ride clears the controls and pauses the race. Turn back and tap **Resume** when you’re ready. The camera follows your bike and looks into the next bend. Auto widens the view before paired barriers.
 
 Open **?** on the title screen or **Pause → Controls** during a ride. Under [**Steering**](docs/screenshots/mobile-steering.webp), choose **Rider** or **Screen**. Your browser remembers the choice for Training and every race in either direction. Keyboard and gamepad controls stay the same.
 
-Hold **Pedal** with your left thumb to ride. Your first touch sets the center. Return to center to hold your heading or lift to coast. In the sand at Montrose, hold **Carry** before coasting or braking to avoid a fall.
+Your first touch on **Pedal** sets the center. Lift your thumb to coast. In the sand at Montrose, hold **Carry** before coasting or braking to avoid a fall.
 
-- **Rider** is the default. [Drag left or right](docs/screenshots/touch.webp) to turn the bars relative to the bike. [Pull down](docs/screenshots/touch-braking.webp) past halfway to brake. Pull farther to brake harder, or drag diagonally to brake in a turn.
-- **Screen** turns toward the direction you drag, even when riding toward the camera. Drag down to ride toward the bottom of the screen. Hold **Brake** beside **Carry** to slow down.
+- **Screen** is the default for new players. Hold the circle to pedal straight. Drag toward the direction you want to ride, even when riding toward the camera. Drag down to ride toward the bottom of the screen.
+- **Rider** uses a semicircle. Push up to pedal straight or diagonally up to pedal through a turn. [Slide left or right](docs/screenshots/touch.webp) along the flat edge to steer while coasting. The knob turns white and reads **Coast** when you return to the flat edge or slide below it.
 
-Both layouts use the same actions on the right.
+Both steering modes use the same three buttons on the right, from top to bottom.
 
-- **Hop** is the big yellow button under your right thumb. Tap and release to hop. Hold to sprint. To hop out of a sprint, release, then tap again. Brake before the first plank. Give each plank its own tap.
-- **Boost** by swiping up from Hop. This spends one Crossed Heart when available and skips the hop. Hop shows your remaining cans.
 - **Carry** works like holding K. Hold to run through sand or mud, up steps or over barriers. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
+- **Hop + Run** is the middle button. Tap to hop or hold to sprint. To hop out of a sprint, release, then tap again. Swipe up from this button to spend one Crossed Heart for a boost. The counter shows your remaining cans.
+- **Brake** slows you down while you hold it. You can keep steering with your left thumb.
 
 Open **?** on the title screen or **Controls** while paused to switch **Haptics** on or off. The setting appears in [browsers that support vibration](https://caniuse.com/vibration), including Chrome on Android. Safari on iPhone doesn’t offer it. The game remembers your choice independently of sound and extra motion.
 
 A double tap marks the lift onto your shoulder. Lighter taps follow your footsteps. A single pulse marks ground contact when you fall in sand or on the stairs. Feel the difference between a bunny hop landing, a hit on the tape and a crash. Ground pulses get farther apart on packed sand and in a firm mud rut. The tires go quiet in the air.
 
-Tap the pause icon to take a break. Using a keyboard or gamepad switches the prompts. Tap the course to bring the touch pad back.
+Use **Back** on your phone or **Escape** on a keyboard to pause a race or Training. In fullscreen, Back also exits fullscreen. Using a keyboard or gamepad switches the prompts. Tap the course to bring the touch pad back.
+
+During a ride, the game adjusts rendering detail in steps to keep the race smooth and restores it after sustained smooth frames. See [mobile frame rates](docs/mobile-performance.md) for the desktop and phone comparisons.
 
 ### Race camera
 
@@ -95,7 +101,7 @@ On your phone, open Safari or Chrome and enter the **Network** address from the 
 
 ## GitHub Pages
 
-The public game runs from the root of the [`gh-pages` branch](https://github.com/koniho/monstercross/tree/gh-pages). To update it, run `npm run build` and `npm run test:pages`. In a separate checkout of `gh-pages`, replace the deployed `assets/` directory and copy `index.html`, `THIRD-PARTY.txt` and `.nojekyll` from `dist/`. Commit and push that build to `gh-pages`. The standalone `MonsterCross.html` stays local.
+The public game runs from the root of the [`gh-pages` branch](https://github.com/koniho/monstercross/tree/gh-pages). To update it, run `npm run build` and `npm run test:pages`. In a separate checkout of `gh-pages`, replace the deployed `assets/` directory and copy `index.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `THIRD-PARTY.txt` and `.nojekyll` from `dist/`. Commit and push that build to `gh-pages`. The standalone `MonsterCross.html` stays local.
 
 After deployment, run `npm run test:pages -- --live` to check the public URL. The test compares the live HTML with the local build, checks the assets and starts a race on desktop and in mobile emulation.
 
@@ -184,7 +190,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **[Long climbs](docs/screenshots/citadel-climb.webp).** Watch the layers of rock beside the road to judge the slope. Carry speed into the climb and keep pedaling. Steeper pitches slow you faster, especially if you coast. On a steep muddy bank, follow a packed rut or run. As you crest, look for the red and white curbs on the [descent](docs/screenshots/citadel-descent.webp). Save a drink for the steepest pitch or the remount. Riders more than 30 metres behind can spend a drink to chase on a long climb.
 
-**[Downhill turns](docs/stage-scores.md#braking-into-the-switchbacks).** Brake before the first bend with **S**, **LT**, a downward drag in **Rider** or the **Brake** button in **Screen**. Release as the bike turns and pedal between the hairpins. If you hear the front tire scrape and see grit kick out, ease off and brake earlier for the next turn. The bike holds its line in the air, so brake before the crest if you want to stay down.
+**[Downhill turns](docs/stage-scores.md#braking-into-the-switchbacks).** Brake before the first bend with **S**, **LT** or the **Brake** button in either mobile mode. Release as the bike turns and pedal between the hairpins. If you hear the front tire scrape and see grit kick out, ease off and brake earlier for the next turn. The bike holds its line in the air, so brake before the crest if you want to stay down.
 
 **[Off camber](docs/screenshots/off-camber.webp).** Follow the dry wheel tracks along the [high side](docs/screenshots/citadel-bank.webp). Water and loose soil collect in the muddy gutter below. Counter the downhill drift by steering left going forward or [right in reverse](docs/screenshots/citadel-bank-reverse.webp). The bank reaches 18° in Cowbell County and 24° at the Citadel, where holding the high line gives extra grip.
 
@@ -277,6 +283,7 @@ npm run build
 npm run test:browser
 npm run test:training
 npm run test:touch
+npm run test:mobile-rendering
 node scripts/steering-bench.ts
 node scripts/steering-bench.ts --compare
 npm run test:audio
@@ -302,9 +309,10 @@ The unit tests and stage benchmark use Node's TypeScript support. The browser ch
 - [Camera tests](tests/camera.test.ts) check both directions at five screen shapes. They measure plank visibility at three speeds, the camera angle on hills, zoom speed, landing and remount stability, and full course coverage in Fixed.
 - `test:camera` rides every course both ways and samples each lap on four screen shapes at 15, 24, 30, 60 and 120 frames per second, plus a run with dropped frames. It checks the rider, the next nine metres, every plank landing and the zoom rate.
 - `test:browser` drives a complete race with the keyboard and checks key swap confirmation, boosting with J + K, carrying with K, releasing and tapping J to hop after a sprint, sideways landings, pause, restart, the flying remount, the barriers, a crash, shopping, persistence and the next race. It puts the player and seven rivals on opposite decks in both directions to check the road, structure and sign fade together only for the player below. It prints the renderer, frame rate and 95th percentile frame interval.
-- The [steering benchmark](docs/stage-scores.md#mobile-steering) runs 48 simulated laps with jitter, delayed corrections and diagonal thumb drags. Add `--compare` to test both mobile layouts and a separate brake on the Rider stick over 96 laps each. [Haptic tests](tests/haptics.test.ts) check impacts, ground contact, steps and cancellation.
+- The [steering benchmark](docs/stage-scores.md#mobile-steering) runs 48 simulated laps with jitter, delayed corrections and diagonal thumb drags. Add `--compare` to test both mobile steering modes over 96 laps each. [Haptic tests](tests/haptics.test.ts) check impacts, ground contact, steps and cancellation.
 - `test:training` checks Mika’s prompts, launch, stopped turns, running, remounts, both hop calls, fresh handups, boosts and both touch steering modes in Chrome. At two landscape phone sizes it releases Carry during a running jump, checks the remount after landing, and times the thud in a sand fall. It exits to a regular race to check the layout and saved Cup.
-- `test:touch` uses Chrome mobile emulation and multi-touch events. It records vibration requests at the browser boundary. It checks saved steering across reloads, switching from Pause, camera framing, analog steering and braking, taps, holds, swipes, cancellation, pause, the upright rotation prompt, and keyboard switching. It rides three laps of Frostbite Pass in reverse, returns to the Cup through the shop and tests the flaming triple with three 100 ms taps.
+- `test:mobile-rendering` emulates the iPhone tab and Home Screen states in Chrome. It checks notch clearance, the fullscreen guide, rotation, pause and three levels of render detail.
+- `test:touch` uses Chrome mobile emulation and multi-touch events. It records vibration requests at the browser boundary. It checks saved steering across reloads, switching from Pause, camera framing, analog steering and the Brake button, taps, holds, swipes, cancellation, pause, the upright rotation prompt, and keyboard switching. It rides three laps of Frostbite Pass in reverse, returns to the Cup through the shop and tests the flaming triple with three 100 ms taps.
 - `test:audio` checks automatic playback, the first-gesture fallback, the song clock and the race music loop. It measures both ends of the four outdoor loops, the pre-start crowd and the whistle. It also checks the moving bikes, an opponent's sprint, wind shelter, swamp calls, lake surf, fire, tire sounds on sand and ice, the audio switches and reduced motion.
 - `test:cup` supplies simulated gamepad inputs and advances the regular simulation through six consecutive Cup stages, alternating directions, purchases, the required shop stop before the bonus race and a reload.
 - `test:montrose` races seven rivals on the Chicago course in desktop Chrome. It rides the packed line, runs after a slow entry and pedals through a second slow entry. The [timing notes](docs/montrose.md) compare the choices and show lap times for every course.

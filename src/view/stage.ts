@@ -12,6 +12,7 @@ import { Effects } from './effects.ts'
 import { Showcase } from './showcase.ts'
 import { eyeY, eyeZ, RaceCamera, frameHill, steeringProjection } from './camera.ts'
 import { PrintPass } from './print.ts'
+import { qualitySettings, type Quality } from './frameBudget.ts'
 import { cyclist } from './bike.ts'
 import { descentPose } from './descent.ts'
 import { stance } from '../game/stride.ts'
@@ -72,7 +73,7 @@ const overhead = new T.Vector3(0, eyeY, eyeZ)
 const highDirection = overhead.clone().normalize()
 
 export class Stage {
-  readonly renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+  readonly renderer = new T.WebGLRenderer({ alpha: false, powerPreference: 'high-performance' })
   readonly scene = new T.Scene()
   readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 500)
   readonly sky = sky()
@@ -93,6 +94,10 @@ export class Stage {
   private ground!: ReturnType<typeof lawn>
   private readonly raceCamera = new RaceCamera()
   steeringLens = steeringProjection({ height: 1 })
+  private readonly frustum = new T.Frustum()
+  private readonly clip = new T.Matrix4()
+  private readonly riderBounds = new T.Sphere()
+  quality: Quality = 'high'
   private touch = false
   private portrait = false
   private surface?: ReturnType<typeof track>
@@ -124,14 +129,18 @@ export class Stage {
     this.peloton.material.defines = { ...this.peloton.material.defines, RIDER_MASK: 1 }
     this.scene.add(this.sky, this.sun, this.fill, this.hemi, this.field, this.peloton, this.contact, this.effects)
     this.scene.fog = new T.Fog(0xf5ebcb, 42, 120)
-    this.setCourse(course)
     this.resize()
+    this.setCourse(course)
   }
   resize(touch = matchMedia('(pointer: coarse)').matches) {
     this.width = window.innerWidth
     this.height = window.innerHeight
-    this.renderer.setPixelRatio(Math.min(1.65, devicePixelRatio, 2350 / this.width))
-    this.renderer.setSize(this.width, this.height, false)
+    const { samples, ratio, width } = qualitySettings[this.quality]
+    if (this.print.target.samples !== samples) {
+      this.print.target.dispose()
+      this.print.target.samples = samples
+    }
+    this.renderer.setDrawingBufferSize(this.width, this.height, Math.min(ratio, width / this.width, devicePixelRatio))
     this.frameCourse(touch)
   }
   frameCourse(touch: boolean) {
@@ -185,6 +194,7 @@ export class Stage {
     this.course = course
     const b = (this.venue = new Batch()),
       signs = (this.signs = new Signs())
+    b.spatial = this.touch
     this.tape = new CourseTape(b)
     if (course.field) {
       this.pitch = trainingGround(b, signs, course, this.tape)
@@ -415,11 +425,26 @@ export class Stage {
       this.active = top
     }
     this.active.updateMatrixWorld(true)
+    // A mobile viewport usually sees only a small piece of the track.
+    // Cull before posing the animated models in each instanced batch.
+    if (this.touch)
+      this.frustum.setFromProjectionMatrix(
+        this.clip.multiplyMatrices(this.active.projectionMatrix, this.active.matrixWorldInverse),
+      )
     this.sky.position.copy(this.active.position)
     this.sky.scale.setScalar(this.active instanceof T.PerspectiveCamera ? 1 + this.active.near / 240 : 1)
     this.drawRiders(race, time, motion, finish || intro > 0.35, exchange)
     this.tape.update(this.peloton, dt, motion)
-    this.effects.update(race, time, finish ? dt * 0.55 : dt, motion, close)
+    // A trackside photo reuses the crowd from a different viewpoint.
+    this.venue.quality = this.effects.people.quality = this.quality !== 'high' && !shot ? 'performance' : 'high'
+    this.effects.update(
+      race,
+      time,
+      finish ? dt * 0.55 : dt,
+      motion,
+      close,
+      this.touch && !shot ? this.frustum : undefined,
+    )
     this.print.draw(this.renderer, this.scene, this.active, finish ? 1 : 1 - t, race.weather, this.width, this.height)
     if (shot && film) {
       this.trackside ??= new TracksideCamera()
@@ -441,6 +466,7 @@ export class Stage {
     const finish = motion && race.phase === 'coast'
     const b = this.peloton,
       contact = this.contact
+    b.quality = detail || race.training ? 'high' : this.quality
     b.begin()
     contact.begin()
     if (!site) for (const bridge of this.bridges) bridge.update(race.player.position)
@@ -450,6 +476,13 @@ export class Stage {
     for (const r of race.riders) {
       const f = this.course.frame(r.position, r.side)
       if (r.id && inFrame && !inFrame(f)) continue
+      if (r.id && this.touch && !site) {
+        // Include the raised bike, the shadow beneath a jump and the
+        // neighbouring tape that can still be moving from wheel contact.
+        this.riderBounds.center.set(f.x, f.y + 2 + r.jump / 2, f.z)
+        this.riderBounds.radius = 6 + r.jump / 2
+        if (!this.frustum.intersectsSphere(this.riderBounds)) continue
+      }
       const tilt = Math.atan(bikeSlope(f, r.yaw))
       // Weight the uphill side of the bike without rotating its heading.
       const counterLean = r.carry || r.crash || r.jump ? 0 : Math.atan(f.camber) * Math.cos(r.yaw) * 0.38

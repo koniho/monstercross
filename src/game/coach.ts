@@ -34,7 +34,8 @@ export function coachLine(game: Session) {
     jump = input.label('jump')
   const sprint = input.label('sprint')
   const pointing = touch && game.profile.steering === 'screen'
-  const brake = pointing ? 'Hold Brake' : touch ? 'Pull down on Pedal' : 'Hold ' + input.label('brake')
+  const ride = touch && !pointing ? 'Push Pedal up' : 'Hold ' + pedal
+  const brake = 'Hold ' + input.label('brake')
   const turn = pointing
     ? 'Point Pedal where you want to ride'
     : touch
@@ -53,19 +54,19 @@ export function coachLine(game: Session) {
   if (t.station === 'pedal') {
     if (race.launch === 'early' && race.time < 1.15)
       return say('Too soon!', again + ' or keep riding after the whistle.', 'now')
-    if (race.phase === 'ready') return say('Wait for the whistle!', 'Hold ' + pedal + ' when I say go.')
-    if (!r.launched) return say('Go!', 'Hold ' + pedal + ' to launch.', 'now')
+    if (race.phase === 'ready') return say('Wait for the whistle!', ride + ' when I say go.')
+    if (!r.launched) return say('Go!', ride + ' to launch.', 'now')
     if (race.time < 1.36)
       return race.launch === 'late'
         ? say('A little late!', again + ' to work on your start.')
         : say(race.launch === 'perfect' ? 'Perfect start!' : 'Good start!', 'Keep pedaling.', 'win')
   }
-  if (game.waitingForPedal) return say('Ready?', 'Hold ' + pedal + ' or ' + carry + ' to resume.')
+  if (game.waitingForPedal) return say('Ready?', ride + ' or ' + carry + ' to resume.')
   if (r.crash || (r.boardHit && r.wobble))
     return r.sandFallTime
-      ? say('Keep those legs moving!', 'Hold ' + pedal + ' or run with ' + carry + '.', 'now')
+      ? say('Keep those legs moving!', ride + ' or run with ' + carry + '.', 'now')
       : say('Ouch. One more go?', again + ' to line up again.', 'now')
-  if (r.pivoting) return say('Turn on foot!', 'Hold ' + pedal + ' to ride or ' + carry + ' to run.')
+  if (r.pivoting) return say('Turn on foot!', ride + ' to ride or ' + carry + ' to run.')
   if (r.blocked === onTape) return say('Ease off the tape!', turn + ' to ride away.', 'now')
   if (r.blocked) return say('Turn back into the field!', turn + '.')
   if (!r.carry && (t.focus === 'turns' || t.turns.direction)) {
@@ -112,7 +113,7 @@ export function coachLine(game: Session) {
     if (!t.readyToMount) return say('Keep running!', 'Hold ' + carry + ' for a few strides.')
     return say('Back on the bike!', 'Release ' + carry + ' to remount.')
   }
-  if (r.surface === 'sand') return say('Don’t coast in the sand!', 'Hold ' + pedal + ' on the dark strip.')
+  if (r.surface === 'sand') return say('Don’t coast in the sand!', ride + ' on the dark strip.')
   if (t.celebrate && t.last && !t.focus) {
     if (t.done.size === drills.length)
       return say('You nailed all ' + drills.length + '!', 'Stay and ride as long as you like.', 'win')
@@ -125,10 +126,10 @@ export function coachLine(game: Session) {
   if (r.jump && r.manualHop && !r.hopped) return say('Turn in the air!', 'Land sideways for a skid.')
   if (next === 'turns') return say('Try the hairpins!', choose + ' and pick Taped turns.')
   if (next === 'steer')
-    return say('Try a turn!', touch && !pointing ? 'Drag Pedal sideways. Center to straighten.' : turn + '.')
+    return say('Try a turn!', touch && !pointing ? 'Drag Pedal sideways. Keep it up to pedal.' : turn + '.')
   if (next === 'brake')
     return r.speed < 3
-      ? say('Let’s get rolling.', 'Hold ' + pedal + ', then brake.')
+      ? say('Let’s get rolling.', ride + ', then brake.')
       : say('Slow it down!', brake + ' until you feel it bite.')
   if (next === 'sprint') return say('Full gas!', 'Hold ' + sprint + ' to sprint. Watch your legs.')
   if (next === 'carry') return say('Bike on your shoulder!', 'Hold ' + carry + ' to run. Release to ride.')
@@ -137,11 +138,13 @@ export function coachLine(game: Session) {
   if (next === 'handup') return say('See those tents?', 'Skim the fence beside the volunteers.')
   if (next === 'sand') return say('Cross the sand pit.', 'Keep pedaling or hold ' + carry + ' to run.')
   if (next === 'plank' || next === 'double') {
-    if (t.focus)
-      return say('Ride at the ' + (next === 'double' ? 'pair.' : 'plank.'), 'Hold ' + pedal + '. I’ll call the hop.')
+    if (t.focus) return say('Ride at the ' + (next === 'double' ? 'pair.' : 'plank.'), ride + '. I’ll call the hop.')
     return say('Let’s try the planks!', choose + ' to line up, or ride over.')
   }
   return next
-    ? say('Take it for a spin!', 'Hold ' + pedal + ' to ride. Release to coast.')
+    ? say(
+        'Take it for a spin!',
+        touch && !pointing ? 'Push up to pedal. Center to coast.' : ride + ' to ride. Release to coast.',
+      )
     : say('The field’s yours!', choose + ' to try any skill again.')
 }

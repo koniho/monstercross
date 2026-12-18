@@ -84,7 +84,7 @@ export function freshProfile() {
     sfx: true,
     music: true,
     haptics: true,
-    steering: 'rider' as (typeof steeringModes)[number],
+    steering: 'screen' as (typeof steeringModes)[number],
     motion: true,
     autoCamera: true,
     bindings: { ...defaults },

@@ -107,7 +107,7 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   const { cover } = game.album
   const touch = game.input.usingTouch
   const scale = touch ? Math.min(w / 580, Math.max(1.13, a.minTap / 70)) : 1
-  const x = touch ? 15 * scale : 28,
+  const x = g.safeLeft + (touch ? 15 * scale : 28),
     y = touch ? 10 * scale : 18
   const span = touch ? 201 : 245
   const hot = g.hit('album', x, y, span * scale, 73 * scale) && !touch
@@ -143,7 +143,7 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
   tear(g, w, h, floor, tall)
   const height = Math.max(minTap, depth * 0.64)
   const width = Math.min(w * (tall ? 0.74 : 0.51), height * 5.2)
-  const cy = floor + depth * 0.53
+  const cy = Math.min(floor + depth * 0.53, h - g.safeBottom - height * 0.55)
   const cx = w / 2
   const hover =
     game.screen === 'title' && g.hit('play', cx - width / 2, cy - height / 2, width, height) && !game.input.usingTouch

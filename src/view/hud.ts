@@ -120,9 +120,20 @@ function flare(g: Ink, flash: Flash, x: number, y: number, headline: boolean, mo
   c.restore()
 }
 
+function hudTexture(canvas: HTMLCanvasElement) {
+  const texture = new T.CanvasTexture(canvas)
+  texture.generateMipmaps = false
+  texture.minFilter = T.LinearFilter
+  texture.colorSpace = T.SRGBColorSpace
+  return texture
+}
+
 export class Hud extends Ink {
   readonly surface: HTMLCanvasElement
   private readonly texture: T.CanvasTexture
+  private readonly material: T.MeshBasicMaterial
+  private readonly inset = new Ink(document.createElement('canvas').getContext('2d')!)
+  private readonly insetTexture = hudTexture(this.inset.c.canvas)
   private readonly scene = new T.Scene()
   private readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   private readonly stage: Stage
@@ -138,15 +149,22 @@ export class Hud extends Ink {
     const surface = document.createElement('canvas')
     super(surface.getContext('2d')!)
     this.surface = surface
+    surface.className = 'race-hud'
+    surface.setAttribute('aria-hidden', 'true')
     this.stage = stage
     this.game = game
     this.textureWear = this.c.createPattern(wear, 'repeat')!
-    this.texture = new T.CanvasTexture(surface)
-    this.texture.generateMipmaps = false
-    this.texture.minFilter = T.LinearFilter
-    this.texture.colorSpace = T.SRGBColorSpace
-    const mat = new T.MeshBasicMaterial({ map: this.texture, transparent: true, depthTest: false, depthWrite: false })
-    const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), mat)
+    this.inset.c.canvas.width = 352
+    this.inset.c.canvas.height = 256
+    this.inset.c.lineJoin = this.inset.c.lineCap = 'round'
+    this.texture = hudTexture(surface)
+    this.material = new T.MeshBasicMaterial({
+      map: this.texture,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    })
+    const mesh = new T.Mesh(new T.PlaneGeometry(2, 2), this.material)
     mesh.position.z = -1
     this.scene.add(mesh)
     this.resize()
@@ -200,9 +218,19 @@ export class Hud extends Ink {
     this.unit = Math.min(this.stage.width / 1440, this.stage.height / 810)
     this.W = this.stage.width / this.unit
     this.H = this.stage.height / this.unit
-    this.pixel = Math.min(1.6, 1900 / this.W, 1500 / this.H, this.unit * devicePixelRatio)
-    this.surface.width = Math.ceil(this.W * this.pixel)
-    this.surface.height = Math.ceil(this.H * this.pixel)
+    // Keep the course edge to edge. Move only the controls and their hit boxes.
+    const style = getComputedStyle(document.documentElement)
+    const inset = (side: string) => (parseFloat(style.getPropertyValue('--safe-' + side)) || 0) / this.unit
+    this.safeLeft = inset('left')
+    this.safeRight = inset('right')
+    this.safeBottom = inset('bottom')
+    const ratio = this.stage.quality === 'high' ? devicePixelRatio : Math.min(1.65, devicePixelRatio)
+    this.pixel = Math.min(1.6, 1900 / this.W, 1500 / this.H, this.unit * ratio)
+    const width = Math.ceil(this.W * this.pixel),
+      height = Math.ceil(this.H * this.pixel)
+    if (this.surface.width === width && this.surface.height === height) return
+    this.surface.width = width
+    this.surface.height = height
     this.texture.dispose()
   }
   private project(s: number, side: number, h: number) {
@@ -280,17 +308,27 @@ export class Hud extends Ink {
     c.globalCompositeOperation = 'source-atop'
     if (game.screen === 'title') c.globalAlpha = 0.77
     if (game.screen === 'album') c.globalAlpha = 0.22
-    this.rect(0, 0, w, h, this.textureWear)
+    if (this.stage.quality === 'high') this.rect(0, 0, w, h, this.textureWear)
     c.restore()
+    // Let the browser composite the HUD directly over the course. Uploading
+    // the full 2D canvas to WebGL on every phone frame stalls the GPU.
+    // The rider picker and shop still draw a full 3D model over the paper.
+    const overlay = game.input.usingTouch && game.screen !== 'riders' && game.screen !== 'shop'
+    if (overlay) {
+      if (!this.surface.isConnected) document.body.append(this.surface)
+      return
+    }
+    if (this.surface.isConnected) this.surface.remove()
+    this.material.map = this.texture
     this.texture.needsUpdate = true
     this.stage.renderer.render(this.scene, this.camera)
   }
 
-  private tools(pause: boolean) {
-    const w = this.W
+  private titleTools() {
+    const w = this.W - this.safeRight
     const muted = this.game.profile.muted
-    const blocked = !pause && !muted && this.game.soundBlocked && this.game.profile.music
-    const touch = !pause && this.game.input.usingTouch
+    const blocked = !muted && this.game.soundBlocked && this.game.profile.music
+    const touch = this.game.input.usingTouch
     // Scale the printed icons and their tap targets together. A finger
     // gets the full square even in a short landscape viewport.
     const scale = touch ? Math.max(1.48, 44 / (this.unit * 68)) : 1
@@ -301,8 +339,8 @@ export class Hud extends Ink {
       this.label('Click for sound', x + 88, 25, 21, dark, 'center')
       this.hit('toggleMute', x, 8, 178, 44)
     }
-    const items = pause ? (['pause'] as const) : (['help', 'toggleMute', 'fullscreen'] as const)
-    const available = touch && !document.fullscreenEnabled ? items.slice(0, 2) : items
+    const items = ['help', 'toggleMute', 'fullscreen'] as const
+    const available = touch && !document.fullscreenEnabled && !this.game.fullscreenHelp ? items.slice(0, 2) : items
     available.forEach((action, i) => {
       const x = w - (touch ? 14 * scale : 26) - (available.length - i) * 68 * scale
       const over = this.hit(
@@ -320,10 +358,7 @@ export class Hud extends Ink {
       this.panel(0, 0, 63, 50, bright ? gold : dark, 8, paper, 3)
       const u = 31,
         v = 25
-      if (action === 'pause') {
-        this.rect(u - 9, v - 10, 7, 20, color)
-        this.rect(u + 3, v - 10, 7, 20, color)
-      } else if (action === 'help') {
+      if (action === 'help') {
         this.text('?', u, v, 34, color, 'center', flyerFont)
       } else if (action === 'toggleMute') {
         this.poly([u - 15, v - 5, u - 9, v - 5, u - 2, v - 12, u - 2, v + 12, u - 9, v + 5, u - 15, v + 5], color)
@@ -342,7 +377,6 @@ export class Hud extends Ink {
       this.c.restore()
       if (over && !touch) {
         const label = {
-          pause: 'Pause  [P]',
           help: 'Controls  [H]',
           toggleMute: blocked ? 'Enable sound' : 'Sound  [M]',
           fullscreen: 'Full screen  [F]',
@@ -357,7 +391,7 @@ export class Hud extends Ink {
   private title() {
     const { W: w, H: h, game } = this
     poster(this, game, w, h, this.unit)
-    if (game.underlay === 'title') this.tools(false)
+    if (game.underlay === 'title') this.titleTools()
   }
 
   private riders() {
@@ -526,7 +560,7 @@ export class Hud extends Ink {
     const p = race.player,
       input = game.input
     const touch = input.usingTouch
-    const bottom = h
+    const bottom = h - this.safeBottom
     const statusScale = touch ? 1.12 : 1
     const telemetryScale = touch ? 1.15 : 1
     const magnify = (x: number, y: number, scale: number) => {
@@ -615,6 +649,7 @@ export class Hud extends Ink {
     }
 
     c.save()
+    c.translate(this.safeLeft, 0)
     magnify(0, 0, statusScale)
     this.plate(-14, 18, 317, 81, dark, pink, 15, 7, 3)
     this.panel(209, 18, 94, 81, teal, 15)
@@ -634,21 +669,10 @@ export class Hud extends Ink {
       lapBell(this, 328, 87, 25, 0.19 * Math.sin(t * 6))
     }
     c.restore()
-    c.save()
-    const rightScale = statusScale
-    magnify(w, 0, rightScale)
-    this.plate(w - 276, 24, 165, 51, teal, pink, 10, 5)
-    this.label(money(p.cash), w - 194, 48, 32, dark, 'center', 140)
-    if (touch) {
-      this.plate(w - 98, 12, 86, 84, dark, teal, 10, 5)
-      this.hit('pause', w - 110 * rightScale, 0, 110 * rightScale, 110 * rightScale)
-      for (const d of [-1, 1]) this.rect(w - 61 + 12 * d, 36, 12, 38, paper)
-    } else this.tools(true)
-    c.restore()
 
     if (game.profile.autoCamera && !practice) {
-      if (touch) radioMap(this, game, w - 128, 159, 1.86)
-      else radioMap(this, game, w - 148, 156, 2.06)
+      const scale = touch ? 1.86 : 2.06
+      radioMap(this, game, w - this.safeRight - 18 - 63 * scale, 18 * statusScale + 33 * scale, scale)
     }
 
     const effortHeight = effortMeter(this, p, touch ? w / 2 : 155, bottom - 20 * telemetryScale, telemetryScale)
@@ -666,22 +690,31 @@ export class Hud extends Ink {
     }
     if (handup || shoulderPanel(game)) {
       const frame = racePanel(game, w, h, handup)
-      c.save()
-      c.translate(frame.x, frame.y)
-      c.scale(frame.scale, frame.scale)
+      // On touch, upload only this small paper backing below the live
+      // 3D riders. The rest of the HUD stays in the browser overlay.
+      const ink = touch ? this.inset : this
+      const ctx = ink.c
+      ctx.save()
+      if (touch) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+        ctx.translate(0, 26)
+      } else {
+        ctx.translate(frame.x, frame.y)
+        ctx.scale(frame.scale, frame.scale)
+      }
       const panel = [31, -2, 322, 15, 322, 221, 7, 221]
-      this.poly(panel, paper, dark, 12)
-      c.save()
-      c.clip()
-      spotlight(this, 330, 230, 175, 106, 211)
+      ink.poly(panel, paper, dark, 12)
+      ctx.save()
+      ctx.clip()
+      spotlight(ink, 330, 230, 175, 106, 211)
       const rng = randomSource(7)
       for (let i = 0; i < 26; i++) {
         const x = (rng() * 365 + t * (100 + rng() * 270)) % 365
         const v = 23 + rng() * 219
-        this.line([x - 32, v, x + 24 + rng() * 36, v + 11], i % 3 ? paper : dark, rng() * 2.3)
+        ink.line([x - 32, v, x + 24 + rng() * 36, v + 11], i % 3 ? paper : dark, rng() * 2.3)
       }
-      c.restore()
-      this.line(panel, paper, 4, true)
+      ctx.restore()
+      ink.line(panel, paper, 4, true)
       const tag = handup
         ? p.reach
           ? 'GOT IT!'
@@ -695,11 +728,30 @@ export class Hud extends Ink {
             : p.carry
               ? 'SHOULDER!'
               : 'REMOUNT!'
-      c.translate(150, 8)
-      c.rotate(0.054)
-      this.panel(-19, -18, 201, 39, now ? gold : handup?.chase ? aqua : pink, 12, dark, 4)
-      this.text(tag, 65, 0, 34, dark, 'center', titleFont, 152)
-      c.restore()
+      ctx.translate(150, 8)
+      ctx.rotate(0.054)
+      ink.panel(-19, -18, 201, 39, now ? gold : handup?.chase ? aqua : pink, 12, dark, 4)
+      ink.text(tag, 65, 0, 34, dark, 'center', titleFont, 152)
+      ctx.restore()
+      if (touch) {
+        const { width, height } = ctx.canvas
+        ctx.save()
+        ctx.globalCompositeOperation = 'source-atop'
+        ink.rect(0, 0, width, height, this.textureWear)
+        ctx.restore()
+        const { renderer } = this.stage
+        const k = this.unit * frame.scale
+        renderer.setViewport(
+          frame.x * this.unit,
+          (h - frame.y) * this.unit - (height - 26) * k,
+          width * k,
+          height * k,
+        )
+        this.material.map = this.insetTexture
+        this.insetTexture.needsUpdate = true
+        renderer.render(this.scene, this.camera)
+        renderer.setViewport(0, 0, this.stage.width, this.stage.height)
+      }
     }
     // Give timed actions a gauge only for their actual window.
     // The race line stays clear of tutorial text. Mika covers technique in Training.
@@ -1005,7 +1057,7 @@ export class Hud extends Ink {
           ? 'Press a new key  /  Esc to cancel'
           : pad
             ? 'D-pad   Select     /     A   Confirm     /     B   Back'
-            : 'Esc   Back     /     R   Restart     /     P   Pause     /     M   Sound     /     F   Full screen'),
+            : 'Esc   Pause or back     /     R   Restart     /     M   Sound     /     F   Full screen'),
       w / 2,
       y + 661,
       21,

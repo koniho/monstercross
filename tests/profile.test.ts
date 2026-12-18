@@ -41,15 +41,17 @@ function withBrowser(data: string | null, check: () => void) {
   }
 }
 
-test('Mobile steering defaults to Rider, validates old saves and remembers either choice', () => {
+test('Mobile steering defaults to Screen, validates old saves and remembers either choice', () => {
+  assert.equal(freshProfile().steering, 'screen')
+  withBrowser(null, () => assert.equal(loadProfile().steering, 'screen'))
   for (const steering of [undefined, null, false, 'invalid', ['screen']]) {
     withBrowser(JSON.stringify({ cash: 125, steering }), () => {
       const p = loadProfile()
-      assert.equal(p.steering, 'rider')
-      p.steering = 'screen'
+      assert.equal(p.steering, 'screen')
+      p.steering = 'rider'
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile(), p)
-      p.steering = 'rider'
+      p.steering = 'screen'
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile(), p)
       assert.equal(p.cash, 125)

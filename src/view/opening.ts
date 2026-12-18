@@ -38,7 +38,7 @@ export function drawOpening(
   h: number,
   t: number,
   pad: boolean,
-  start: { x: number; y: number; scale: number; tall: boolean },
+  start: { x: number; y: number; scale: number },
 ) {
   const c = g.c
   const windUp = smooth((t - 0.042) / 0.32)
@@ -68,13 +68,11 @@ export function drawOpening(
     0.032 * accent
   drawLogo(g, 0, 0, scale, accent, t > 0.214)
   c.restore()
-  if (t > 0.31) {
+  if (g.showButtonKeys && t > 0.31) {
     c.save()
     c.translate(w, h)
-    const size = g.showButtonKeys ? 1 : start.tall ? 2.44 : 1.25
-    c.scale(size, size)
     g.panel(-180, -61, 174, 45, dark, 12)
-    g.label(!g.showButtonKeys ? 'TAP TO SKIP' : pad ? 'A    SKIP' : 'J    SKIP', -94, -40, 23, paper, 'center')
+    g.label(pad ? 'A    SKIP' : 'J    SKIP', -94, -40, 23, paper, 'center')
     c.restore()
   }
   const wipe = smooth((t - 2.015) / 0.23)

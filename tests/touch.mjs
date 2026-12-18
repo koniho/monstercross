@@ -37,6 +37,13 @@ try {
   const client = await page.context().newCDPSession(page)
   const snap = async (name) => page.screenshot({ path: 'playtest/mobile-' + name + '.jpg', quality: 90 })
   const wait = async (screen) => page.waitForFunction((screen) => window.game?.screen === screen, screen)
+  const pause = async () => {
+    assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'pause')))
+    const url = page.url()
+    await page.goBack()
+    await wait('pause')
+    assert.equal(page.url(), url)
+  }
   const tap = async (action, index) => {
     await page.waitForFunction((action) => hud.hits.some((h) => h.action === action), action, { timeout: 2500 })
     const [x, y] = await page.evaluate(
@@ -95,6 +102,17 @@ try {
     const view = await page.evaluate(() => {
       const { player, course } = game.race
       const buttons = [...document.querySelectorAll('.touch-pad button')].map((el) => el.getBoundingClientRect())
+      const actions = buttons.slice(1)
+      const column =
+        actions.length === 3 &&
+        actions.every(
+          (r, i) =>
+            Math.abs(r.width - actions[0].width) < 0.1 &&
+            Math.abs(r.height - actions[0].height) < 0.1 &&
+            Math.abs(r.x - actions[0].x) < 0.1 &&
+            r.x > innerWidth * 0.65 &&
+            (i === 0 || r.top > actions[i - 1].bottom),
+        )
       const track = [0, 5, 9].map((ds) => {
         const f = course.frame(player.position + ds, ds ? 0 : player.side)
         const pt = stage.project(f.x, f.y, f.z)
@@ -111,9 +129,11 @@ try {
         metres: Math.min(innerWidth, innerHeight) / stage.scale,
         track,
         targets,
+        column,
       }
     })
     const { x, y } = view.track[0]
+    assert.ok(view.column, JSON.stringify(view))
     assert.ok(view.targets && view.metres <= 34 && view.metres >= 15.99, JSON.stringify(view))
     assert.ok(x >= 0.3 && x <= 0.7 && y > 0.27 && y < 0.66, JSON.stringify(view))
     assert.ok(
@@ -126,16 +146,16 @@ try {
   await snap('title')
   await tap('help')
   await wait('controls')
-  await snap('help')
-  assert.equal(await page.evaluate(() => game.profile.steering), 'rider')
+  await snap('screen-help')
+  assert.equal(await page.evaluate(() => game.profile.steering), 'screen')
   const modes = await page.evaluate(() =>
     hud.hits.filter((h) => h.action === 'steering').map((h) => [h.w * hud.unit, h.h * hud.unit]),
   )
   assert.equal(modes.length, 2)
   assert.ok(modes.every(([w, h]) => w >= 44 && h >= 44))
-  await tap('steering', 1)
-  await page.waitForFunction(() => game.profile.steering === 'screen')
-  await snap('screen-help')
+  await tap('steering', 0)
+  await page.waitForFunction(() => game.profile.steering === 'rider')
+  await snap('help')
   assert.ok(await page.evaluate(() => game.profile.haptics))
   await tap('haptics')
   assert.equal(await page.evaluate(() => game.profile.haptics), false)
@@ -143,10 +163,9 @@ try {
   assert.equal(await page.evaluate(() => game.profile.autoCamera), false)
   await page.reload()
   await wait('title')
-  assert.equal(await page.evaluate(() => game.profile.steering), 'screen')
+  assert.equal(await page.evaluate(() => game.profile.steering), 'rider')
   assert.equal(await page.evaluate(() => game.profile.autoCamera), false)
   await tap('help')
-  await tap('steering', 0)
   assert.equal(await page.evaluate(() => game.profile.haptics), false)
   await tap('haptics')
   assert.ok(await page.evaluate(() => game.profile.haptics && pulses.length === 0))
@@ -183,27 +202,49 @@ try {
     'stick',
     'carry',
     'hop',
+    'brake',
   ])
   await checkFraming()
   // The origin follows the thumb. An off-centre first press never steers.
+  await snap('rider')
   await down(1, 'stick', -0.16)
+  const knob = button('stick').locator('.knob')
+  await until(() => game.input.touch.driving)
+  await knob.filter({ hasText: 'Coast' }).waitFor({ timeout: 1500 })
+  assert.ok(await page.evaluate(() => !game.input.touch.pedaling && !game.race.player.speed))
+  await move(1, 0, -1)
   await until(() => game.race.player.speed > 5)
+  assert.equal(await knob.textContent(), 'Pedal')
   assert.equal(await page.evaluate(() => game.input.touch.steer), 0)
-  await move(1, -0.57, 0.1)
+  await move(1, -0.57, -0.8)
   await until(() => game.race.player.steer < -0.12)
   const analog = await page.evaluate(() => game.input.touch.steer)
   assert.ok(analog < -0.24 && analog > -0.38)
   const angle = () => button('stick').evaluate((b) => parseFloat(b.style.getPropertyValue('--angle')))
   assert.ok(Math.abs((await angle()) - analog * 62) < 0.01)
-  await move(1, 0.09, 0)
+  await move(1, 0.09, -0.9)
   assert.equal(await angle(), 0)
-  await move(1, 0.74, 0)
+  await move(1, 0.74, -0.66)
   await until(() => game.race.player.steer > 0.12)
+  const [stickBox, arcBox] = await Promise.all([
+    button('stick').boundingBox(),
+    button('stick').locator('.steering').boundingBox(),
+  ])
+  assert.ok(Math.abs(arcBox.height * 2 - stickBox.width) < 1, 'Rider arc stays a semicircle during a turn')
   await snap('held')
   await checkFraming()
   const before = await page.evaluate(() => game.race.player.speed)
+  await move(1, 0.55, 0)
+  await until(() => !game.input.touch.pedaling && game.input.touch.steer > 0.2)
+  await knob.filter({ hasText: 'Coast' }).waitFor({ timeout: 1500 })
+  await snap('coast')
   await move(1, 0.55, 1.04)
-  await until(() => game.input.touch.brake === 1 && game.race.player.speed < 4)
+  assert.equal(await button('stick').evaluate((b) => parseFloat(b.style.getPropertyValue('--y'))), 0)
+  await until(() => game.input.touch.steer > 0.2)
+  assert.ok(await page.evaluate(() => !game.input.touch.brakeHeld && game.race.player.speed >= 4))
+  assert.equal(await button('stick').locator('.brake').count(), 0)
+  await down(2, 'brake')
+  await until(() => game.input.touch.brakeHeld && game.race.player.speed < 4)
   assert.ok(before > 4 && (await page.evaluate(() => game.input.touch.steer)) > 0.2)
   await snap('brake')
   // Start this drill straight. An earlier steering test can otherwise
@@ -215,7 +256,10 @@ try {
     r.side = r.yaw = 0
   })
   await move(1, 0, 0)
-  await until(() => !game.race.player.steer && !game.input.touch.brake && game.race.player.speed > 5)
+  await lift(2)
+  assert.ok(await page.evaluate(() => !game.input.touch.pedaling && !game.input.touch.brakeHeld))
+  await move(1, 0, -1)
+  await until(() => !game.race.player.steer && !game.input.touch.brakeHeld && game.race.player.speed > 5)
   await down(2, 'hop')
   await lift(2)
   await until(() => game.race.player.manualHop)
@@ -241,10 +285,10 @@ try {
     'The shoulder lift should double tap',
   )
   assert.deepEqual(await held(), ['stick'])
-  // Drag right through the neighbouring Carry button. Capture must
+  // Swipe straight up through the neighbouring Carry button. Capture must
   // keep this one swipe on Hop and spend exactly one can.
   await down(2, 'hop')
-  await move(2, -1.03, -2.1)
+  await move(2, 0, -2.1)
   await until(() => game.race.player.boost > 0)
   assert.ok(await page.locator('.touch-pad .rack').isHidden(), 'Hide the spent boost count')
   assert.ok(await page.locator('[data-control="hop"]').isVisible(), 'Hop and sprint stay available')
@@ -257,20 +301,20 @@ try {
   await move(1, 0.75, 0.8)
   await down(2, 'hop')
   await cancel()
-  await until(() => !game.input.touch.driving && !game.input.touch.brake && !game.race.player.steer)
+  await until(() => !game.input.touch.driving && !game.input.touch.brakeHeld && !game.race.player.steer)
   assert.deepEqual(await held(), [])
   assert.ok(await page.evaluate(() => !game.race.player.manualHop && !game.race.player.sprint))
-  await tap('pause')
-  await wait('pause')
+  await pause()
   await snap('pause')
+  const historySize = await page.evaluate(() => history.length)
   const pausedAt = await page.evaluate(() => game.race.player.position)
   await tap('autoCamera')
   await until(() => !game.profile.autoCamera && stage.camera.top * 2 > 90)
   await tap('resume')
   await wait('race')
   await snap('overview')
-  await tap('pause')
-  await wait('pause')
+  await pause()
+  assert.equal(await page.evaluate(() => history.length), historySize)
   const after = await page.evaluate(() => game.race.player.position)
   assert.ok(after >= pausedAt)
   await tap('autoCamera')
@@ -302,8 +346,7 @@ try {
   await tap('resume')
   await wait('race')
   await checkFraming()
-  await tap('pause')
-  await wait('pause')
+  await pause()
   // Change modes in a regular race. Down points down the screen, and
   // pausing with both thumbs pressed must release the stick and Brake.
   await tap('help')
@@ -314,11 +357,10 @@ try {
   await down(1, 'stick')
   await move(1, 0, 1)
   await until(() => game.input.touch.driving && Math.abs(game.input.touch.steer) > 0.4)
-  assert.equal(await page.evaluate(() => game.input.touch.brake), 0)
+  assert.equal(await page.evaluate(() => game.input.touch.brakeHeld), false)
   await down(2, 'brake')
   await until(() => game.input.touch.brakeHeld)
-  await page.evaluate(() => game.act('pause'))
-  await wait('pause')
+  await pause()
   await cancel()
   await tap('help')
   await tap('steering', 0)
@@ -326,9 +368,9 @@ try {
   await tap('resume')
   await wait('race')
   await until(() => !game.input.touch.brakeHeld && !game.input.touch.driving && !game.input.touch.steer)
-  assert.equal(await button('brake').count(), 0)
+  await button('brake').waitFor({ state: 'visible', timeout: 2000 })
   assert.deepEqual(await held(), [])
-  await tap('pause')
+  await pause()
   await tap('title')
   await wait('title')
   // Exercise a late stage with a returning player's save.
@@ -370,14 +412,15 @@ try {
           r = race.player,
           course = race.course
         const s = course.local(r.position)
-        const d = course.nextBoard(s, r.passedBoard) - s
         const a = steer(race, course.runUpAt(s, 10, 5) ? 1.4 : 0)
         return {
           carry: !!course.stairs(s, r.side),
           lap: r.lap,
           steer: Math.round(a * 8) / 8,
           brake: brakeForDescent(race) || brakeForBoards(race),
-          jump: tapForBoard(race) && (!!r.passedBoard || d < r.speed * 0.47),
+          // The on-screen cue already accounts for the leading tire.
+          // A 100 ms Hop tap takes effect on release.
+          jump: tapForBoard(race),
           through: r.position > course.boards.at(-1) + 14,
           done: !!r.finish,
         }
@@ -398,13 +441,18 @@ try {
       brakeTurns = 0,
       moves = 0
     await down(1, 'stick')
+    await move(1, 0, -1)
     for (let tick = 0; tick < 1450 && !state.done; tick++) {
       if (state.steer !== steering || braking !== state.brake) {
         steering = state.steer
-        braking = state.brake
+        if (braking !== state.brake) {
+          braking = state.brake
+          if (braking) await down(3, 'brake')
+          else await lift(3)
+        }
         const amount = Math.sqrt(0.25 + 2 * Math.abs(steering)) - 0.5
-        await move(1, Math.sign(steering) * (0.17 + 0.83 * amount), braking ? 1 : 0)
-        if (braking && steering && (await page.evaluate(() => game.input.touch.brake > 0.8))) brakeTurns++
+        await move(1, Math.sign(steering) * (0.17 + 0.83 * amount), -1)
+        if (braking && steering && (await page.evaluate(() => game.input.touch.brakeHeld))) brakeTurns++
         moves++
       }
       if (firstSet && state.through) break
@@ -438,7 +486,7 @@ try {
   }
   const { state, moves, brakeTurns } = await rideWithThumb()
   assert.ok(state.done && state.lap === 3 && moves > 20, JSON.stringify({ state, moves }))
-  assert.ok(brakeTurns > 0, 'Use the thumb stick to brake and turn together on the descent')
+  assert.ok(brakeTurns > 0, 'Hold Brake and steer together on the descent')
   const ride = await page.evaluate(() => [game.race.player.cleanHops, game.race.player.finish, game.race.place])
   console.log('Reversed touch race', {
     cleanHops: ride[0],
@@ -480,7 +528,7 @@ try {
   await until(() => !game.input.usingTouch && document.querySelector('.touch-pad').hidden)
   await page.touchscreen.tap(385, 173)
   await until(() => game.input.usingTouch && !document.querySelector('.touch-pad').hidden)
-  await tap('pause')
+  await pause()
   await tap('title')
   await wait('title')
   for (const [width, height] of [
@@ -523,7 +571,7 @@ try {
     await wait('race')
     await snap('grid-' + width)
     await checkFraming()
-    await tap('pause')
+    await pause()
     await tap('title')
     await wait('title')
   }
@@ -532,6 +580,8 @@ try {
   await page.setViewportSize({ width: 844, height: 390 })
   await page.goto(server.resolvedUrls.local[0] + '?stage=vegas-inferno')
   await wait('riders')
+  // Keep the seven opponents' decisions repeatable across triple runs.
+  await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'))
   await tap('stages')
   await tap('confirmStage')
   await wait('race')
@@ -553,7 +603,7 @@ try {
   assert.deepEqual(result, { clean: 3, prizes: 1 })
   assert.deepEqual(errors, [])
   console.log(
-    'Touch menus, camera, analog steering and braking, Hop tap, hold and swipe, carry, cancel, pause and rotation passed.',
+    'Touch menus, camera, analog steering and the Brake button, Hop tap, hold and swipe, carry, cancel, pause and rotation passed.',
   )
 } finally {
   await browser.close()

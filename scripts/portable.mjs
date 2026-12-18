@@ -33,6 +33,8 @@ for (const name of readdirSync(assets).filter((file) => file.endsWith('.webp')))
   code = code.replaceAll(name, () => 'data:image/webp;base64,' + data)
 }
 const file = html
+  // Home Screen installation is for the hosted game. Keep the local file self-contained.
+  .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
   .replace(style, () => '<style>' + inline + '</style>')
   .replace(script, () => '<script type="module">' + code.replaceAll('</script', '<\\/script') + '</script>')
   .replace('</head>', () => '<script type="text/plain" id="credits">' + licenses + '</script>\n</head>')

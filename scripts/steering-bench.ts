@@ -17,7 +17,7 @@ const reaction = Math.round(0.2 / STEP)
 const lag = Math.round(0.067 / STEP)
 const travel = 460 * 2 * STEP
 
-type Mode = 'rider' | 'button' | 'screen'
+type Mode = 'rider' | 'screen'
 function lap(course: Course, seed: number, mode: Mode) {
   const race = new Race(course, freshProfile(), seed)
   race.phase = 'running'
@@ -61,7 +61,7 @@ function lap(course: Course, seed: number, mode: Mode) {
       } else
         queued = {
           x: reach + jitter(),
-          y: (brake && mode === 'rider' ? radius : Math.abs(reach) * 0.31) + jitter(),
+          y: -radius + Math.abs(reach) * 0.31 + jitter(),
           brake,
         }
     }
@@ -79,14 +79,8 @@ function lap(course: Course, seed: number, mode: Mode) {
     }
     const input = neutral()
     const heading = mode === 'screen' ? course.yaw(player.position) + player.yaw : undefined
-    touch.brakeHeld = mode === 'screen' && target.brake
+    touch.brakeHeld = target.brake
     touch.apply(input, STEP, heading)
-    // This comparison isolates a separate brake from the steering change.
-    if (mode === 'button') {
-      input.pedal = !target.brake
-      input.brake = target.brake
-      input.brakePressure = 1
-    }
     const bog = course.bogAt(s, 2)
     input.carry = !!bog && s < bog.end - 1
     input.action = tapForBoard(race)
@@ -106,7 +100,7 @@ function lap(course: Course, seed: number, mode: Mode) {
 
 const compare = process.argv.includes('--compare')
 const seeds = compare ? [129, 841, 1328, 1993, 2760, 3999] : [335, 777, 2026]
-const modes: Mode[] = compare ? ['rider', 'button', 'screen'] : ['rider']
+const modes: Mode[] = compare ? ['rider', 'screen'] : ['rider']
 for (const mode of modes) {
   const runs = stages.flatMap((_, i) =>
     [false, true].flatMap((reverse) => {
@@ -117,7 +111,7 @@ for (const mode of modes) {
   const average = (k: keyof (typeof runs)[number]) => runs.reduce((n, run) => n + run[k], 0) / runs.length
   console.log(mode, 'mean over', runs.length, 'eight-rider laps with simulated thumb input')
   console.log('Tape hits', average('tape').toFixed(3), 'Steering reversals', average('switches').toFixed(1))
-  console.log('Braking outside deliberate pulls (s)', average('extraBrake').toFixed(3))
+  console.log('Braking outside button holds (s)', average('extraBrake').toFixed(3))
   console.log('Distance from centre (m)', average('offset').toFixed(3), 'Lap time (s)', average('seconds').toFixed(3))
   console.log('Stick travel (CSS px)', average('distance').toFixed(1))
 }

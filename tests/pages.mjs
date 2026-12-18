@@ -20,6 +20,8 @@ const files = new Map([
   [citadel, 'index.html'],
   [vegas, 'index.html'],
 ])
+for (const file of ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'])
+  files.set(site + file, file)
 for (const file of await readdir('dist/assets')) files.set(site + 'assets/' + file, 'assets/' + file)
 await mkdir('playtest', { recursive: true })
 const browser = await chromium.launch({
@@ -39,7 +41,17 @@ try {
     const issues = []
     const loaded = new Set()
     page.on('pageerror', (error) => issues.push(String(error)))
-    page.on('requestfailed', (request) => issues.push(request.url()))
+    page.on('requestfailed', (request) => {
+      // Chrome cancels its own icon lookup when switching courses. The
+      // separate image request below must still load and decode at 180px.
+      if (
+        request.url() === site + 'apple-touch-icon.png' &&
+        request.resourceType() === 'other' &&
+        request.failure()?.errorText === 'net::ERR_ABORTED'
+      )
+        return
+      issues.push([request.url(), request.failure()?.errorText])
+    })
     page.on('response', (res) => {
       if (!res.ok() || !files.has(res.url())) issues.push([res.status(), res.url()])
       loaded.add(res.url())
@@ -61,16 +73,46 @@ try {
     const entry = await page.goto(site, { timeout: 45000 })
     assert.equal(entry.status(), 200)
     assert.equal(await entry.text(), await readFile('dist/index.html', 'utf8'), 'Unexpected Pages build')
+    // Chrome doesn't always request install metadata in headless mode.
+    // Resolve it the same way an iPhone launched under /monstercross/ would.
+    const app = await page.evaluate(async () => {
+      const url = document.querySelector('[rel="manifest"]').href
+      const manifest = await (await fetch(url)).json()
+      const icons = [
+        document.querySelector('[rel="apple-touch-icon"]').href,
+        ...manifest.icons.map((icon) => new URL(icon.src, url).href),
+      ]
+      const sizes = await Promise.all(
+        icons.map(async (src) => {
+          const image = new Image()
+          image.src = src
+          await image.decode()
+          return [image.naturalWidth, image.naturalHeight]
+        }),
+      )
+      const paths = [manifest.id, manifest.start_url, manifest.scope].map((path) => new URL(path, url).href)
+      return { display: manifest.display, orientation: manifest.orientation, paths, sizes }
+    })
+    assert.deepEqual(app, {
+      display: 'standalone',
+      orientation: 'landscape',
+      paths: [site, site, site],
+      sizes: [
+        [180, 180],
+        [192, 192],
+        [512, 512],
+      ],
+    })
     if (mobile) {
       await page.locator('#turn').waitFor({ state: 'visible' })
-      await page.locator('canvas').waitFor({ state: 'attached', timeout: 25000 })
+      await page.locator('canvas[tabindex]').waitFor({ state: 'attached', timeout: 25000 })
       assert.equal(await page.locator('canvas:visible').count(), 0)
       await page.touchscreen.tap(190, 400)
       await page.keyboard.press('j')
       await shot('rotate')
       await page.setViewportSize({ width: 844, height: 390 })
     }
-    await page.locator('canvas').waitFor({ timeout: 25000 })
+    await page.locator('canvas[tabindex]').waitFor({ timeout: 25000 })
     assert.equal(await page.locator('#turn').isVisible(), false)
     const pick = async (x, y, key) => (mobile ? page.touchscreen.tap(x, y) : page.keyboard.press(key))
     const openStages = async () => {
@@ -144,6 +186,12 @@ try {
     if (!mobile) for (const key of ['Space', 'c', 't']) await page.keyboard.press(key)
     await status('title')
     await pick(422, 356, 'j')
+    if (mobile) {
+      await status('MonsterCross.')
+      await page.waitForTimeout(550)
+      assert.doesNotMatch(await printed('title transition', false), /SKIP/i)
+      await page.touchscreen.tap(422, 195)
+    }
     await status('Choose a rider')
     const picker = await printed('rider selection')
     assert.match(picker, /PICK YOUR RIDER/)
@@ -174,6 +222,7 @@ try {
     await status('Cowbell County')
     await startRace()
     const raceText = await printed('HUD')
+    assert.doesNotMatch(raceText, /\$\d+/, 'Cash belongs on the results and shop screens')
     const oldFooter = /KM\/H|AT THE WHISTLE|TO START|RELEASE THEN TAP TO HOP|TURN (LEFT|RIGHT) OFF THE TAPE/i
     assert.doesNotMatch(raceText, oldFooter)
     if (!mobile) {
@@ -186,6 +235,8 @@ try {
       assert.doesNotMatch(still, /BUNNY HOP|HOP QUEUED|SPRINT!|PHOTO ALBUM/)
     }
     if (mobile) {
+      await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
+      assert.match(await page.locator('[data-control="hop"]').textContent(), /Hop \+ Run/)
       const inks = await page.locator('.touch-pad').evaluate((node) => {
         const style = getComputedStyle(node)
         return ['ink', 'paper', 'teal', 'gold', 'pink'].map((name) => style.getPropertyValue('--' + name).trim())
@@ -222,7 +273,7 @@ try {
       await page.touchscreen.tap(422, 124)
       await page.locator('.touch-pad').waitFor({ state: 'visible' })
       assert.equal(await page.locator('.touch-pad .held').count(), 0)
-      await page.touchscreen.tap(822, 22)
+      await page.goBack()
     } else {
       await page.keyboard.down('w')
       await page.waitForTimeout(620)
@@ -238,8 +289,14 @@ try {
       await status('controls')
       const menu = await printed('phone controls', false)
       assert.match(menu, /STEERING/i)
-      assert.match(menu, /Pull down/i)
+      assert.match(menu, /Hold Brake/i)
       assert.match(menu, /Reset All/i)
+      await page.touchscreen.tap(470, 47)
+      await status('Rider steering')
+      const riderTips = await printed('Rider steering', false)
+      assert.match(riderTips, /Hold Brake/i)
+      assert.match(riderTips, /Push up to ride\. Center to coast/i)
+      assert.doesNotMatch(riderTips, /pull down/i)
       await page.touchscreen.tap(558, 47)
       await status('Screen steering')
       assert.match(await printed('Screen steering', false), /Hold Brake/i)
@@ -360,7 +417,7 @@ try {
     // This disposable profile has all stages unlocked and an active ride.
     // Reset from Controls, then verify the new career after a full reload.
     if (mobile) {
-      await page.touchscreen.tap(822, 22)
+      await page.goBack()
       await status('pause')
       await page.touchscreen.tap(422, 285)
     } else await page.keyboard.press('h')
@@ -381,7 +438,7 @@ try {
     await status('Vegas Inferno locked')
     const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
     assert.equal(fresh.unlocked, 2)
-    assert.equal(fresh.steering, mobile ? 'screen' : 'rider')
+    assert.equal(fresh.steering, 'screen')
     for (const url of files.keys()) {
       if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
     }

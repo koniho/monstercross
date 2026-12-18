@@ -128,6 +128,9 @@ export class Showcase {
     if (!running && game.underlay !== 'podium' && game.screen !== 'shop' && game.screen !== 'riders') return
     if (game.screen === 'shop' && game.selection === 5) return
     const b = this.batch
+    // The mobile race inset is around 150 CSS pixels wide. Use the
+    // regular ride rig there and keep the close-up rig in the menus.
+    const closeUp = !game.input.usingTouch
     const shop = game.screen === 'shop'
     const choosing = game.screen === 'riders'
     const podium = game.underlay === 'podium' ? podiumLayout(w, h, !!game.film.current).stand : undefined
@@ -155,7 +158,7 @@ export class Showcase {
       for (let i = -3; i <= 3; i++)
         b.box('#e83537', -4.24 * side + i * 0.49 * side, 3.49, -2 * i, 0.08, 0.36, 1, 0, -0.24 * side)
       b.push((4.04 + Math.max(0, gap - 1) * 0.28) * side, 0, -gap * 0.66, 0, -Math.PI / 2 + side * 0.14, 0, 3.1)
-      cyclist(b, player, game.clock, game.race.levels, true)
+      cyclist(b, player, game.clock, game.race.levels, closeUp)
       b.pop()
     } else if (running) {
       // A live close-up in the margin of the race. It uses the same rig,
@@ -196,7 +199,7 @@ export class Showcase {
           )
       }
       b.push(0, r.jump / riderScale, 0)
-      cyclist(b, r, game.clock, game.race.levels, true)
+      cyclist(b, r, game.clock, game.race.levels, closeUp)
       b.pop()
       b.pop()
     } else if (choosing) {

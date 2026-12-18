@@ -5,14 +5,18 @@ import './view/lettering.css'
 import { Session } from './game/session.ts'
 import { stages } from './game/stages.ts'
 import { Stage } from './view/stage.ts'
+import { FrameBudget } from './view/frameBudget.ts'
 import { TouchPad } from './view/touch.ts'
 import { downloadPrint } from './view/photos.ts'
 import { Hud } from './view/hud.ts'
 import { Mixer } from './audio/mixer.ts'
 import { loadRecordings } from './audio/recordings.ts'
 import { loadArt } from './view/art.ts'
+import { fullscreenGuide, landscapePrompt } from './view/landscape.ts'
+import { pauseOnBack } from './view/navigation.ts'
 
 async function start() {
+  landscapePrompt()
   const [recordings] = await Promise.all([
     loadRecordings(),
     loadArt(),
@@ -25,6 +29,13 @@ async function start() {
     ].map((style) => document.fonts.load(style)),
   ])
   const game = new Session()
+  const guide = fullscreenGuide()
+  if (guide)
+    game.fullscreenHelp = () => {
+      if (game.input.racing) game.act('pause')
+      guide()
+    }
+  pauseOnBack(game)
   game.onDownload = downloadPrint
   void game.album.loadCover()
   // Shared stage links open a single race without advancing a saved Cup.
@@ -36,6 +47,7 @@ async function start() {
     game.act('riders')
   }
   const stage = new Stage(game.county)
+  const budget = new FrameBudget()
   const hud = new Hud(stage, game)
   const touch = new TouchPad(game)
   const audio = new Mixer(game, recordings)
@@ -94,6 +106,12 @@ async function start() {
     if (usingTouch !== game.input.usingTouch) {
       usingTouch = game.input.usingTouch
       stage.frameCourse(usingTouch)
+    }
+    const quality = budget.update(usingTouch && game.screen === 'race' && !game.race.player.finish, dt)
+    if (quality !== stage.quality) {
+      stage.quality = quality
+      stage.resize(usingTouch)
+      hud.resize()
     }
     audio.update()
     if (revision !== game.revision) {

@@ -158,11 +158,11 @@ Mean pack proximity stayed close to the original 60.9% at 60.8%. Costa Blanca fo
 
 ## Mobile steering
 
-A long swipe used to leave the stick pinned at the edge. On an 844 × 390 screen, the simulated thumb could drag 110 pixels from its starting point and have to travel 65 pixels back before the bike responded. The stick now starts to unwind after about 9 pixels. A wider neutral zone absorbs small movements, and braking takes a deliberate downward pull. The bike still follows the player's heading when the stick is centered.
+A long swipe used to leave the stick pinned at the edge. On an 844 × 390 screen, the simulated thumb could drag 110 pixels from its starting point and have to travel 65 pixels back before the bike responded. The stick now starts to unwind after about 9 pixels. A wider neutral zone absorbs small movements. Rider uses an upper semicircle. The flat edge lets you steer while coasting. Both steering modes use a separate Brake button.
 
 The [steering test](../scripts/steering-bench.ts) rides one lap against seven rivals on each of the 16 routes using seeds 335, 777 and 2026. Every 200 ms the driver aims for the next bend. Its thumb starts moving about 67 ms later. The model adds a downward arc to each turn, overshoots the intended reach by 15% and adds jitter on both axes. It brakes for descents and close planks. A reversal counts when the steering crosses from above 10% on one side to above 10% on the other.
 
-The first comparison used 14 routes. The two columns below share those routes.
+The first comparison used 14 routes. Both versions below used pull-down braking, which has since been retired.
 
 | Mean per simulated lap | Previous controls | New controls |
 | --- | ---: | ---: |
@@ -172,27 +172,26 @@ The first comparison used 14 routes. The two columns below share those routes.
 | Distance from the course center | 1.041 m | 0.824 m |
 | Lap time | 34.602 s | 32.504 s |
 
-The next check used the current 16 routes and the tighter planks. Over the same 48 simulated laps, changing the Rider stick reduced time spent braking outside intended pulls from **0.406 to 0.192 seconds** per lap. Reversals fell from 21.9 to 18.3 and tape hits fell from 0.292 to 0.271. Mean distance from center fell from 0.796 m to 0.774 m. Mean lap time fell from 33.266 to 33.041 seconds.
+The last check with pull-down braking used 16 routes and the tighter planks. Over the same 48 simulated laps, changing the Rider stick reduced time spent braking outside intended pulls from **0.406 to 0.192 seconds** per lap. Reversals fell from 21.9 to 18.3 and tape hits fell from 0.292 to 0.271. Mean distance from center fell from 0.796 m to 0.774 m. Mean lap time fell from 33.266 to 33.041 seconds.
 
 ### Rider and Screen steering
 
-Run `node scripts/steering-bench.ts --compare` to try six other seeds on all 16 routes. Each row covers 96 laps. The middle row isolates the effect of a brake button in the simulation. Choose Rider or Screen in [mobile Controls](../README.md#play-on-a-phone). The same choice applies to Training and every stage.
+Run `node scripts/steering-bench.ts --compare` to try six other seeds on all 16 routes. Each row covers 96 laps. The Rider thumb pushes up to pedal, with a small downward arc on turns. Both drivers use the same brake button. Choose Rider or Screen in [mobile Controls](../README.md#play-on-a-phone). The same choice applies to Training and every stage.
 
-| Mean per lap | Stick travel in CSS pixels | Tape hits | Steering reversals | Braking outside intended pulls | Distance from center | Time |
+| Mean per lap | Stick travel in CSS pixels | Tape hits | Steering reversals | Braking outside button holds | Distance from center | Time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rider, pull down | 2,610 | 0.323 | 18.8 | 0.194 s | 0.781 m | 35.539 s |
-| Rider, button (simulation only) | 2,401 | 0.240 | 18.6 | 0 s | 0.788 m | 35.460 s |
+| Rider, semicircle | 2,401 | 0.208 | 18.6 | 0 s | 0.793 m | 35.515 s |
 | Screen, button | 1,868 | 0.531 | 21.8 | 0 s | 0.772 m | 35.776 s |
 
-Screen used 28% less stick travel than Rider with pull-down braking. It averaged 0.21 more tape hits and took 0.24 seconds longer per lap. The simulation points at the next stretch of track through the moving race camera. It knows which way to turn when the bike faces the camera and always finds the brake button. To compare the two layouts by feel, try the same [Training](https://koniho.github.io/monstercross/?stage=training) drill twice. Change modes in **Pause → Controls** between attempts.
+Screen used 22% less stick travel than Rider. It averaged 0.32 more tape hits and took 0.26 seconds longer per lap. The simulation points at the next stretch of track through the moving race camera. It knows which way to turn when the bike faces the camera and always finds the brake button. To compare the two layouts by feel, try the same [Training](https://koniho.github.io/monstercross/?stage=training) drill twice. Change modes in **Pause → Controls** between attempts.
 
 ## Slower reactions and recovery
 
-The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp, aims near the center, carries through mud, skips the first plank hop and taps Space for 100 ms at the remaining hop prompts. It never uses a can or sprints. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
+The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp, aims near the center, carries through mud, skips the first plank hop and taps Hop + Run for 100 ms at the remaining hop prompts. It never uses a can or sprints. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
 
-All 36 slower-reaction runs on the six Cup stages finished in **75.8 to 118.9 seconds**. Riders hit the first plank and cleared four or five of the remaining five. The driver uses the front tire gap and brakes for the later sets. The test checks the response at the moment of impact. A hit above 11 m/s causes a crash. At lower speeds the rider stumbles. At least one rider crashed at the first plank on every route.
+All 48 slower-reaction runs on the eight stages finished in **80.3 to 129.2 seconds**. The riders missed the first plank and made four or five clean hops on each of the first seven stages and seven or eight in Vegas. The driver uses the front tire gap and brakes for the later sets. The test checks the response at the moment of impact. A hit above 11 m/s causes a crash. At lower speeds the rider stumbles. At least one rider crashed at the first plank on every route.
 
-This driver takes the descents without braking. Citadel and Frostbite produced 7 to 14 tape contacts over three laps. The longest uninterrupted contact lasted **0.42 seconds**. On the other four stages the maximum was three contacts per race.
+This driver takes the descents without braking. Citadel and Frostbite produced 8 to 13 tape contacts over three laps. The longest uninterrupted contact lasted **0.65 seconds**. On the other six stages the maximum was three contacts per race.
 
 The player spent 89% to 99% of the Citadel reverse runs within 12 m of an active rival. On Frostbite reverse the range was 13% to 64%. A front rider can still get away from the pack there.
 

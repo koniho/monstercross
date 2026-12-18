@@ -109,6 +109,7 @@ void main() {
 const plate =
   inks +
   `
+uniform bool softenRiders;
 void main() {
   // All marks are fixed to the printed page. Static noise avoids temporal
   // shimmer on slow frames, and the live depth buffer keeps outlines true.
@@ -136,8 +137,9 @@ void main() {
   float contour=smoothstep(scale*.5,scale*1.42,diff);
   // Ink interior lines (workwear seams, tape or wheel rims) more
   // lightly than silhouettes. Ignore fine noise on the painted road.
-  vec3 da=texture2D(paints,uv+dx).rgb-texture2D(paints,uv-dx).rgb;
-  vec3 db=texture2D(paints,uv+dy).rgb-texture2D(paints,uv-dy).rgb;
+  vec4 east=texture2D(paints,uv+dx), west=texture2D(paints,uv-dx);
+  vec4 north=texture2D(paints,uv+dy), south=texture2D(paints,uv-dy);
+  vec3 da=east.rgb-west.rgb, db=north.rgb-south.rgb;
   float edge=smoothstep(.28,.85,max(abs(luma(da)),abs(luma(db))));
   float line=max(contour,edge*(.36+.16*closeUp))*(1.-.96*mist);
 
@@ -175,6 +177,22 @@ void main() {
   // Preserve the full printed texture on the course and close photographs.
   // Small riders keep their colour blocks with a fine depth outline.
   vec3 jersey=riderColor(sRGBTransferOETF(center).rgb);
+  // Without multisampling, reuse the four ink samples above. The rider
+  // mask has zero alpha. Average kit and scenery separately so grass and
+  // dirt don't bleed through the spokes or wash out a dark jacket.
+  float area=clamp(4.-(east.a+west.a+north.a+south.a),0.,4.);
+  if (softenRiders && area>.03) {
+    vec3 ground=east.rgb*east.a+west.rgb*west.a+north.rgb*north.a+south.rgb*south.a;
+    vec3 kit=(east.rgb+west.rgb+north.rgb+south.rgb-ground)/area;
+    float outside=1.-area*.25;
+    vec3 border=ground/max(4.-area,.001);
+    vec3 inner=mix(center.rgb,kit,.18);
+    vec3 rim=mix(center.rgb,border,outside*.11);
+    jersey=mix(riderColor(sRGBTransferOETF(vec4(inner,1.)).rgb),
+               riderColor(sRGBTransferOETF(vec4(rim,1.)).rgb),outside*.36);
+    vec3 ink=mix(black,riderColor(sRGBTransferOETF(vec4(kit,1.)).rgb),.72);
+    p=mix(p,ink,(1.-rider)*min(area*.118,.45));
+  }
   jersey=mix(jersey,black,line*.19);
   gl_FragColor=vec4(mix(p,jersey,rider*.94),1.);
 }
@@ -197,6 +215,7 @@ export class PrintPass {
     fogRange: { value: new T.Vector2() },
     perspective: { value: 0 },
     closeUp: { value: 0 },
+    softenRiders: { value: false },
     density: { value: 1 },
     wet: { value: 0 },
     dusk: { value: 0 },
@@ -245,6 +264,7 @@ export class PrintPass {
     else u.fogRange.value.set(camera.far, camera.far + 1)
     u.perspective.value = Number(camera instanceof T.PerspectiveCamera)
     u.closeUp.value = close
+    u.softenRiders.value = !this.cutout && !output && this.target.samples === 0 && close < 0.01
     u.density.value = Math.min(1.65, Math.max(1, ratio * 0.88))
     u.wet.value = Number(weather === 'Rain')
     u.dusk.value = Number(weather === 'Sunset')

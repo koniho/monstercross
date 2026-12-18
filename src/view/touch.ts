@@ -16,10 +16,11 @@ export class TouchPad {
   private lens = steeringProjection({ height: 1 })
   private retry?: number
   private pointing = false
-  private brake = this.button('brake', 'Brake. Hold to slow down, release to pedal again.')
-  private stick = this.button('stick', 'Pedal. Drag sideways to steer. Pull down to brake.')
+  private brake = this.button('brake', 'Brake. Hold to slow down.')
+  private stick = this.button('stick', 'Push up to pedal. Drag sideways to turn. Center to coast.')
   private carry = this.button('carry', 'Carry. Hold to run, release to remount.')
-  private hop = this.button('hop', 'Hop. Tap to hop, hold to sprint, swipe up to boost.')
+  private hop = this.button('hop', 'Hop + Run. Tap to hop, hold to sprint, swipe up to boost.')
+  private knob = document.createElement('span')
   private rack = document.createElement('span')
 
   constructor(game: Session) {
@@ -27,22 +28,21 @@ export class TouchPad {
     const root = this.root
     root.className = 'touch-pad'
     for (const [key, color] of Object.entries({ ink: dark, paper, gold, pink, teal }))
-      root.style.setProperty('--' + key, color)
+      document.body.style.setProperty('--' + key, color)
     root.hidden = true
-    const knob = document.createElement('span')
-    knob.className = 'knob'
-    knob.textContent = 'Pedal'
-    const brake = document.createElement('span')
-    brake.className = 'brake'
-    brake.textContent = 'Brake'
+    this.knob.className = 'knob'
+    this.knob.textContent = 'Pedal'
     const gauge = document.createElement('span')
     gauge.className = 'steering'
-    this.stick.append(brake, gauge, knob)
+    this.stick.append(gauge, this.knob)
     this.brake.textContent = 'Brake'
     this.carry.textContent = 'Carry'
     this.rack.className = 'rack'
-    this.hop.append('Hop', this.rack)
-    root.append(this.stick, this.carry, this.hop)
+    this.hop.append('Hop + Run', this.rack)
+    const actions = document.createElement('div')
+    actions.className = 'actions'
+    actions.append(this.carry, this.hop, this.brake)
+    root.append(this.stick, actions)
     root.addEventListener('contextmenu', (e) => e.preventDefault())
     document.body.append(root)
     window.addEventListener('blur', () => this.clear())
@@ -81,7 +81,8 @@ export class TouchPad {
         b.style.removeProperty('--angle')
         b.style.removeProperty('--x')
         b.style.removeProperty('--y')
-        touch.drag(0, 0)
+        if (this.pointing) touch.point(0, 0, this.lens)
+        else touch.drag(0, 0)
       }
       if (key === 'brake') touch.brakeHeld = true
       if (key === 'carry') touch.carry = true
@@ -97,7 +98,7 @@ export class TouchPad {
         f.lastX = e.clientX
         f.lastY = e.clientY
         const dx = this.pointing ? x : touch.drag(x, y)
-        const dy = this.pointing ? y : clamp(y, -1, 1)
+        const dy = this.pointing ? y : touch.pedaling ? Math.max(-1, y) : 0
         if (this.pointing) touch.point(x, y, this.lens)
         const scale = f.travel / Math.max(1, Math.hypot(dx, dy))
         const angle = this.pointing
@@ -108,7 +109,6 @@ export class TouchPad {
         b.style.setProperty('--angle', angle + 'deg')
         b.style.setProperty('--x', dx * scale + 'px')
         b.style.setProperty('--y', dy * scale + 'px')
-        b.classList.toggle('braking', !!touch.brake)
       }
       if (key === 'hop' && y <= -1 && -y > 0.9 * Math.abs(x)) {
         touch.swipeUp()
@@ -122,7 +122,7 @@ export class TouchPad {
       const canceled = e.type !== 'pointerup'
       if (key === 'hop' && !canceled) move(e)
       this.fingers.delete(key)
-      b.classList.remove('held', 'swiped', 'braking')
+      b.classList.remove('held', 'swiped')
       const touch = this.game.input.touch
       if (key === 'stick') touch.coast()
       if (key === 'brake') touch.brakeHeld = false
@@ -138,7 +138,7 @@ export class TouchPad {
   private clear() {
     this.game.input.touch.clear()
     this.fingers.clear()
-    for (const b of [this.stick, this.carry, this.hop, this.brake]) b.classList.remove('held', 'swiped', 'braking')
+    for (const b of [this.stick, this.carry, this.hop, this.brake]) b.classList.remove('held', 'swiped')
   }
 
   update(lens: ReturnType<typeof steeringProjection>) {
@@ -157,13 +157,11 @@ export class TouchPad {
       this.clear()
       this.pointing = pointing
       this.root.classList.toggle('pointing', pointing)
-      if (pointing) this.root.append(this.brake)
-      else this.brake.remove()
       this.stick.setAttribute(
         'aria-label',
         pointing
           ? 'Pedal. Drag in the direction you want to ride.'
-          : 'Pedal. Drag sideways to steer. Pull down to brake.',
+          : 'Push up to pedal. Drag sideways to turn. Center to coast.',
       )
     }
     const retry = g.race.training?.retry
@@ -177,6 +175,12 @@ export class TouchPad {
       if (!show) this.clear()
     }
     if (!show) return
+    const touch = g.input.touch
+    const action = !pointing && touch.driving && !touch.pedaling ? 'Coast' : 'Pedal'
+    if (this.knob.textContent !== action) {
+      this.knob.textContent = action
+      this.stick.classList.toggle('coasting', action === 'Coast')
+    }
     const p = g.race.player
     const label = 'Boost ×' + p.cans
     if (this.rack.textContent !== label) {
@@ -184,8 +188,8 @@ export class TouchPad {
       this.hop.setAttribute(
         'aria-label',
         p.cans
-          ? 'Hop. Tap to hop, hold to sprint, swipe up to boost. ' + p.cans + ' left.'
-          : 'Hop. Tap to hop, hold to sprint. No boosts left.',
+          ? 'Hop + Run. Tap to hop, hold to sprint, swipe up to boost. ' + p.cans + ' left.'
+          : 'Hop + Run. Tap to hop, hold to sprint. No boosts left.',
       )
     }
     this.rack.classList.toggle('empty', !p.cans)

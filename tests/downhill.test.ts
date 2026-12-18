@@ -30,7 +30,7 @@ test('Both faces of each mountain have linked turns, open inside rails and a rea
 
 // Same stock bike, entry speed and steering policy. Only the brake differs.
 // Sample the keyboard at 20 Hz, holding the keys between decisions. The
-// second driver drags a real TouchControls stick diagonally into a turn.
+// second driver steers with the touch stick and holds Brake in a turn.
 function descent(course: Course, brake: boolean, mobile: boolean) {
   const race = new Race(course, freshProfile(), 335),
     r = race.player
@@ -50,7 +50,8 @@ function descent(course: Course, brake: boolean, mobile: boolean) {
       keys = neutral()
       if (mobile) {
         const amount = Math.sqrt(0.25 + 2 * Math.abs(turn)) - 0.5
-        stick.drag(Math.sign(turn) * (0.17 + 0.83 * amount), slowDown ? 1 : 0)
+        stick.drag(Math.sign(turn) * (0.17 + 0.83 * amount), -1)
+        stick.brakeHeld = slowDown
         stick.apply(keys, STEP)
       } else {
         keys.steer = Math.abs(turn) > 0.22 ? Math.sign(turn) : 0

@@ -22,12 +22,12 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
     g.text(mode, sx + 83, top + 52, 43, selected ? dark : paper, 'center', titleFont, 137)
   }
   const tips = [
-    ['Pedal', 'Hold the circle to ride. Lift to coast.'],
+    ['Pedal', pointing ? 'Hold the circle to ride. Lift to coast.' : 'Push up to ride. Center to coast.'],
     ['Steer', pointing ? 'Point Pedal where you want to go.' : 'Drag left or right to turn.'],
-    ['Brake', pointing ? 'Hold Brake beside Carry to slow.' : 'Pull down. Pull farther to stop.'],
-    ['Hop', 'Tap to hop. Hold to sprint.'],
-    ['Boost', 'Swipe up from Hop to use a can.'],
     ['Carry', 'Hold to run. Lift to remount.'],
+    ['Hop + Run', 'Tap to hop. Hold to sprint.'],
+    ['Brake', 'Hold Brake to slow down.'],
+    ['Boost', 'Swipe up from Hop to use a can.'],
     ['Steps', 'Hold Carry. Release on yellow.'],
   ]
   const gap = 67

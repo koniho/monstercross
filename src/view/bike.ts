@@ -38,11 +38,17 @@ function wheel(b: Batch, color: string, spin: number, mud: number, levels: numbe
   const sidewall = mud > 0.46 ? '#4c312c' : rubber
   b.push(0, 0, 0, 0, 0, -spin)
   b.part('tire', sidewall, 0, 0, 0, 1, 1, width)
-  b.part('rim', ink, 0, 0, 0, 0.358, 0.358, 1.65)
+  if (!b.compact) b.part('rim', ink, 0, 0, 0, 0.358, 0.358, 1.65)
   b.part('rim', wheels >= 3 ? '#ffe17f' : color, 0, 0, 0, 0.394, 0.394, 2.35)
-  b.part('disc', ink, 0, 0, 0, 0.076, 0.34, 0.076, half)
-  b.part('disc', metallic, 0, 0, -0.135, 0.164, 0.028, 0.164, half)
-  b.part('disc', ink, 0, 0, -0.155, 0.114, 0.012, 0.114, half)
+  // Keep the hub and chunky tread at every distance. Four crossed spokes
+  // take the place of the individual wires and brake discs on small wheels.
+  b.part('disc', b.compact ? metallic : ink, 0, 0, 0, 0.076, 0.34, 0.076, half)
+  if (b.compact) {
+    for (let i = 0; i < 4; ++i) b.box('#343944', 0, 0, 0, 0.77, 0.031, 0.03, 0, 0, (i * Math.PI) / 4)
+  } else {
+    b.part('disc', metallic, 0, 0, -0.135, 0.164, 0.028, 0.164, half)
+    b.part('disc', ink, 0, 0, -0.155, 0.114, 0.012, 0.114, half)
+  }
   const count = detail ? 32 : 14
   for (let i = 0; i < count; ++i) {
     const angle = (i * TAU) / count,
@@ -61,6 +67,7 @@ function wheel(b: Batch, color: string, spin: number, mud: number, levels: numbe
       0,
       angle,
     )
+    if (b.compact) continue
     if (detail) {
       for (const sign of sides) {
         b.box(tooth, x * 0.565, y * 0.565, sign * 0.12 * width, 0.075, 0.073, 0.081 * width, 0, -sign * 0.75, angle)
@@ -113,9 +120,13 @@ function cockpit(b: Batch, color: string, trim: string, handling: number, detail
     ]
     for (let i = 1; i < path.length; i++) {
       b.beam(tape, path[i - 1], path[i], 0.057)
-      b.ball(tape, ...path[i], 0.057)
+      if (!b.compact) b.ball(tape, ...path[i], 0.057)
     }
     b.beam(ink, path[3], [1.105, 1.95, side * 0.46], 0.064, 'taper')
+    if (b.compact) {
+      b.ball(trim, ...path[8], 0.074)
+      continue
+    }
     b.beam(metallic, [1.12, 1.835, side * 0.49], [1.255, 1.636, side * 0.54], 0.026)
     b.ball(trim, ...path[8], 0.05)
     if (detail) {

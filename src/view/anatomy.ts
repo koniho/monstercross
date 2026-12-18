@@ -41,8 +41,8 @@ function contour(sections: Section[], sides = 14, fabric = false, face = false) 
   return geometry
 }
 
-export const human = {
-  face: contour(
+const body = (build: typeof contour) => ({
+  face: build(
     [
       [-0.364, 0.056, 0.076, 0.176],
       [-0.32, 0.14, 0.129, 0.096],
@@ -65,7 +65,7 @@ export const human = {
     false,
     true,
   ),
-  coat: contour(
+  coat: build(
     [
       [0, 0.85, 1.04],
       [0.08, 0.86, 1.03],
@@ -83,7 +83,7 @@ export const human = {
     20,
     true,
   ),
-  upperArm: contour([
+  upperArm: build([
     [-0.5, 0.782, 0.91],
     [-0.369, 1.055, 1.013],
     [-0.214, 1.044, 0.986],
@@ -92,7 +92,7 @@ export const human = {
     [0.399, 0.743, 0.72],
     [0.5, 0.72, 0.665],
   ]),
-  forearm: contour([
+  forearm: build([
     [-0.5, 0.78, 0.789],
     [-0.373, 1.02, 0.973],
     [-0.227, 0.96, 1],
@@ -100,7 +100,7 @@ export const human = {
     [0.42, 0.503, 0.622],
     [0.5, 0.549, 0.621],
   ]),
-  cloth: contour(
+  cloth: build(
     [
       [-0.5, 0.91, 0.936],
       [-0.37, 1, 1],
@@ -115,7 +115,7 @@ export const human = {
     12,
     true,
   ),
-  calf: contour([
+  calf: build([
     [-0.5, 0.743, 0.727],
     [-0.36, 0.944, 0.793],
     [-0.205, 1, 0.886],
@@ -124,7 +124,7 @@ export const human = {
     [0.391, 0.392, 0.401],
     [0.5, 0.472, 0.442],
   ]),
-  boot: contour(
+  boot: build(
     [
       [-0.065, 0.21, 0.086, 0.076],
       [-0.027, 0.227, 0.093, 0.094],
@@ -135,4 +135,16 @@ export const human = {
     ],
     12,
   ),
-}
+})
+
+export const human = body(contour)
+// Sample the same silhouettes at wider intervals when the whole head
+// is only a few pixels tall. Preserve both ends of every limb.
+export const distant = body((sections, sides = 14, fabric, face) =>
+  contour(
+    sections.filter((_, i) => i % 2 === 0 || i === sections.length - 1),
+    Math.min(9, Math.ceil(sides / 2)),
+    fabric,
+    face,
+  ),
+)

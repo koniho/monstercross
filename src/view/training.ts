@@ -57,11 +57,12 @@ function speak(
   const { c } = g
   const { title, tip, beat } = coachLine(game)
   const tall = h > w
-  const width = Math.min(tall ? w - 116 : w * 0.46, 555 * scale)
+  const safeWidth = w - g.safeLeft - g.safeRight
+  const width = Math.min(tall ? w - 116 : safeWidth * 0.46, 555 * scale)
   const height = 115 * scale
   // Anchor the callout to the HUD. Only draw a short speech tail when
   // the coach is in sight on the left, well clear of the rider.
-  const x = tall ? 58 : Math.max(287 * scale, w * 0.43 - width / 2)
+  const x = tall ? 58 : g.safeLeft + Math.max(287 * scale, safeWidth * 0.43 - width / 2)
   const y = tall ? Math.max(clearance, 132 * scale) : 20 * scale
   const face = beat === 'now' ? gold : paper
   const accent = beat === 'win' ? gold : beat === 'now' ? pink : teal
@@ -110,9 +111,10 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
   const margin = (touch && !tall && unit < 0.44 ? 11 : 18) * scale
   const keyH = Math.max(69 * scale, touch ? 44 / unit : 0)
   const drillW = (touch ? 224 : 252) * scale
-  const hot = g.hit('drills', margin, margin, drillW, keyH)
-  g.plate(margin, margin, drillW, keyH, hot && !touch ? gold : paper, teal, 10 * scale, 5 * scale, 3 * scale)
-  let left = margin + 17 * scale
+  const edge = margin + g.safeLeft
+  const hot = g.hit('drills', edge, margin, drillW, keyH)
+  g.plate(edge, margin, drillW, keyH, hot && !touch ? gold : paper, teal, 10 * scale, 5 * scale, 3 * scale)
+  let left = edge + 17 * scale
   if (!touch) {
     g.key(
       pad ? 'RB' : Object.values(input.bindings).includes('KeyT') ? 'Tab' : 'T',
@@ -129,14 +131,14 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
   g.text('Drills', left, midY, 38 * scale, dark, 'left', titleFont, drillW * 0.34)
   g.label(
     training.done.size + ' / ' + drills.length,
-    margin + drillW - 17 * scale,
+    edge + drillW - 17 * scale,
     midY,
     29 * scale,
     dark,
     'right',
     drillW * 0.29,
   )
-  const retryX = tall ? margin + drillW + 21 * scale : margin
+  const retryX = tall ? edge + drillW + 21 * scale : edge
   const retryY = tall ? margin : margin + keyH + 15 * scale
   const retryW = touch ? 143 * scale : 157 * scale
   const replay = g.hit('restart', retryX, retryY, retryW, keyH)
@@ -153,22 +155,15 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     85 * scale,
   )
   const clearance = margin + keyH + margin
-  const pauseX = w - keyH - margin
-  g.hit('pause', pauseX, margin, keyH, keyH)
-  g.plate(pauseX, margin, keyH, keyH, dark, teal, 8 * scale, 5 * scale, 3 * scale)
-  for (const d of [-1, 1])
-    g.rect(pauseX + keyH * (0.445 + d * 0.103), margin + keyH * 0.295, keyH * 0.105, keyH * 0.41, paper)
-  // Keep the map alongside pause in landscape so it leaves the view
-  // down the handup row clear, including the far end of the fence.
   const mapW = tall ? 150 * scale : Math.min(175 * scale, w * 0.14)
   if (game.profile.autoCamera) {
-    const x = (tall ? w - margin : pauseX - 14 * scale) - mapW * 0.53,
+    const x = w - g.safeRight - margin - mapW * 0.53,
       y = tall ? h * 0.608 : margin + mapW * 0.34
     fieldMap(g, game, x, y, mapW)
     g.hit('drills', x - mapW * 0.5, y - mapW * 0.32, mapW, mapW * 0.64)
   }
   speak(g, game, w, h, scale, coach, rider, clearance)
-  effortMeter(g, r, touch ? w / 2 : 158, tall ? h * 0.695 : h - margin, scale)
+  effortMeter(g, r, touch ? w / 2 : 158, tall ? h * 0.695 : h - margin - g.safeBottom, scale)
 }
 
 // A pit-board of optional drills. Picking one just sets up another run-in.
