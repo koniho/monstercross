@@ -159,6 +159,7 @@ export class LowerWacker extends T.Group {
   }
 
   update(course: Course, s: number) {
+    s = course.local(s)
     const lower = course.lower!
     const onLower = s >= lower.start - 10 && s <= lower.end + 10
     const x = road.middle + (s - lower.middle) * (course.reverse ? -1 : 1)

@@ -1,5 +1,5 @@
 import { boardGap, plankPace } from './barriers.ts'
-import { tapeClearance } from './shortcut.ts'
+import { streetGap, tapeClearance } from './shortcut.ts'
 import type { Course } from './course.ts'
 import type { MudTracks } from './mud.ts'
 import { clamp, mix, signed, smooth, TAU } from './math.ts'
@@ -77,10 +77,25 @@ export function rideAI(
   // Count riders alongside or just ahead. A clear leader can still hop.
   const approach = (course.alley || board === course.boards[0]) && nearBoards < 18
   let traffic = 0
+  let followLimit = Infinity
+  let crowded = false
   for (const other of pack) {
     if (r === other || other.finish) continue
-    const delta = course.gap(other.position, s)
-    const offset = Math.abs(r.side - other.side)
+    const progress = course.gap(other.position, s)
+    if (course.alley && Math.abs(progress) > 21) continue
+    const city = course.alley && streetGap(course, other, r, progress)
+    const delta = city ? city.gap : progress
+    const offset = Math.abs(city ? city.side : r.side - other.side)
+    if (city && delta > 0 && delta < 8 && offset < 2.6) {
+      // Keep a passing line when there's room. If the whole lane is
+      // narrowing, leave a bike length before the rider ahead brakes.
+      crowded = true
+      if (offset < 1.5 && !other.crash) {
+        const gap = 3.3 + r.speed * 0.1
+        const floor = other.blocked ? 6 : 13
+        followLimit = Math.min(followLimit, Math.max(floor, other.groundSpeed + 2.3 * (delta - gap)))
+      }
+    }
     if (approach && delta >= -1.5 && delta <= 5.5 && offset < 3.1) {
       // One fall directly in the landing lane can block it on its own.
       traffic += other.crash && delta > 0 && offset < 1.9 ? 2 : 1
@@ -143,6 +158,7 @@ export function rideAI(
   const safe = course.width(s + look) - 1.28
   mind.target = clamp(target, -safe, safe)
   let junction = Infinity
+  let inAlley = false
   if (course.alley) {
     const cut = course.shortcut(s + look)
     if (cut) {
@@ -152,8 +168,11 @@ export function rideAI(
           : undefined
       // Couriers know different alleys. Follow the route the pack actually
       // left us on once the streets split, even after a shoulder check.
-      const slot = (r.id * 2 + course.cuts.indexOf(cut)) % course.cuts.length
+      // Stagger preferred shortcuts across the grid so the same set
+      // of riders doesn't queue behind one another at every entrance.
+      const slot = (course.cuts.length + 3 - r.id + course.cuts.indexOf(cut)) % course.cuts.length
       if (lane ?? slot < (r.id === 1 ? 5 : 2 + (r.id % 3))) {
+        inAlley = true
         mind.target = cut.aim(course, s + look, !late)
         junction = Math.min(Math.abs(s - cut.enter), Math.abs(s - cut.leave))
       }
@@ -161,7 +180,7 @@ export function rideAI(
     if (junction === Infinity) {
       junction = course.bends.find((v) => v > s - 1) ?? Infinity
       junction -= s
-      if (junction < 17 && !late && !r.blocked) mind.target *= 0.48
+      if (junction < 17 && !late && !r.blocked) mind.target *= crowded ? 0.92 : 0.48
     }
   }
   // Aim down the track in world space. Nobody gets a free rotation from
@@ -267,6 +286,10 @@ export function rideAI(
   if (course.alley && !late && junction < 3 + r.speed * 0.42) {
     keys.sprint = false
     keys.brake = r.speed > 12.4 + skill * 4.3
+  }
+  if ((inAlley || junction < 17) && !r.blocked && !r.jump && r.speed > followLimit) {
+    keys.sprint = keys.boost = false
+    keys.brake = true
   }
   return keys
 }

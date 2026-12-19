@@ -614,7 +614,7 @@ export class Hud extends Ink {
     const practice = race.course.practice
     const ready = race.phase === 'ready'
     const here = race.course.local(p.position)
-    const nextBoard = race.course.nextBoard(p.position, p.passedBoard, p.side)
+    const nextBoard = race.course.nextBoard(p.position, p.passedBoard, p.side, p.yaw)
     const distance = boardGap(race.course, p, nextBoard)
     const takeoff = hopNow(p, distance, input.hopLead)
     const approach =

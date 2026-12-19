@@ -140,6 +140,7 @@ export class Race {
       r.avatar = id === 0 ? profile.avatar : id === profile.avatar ? 0 : id
       return r
     })
+    this.player.freeRide = course.alley
     this.player.skills = this.levels[part.skills]
     this.player.cans += profile.cans
     this.place = this.rank()
@@ -416,12 +417,13 @@ export class Race {
     if (r.crash || r.finish || (this.course.practice && !this.training)) return
     for (const item of this.supplies[r.lap]) {
       const along = item.s + r.lap * this.course.length - r.position
-      const gap = this.training ? Math.abs(along) : along
+      const backward = (this.training || this.course.alley) && Math.cos(r.yaw) < 0
+      const gap = this.training ? Math.abs(along) : backward ? -along : along
       if (this.training && Math.hypot(along, r.side - item.side) > 5.5) item.taken = 0
       if (gap < -1.15 || gap > 5.3 || !available(item, r)) continue
       const lateral = Math.abs(r.side - item.side)
       if (lateral > (item.chase ? 1.93 : 1.66)) continue
-      r.reachSide = Math.sign(item.side) * (this.training && Math.cos(r.yaw) < 0 ? -1 : 1)
+      r.reachSide = Math.sign(item.side) * (backward ? -1 : 1)
       r.reaching = smooth((5.3 - gap) / 4.4)
       if (gap > 0.85) continue
       r.reach = 0.43

@@ -220,6 +220,8 @@ export class RaceCamera {
   private blend = 1
   private barrierSize = { width: 0, height: 0 }
   private retry = 0
+  private lastStreet = 0
+  private backtrack = 0
   private follow: View = { x: 0, z: 0, height: 0 }
 
   update(race: Race, aspect: number, touch: boolean, automatic: boolean, dt: number, motion: boolean): View {
@@ -236,6 +238,14 @@ export class RaceCamera {
     // its new framing immediately, without advancing the simulation.
     this.blend = cut ? Number(automatic) : clamp(this.blend + ((automatic ? 1 : -1) * dt) / 0.46, 0, 1)
     const { course, player: r } = race
+    // Use actual travel, not steering. A spin in place can't rotate the
+    // alley camera. Pedalling back opens the normal street view so the
+    // player can see behind them without reversing the stick projection.
+    if (course.alley) {
+      const travel = clamp(this.lastStreet - r.position, -16 * dt, 16 * dt)
+      this.backtrack = changed ? 0 : clamp(this.backtrack + travel, 0, 18)
+      this.lastStreet = r.position
+    }
     const portrait = touch && aspect < 1
     const phone = touch && !portrait
     const speed = r.launched ? r.speed : 11.5
@@ -345,12 +355,13 @@ export class RaceCamera {
     }
     // A steep descent towards the camera can hide the road even at
     // walking pace. Leave room for the next nine metres before easing.
-    const cutLane = course.alley ? course.shortcut(r.position) : undefined
+    const cutLane = course.alley ? course.shortcut(s) : undefined
+    const returning = course.alley ? smooth((this.backtrack - 1) / 17) : 0
     // Let the look-ahead cross the mouth of the alley gradually, too.
     const laneWeight = cutLane ? smooth((cutLane.sign * r.side - 2) / 9) : 0
     const lookAt = (delta: number) => {
-      const at = r.position + delta
-      if (cutLane && laneWeight && at < cutLane.end)
+      const at = course.alley ? s + delta * (1 - 2 * returning) : r.position + delta
+      if (cutLane && laneWeight && at >= cutLane.start && at < cutLane.end)
         return course.frame(at, cutLane.sign * cutLane.band(at).line * laneWeight)
       return course.frame(at)
     }
@@ -384,9 +395,9 @@ export class RaceCamera {
     const maxZ = (height * (portrait ? 0.092 : touch ? 0.15 : 0.163)) / vertical
     const lift = portrait ? (0.068 * height) / vertical : 0
     const lead = mix((touch ? 0.55 : 0.49) + speedZoom * 0.055, 0.63, approach)
-    // Centre the starting rows between the thumbs before looking into
-    // turn one. Only the initial roll-out has a negative race distance.
-    const rollout = phone ? smooth((r.position + 3.5) / 16) : 1
+    // Centre the starting rows between the thumbs. In town the player
+    // can also ride back through the start, into negative race distance.
+    const rollout = phone ? smooth(((course.alley ? Math.abs(r.position) : r.position) + 3.5) / 16) : 1
     const aimX = here.x + clamp(aheadX * lead, -maxX, maxX) * rollout
     const aimZ = z + lift + clamp(aheadZ * lead, -maxZ, maxZ)
     const ease = changed ? 1 : 1 - Math.exp(-dt * 11)
@@ -410,7 +421,7 @@ export class RaceCamera {
     }
     // Keep the street framing live throughout the sweep, including
     // the look-ahead into the right-angle turn at the far end.
-    if (cutLane && motion && this.blend === 1) {
+    if (cutLane && motion && this.blend === 1 && returning < 1) {
       const { along, across } = cutLane.local(here.x, here.z)
       const start = 6.2
       const end = cutLane.length - 16
@@ -420,7 +431,7 @@ export class RaceCamera {
         const middle = cutLane.length / 2
         const entry = (along - start) / Math.min(28, middle - 8 - start)
         const exit = (end - along) / Math.min(27, end - middle - 4)
-        const t = smooth(Math.min(entry, exit))
+        const t = smooth(Math.min(entry, exit)) * (1 - returning)
         const turn = signed(-Math.PI / 2 - cutLane.yaw - bearing, TAU)
         const rear = Math.max(11.6, 14.2 / aspect)
         const size = height * (rear / height) ** t

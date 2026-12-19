@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Course } from '../game/course.ts'
 import { randomSource, smooth, TAU } from '../game/math.ts'
-import type { Shortcut } from '../game/shortcut.ts'
+import { dumpster, type Shortcut } from '../game/shortcut.ts'
 import { Batch, canvasTexture, type XYZ } from './batch.ts'
 
 const iron = '#232131',
@@ -198,6 +198,40 @@ function fireEscape(b: Batch, x: number, z: number) {
   b.pop()
 }
 
+// The loading crew left these broadside in the lane. Paint the open
+// side on both steel faces so it reads on a return trip, too.
+function roadBin(b: Batch, cut: Shortcut, bin: Shortcut['dumpsters'][number], paint: string) {
+  const { halfLength: l, halfWidth: w, height: h } = dumpster
+  const open = -Math.sign(bin.side)
+  const yellow = '#ffc425'
+  b.push(bin.x, 0, bin.z, 0, -cut.yaw)
+  b.box('#25212c', 0.08, 0.015, 0.04, 2 * l + 0.25, 0.025, 2 * w + 0.16)
+  b.box(iron, 0, 0.34, 0, 1.47, 0.25, 2.28)
+  b.box(paint, 0, 1.04, 0, 2 * l - 0.22, 1.37, 2 * w - 0.18)
+  b.box(iron, 0, 1.72, 0, 2 * l, 0.14, 2 * w)
+  b.box('#94a39b', 0, 1.78, 0, 2 * l, 0.052, 2 * w)
+  for (const s of [-1, 1]) {
+    // Split, ribbed lids and lifting pockets at the ends.
+    b.box('#23232e', 0, h - 0.16, s * w * 0.5, 2 * l - 0.08, 0.16, w - 0.025, 0.067 * s)
+    for (let i = 0; i < 4; ++i) b.box('#49464e', 0, h - 0.068, s * (0.19 + 0.28 * i), 1.55, 0.092, 0.093)
+    b.box('#303240', 0, 1.28, s * (w - 0.035), 1.8, 0.24, 0.17)
+    b.box('#a69c89', 0, 1.4, s * (w - 0.035), 1.81, 0.04, 0.17)
+    b.box(iron, s * (l - 0.065), 0.57, 0, 0.109, 0.33, 2 * w - 0.105)
+    for (let i = -3; i <= 3; ++i) b.box(yellow, s * (l - 0.005), 0.57, i * 0.335, 0.035, 0.34, 0.169, -0.48 * open)
+    for (const end of [-1, 1]) {
+      b.box(iron, s * 0.65, 0.17, end * 0.96, 0.32, 0.31, 0.19)
+      b.box('#43434a', s * (l - 0.082), 1.19, end * 1.09, 0.122, 0.94, 0.098)
+      b.box('#ff335d', s * (l - 0.008), 1.71, end * 1.03, 0.045, 0.11, 0.37)
+      b.beam('#fff3c9', [s * 0.868, 1.17, 0.89 * open], [s * 0.868, 1.17 + 0.32 * end, 0.38 * open], 0.076, 'box')
+    }
+    // Crooked warning decal and the last scraps of a torn poster.
+    b.box('#e5d6ae', s * 0.841, 1.16, -0.48 * open, 0.035, 0.52, 0.72, 0.09)
+    b.box('#cf3452', s * 0.866, 1.29, -0.49 * open, 0.031, 0.13, 0.61, 0.09)
+    for (const y of [1.04, 1.13]) b.box(iron, s * 0.866, y, -0.47 * open, 0.028, 0.05, 0.47, 0.09)
+  }
+  b.pop()
+}
+
 function skip(b: Batch, x: number, z: number, tone: string, angle: number) {
   b.push(x, 0, z, 0, angle)
   b.box(iron, 0, 0.25, 0, 2.08, 0.3, 1.08)
@@ -274,6 +308,7 @@ export class Backstreets extends T.Group {
       const a = course.frame(cut.enter),
         d = course.frame(cut.leave)
       exitSign(b, d.x, d.z, d.width, cut.yaw, cut.sign)
+      for (const bin of cut.dumpsters) roadBin(b, cut, bin, n % 2 ? '#ae4e2c' : '#087460')
       // Build in street coordinates, always looking at the same facade
       // even when this season runs the course backwards.
       const group = new T.Group()

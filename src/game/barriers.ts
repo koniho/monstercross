@@ -15,7 +15,8 @@ export const knobRadius = 0.625
 export const knobDepth = 0.069
 export const plankDepth = 0.57
 const tyreRadius = knobRadius + knobDepth / 2
-export const contactLead = (frontAxle + tyreRadius) * riderScale + plankDepth / 2
+export const wheelReach = (frontAxle + tyreRadius) * riderScale
+export const contactLead = wheelReach + plankDepth / 2
 
 export const hopVelocity = 10.8
 export const hopGravity = 34
@@ -68,12 +69,13 @@ export function boardGap(course: Course, r: Pose, board: number) {
     return (Math.sign(dx) * front - plankDepth / 2 - frontRadius) / Math.max(0.025, Math.abs(dx))
   }
   const along = board - course.local(r.position)
-  if (course.alley && Number.isFinite(board) && course.boardSide(board)) {
+  if (course.alley && Number.isFinite(board) && (Math.abs(along) < 9 || course.boardSide(board))) {
     // In an alley the distance between two spokes can be less than half
     // a metre. Time the hop from the tyre to the actual cross street.
     const { front, frontRadius } = wheelsAtBoard(course, r, board)
-    return front - plankDepth / 2 - frontRadius
+    return (Math.cos(r.yaw) < 0 ? -front : front) - plankDepth / 2 - frontRadius
   }
+  if (course.alley) return Math.abs(along) - contactLead
   if (along >= 9) return along - contactLead
   const { front, frontRadius } = wheelsAtBoard(course, r, board)
   const gap = front - plankDepth / 2 - frontRadius
@@ -110,6 +112,10 @@ export function boardLift(course: Course, r: Rider) {
   }
 }
 
-export function upcomingGap(course: Course, r: Rider, board = course.nextBoard(r.position, r.passedBoard, r.side)) {
+export function upcomingGap(
+  course: Course,
+  r: Rider,
+  board = course.nextBoard(r.position, r.passedBoard, r.side, r.yaw),
+) {
   return boardGap(course, r, course.field ? (fieldPlank(r)?.x ?? Infinity) : board)
 }

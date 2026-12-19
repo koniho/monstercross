@@ -20,7 +20,9 @@ Every season starts on a stock bike with an empty wallet. Ride two laps at each 
 
 After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and down into Lower Wacker. The 2.89 km street circuit has 42 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit, the camera eases in behind you and lines up with the alley. On touchscreens, push up to ride straight once the view settles. Watch the yellow chevrons for the exit turn as the camera swings back out.
 
-Hop the rails and pick a dry line past the rainbow slicks. Ride through oil and you keep your speed, but the tyres slide wide on the next turn. The yellow **OIL!** badge stays under the timer until the skid starts. Brake before turning for a shorter slide, or countersteer to catch it.
+Hop the rails and follow the painted arrows around the steel dumpsters. The bins stop even a full hop. Ride through a rainbow oil slick and you keep your speed, but the tyres slide wide on the next turn. The yellow **OIL!** badge stays under the timer until the skid starts. Brake before turning for a shorter slide, or countersteer to catch it.
+
+You can double back in Alley Cat. Steer through a U-turn and pedal with the usual controls. The camera pulls back to the street view as you retrace your route. You can pick up a missed cash drop once, then turn around and continue the race. Only forward crossings count toward the finish.
 
 With Reduce Motion on, the camera keeps a steady three-quarter view through the alleys. Four couriers each have a $75 cash drop. Spend the prize money and drops in the shop. This unsanctioned lap awards no points and stays out of the head-to-head stats.
 
@@ -80,7 +82,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. Run `npm run test:season` for the desktop and touch season checks in Chrome. Run `npm run bench:season -- 719 --attack --reverse` to compare the four fields over nine races with the same steering inputs. Use `--stock` to skip purchases or `--expert` for more aggressive riding and spending.
+Open the local URL Vite prints. Run `npm run test:season` for the desktop and touch season checks in Chrome. Run `npm run test:loading` to check the startup wheel, venue preparation during results and purchases made while the next round loads. Run `npm run bench:season -- 719 --attack --reverse` to compare the four fields over nine races with the same steering inputs. Use `--stock` to skip purchases or `--expert` for more aggressive riding and spending.
 
 To test the production build, run these commands.
 

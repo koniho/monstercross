@@ -629,16 +629,28 @@ export const alleyLandmarks = {
   ],
 } as const
 
-// Slicks are measured along the physical alley from its midpoint and
-// across it towards the inside (+) or the street (-), in metres.
+// Metres from the physical alley midpoint. Slicks have a lateral offset
+// in metres and dumpsters sit on the inside (+1) or street (-1) wall.
 export const cityBlocks = [
-  { node: 3, reach: 34, offset: 17, halfLane: 2.85, hurdle: true, slicks: [] },
+  {
+    node: 3,
+    reach: 34,
+    offset: 17,
+    halfLane: 2.85,
+    hurdle: true,
+    slicks: [],
+    dumpsters: [
+      [-14, 1],
+      [14, -1],
+    ],
+  },
   {
     node: 8,
     reach: 47,
     offset: 26,
     halfLane: 3.45,
     hurdle: true,
+    dumpsters: [[-32, 1]],
     slicks: [
       [-17, 1.1],
       [17, -1],
@@ -650,22 +662,35 @@ export const cityBlocks = [
     offset: 24,
     halfLane: 3.3,
     hurdle: false,
+    dumpsters: [[-24, -1]],
     slicks: [
       [-13, -1],
       [13, 1],
     ],
   },
-  { node: 22, reach: 35, offset: 18, halfLane: 3.3, hurdle: true, slicks: [] },
+  {
+    node: 22,
+    reach: 35,
+    offset: 18,
+    halfLane: 3.3,
+    hurdle: true,
+    slicks: [],
+    dumpsters: [
+      [-17, -1],
+      [17, 1],
+    ],
+  },
   {
     node: 32,
     reach: 45,
     offset: 22,
     halfLane: 2.9,
     hurdle: false,
+    dumpsters: [[23, -1]],
     slicks: [
       [-12, 0.9],
       [12, -0.9],
     ],
   },
-  { node: 54, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]] },
+  { node: 54, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]], dumpsters: [[-22, -1]] },
 ] as const

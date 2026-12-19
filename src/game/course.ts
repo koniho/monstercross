@@ -524,13 +524,18 @@ export class Course {
   local(s: number) {
     return wrap(s, this.length)
   }
-  nextBoard(s: number, passed = 0, side = 0) {
+  nextBoard(s: number, passed = 0, side = 0, yaw = 0) {
     const local = this.local(s)
-    const here = Math.max(local, passed)
     if (this.alley) {
+      // A city rider can return to a plank from either side. Suppress
+      // only the one still under the bike as it rolls over the lip.
+      const direction = Math.cos(yaw) < 0 ? -1 : 1
+      const ahead = (v: number) => v !== passed && (v - local) * direction > 0
       const cut = this.shortcut(local)
-      if (cut?.board && cut.board > here && cut.sign * side > this.width(local)) return cut.board
+      if (cut?.board && ahead(cut.board) && cut.sign * side > this.width(local)) return cut.board
+      return (direction > 0 ? this.boards.find(ahead) : this.boards.findLast(ahead)) ?? Infinity
     }
+    const here = Math.max(local, passed)
     return this.boards.find((board) => board > here) ?? Infinity
   }
   boardSide(board: number) {
@@ -579,12 +584,13 @@ export class Course {
   }
 
   shortcut(s: number) {
+    if (s < 0) s = this.local(s)
     return this.cuts.find((cut) => s >= cut.start && s <= cut.end)
   }
 
   // Invert frame() locally after rolling straight along the rider's heading.
   // The last distance anchors the solve to the correct deck at the crossover.
-  project(previous: number, x: number, z: number) {
+  project(previous: number, x: number, z: number, allowReverse = false) {
     let s = previous
     for (let i = 0; ; i++) {
       const { a, b, t } = this.pair(s)
@@ -600,7 +606,8 @@ export class Course {
         return { position: s, side: this.alley ? side * Math.max(Math.abs(sin), Math.abs(cos)) : side, yaw }
       }
       const stride = (b.x - a.x) * cos + (b.z - a.z) * sin - side * bend
-      s = Math.max(previous, s + (along * this.stride) / Math.max(stride, this.stride * 0.15))
+      const projected = s + (along * this.stride) / Math.max(stride, this.stride * 0.15)
+      s = this.alley && allowReverse ? projected : Math.max(previous, projected)
     }
   }
   frame(s: number, side = 0): Frame {

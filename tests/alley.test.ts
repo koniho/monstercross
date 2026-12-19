@@ -297,7 +297,9 @@ test('A sprint into the nose of an alley divider never snaps the bike sideways',
           // a fifth of a second, then steer into the street we landed on.
           if (r.blocked) rubbing += STEP
           const fraction = rubbing > 0.2 ? Number(r.side * fork.sign > course.width(r.position)) : aim
-          keys.steer = steer(race, cut ? fraction * cut.sign * cut.band(next).line : 0)
+          // Once committed, follow the passable line around the steel
+          // bins instead of aiming straight through the centre of one.
+          keys.steer = steer(race, cut ? fraction * cut.aim(course, next) : 0)
           const before = course.frame(r.position, r.side)
           race.tick(keys)
           const after = course.frame(r.position, r.side)

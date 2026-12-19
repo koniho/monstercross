@@ -5,10 +5,10 @@ import type { Race } from '../src/game/race.ts'
 
 // Test-only driver. Aim at a point down the road and issue ordinary
 // steering inputs. Never write to a rider's position or direction.
-export function steer(race: Race, target = 0) {
+export function steer(race: Race, target = 0, direction = 1) {
   const { player: r, course } = race
   const a = course.frame(r.position, r.side)
-  const b = course.frame(r.position + 4.4 + 0.33 * r.speed, target)
+  const b = course.frame(r.position + direction * (4.4 + 0.33 * r.speed), target)
   const dx = b.x - a.x,
     dz = b.z - a.z
   const turn = Math.atan2(dz, dx) - a.yaw - r.yaw

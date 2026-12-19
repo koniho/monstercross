@@ -137,6 +137,33 @@ test('Each shortcut gets one rear view, with the junction back in street view be
   }
 })
 
+test('Doubling back eases out of the rear view only when the rider actually moves', () => {
+  const course = new Course(false, 'alley')
+  const race = new Race(course, freshProfile(), 719)
+  const r = race.player
+  for (const lane of course.cuts) {
+    const follow = new RaceCamera()
+    const mid = (lane.start + lane.end) / 2
+    Object.assign(r, { launched: true, position: mid, side: lane.sign * lane.offset, speed: 0, yaw: 0 })
+    const update = () => follow.update(race, 844 / 390, true, true, 1 / 60, true)
+    near(update().alleyBlend!, 1)
+    for (let i = 0; i < 60; i++) {
+      r.yaw += Math.PI / 60
+      near(update().alleyBlend!, 1)
+    }
+    let prev = 1
+    r.speed = 15
+    for (let i = 0; i < 76; i++) {
+      r.position -= 0.35
+      r.side = lane.sign * lane.band(r.position).line
+      const t = update().alleyBlend ?? 0
+      assert.ok(t <= prev && prev - t < 0.045)
+      prev = t
+    }
+    near(prev, 0)
+  }
+})
+
 test('The street view eases both ways on the short arc and settles for the hop', () => {
   for (const reverse of [false, true]) {
     const course = new Course(false, 'alley', reverse)

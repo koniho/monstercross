@@ -1,6 +1,6 @@
 import { brushTape, onTape } from './turns.ts'
-import { tapeClearance } from './shortcut.ts'
-import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle } from './barriers.ts'
+import { streetGap, tapeClearance } from './shortcut.ts'
+import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle, wheelReach } from './barriers.ts'
 import { fence, fieldPlank } from './field.ts'
 import { advanceHurdle, startHurdle, stepRunner } from './stride.ts'
 import { rivals } from './ai.ts'
@@ -361,6 +361,14 @@ function rubTape(p: Physics, r: Rider, speed: number, angle: number, side: numbe
 
 export function ride(p: Physics, r: Rider, input: Controls) {
   const { course } = p
+  // In town the player can double back, even across the start. Keep
+  // race distance signed and wrap only for street geometry and hazards.
+  const freeCity = course.alley && !r.id
+  const street = course.alley ? course.local(r.position) : 0
+  if (freeCity && r.passedBoard && Math.abs(r.passedBoard - street) > 4) {
+    r.passedBoard = 0
+    r.boardHit = false
+  }
   const spec = rivals[r.id]
   const gears = r.id ? p.difficulty : p.levels[part.drivetrain]
   const fitness = r.id ? p.difficulty : p.levels[part.fitness]
@@ -465,7 +473,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const dunes = sand && p.weather === 'Wind'
   const beach = sand && !!course.beach
   const gust = dunes ? course.gust(r.position, p.time) : 0
-  const alley = course.alley ? course.shortcut(r.position) : undefined
+  const alley = course.alley ? course.shortcut(street) : undefined
   if (alley && rolling && !r.jump && !r.crash && !r.oil && alley.onOil(frame.x, frame.z)) r.oil = true
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
@@ -572,7 +580,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const requested = canTurn ? rate * r.steer * (r.pivoting ? smooth(r.onFoot * 2) : 1) : 0
   const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
-  if (turn) r.yaw = course.field ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
+  if (turn) r.yaw = course.field || freeCity ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
   // Line corrections between spills don't spend the skid. Break loose
   // once at the exit, with a shorter slide for a rider who braked early.
   // Reuse landing skids so countersteering can catch the back wheel.
@@ -584,7 +592,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     !r.skid &&
     speed > 3 &&
     Math.abs(turn) > 0.65 &&
-    (!alley || r.position >= alley.leave - 14)
+    (!alley ||
+      (Math.cos(r.yaw) < 0 ? street <= alley.enter + 14 : street >= alley.leave - 14) ||
+      Math.abs(Math.sin(frame.yaw + r.yaw - alley.yaw)) > 0.5)
   ) {
     const severity = smooth((speed - 5) / 17)
     r.oil = false
@@ -599,7 +609,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const corner = clamp((speed * Math.abs(r.steer) * rate) / (44 * grip + 8), 0, 1.45)
   let edge = course.field ? 0 : Math.max(0, Math.abs(r.side) - frame.width * 0.75)
   if (alley && edge) {
-    const { min, max } = alley.limits(r.position, r.side, frame.width, 0)
+    const { min, max } = alley.limits(street, r.side, frame.width, 0)
     edge = Math.max(0, 1 - Math.min(r.side - min, max - r.side))
   }
   r.lean = mix(r.lean, r.steer * Math.min(0.59, speed * 0.041), dt * 11)
@@ -607,7 +617,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Amplify the uphill component of g * sin(atan(grade)) by 50%.
   // Traversing eases the load. Air, descents and lateral gravity are separate.
   const incline = bikeSlope(frame, r.yaw)
-  const slope = course.field ? incline : frame.slope
+  const slope = course.field || freeCity ? incline : frame.slope
   const grade = Math.max(0, incline)
   const uphill = r.jump || !grade ? 0 : (1.5 * 9.81 * grade) / Math.hypot(1, grade)
   const climb = course.runUpAt(r.position)
@@ -749,11 +759,34 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.position,
     frame.x + Math.cos(r.travelYaw) * travel - Math.sin(acrossYaw) * sideways * dt,
     frame.z + Math.sin(r.travelYaw) * travel + Math.cos(acrossYaw) * sideways * dt,
+    freeCity,
   )
   const width = course.width(next.position)
   const limit = width - tapeClearance
-  const cut = course.alley ? course.shortcut(next.position) : undefined
-  const walls = cut?.limits(next.position, next.side, width)
+  const nextStreet = course.alley ? course.local(next.position) : 0
+  const cut = course.alley ? course.shortcut(nextStreet) : undefined
+  const hit =
+    cut && cut.sign * next.side > limit && cut.collide(frame, course.frame(next.position, next.side), wheelReach)
+  if (cut && hit) {
+    // A steel dumpster is taller than a hop. The first square strike
+    // kills forward drive. A glancing hit slides along the steel.
+    Object.assign(next, course.project(r.position, hit.x, hit.z, true))
+    const square = Math.abs(Math.cos(r.travelYaw - cut.yaw))
+    if (hit.headOn) {
+      if (r.blocked !== hit.side && !r.rail && speed > 2.5) {
+        p.emit('rail', r.id, Math.max(0.5, square))
+        r.rail = 0.42
+        r.wobble = 0.25
+        r.speed = r.slip = r.slide = r.skid = 0
+      } else r.speed = Math.min(r.speed, 4 + 9 * (1 - square))
+      r.blocked = hit.side
+    } else {
+      rubTape(p, r, speed, Math.abs(Math.sin(r.travelYaw - cut.yaw)), hit.side, wheels, load)
+      if (r.slip * hit.side > 0) r.slip = 0
+      if (r.slide * hit.side > 0) r.slide = 0
+    }
+  }
+  const walls = cut?.limits(hit ? course.local(next.position) : nextStreet, next.side, width)
   const left = walls?.min ?? -limit
   const right = walls?.max ?? limit
   if (course.field) {
@@ -782,14 +815,29 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       // straight. Keep only the distance rolled parallel to that kerb.
       tangent =
         cut && Math.abs(boundary) > limit + 1e-5 ? cut.yaw : Math.round(next.yaw / (Math.PI / 2)) * (Math.PI / 2)
-      const edge = course.frame(next.position, boundary)
+      let edge: { x: number; z: number } = course.frame(next.position, boundary)
       const point = course.frame(next.position, next.side)
+      // At the mouth the next spoke may already end on the avenue.
+      // Stay on the alley wall until the wheels actually reach its end.
+      if (cut && side === cut.sign && Math.abs(boundary) <= limit + 1e-5) {
+        const { along, across } = cut.local(point.x, point.z)
+        const start = cut.local(frame.x, frame.z)
+        if (
+          along > limit &&
+          along < cut.length - limit &&
+          Math.abs(start.across) <= cut.halfLane - tapeClearance + 0.001
+        ) {
+          tangent = cut.yaw
+          edge = cut.world(along, Math.sign(across) * (cut.halfLane - tapeClearance))
+        }
+      }
       const acrossX = Math.abs(Math.cos(tangent)) > 0.5
-      const slide = course.project(r.position, acrossX ? point.x : edge.x, acrossX ? edge.z : point.z)
+      const slide = course.project(r.position, acrossX ? point.x : edge.x, acrossX ? edge.z : point.z, freeCity)
       next.position = slide.position
       next.yaw = slide.yaw
       const span = course.width(slide.position)
-      const bounds = course.shortcut(slide.position)?.limits(slide.position, slide.side, span)
+      const local = course.local(slide.position)
+      const bounds = course.shortcut(local)?.limits(local, slide.side, span)
       next.side = clamp(slide.side, bounds?.min ?? -span + tapeClearance, bounds?.max ?? span - tapeClearance)
     } else next.side = boundary
     const angle = clamp(side * Math.sin(r.travelYaw - tangent), 0, 1)
@@ -797,8 +845,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     if (r.slide * side > 0) r.slide = 0
     rubTape(p, r, speed, angle, side, wheels, load)
   } else if (
-    (r.blocked < 0 ? next.side - left : right - next.side) > 0.32 ||
-    r.blocked * Math.sin(r.travelYaw - frame.yaw) < 0
+    !hit &&
+    ((r.blocked < 0 ? next.side - left : right - next.side) > 0.32 ||
+      r.blocked * Math.sin(r.travelYaw - frame.yaw) < 0)
   )
     r.blocked = 0
   if (!r.jump && !running && !r.crash && (!sand || rolling)) p.mud.roll(r.position, r.side, next.position, next.side)
@@ -882,7 +931,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     frame.y > 0.8 &&
     !r.carry &&
     !r.crash &&
-    (course.field ? bikeSlope(course.frame(r.position, r.side), r.yaw) : course.frame(r.position, r.side).slope) <= 0
+    (course.field || freeCity
+      ? bikeSlope(course.frame(r.position, r.side), r.yaw)
+      : course.frame(r.position, r.side).slope) <= 0
   ) {
     r.jump = 0.01
     takeOff(r, next.yaw, course.field ? r.yaw : next.yaw)
@@ -938,7 +989,7 @@ export function crossBoard(
   const course = p.course
   const board = course.field
     ? fieldPlank({ position: from, side: lane, yaw, passedBoard: r.passedBoard })?.x
-    : course.nextBoard(from, r.passedBoard, lane)
+    : course.nextBoard(from, r.passedBoard, lane, yaw)
   if (board === undefined || Math.abs(board - course.local(from)) > 6) return
   const gap = boardGap(course, r, board)
   if (gap > 0) return
@@ -1035,10 +1086,14 @@ function leanIn(p: Physics, rider: Rider, other: Rider, dir: number) {
 export function contact(p: Physics, a: Rider, b: Rider) {
   if (a.finish || b.finish || a.crash || b.crash) return
   // A wrapped arc distance inherently excludes opposite flyover branches.
-  const gap = p.course.gap(a.position, b.position)
+  const delta = p.course.gap(a.position, b.position)
+  if (Math.abs(delta) > (p.course.alley ? 21 : 9)) return
+  const city = p.course.alley && streetGap(p.course, a, b, delta)
+  const gap = city ? city.gap : delta
   if (Math.abs(gap) > 9) return
-  const side = a.side - b.side
-  if (Math.abs(gap) > 2.75 && Math.abs(side) < 1.25 && Math.min(a.speed, b.speed) > 9) {
+  const side = city ? city.side : a.side - b.side
+  const opposing = city && Math.cos(a.yaw) * Math.cos(b.yaw) < 0
+  if (!opposing && Math.abs(gap) > 2.75 && Math.abs(side) < 1.25 && Math.min(a.speed, b.speed) > 9) {
     const tail = gap > 0 ? b : a
     if (!tail.draft) p.emit('draft', tail.id)
     tail.draft = 0.25
@@ -1050,7 +1105,7 @@ export function contact(p: Physics, a: Rider, b: Rider) {
   const front = gap > 0 ? a : b,
     back = gap > 0 ? b : a
   const sign = Math.sign(side) || (a.id > b.id ? 1 : -1)
-  const closing = Math.max(0, back.speed - front.speed)
+  const closing = opposing ? a.speed + b.speed : Math.max(0, back.speed - front.speed)
   const impact = Math.max(0, (b.lateral - a.lateral) * sign)
   const aLoad = -a.lateral * sign * mass(p, a),
     bLoad = b.lateral * sign * mass(p, b)
@@ -1077,7 +1132,13 @@ export function contact(p: Physics, a: Rider, b: Rider) {
   const push = (1 - sep) * dt * 240 + impact * 0.62 + closing * 0.075
   kick(a, (push * sign) / mass(p, a))
   kick(b, -(push * sign) / mass(p, b))
-  if (Math.abs(side) < 1.25) {
+  if (opposing && Math.abs(side) < 1.25) {
+    // A returning rider cannot tow a rival or accelerate them head-on.
+    if (!a.lastBump && !b.lastBump) {
+      a.speed *= 0.55
+      b.speed *= 0.55
+    }
+  } else if (Math.abs(side) < 1.25) {
     front.speed += (closing * 0.27) / mass(p, front)
     back.speed = Math.max(0, back.speed - (closing * 0.56) / mass(p, back))
   }
