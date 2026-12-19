@@ -18,7 +18,9 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one.
 
-After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and down into Lower Wacker. The 2.89 km street circuit has 30 square corners. Six brick alleys cut up to 266 metres off the route if you can hop the rails and steer around the slicks. Once you commit, the camera eases in behind you and lines up with the alley. On touchscreens, push up to ride straight once the view settles. Watch the yellow chevrons for the exit turn as the camera swings back out.
+After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and down into Lower Wacker. The 2.89 km street circuit has 42 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit, the camera eases in behind you and lines up with the alley. On touchscreens, push up to ride straight once the view settles. Watch the yellow chevrons for the exit turn as the camera swings back out.
+
+Hop the rails and pick a dry line past the rainbow slicks. Ride through oil and you keep your speed, but the tyres slide wide on the next turn. The yellow **OIL!** badge stays under the timer until the skid starts. Brake before turning for a shorter slide, or countersteer to catch it.
 
 With Reduce Motion on, the camera keeps a steady three-quarter view through the alleys. Four couriers each have a $75 cash drop. Spend the prize money and drops in the shop. This unsanctioned lap awards no points and stays out of the head-to-head stats.
 

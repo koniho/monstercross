@@ -87,6 +87,7 @@ function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank') {
   r.lateral *= 0.3
   r.slip *= 0.3
   r.scrub = r.skid = r.boost = r.wobble = r.launch = r.queuedHop = r.footDab = 0
+  r.oil = false
   r.remount = r.queuedBoost = r.stepsRun = r.bogRun = r.onFoot = r.check = 0
   r.carryTimer = r.pivotWindow = r.hurdlePrep = 0
   r.mountQueued = false
@@ -465,7 +466,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const beach = sand && !!course.beach
   const gust = dunes ? course.gust(r.position, p.time) : 0
   const alley = course.alley ? course.shortcut(r.position) : undefined
-  const gunk = alley && !r.jump && !running ? alley.gunk(frame.x, frame.z) : 0
+  if (alley && rolling && !r.jump && !r.crash && !r.oil && alley.onOil(frame.x, frame.z)) r.oil = true
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
   // Keep pedalling with a quiet front wheel to carry momentum. Tires
@@ -490,12 +491,6 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       const wear = p.wear[wearIndex]
       p.wear[wearIndex] = Math.min(1, wear + dt * r.speed * 0.086)
       roll += wear * (soft ? 0.09 : wet ? -0.08 : -0.02)
-    }
-    if (gunk) {
-      // A straight wheel ploughs through the sludge. A loaded tyre keeps
-      // sliding, giving a rider a reason to set up on the dry side early.
-      grip *= 1 - 0.79 * gunk
-      roll *= 1 - 0.74 * gunk
     }
     if (course.vegas && surface === 'cobbles') {
       const asphalt = course.asphalt(r.position, r.side)
@@ -548,8 +543,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // Gusts blow inland across the exposed dunes. On ice, the tyres
     // need time to redirect momentum. Neither force turns the bars.
     const wind = dunes && !running ? Math.cos(frame.yaw) * (4.2 + 10 * gust) * (1 - 0.72 * packed) : 0
-    const drift = (-r.steer * speed * (ice ? 0.87 * (1 - snow) : 1.45 * gunk)) / (1 + wheels * 0.13)
-    const drag = cross ? contact : ice ? 2.9 + 4 * snow : gunk ? 1.5 : wind ? 3.6 : 7
+    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + wheels * 0.13) : 0
+    const drag = cross ? contact : ice ? 2.9 + 4 * snow : wind ? 3.6 : 7
     r.slide = (r.slide + (gravity + wind + drift) * dt * Math.min(1, r.speed / 6)) * Math.exp(-drag * dt)
   }
 
@@ -578,10 +573,29 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
   if (turn) r.yaw = course.field ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
+  // Line corrections between spills don't spend the skid. Break loose
+  // once at the exit, with a shorter slide for a rider who braked early.
+  // Reuse landing skids so countersteering can catch the back wheel.
+  if (
+    r.oil &&
+    rolling &&
+    !r.jump &&
+    !r.crash &&
+    !r.skid &&
+    speed > 3 &&
+    Math.abs(turn) > 0.65 &&
+    (!alley || r.position >= alley.leave - 14)
+  ) {
+    const severity = smooth((speed - 5) / 17)
+    r.oil = false
+    r.skid = 0.32 + 1.06 * severity
+    r.travelYaw = frame.yaw + r.yaw - Math.sign(turn) * (0.06 + 0.3 * severity)
+    p.emit('skid', r.id, 0.4 + 0.6 * severity)
+  }
   // Let the tyre rasp and throw grit just as the front starts to push.
   // Braking also leaves a lighter mark on the approach.
   const braking = input.brake ? (input.brakePressure ?? 1) * load * smooth((speed - 8) / 9) : 0
-  r.scrub = Math.min(1, gunk * smooth(speed / 12) + r.skid * 3 + Math.abs(requested - turn) * 0.56 + braking * 0.38)
+  r.scrub = Math.min(1, r.skid * 3 + Math.abs(requested - turn) * 0.56 + braking * 0.38)
   const corner = clamp((speed * Math.abs(r.steer) * rate) / (44 * grip + 8), 0, 1.45)
   let edge = course.field ? 0 : Math.max(0, Math.abs(r.side) - frame.width * 0.75)
   if (alley && edge) {

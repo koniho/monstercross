@@ -41,6 +41,7 @@ const sprayColors = {
   wood: ['#fff5bd', '#f6b05a', '#f6c26d'],
 }
 const soda = ['#0fe2d4', '#fff3d6', '#ef3747']
+const oilSpray = ['#201329', '#462050', '#190f20', '#08ada8', '#e12773']
 const heat = ['#ffc61f', '#fc3918', '#ff8323', '#ffefac']
 const impact = ['#fff46b', '#fff', '#ff882e']
 const colors = ['#ffdf27', '#ff4d4d', '#32def8', '#ffc0d9', '#75f739', '#fffffd']
@@ -94,6 +95,7 @@ class TyreMarks extends T.InstancedMesh {
   }
 }
 const skidMark = new T.Color('#261426'),
+  oilMark = new T.Color('#351939'),
   grassMark = new T.Color('#476018'),
   dirtMark = new T.Color('#824332')
 
@@ -388,7 +390,15 @@ export class Effects extends T.Group {
           this.burst(
             race,
             r,
-            skid ? sprayColors[r.surface] : r.boost ? soda : charge ? impact : sprayColors[r.surface],
+            r.oil
+              ? oilSpray
+              : skid
+                ? sprayColors[r.surface]
+                : r.boost
+                  ? soda
+                  : charge
+                    ? impact
+                    : sprayColors[r.surface],
             Math.floor(amount),
             (r.id ? 0.78 : 1.02) + drag * 0.38 + skid * 0.54,
             charge || spray ? 'splash' : 'dust',
@@ -405,7 +415,7 @@ export class Effects extends T.Group {
           skid ? r.travelYaw : yaw,
           Math.atan(skid ? bikeSlope(s, r.travelYaw - s.yaw) : slope),
           0.142 + skid * 0.29,
-          skid ? skidMark : r.surface === 'grass' ? grassMark : dirtMark,
+          skid ? skidMark : r.oil ? oilMark : r.surface === 'grass' ? grassMark : dirtMark,
         )
       }
     }

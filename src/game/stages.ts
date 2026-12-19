@@ -524,18 +524,18 @@ export const alleyCat = {
   region: 'Chicago',
   weather: 'Clear',
   color: aqua,
-  tip: 'Four cash drops. Cut through the alleys.',
+  tip: 'Four cash drops. Oil makes you skid on the next turn.',
 } as const
 
 // Chicago streets use actual corners. Intermediate points only set elevation,
 // opening width or a landmark on the same straight block.
 export const lowerWacker = {
   z: 28,
-  start: -154,
-  entry: -104,
-  middle: -31,
-  exit: 42,
-  end: 92,
+  start: -78,
+  entry: -48,
+  middle: -18,
+  exit: 12,
+  end: 42,
   width: 5.5,
 }
 export const riverStreets = [172, -170] as const
@@ -556,73 +556,96 @@ export const alleyLayout: Layout = {
     [82, 120, 0, 4.6], // 3  Loading docks
     [152, 120, 0, 4.6],
     [152, 172, 0, 4.6],
-    [244, 172, 0, 4.6], // 6  Printer's Row
+    [182, 172, 0, 4.6],
+    [182, 140, 0, 4.6],
+    [244, 140, 0, 4.6], // 8  Printer's Row
     [244, 36, 0, 4.6],
     [state, 36, 0, 4.55],
     ...bridge(state, -1),
     [state, -52, 0, 4.6],
-    [244, -52, 0, 4.6], // 15  River North
+    [244, -52, 0, 4.6], // 17  River North
     [244, -144, 0, 4.6],
-    [100, -144, 0, 4.6],
-    [100, -80, 0, 4.6], // 18  Market
-    [28, -80, 0, 4.6],
+    [174, -144, 0, 4.6],
+    [174, -112, 0, 4.6],
+    [100, -112, 0, 4.6],
+    [100, -62, 0, 4.6], // 22  Market
+    [28, -62, 0, 4.6],
     [28, -144, 0, 4.6],
-    [-18, -144, 0, 4.4],
-    [-74, -144, 0, 4.4],
-    [-74, -86, 0, 4.4], // 23  Park hurdles
-    [-152, -86, 0, 4.4],
+    [-14, -144, 0, 4.4],
+    [-14, -112, 0, 4.4],
+    [-74, -112, 0, 4.4],
+    [-74, -80, 0, 4.4], // 28  Park hurdles
+    [-152, -80, 0, 4.4],
     [-152, -144, 0, 4.4],
     [-178, -144, 0, 4.6],
-    [-240, -144, 0, 4.6], // 27  Warehouse district
+    [-240, -144, 0, 4.6], // 32  Warehouse district
     [-240, -50, 0, 4.6],
     [wells, -50, 0, 4.55],
     ...bridge(wells, 1),
-    [wells, lowerWacker.z, 0, 4.55],
+    [wells, 60, 0, 4.55],
+    [-92, 60, 0, 4.6],
+    [-92, lowerWacker.z, 0, 4.6],
     lower(lowerWacker.start, 0),
     lower(lowerWacker.entry, -8.4),
     lower(lowerWacker.middle, -11.6),
     lower(lowerWacker.exit, -7.8),
     lower(lowerWacker.end, 0),
-    [108, lowerWacker.z, 0, 4.6],
-    [108, 78, 0, 4.6],
+    [56, lowerWacker.z, 0, 4.6],
+    [56, 78, 0, 4.6], // 49  Loop
     [-30, 78, 0, 4.6],
     [-30, 128, 0, 4.6],
     [-112, 128, 0, 4.6],
     [-112, 78, 0, 4.6],
-    [-240, 78, 0, 4.6], // 47  Exchange
-    [-240, 172, 0, 4.6],
-    [-84, 172, 0, 4.6],
+    [-204, 78, 0, 4.6], // 54  Exchange
+    [-204, 172, 0, 4.6],
+    [-138, 172, 0, 4.6],
+    [-138, 206, 0, 4.6],
+    [-52, 206, 0, 4.6],
+    [-52, 172, 0, 4.6],
     [-33, 172, 0, 6.7],
   ],
   sectors: [
     [0, 'cobbles'],
-    [21, 'grass'],
-    [22, 'dirt'],
-    [24, 'grass'],
-    [26, 'cobbles'],
+    [25, 'grass'],
+    [27, 'dirt'],
+    [29, 'grass'],
+    [31, 'cobbles'],
   ],
-  boards: 23,
+  boards: 28,
   boardOffset: 39,
   boardGaps: [],
 }
+
+// Keep the bridge centres, first point of the descent and cash stops
+// with the street survey. Drops are offsets along the following block.
+export const alleyLandmarks = {
+  bridges: [13, 37],
+  descent: 43,
+  drops: [
+    [1, 9],
+    [8, 52],
+    [18, 34],
+    [49, 40],
+  ],
+} as const
 
 // Slicks are measured along the physical alley from its midpoint and
 // across it towards the inside (+) or the street (-), in metres.
 export const cityBlocks = [
   { node: 3, reach: 34, offset: 17, halfLane: 2.85, hurdle: true, slicks: [] },
   {
-    node: 6,
-    reach: 49,
-    offset: 27,
+    node: 8,
+    reach: 47,
+    offset: 26,
     halfLane: 3.45,
     hurdle: true,
     slicks: [
-      [-31, 1.1],
-      [31, -1],
+      [-17, 1.1],
+      [17, -1],
     ],
   },
   {
-    node: 15,
+    node: 17,
     reach: 44,
     offset: 24,
     halfLane: 3.3,
@@ -632,9 +655,9 @@ export const cityBlocks = [
       [13, 1],
     ],
   },
-  { node: 18, reach: 35, offset: 18, halfLane: 3.3, hurdle: true, slicks: [] },
+  { node: 22, reach: 35, offset: 18, halfLane: 3.3, hurdle: true, slicks: [] },
   {
-    node: 27,
+    node: 32,
     reach: 45,
     offset: 22,
     halfLane: 2.9,
@@ -644,5 +667,5 @@ export const cityBlocks = [
       [12, -0.9],
     ],
   },
-  { node: 47, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]] },
+  { node: 54, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]] },
 ] as const

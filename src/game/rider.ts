@@ -50,6 +50,8 @@ export function newRider(id: number, position: number, side: number, reaction: n
     // World direction of motion. The frame may turn independently in the air and during a skid.
     travelYaw: 0,
     skid: 0,
+    // Oil on the tyres lasts until the next loaded turn.
+    oil: false,
     // Normalized tyre scrub drives both the sound and the track marks.
     scrub: 0,
     lean: 0,

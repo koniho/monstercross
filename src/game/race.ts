@@ -378,6 +378,7 @@ export class Race {
     r.drops = Math.max(0, r.drops - STEP * 4)
     r.jump = Math.max(0, r.jump - STEP * 6)
     r.scrub = r.skid = r.jumpVelocity = r.boost = r.wobble = r.reach = r.wheelie = r.landing = r.onFoot = r.crash = 0
+    r.oil = false
     r.stride = r.hurdle = undefined
     r.overBars = r.barImpact = r.barThrow = r.sandFallTime = 0
     r.staminaAtFall = undefined

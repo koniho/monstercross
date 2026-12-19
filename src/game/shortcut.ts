@@ -101,16 +101,15 @@ export class Shortcut {
 
   // Use world metres here. The distance between progress spokes changes
   // across the shortcut and a stain must stay put when racing in reverse.
-  gunk(x: number, z: number) {
+  onOil(x: number, z: number) {
     for (const spot of this.slicks) {
       const dx = x - spot.x,
         dz = z - spot.z
       const u = (dx * this.dx + dz * this.dz) / spot.halfLength
       const v = (dz * this.dx - dx * this.dz) / spot.halfWidth
-      const r = u * u + v * v
-      if (r < 1) return smooth((1 - r) / 0.38)
+      if (u * u + v * v < 1) return true
     }
-    return 0
+    return false
   }
 
   // Steer toward a point on the alternate street. Near each junction

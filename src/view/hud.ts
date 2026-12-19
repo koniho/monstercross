@@ -722,6 +722,14 @@ export class Hud extends Ink {
       )
     }
     this.label(duration(p.finish || race.time), 379, 43, 32, paper, 'center')
+    if (p.oil && !p.finish) {
+      // Match the iridescent trail and keep the exit chevrons clear.
+      this.plate(301, 78, 148, 48, gold, pink, 9, 4, 3)
+      this.poly([339, 82, 344, 105, 322, 105], dark)
+      this.circle(333, 106, 11, dark)
+      this.circle(329, 108, 4, aqua)
+      this.text('OIL!', 391, 102, 37, dark, 'center', titleFont)
+    }
     const bellBanner = game.feedback.header?.text === 'BELL LAP!'
     if (!practice && race.lap === race.course.laps && race.course.laps > 1 && !p.finish && !bellBanner) {
       this.panel(302, 71, 149, 32, gold, 7, dark, 4)

@@ -1,5 +1,5 @@
 import type * as T from 'three'
-import { riverStreets } from '../game/stages.ts'
+import { alleyLayout, riverStreets } from '../game/stages.ts'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
 import { Batch, canvasTexture, type XYZ } from './batch.ts'
@@ -52,13 +52,14 @@ export function cityFloor() {
       street(x, -280, 264)
     }
     for (const z of [-144, -52, 78, 172]) street(-span / 2, z, span, -Math.PI / 2)
-    street(28, -80, 72, -Math.PI / 2)
-    street(82, 120, 70, -Math.PI / 2)
-    street(82, 120, 52)
-    street(152, 120, 52)
-    street(-170, 28, 278, -Math.PI / 2)
-    street(172, 36, 72, -Math.PI / 2)
-    street(-112, 128, 82, -Math.PI / 2)
+    // The service streets follow the same blocks as the tape. Bridge
+    // decks sit above the animated river and supply their own surface.
+    const { nodes } = alleyLayout
+    for (let i = 0; i < nodes.length; i++) {
+      const [x, z] = nodes[i]
+      const [u, v] = nodes[(i + 1) % nodes.length]
+      if (Math.min(Math.abs(z), Math.abs(v)) >= 14) street(x, z, Math.hypot(u - x, v - z), Math.atan2(x - u, v - z))
+    }
     // Kerbside loading bays beside the starting straight.
     for (const dir of [-1, 1]) {
       c.fillStyle = '#686973'
@@ -242,7 +243,7 @@ function curbside(b: Batch, signs: Signs) {
   car(78, -72, Math.PI, cream)
   car(-194, -57, Math.PI, yellow)
   car(19, -113, Math.PI / 2, aqua)
-  car(116, -152, Math.PI, yellow)
+  car(138, -120, Math.PI, yellow)
   car(-184, 70, 0, red)
   for (const side of [-1, 1]) {
     for (const x of [-27, 27]) {

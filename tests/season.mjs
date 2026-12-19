@@ -152,25 +152,27 @@ try {
           for (let j = 0; j < 2000 && game.screen === 'race' && r.position < until; ++j) game.update(0.1)
         }
         window.rideOut = () => advance(c.cuts[0].end + 20)
-        window.rideUnder = () => advance(c.lower.middle)
+        window.rideUnder = () => advance(c.lower.middle - 5)
         window.rideToCamera = () => advance(race.photographer.site.mark)
         window.finishSeasonRace = () => {
           advance(Infinity)
           input.read = read
         }
-        advance(c.alley ? (c.cuts[0].start + c.cuts[0].end) / 2 : 13)
+        // Enter the steady section before the hop. At sprint speed the
+        // exit sweep can already be underway by the time a screenshot saves.
+        advance(c.alley ? (c.cuts[0].start + c.cuts[0].end) / 2 - 6 : 13)
         return { name: c.event.name, laps: c.laps, stage: c.stage, difficulty: race.difficulty }
       }, mobile)
       if (slot === 4) {
         assert.equal(current.name, 'Alley Cat')
         assert.equal(current.laps, 1)
         assert.ok(await page.evaluate(() => Math.abs(game.race.player.side) > 8))
-        await snap('alley')
-        assert.ok(
-          await page.evaluate(
-            () => stage.inAlley && !stage.effects.marker.visible && stage.alleys.paint.map.image?.complete,
-          ),
+        await page.waitForFunction(
+          () => stage.inAlley && !stage.effects.marker.visible && stage.alleys.paint.map.image?.complete,
+          null,
+          { timeout: 2000 },
         )
+        await snap('alley')
         await page.evaluate(() => rideOut())
         await page.waitForFunction(() => !stage.inAlley)
         await snap('avenue')
@@ -196,9 +198,8 @@ try {
         assert.ok(visibility.current.some(([opacity, depth]) => opacity === 1 && depth))
         const tunnel = async () => {
           await page.evaluate(() => rideUnder())
-          await snap('wacker')
-          assert.ok(
-            await page.evaluate(() => {
+          await page.waitForFunction(
+            () => {
               const bays = stage.wacker.sections
               const { course, player } = game.race
               return (
@@ -207,8 +208,11 @@ try {
                 bays.some((b) => b.joist && !b.surface.visible && !b.joist.visible) &&
                 bays.some((b) => b.joist && b.surface.visible && b.joist.visible)
               )
-            }),
+            },
+            null,
+            { timeout: 2000 },
           )
+          await snap('wacker')
         }
         // The order of the first shoot and Lower Wacker reverses with the lap.
         if (mobile) await tunnel()

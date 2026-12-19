@@ -8,7 +8,7 @@ import type { Signs } from './venue.ts'
 const { z, start, end, entry, exit } = road
 const wall = 7.6
 const forecourt = 22.5
-const bays = 14
+const bays = Math.round((exit - entry) / 10)
 const spacing = (exit - entry) / bays
 const steel = '#253044',
   concrete = '#83899a',
@@ -148,10 +148,8 @@ export class LowerWacker extends T.Group {
       }
       this.sections.push({ x, surface, joist })
     }
-    for (let i = 0; i < 10; i++) {
-      bay(start + i * 5, start + (i + 1) * 5, false, i)
-      bay(exit + i * 5, exit + (i + 1) * 5, false, i)
-    }
+    for (let x = start; x < entry; x += 5) bay(x, Math.min(x + 5, entry), false, 0)
+    for (let x = exit; x < end; x += 5) bay(x, Math.min(x + 5, end), false, 0)
     for (let i = 0; i < bays; i++) bay(entry + spacing * i, entry + spacing * (i + 1), true, i)
     for (const x of [entry - 8, exit + 8]) {
       for (const side of [-1, 1]) b.box(steel, x + side * 3.3, 1.86, z - wall, 0.23, 3.86, 0.22)

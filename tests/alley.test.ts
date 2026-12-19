@@ -19,7 +19,10 @@ test('The map, both bridge decks and every shortcut line up in either direction'
   assert.equal(fwd.cuts.length, 6)
   assert.equal(map.cuts.length, fwd.cuts.length)
   for (const [x, z, u, v] of map.cuts) assert.ok(x === u || z === v)
-  assert.equal(fwd.bends.length, 30)
+  assert.equal(fwd.bends.length, 42)
+  // Include the uninterrupted run through the finish line.
+  const lengths = fwd.bends.map((s, i) => s - (fwd.bends[i - 1] ?? fwd.bends.at(-1)! - fwd.length))
+  assert.ok(Math.min(...lengths) >= 30 && Math.max(...lengths) <= 150)
   assert.equal(map.path.length, (fwd.bends.length + 1) * 2)
   for (let i = 0; i < map.path.length; i += 2) {
     const j = (i + 2) % map.path.length
@@ -60,10 +63,10 @@ test('The map, both bridge decks and every shortcut line up in either direction'
       const twin = opposite.slicks[i]
       assert.equal(twin.x, spot.x)
       assert.equal(twin.z, spot.z)
-      assert.equal(cut.gunk(spot.x, spot.z), 1)
-      assert.equal(opposite.gunk(spot.x, spot.z), 1)
+      assert.equal(cut.onOil(spot.x, spot.z), true)
+      assert.equal(opposite.onOil(spot.x, spot.z), true)
       const dry = -(spot.side + Math.sign(spot.side) * (cut.halfLane - 1.36))
-      assert.equal(cut.gunk(spot.x - dry * Math.sin(cut.yaw), spot.z + dry * Math.cos(cut.yaw)), 0)
+      assert.equal(cut.onOil(spot.x - dry * Math.sin(cut.yaw), spot.z + dry * Math.cos(cut.yaw)), false)
     }
     for (let i = 0; i <= 48; ++i) {
       const s = cut.start + ((cut.end - cut.start) * i) / 48
@@ -121,6 +124,79 @@ test('A runner bounds over each alley rail but never hurdles it on the parallel 
   }
 })
 
+test('Oil coats grounded tyres without slowing the bike or spoiling small corrections between spills', () => {
+  const run = (line: 'dry' | 'oil' | 'hop' | 'carry') => {
+    const course = new Course(false, 'alley')
+    const lane = course.cuts[2]
+    const spot = lane.slicks[0]
+    // The control run takes the identical line on a clean road.
+    if (line === 'dry') lane.slicks.length = 0
+    const race = new Race(course, freshProfile(), 719)
+    race.riders.splice(1)
+    race.phase = 'running'
+    const r = race.player
+    const keys = neutral()
+    const start = course.project((lane.start + lane.end) / 2 - 14, spot.x, spot.z)
+    r.position = start.position
+    r.side = start.side
+    r.yaw = lane.yaw - start.yaw
+    const here = course.frame(r.position, r.side)
+    assert.equal(lane.onOil(here.x, here.z), line !== 'dry')
+    r.launched = keys.pedal = true
+    r.speed = r.groundSpeed = 18
+    if (line === 'hop') r.jump = 0.75
+    if (line === 'carry') {
+      r.carry = keys.carry = true
+      r.onFoot = 1
+    }
+    for (let i = 0; i < 60; ++i) {
+      keys.steer = i < 8 ? 0.1 : i < 16 ? -0.1 : 0
+      race.tick(keys)
+      assert.equal(r.blocked, 0)
+      assert.equal(r.oil, line === 'oil')
+      assert.equal(r.skid, 0)
+      if (line === 'hop' || line === 'carry') break
+    }
+    return [r.position, r.speed, r.yaw, r.slide, r.scrub]
+  }
+  assert.deepEqual(run('oil'), run('dry'))
+  run('hop')
+  run('carry')
+})
+
+test('A faster turn on oily tyres slides farther. Braking before the turn helps in both directions', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    const lane = course.cuts.find((cut) => cut.slicks.length)!
+    const turn = (speed: number) => {
+      const race = new Race(course, freshProfile(), 719)
+      race.riders.splice(1)
+      race.phase = 'running'
+      const r = race.player
+      r.position = lane.leave - 9
+      r.side = lane.sign * lane.band(r.position).line
+      r.yaw = lane.yaw - course.yaw(r.position)
+      r.speed = r.groundSpeed = speed
+      r.oil = r.launched = true
+      const keys = neutral()
+      keys.pedal = true
+      race.tick(keys)
+      assert.ok(r.oil && !r.skid)
+      let drift = 0
+      for (let tick = 0; tick < 2 / STEP; tick++) {
+        keys.steer = tick < 44 ? lane.sign : 0
+        race.tick(keys)
+        const angle = r.travelYaw - course.yaw(r.position) - r.yaw
+        drift += Math.abs(Math.sin(angle)) * r.speed * STEP
+      }
+      assert.equal(race.events.filter((e) => e.kind === 'skid').length, 1)
+      assert.ok(!r.oil && !r.skid)
+      return drift
+    }
+    assert.ok(turn(21) > turn(9) + 1)
+  }
+})
+
 // Drive from the grid to the finish with ordinary rider inputs. Track
 // metres over the ground separately from progress along the main road.
 function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pack = false) {
@@ -132,9 +208,10 @@ function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pac
   const keys = neutral()
   let distance = 0,
     crashes = 0,
-    slips = 0
+    oilSkids = 0
   const routes = race.riders.map(() => new Set<number>())
-  for (let tick = 0; tick < 220 / STEP && !r.finish; tick++) {
+  // Keep watching trailing rivals during the winner's roll-out.
+  for (let tick = 0; tick < 220 / STEP && (!r.finish || (pack && race.phase === 'coast')); tick++) {
     const next = r.position + 4.4 + r.speed * 0.33
     const cut = course.shortcut(next)
     keys.pedal = race.phase !== 'ready'
@@ -144,27 +221,33 @@ function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pac
     keys.sprint = !keys.brake
     keys.jump = (!lane || route !== 'missed') && tapForBoard(race)
     const falling = r.crash
+    const oiled = r.oil
     const here = course.frame(r.position, r.side)
     race.tick(keys)
     if (!falling && r.crash) crashes++
-    if (lane?.gunk(here.x, here.z) && r.scrub > 0.45) slips++
+    if (oiled && !r.oil && r.skid) {
+      oilSkids++
+      assert.ok(lane && Math.abs(lane.leave - r.position) < 14)
+      assert.ok(r.scrub > 0.45 && race.events.some((event) => event.kind === 'skid' && !event.rider))
+    }
     race.events.length = 0
     const after = course.frame(r.position, r.side)
     const step = Math.hypot(after.x - here.x, after.z - here.z)
     assert.ok(step < 0.5, 'Shortcut entry and exit must not warp the bike')
     distance += step
-    if (!pack) assert.equal(r.blocked, 0)
+    if (!pack && (route === 'street' || route === 'dry')) assert.equal(r.blocked, 0)
     for (const rider of race.riders) {
       const branch = course.shortcut(rider.position)
       if (branch && rider.side * branch.sign > branch.offset - branch.halfLane) routes[rider.id].add(branch.start)
     }
   }
   assert.ok(r.finish > 0 && r.splits.length === 1)
+  if (pack) assert.equal(race.results.length, 8)
   assert.equal(routes[0].size, takeCuts ? course.cuts.length : 0)
-  return { time: r.finish, distance, crashes, slips, rivals: routes.slice(1) }
+  return { time: r.finish, distance, crashes, oilSkids, rivals: routes.slice(1) }
 }
 
-test('A clean line saves time on all six shortcuts. Hitting the mess and missing the hops costs more than going around', () => {
+test('A clean line saves time, oil sends you wide once per exit and missing all four hops costs the shortcut advantage', () => {
   for (const reverse of [false, true]) {
     const street = lap(reverse, 'street')
     const clean = lap(reverse, 'dry')
@@ -172,12 +255,13 @@ test('A clean line saves time on all six shortcuts. Hitting the mess and missing
     const missed = lap(reverse, 'missed')
     assert.ok(street.distance - clean.distance > 250)
     assert.equal(street.crashes + clean.crashes + slick.crashes, 0)
-    assert.equal(street.slips, 0)
-    assert.ok(slick.slips > clean.slips + 50)
+    assert.equal(street.oilSkids + clean.oilSkids, 0)
+    assert.equal(slick.oilSkids, 4)
+    assert.ok(slick.distance - clean.distance > 10)
     assert.equal(missed.crashes, 4)
     assert.ok(street.time - clean.time > 10)
-    assert.ok(slick.time - clean.time > 4)
-    assert.ok(missed.time - street.time > 4)
+    assert.ok(slick.time > clean.time)
+    assert.ok(missed.time > street.time)
   }
 })
 test('Rivals split between the main road and the alleys', () => {

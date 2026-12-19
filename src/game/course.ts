@@ -1,6 +1,6 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
-import { alleyCat, alleyLayout, layouts, stages, type Span } from './stages.ts'
+import { alleyCat, alleyLandmarks, alleyLayout, layouts, stages, type Span } from './stages.ts'
 import { type Shortcut, streetPlan } from './shortcut.ts'
 export type { Weather } from './stages.ts'
 export const LAPS = 3
@@ -302,12 +302,13 @@ export class Course {
       this.reverse ? { start: length - end, end: length - start } : { start, end }
     const inactive = { start: Infinity, end: Infinity }
     if (this.alley) {
-      this.river.push(distance(markers[11]), distance(markers[32]))
-      const bore = section(markers[37], markers[39])
+      const { bridges, descent } = alleyLandmarks
+      this.river.push(...bridges.map((i) => distance(markers[i])))
+      const bore = section(markers[descent + 1], markers[descent + 3])
       this.lower = {
-        ...section(markers[36], markers[40]),
+        ...section(markers[descent], markers[descent + 4]),
         entry: bore.start,
-        middle: distance(markers[38]),
+        middle: distance(markers[descent + 2]),
         exit: bore.end,
       }
       const { corners, cuts } = streetPlan(markers, this.reverse)
@@ -420,7 +421,7 @@ export class Course {
       : Array.from({ length: practice ? 4 : 12 }, (_, i) => (length * (i + 1)) / (practice ? 5 : 13))
     this.gates = gates.map(distance).sort((a, b) => a - b)
     const offers = this.alley
-      ? [markers[1] + 9, markers[6] + 68, markers[16] + 58, markers[42] + 58]
+      ? alleyLandmarks.drops.map(([node, offset]) => markers[node] + offset)
       : original
         ? [markers[5] + 6, markers[9], markers[13] + 4, markers[15], markers[20] + 2, markers[23], markers[27] + 4]
         : [0.118, 0.226, 0.352, 0.504, 0.643, 0.772, 0.882].map((u) => u * length)
