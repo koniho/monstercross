@@ -449,6 +449,35 @@ try {
     const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
     assert.equal(fresh.unlocked, 2)
     for (const option of ['steering', 'autoCamera', 'motion']) assert.ok(!(option in fresh))
+    // The mural atlas is loaded only when the season reaches Alley Cat.
+    // Resume a disposable checkpoint through the public title screen.
+    await page.evaluate(() => {
+      const key = 'monstercross.cowbell.v1'
+      const profile = JSON.parse(localStorage.getItem(key))
+      profile.seasons.active = {
+        avatar: 0,
+        category: 0,
+        reverse: false,
+        shop: false,
+        bike: { cash: 0, levels: [0, 0, 0, 0], cans: 0 },
+        results: Array.from({ length: 4 }, () => ({
+          order: [0, 1, 2, 3, 4, 5, 6, 7],
+          times: [90, 91, 92, 93, 94, 95, 96, 97],
+          bestLap: 29,
+          cash: 0,
+        })),
+      }
+      localStorage.setItem(key, JSON.stringify(profile))
+    })
+    await page.goto(site, { timeout: 45000 })
+    await page.locator('canvas[tabindex]').waitFor({ timeout: 25000 })
+    await page.locator('#boot').waitFor({ state: 'detached' })
+    assert.match(await printed('resume'), /RESUME SEASON/)
+    await pick(275, 356, 'j')
+    await status('Wait for the whistle')
+    await status('Go! Pedal now.')
+    assert.match(await printed('Alley Cat'), /DROPS/)
+    await shot('alley-cat')
     for (const url of files.keys()) {
       if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
     }
@@ -456,7 +485,7 @@ try {
     console.log(
       live ? 'Live' : 'Local',
       device,
-      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause and the Citadel, Montrose, Vegas and Blackwater race links.',
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Alley Cat resume and the Citadel, Montrose, Vegas and Blackwater race links.',
       loaded.size,
       'requests.',
     )
