@@ -62,14 +62,18 @@ export function devPanel(g: Ink, game: Session, w: number, h: number) {
     g.text(devLabels[i], a + 195, y + 333, 63, fg, 'center', undefined, 322)
     g.label(infos[i], a + 195, y + 383, 30, fg, 'center', 339)
   })
-  g.label('Alley Cat', x + 5, y + 489, 43, dark)
-  g.label('Stock bike  /  Unranked', x + 1210, y + 489, 32, dark, 'right')
+  g.label('Practice lap', x + 5, y + 484, 43, dark)
+  g.label('No unlock needed  /  Stock bike  /  Unranked', x + 1210, y + 484, 32, dark, 'right', 900)
   for (const i of [0, 1]) {
     const a = x + 619 * i
-    const over = g.hit('devChoose', a, y + 532, 597, 101, i + 3)
+    const over = g.hit('devChoose', a, y + 524, 597, 116, i + 3)
     const lit = over || (!game.input.usingTouch && game.cursor === i + 3)
-    g.plate(a, y + 532, 597, 101, lit ? gold : dark, lit ? pink : teal, 17, 8, 5)
-    g.text(i ? 'Ride reverse' : 'Ride forward', a + 298, y + 582, 55, lit ? dark : paper, 'center')
+    const bright = lit || game.input.usingTouch
+    g.plate(a, y + 524, 597, 116, bright ? gold : paper, bright ? pink : teal, 19, 9, 6)
+    g.text('Ride Alley Cat', a + 197, y + 582, 65, dark, 'center', undefined, 323)
+    g.panel(a + 366, y + 542, 201, 80, dark, 13)
+    g.label(i ? 'Reverse' : 'Forward', a + (i ? 482 : 451), y + 582, 40, paper, 'center', 134)
+    g.chevron(a + (i ? 409 : 524), y + 563, i ? -22 : 22, 38, aqua)
   }
   if (game.previous !== 'title')
     g.label(

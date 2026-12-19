@@ -49,7 +49,9 @@ On a debug phone, tap **?** on the title screen, then **Dev panel**. On a keyboa
 | Lock extras | First two | Cat 4-5 |
 | Unlock all | All eight | All four, including World Cup |
 
-Each mode has its own progress, season records and Palmarès. A debug build remembers the selected mode. Switching saves returns to the title. **Ride forward** and **Ride reverse** start an unranked Alley Cat lap with a stock bike, leaving the season checkpoint intact.
+Under **Practice lap**, choose **Ride Alley Cat** in the **Forward** or **Reverse** direction. Both buttons start an unranked lap on a stock bike in any access mode. Your season checkpoint stays intact.
+
+Each mode has its own progress, season records and Palmarès. A debug build remembers the selected mode. Switching saves returns to the title.
 
 The panel is available in native Debug builds, `npm run dev` and `npm run build:debug` (preview with `npm run preview -- --outDir dist-debug`). Release builds always load **My save**. To check the four web and phone configurations locally, build the regular, debug and native web bundles, then run `npm run test:dev-panel`.
 

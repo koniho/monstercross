@@ -86,7 +86,11 @@ try {
         await key('ArrowUp')
         await key('j')
       }
-      await wait('Ride reverse')
+      await wait('Ride Alley Cat')
+      for (const label of ['PRACTICE LAP', 'FORWARD', 'REVERSE']) {
+        assert.ok(await page.evaluate((label) => printed.has(label), label), label)
+      }
+      await snap('dev-panel-locked')
       if (mobile) await tap(310, 228)
       else {
         for (let i = 0; i < 3; i++) await key('ArrowRight')

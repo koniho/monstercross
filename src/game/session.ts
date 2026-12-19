@@ -132,7 +132,13 @@ export const pauseRows: Action[] = ['resume', 'restart', 'help', 'title']
 export const options = ['sfx', 'music'] as const
 const settings = [...options, 'defaults', 'resetAll'] as const
 const devKey = 'monstercross.dev.access'
-export const devLabels = ['My save', 'Lock extras', 'Unlock all', 'Alley Cat forward', 'Alley Cat reverse'] as const
+export const devLabels = [
+  'My save',
+  'Lock extras',
+  'Unlock all',
+  'Ride Alley Cat forward',
+  'Ride Alley Cat reverse',
+] as const
 const albumFor = (access: Access) => new Album(access === 'saved' ? undefined : 'monstercross-photos-dev-' + access)
 
 function savedAccess(): Access {
@@ -1086,7 +1092,9 @@ export class Session {
         if (!this.devBuild || this.screen !== 'controls' || this.rebind) return
         this.devPanel = true
         this.cursor = accessModes.indexOf(this.access)
-        this.announce('Dev panel. ' + devLabels[this.cursor] + ' active.')
+        this.announce(
+          'Dev panel. ' + devLabels[this.cursor] + ' active. Choose a save or ride an Alley Cat practice lap.',
+        )
         break
       case 'devChoose': {
         if (
