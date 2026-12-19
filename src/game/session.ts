@@ -198,6 +198,7 @@ export class Session {
   season?: Checkpoint
   seasonPicker = false
   private seasonReverse = false
+  private prepared?: Course
   category = 0
   private readonly stock = stockBike()
   sheetMode: 'archive' | 'final' | 'live' = 'archive'
@@ -481,6 +482,12 @@ export class Session {
   practiceAlley(reverse: boolean) {
     if (this.screen === 'title') this.begin('alley', reverse)
   }
+  // The route is known at the podium. Hold off making a Race until the
+  // rider has spent this round's prize money and leaves the shop.
+  seasonCourse() {
+    if (!this.season || this.seasonOver) return
+    return (this.prepared ??= new Course(false, schedule[this.seasonSlot], this.season.reverse, seasonLaps))
+  }
   private begin(practice: boolean | 'training' | 'alley' = false, reverse = false) {
     // A reload, a direct stage link or a stale Next action must still
     // honour the shop stop saved with the previous race's payout.
@@ -489,9 +496,9 @@ export class Session {
     this.feedback = new Feedback()
     this.result = undefined
     const selected = this.race.course
-    const course = run
-      ? new Course(false, schedule[this.seasonSlot], run.reverse, seasonLaps)
-      : practice === 'alley'
+    const course =
+      this.seasonCourse() ??
+      (practice === 'alley'
         ? new Course(false, 'alley', reverse)
         : practice === 'training'
           ? (this.field ??= new TrainingField())
@@ -504,7 +511,8 @@ export class Session {
               ? selected
               : this.stageIndex === 0 && !this.reverse
                 ? this.county
-                : new Course(false, this.stageIndex, this.reverse)
+                : new Course(false, this.stageIndex, this.reverse))
+    this.prepared = undefined
     this.race = run
       ? new Race(course, { ...this.profile, ...run.bike, avatar: run.avatar }, undefined, {
           difficulty: seasonDifficulty(run),
@@ -1043,6 +1051,7 @@ export class Session {
         return
       case 'title':
         this.season = undefined
+        this.prepared = undefined
         this.seasonPicker = false
         this.sheet = undefined
         this.linkedStage = undefined

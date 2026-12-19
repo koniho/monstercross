@@ -1,0 +1,137 @@
+import { strict as assert } from 'node:assert'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5281, watch: null, hmr: false },
+  logLevel: 'error',
+})
+await server.listen()
+let browser
+try {
+  browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    headless: true,
+    args: ['--enable-gpu', '--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  })
+  const errors = []
+  page.on('pageerror', (e) => {
+    errors.push(String(e))
+    console.error(e)
+  })
+  page.setDefaultTimeout(9000)
+  // Hold the entry module so the first paint cannot depend on JS, the
+  // game's fonts or artwork loading quickly on the test machine.
+  const { promise, resolve } = Promise.withResolvers()
+  await page.route('**/src/main.ts', async (route) => {
+    await promise
+    await route.continue()
+  })
+  await page.goto(server.resolvedUrls.local[0], { waitUntil: 'commit' })
+  const wheel = page.locator('#boot .wheel')
+  await wheel.waitFor()
+  const animation = () => wheel.evaluate((e) => getComputedStyle(e).animationName)
+  assert.equal(await animation(), 'roll')
+  await mkdir('playtest', { recursive: true })
+  await page.screenshot({ path: 'playtest/boot.png', scale: 'css' })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await animation(), 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  resolve()
+  const title = () => page.waitForFunction(() => window.game?.screen === 'title' && !document.querySelector('#boot'))
+  await title()
+  await page.evaluate(() => {
+    game.act('toggleMute')
+    game.act('play')
+    game.act('riders')
+    game.act('direction')
+    game.act('startSeason')
+  })
+
+  const ready = () => page.waitForFunction(() => game.screen === 'race' && stage.course === game.race.course)
+  const warmed = () => page.waitForFunction(() => stage.course && stage.course === game.prepared && !stage.assembling)
+  for (const [slot, expected] of [1, 2, 3, 8, 4, 5, 6, 7, null].entries()) {
+    await ready()
+    // Only the finish times are synthetic. Let Session settle the race,
+    // update the checkpoint and draw the real podium before doing work.
+    await page.evaluate(() => {
+      window.previousRace = game.race
+      const r = previousRace
+      for (const rider of r.riders) {
+        rider.finish = 90 + rider.id
+        rider.splits.push(rider.finish / r.course.laps)
+        r.results.push(rider.id)
+      }
+      r.phase = 'done'
+      game.update(0)
+      game.act('holdPrint')
+    })
+    if (expected === null) {
+      await page.evaluate(() => game.act('shop'))
+      await page.waitForFunction(() => game.screen === 'records' && game.elapsed > 0.25)
+      assert.ok(await page.evaluate(() => stage.course === previousRace.course && !stage.assembling))
+      break
+    }
+    if (slot === 1 || slot === 4) {
+      // Leave during the build. The first grid frame must finish the
+      // same venue rather than starting a second build from scratch.
+      await page.waitForFunction(() => stage.assembling && stage.course !== previousRace.course)
+    } else await warmed()
+    assert.deepEqual(
+      await page.evaluate(() => [game.screen, game.race === previousRace, stage.course.stage, stage.course.reverse]),
+      ['podium', true, expected, true],
+    )
+    await page.evaluate(() => game.act('shop'))
+    if (slot === 4) {
+      // Leave during preparation, then ride a different practice lap.
+      // A stale job must never replace it or consume the saved shop.
+      const leave = async () => {
+        await page.evaluate(() => game.act('title'))
+        await page.waitForFunction(() => !history.state?.monsterCrossRide)
+      }
+      await leave()
+      await page.evaluate(() => game.practiceAlley(false))
+      await ready()
+      assert.deepEqual(await page.evaluate(() => [stage.course.alley, stage.course.reverse]), [true, false])
+      await leave()
+      await page.evaluate(() => game.act('continueSeason'))
+      await warmed()
+      assert.equal(await page.evaluate(() => stage.course.stage), expected)
+    }
+    if (slot === 2) {
+      await page.reload()
+      await title()
+      await page.evaluate(() => game.act('continueSeason'))
+      await warmed()
+      assert.equal(await page.evaluate(() => stage.course.stage), expected)
+    }
+    if (slot === 3) {
+      assert.ok(await page.evaluate(() => stage.downtown && stage.wacker && stage.course.laps === 1))
+      await page.evaluate(() => game.act('help'))
+      await page.waitForFunction(() => game.screen === 'controls' && game.elapsed > 0.2)
+      await page.evaluate(() => game.act('back'))
+    }
+    await page.evaluate((buy) => {
+      window.warmVenue = stage.venue
+      if (buy) game.act('buy', 0)
+      game.act('next')
+    }, slot === 0)
+    await ready()
+    assert.deepEqual(
+      await page.evaluate(() => [stage.venue === warmVenue, stage.course.stage, game.race.levels[0]]),
+      [true, expected, 1],
+    )
+  }
+  assert.deepEqual(errors, [])
+  console.log('Startup wheel, reverse season, equipment, fast and resumed shops, bonus and final round passed.')
+} finally {
+  await browser?.close()
+  await server.close()
+}

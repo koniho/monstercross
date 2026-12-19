@@ -92,7 +92,7 @@ export function lawn(stage: number, geometry = stage === 8 ? cityPlane() : new T
 
 const atlasWidth = 384,
   atlasLength = 8192
-export function paintRoad(c: Paint, course: Course) {
+function* paintRoad(c: Paint, course: Course) {
   const random = randomSource(237)
   const W = atlasWidth,
     H = atlasLength
@@ -123,6 +123,9 @@ export function paintRoad(c: Paint, course: Course) {
   }
   c.fillStyle = surfaces.dirt.color
   c.fillRect(0, 0, W, H)
+  // Keep the same seeded artwork when drawing the atlas over several
+  // frames. Thousands of tiny marks dominate the CPU cost of a new venue.
+  let grains = 0
   for (let i = 0; i < course.segments.length; ++i) {
     const segment = course.segments[i],
       field = segment.surface
@@ -282,6 +285,7 @@ export function paintRoad(c: Paint, course: Course) {
       }
     }
     for (let j = 0; j < (b - a) * 8; ++j) {
+      if (++grains % 4096 === 0) yield
       const x = random() * W,
         y = a + random() * (b - a)
       const size = random() ** 4 * 4.9 + 0.4
@@ -451,6 +455,7 @@ export function paintRoad(c: Paint, course: Course) {
   // The long street circuit stretches a single atlas over nearly 3 km.
   // Leave the asphalt markings clear between the occasional tyre tracks.
   for (let n = 0; n < (course.alley ? 16 : 88); ++n) {
+    if (n % 16 === 0) yield
     const center = random() * W
     const phi = random() * 7
     const w = 0.6 + random() * 3.4
@@ -498,7 +503,9 @@ export function paintRoad(c: Paint, course: Course) {
   }
 }
 
-export function track(course: Course, b: Batch) {
+export type Track = ReturnType<typeof track> extends Generator<void, infer Mesh> ? Mesh : never
+
+export function* track(course: Course, b: Batch) {
   const points: number[] = [],
     indices: number[] = [],
     uv: number[] = []
@@ -506,9 +513,11 @@ export function track(course: Course, b: Batch) {
   const flooded = course.stage === 4
   const top = course.hill ? course.height(course.hill.crest) : flooded ? 0.55 : 2.2
   const land = !course.practice && !flooded && !course.alley ? hillside(course) : undefined
+  yield
   const natural = (s: number) => (course.deckAt(s) ? 0 : course.height(s))
   const colors: number[] = []
   for (let i = 0; i <= n; ++i) {
+    if (i && i % 3072 === 0) yield
     const s = (course.length * i) / n,
       width = course.width(s)
     for (const side of [-1, 1]) {
@@ -560,6 +569,7 @@ export function track(course: Course, b: Batch) {
       const start = points.length / 3
       const rows = 9
       for (let i = 0; i <= n; i++) {
+        if (i % 512 === 0) yield
         const s = (i * course.length) / n
         const f = course.frame(s)
         const edge = side * f.bend
@@ -660,6 +670,7 @@ export function track(course: Course, b: Batch) {
         }
       }
     }
+  yield
   if (land) addHills(course, { points, indices, colors, uv }, land, top, b)
   const g = new T.BufferGeometry()
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -667,7 +678,10 @@ export function track(course: Course, b: Batch) {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(indices)
   g.computeVertexNormals()
-  const map = canvasTexture(atlasWidth, atlasLength, (c) => paintRoad(c, course))
+  yield
+  const map = canvasTexture(atlasWidth, atlasLength)
+  const paint = () => paintRoad((map.image as HTMLCanvasElement).getContext('2d')!, course)
+  yield* paint()
   const main = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })
   // One material per deck. The road atlas is shared, visibility is local.
   const decks = course.flyovers.map(() => main.clone())
@@ -685,7 +699,7 @@ export function track(course: Course, b: Batch) {
   const m = new T.Mesh(g, [main, banks, ...decks])
   m.receiveShadow = true
   m.castShadow = true
-  return Object.assign(m, { mud: mudPrint(main, course), decks, banks, groundAt: land?.at ?? (() => 0) })
+  return Object.assign(m, { paint, mud: mudPrint(main, course), decks, banks, groundAt: land?.at ?? (() => 0) })
 }
 
 export function groundDetails(b: Batch, course: Course) {

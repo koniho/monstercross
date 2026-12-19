@@ -22,8 +22,15 @@
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
       }
       #turn button:active, #fullscreen-help button:active { background: #02bbba; }
-      #boot:empty { display: none; }
-      #boot { text-shadow: -1px 1px #02bbba; border-bottom: 4px solid #ff316b; padding: 0.5em; transform: rotate(-2deg); }
+      #boot {
+        position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; padding: 1em;
+        background: radial-gradient(#17131612 1px, transparent 1.4px) 0 0 / 6px 6px, #fff2d8;
+      }
+      #boot svg { width: clamp(110px, 30vmin, 192px); }
+      @media (prefers-reduced-motion: no-preference) {
+        #boot .wheel { animation: roll .95s linear infinite; transform-origin: 88px 64px; }
+      }
+      @keyframes roll { to { transform: rotate(1turn); } }
       #turn { display: none; }
       @media (orientation: portrait) {
         body > :not(#turn) { display: none !important; }
@@ -80,7 +87,24 @@
         <button type="submit" autofocus>Got it</button>
       </form>
     </dialog>
-    <main id="boot"></main>
+    <main id="boot" role="status" aria-label="Loading MonsterCross">
+      <svg viewBox="0 0 160 128" aria-hidden="true" stroke="#171316" fill="none" stroke-linejoin="round">
+        <path fill="#02bbba" stroke="none" d="M3 61 67 33v15zm7 44 59-28v16z"/>
+        <path fill="#ff316b" stroke="none" d="M13 81 57 58v12z"/>
+        <circle cx="91" cy="68" r="55" fill="#ff316b" stroke="none"/>
+        <g class="wheel">
+          <circle cx="88" cy="64" r="52" fill="#fff2d8" stroke-width="11"/>
+          <circle cx="88" cy="64" r="58" stroke-width="6" stroke-dasharray="7 5.15"/>
+          <circle cx="88" cy="64" r="44" stroke-width="4"/>
+          <circle cx="88" cy="64" r="50" stroke="#02bbba" stroke-width="4" stroke-dasharray="69 245"/>
+          <circle cx="88" cy="64" r="50" stroke="#ff316b" stroke-width="4" stroke-dasharray="30 284" stroke-dashoffset="-155"/>
+          <path stroke-width="3" d="m88 20-7 48 29 34m-60-60 45 14 31 30m-76 0 31-30 45-14M66 26l11 41 11 41m22-82L99 67l-33 35M44 64h88"/>
+          <path stroke-width="4" d="M88 106v-9"/>
+        </g>
+        <circle cx="88" cy="64" r="21" fill="#ffdb22" stroke-width="5"/>
+        <path fill="#171316" stroke="none" d="m90 48-13 19h10l-5 14 18-21h-10l7-12z"/>
+      </svg>
+    </main>
     <div role="status" id="status" aria-live="polite"></div>
     <script type="module" src="./src/main.ts"></script>
   </body>

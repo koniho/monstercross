@@ -63,7 +63,7 @@ async function start() {
     game.linkedStage = index
     game.act('riders')
   }
-  const stage = new Stage(game.county)
+  const stage = new Stage()
   const budget = new FrameBudget()
   const hud = new Hud(stage, game)
   const touch = new TouchPad(game)
@@ -109,7 +109,8 @@ async function start() {
       hud.resize()
     }
   })
-  document.getElementById('boot')!.replaceWith(stage.renderer.domElement)
+  const boot = document.getElementById('boot')!
+  boot.after(stage.renderer.domElement)
 
   // Begin on the first title frame. An autoplay-restricted browser queues
   // this same theme until the first user gesture resumes its audio context.
@@ -118,6 +119,7 @@ async function start() {
 
   let then = performance.now(),
     revision = game.revision
+  let resultsVisible = false
   function frame(t: number) {
     const dt = Math.max(0, Math.min(0.15, (t - then) / 1000))
     then = t
@@ -143,6 +145,7 @@ async function start() {
       revision = game.revision
     }
     if (dt > 0) hud.fps += 0.05 * (1 / dt - hud.fps)
+    const between = game.postRide && !!game.season?.shop && !game.seasonOver
     // Never hold the first title frame for a hidden 3D race.
     if (
       game.screen === 'title' ||
@@ -153,7 +156,8 @@ async function start() {
       game.screen === 'riders' ||
       game.screen === 'podium' ||
       game.screen === 'album' ||
-      game.screen === 'shop'
+      game.screen === 'shop' ||
+      between
     ) {
       stage.renderer.info.reset()
       stage.renderer.clear()
@@ -177,13 +181,24 @@ async function start() {
     if (!podium) hud.draw()
     stage.showcase.draw(stage.renderer, game, hud.unit, hud.W, hud.H)
     if (podium) hud.draw()
+    if (boot.isConnected) boot.remove()
+    // Give the summary a frame to appear first. A resumed shop also
+    // reaches this path, even if the original podium was never seen.
+    if (between && resultsVisible) {
+      const next = game.seasonCourse()
+      if (next) stage.preload(next)
+    }
+    resultsVisible = between
     requestAnimationFrame(frame)
   }
   if (import.meta.env.DEV) Object.assign(window, { game, stage, hud, touchPad: touch, mixer: audio })
-  requestAnimationFrame(frame)
+  frame(await new Promise<number>((resolve) => requestAnimationFrame(resolve)))
 }
 start().catch((error) => {
   const message = document.getElementById('boot')
-  if (message) message.textContent = 'Could not start the race. Check WebGL 2 and reload.'
+  if (message) {
+    message.removeAttribute('aria-label')
+    message.textContent = 'Could not start the race. Check WebGL 2 and reload.'
+  }
   console.error(error)
 })

@@ -301,11 +301,11 @@ export class Batch extends T.Group {
   }
 }
 
-export function canvasTexture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function canvasTexture(width: number, height: number, draw?: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  draw(canvas.getContext('2d')!)
+  draw?.(canvas.getContext('2d')!)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
