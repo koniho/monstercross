@@ -109,9 +109,9 @@ function hurdleApproach(course: Course, r: Rider, f: Frame) {
   const yaw = across ? Math.atan2(sideways, forward) : r.yaw
   const board = course.field
     ? fieldPlank({ position: r.position, side: r.side, yaw, passedBoard })?.x
-    : course.nextBoard(r.position, passedBoard)
+    : course.nextBoard(r.position, passedBoard, r.side)
   if (board === undefined || Math.abs(board - course.local(r.position)) > 14) return
-  const face = course.frame(board)
+  const face = course.frame(board, course.boardSide(board))
   const gap = (face.x - f.x) * Math.cos(face.yaw) + (face.z - f.z) * Math.sin(face.yaw)
   const distance = gap / Math.cos(f.yaw + yaw - face.yaw)
   if (!(distance > 0 && distance < 14)) return

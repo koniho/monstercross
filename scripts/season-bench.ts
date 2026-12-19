@@ -53,7 +53,7 @@ for (const [category, name] of categories.entries()) {
         keys.steer = steer(
           race,
           cut && (inside ?? expert)
-            ? cut.sign * cut.band(ahead).line
+            ? cut.aim(course, ahead, expert)
             : course.runUpAt(ahead, 8, 1)
               ? -1.8
               : !attack

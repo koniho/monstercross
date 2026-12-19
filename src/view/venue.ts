@@ -100,7 +100,7 @@ export function plank(b: Batch, f: Frame) {
 
 export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: CourseTape) {
   const livery = liveries[course.stage]
-  const count = Math.ceil(course.length / 3.35)
+  const count = Math.ceil(course.length / (course.alley ? 4 : 3.35))
   const step = course.length / count
   const press = photoSpots(course)
   const gate = crossing(course, press)
@@ -159,11 +159,26 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   // Follow only exposed edges. The two mouths share the main street so
   // there's no invisible ribbon or post across either way into the cut.
   for (const cut of course.cuts) {
+    if (cut.board) {
+      // The same lip and tyre clearance as a plank, on striped roadwork
+      // trestles inside the service lane. No obstacle on the avenue.
+      const f = course.frame(cut.board, course.boardSide(cut.board))
+      b.push(f.x, f.y, f.z, 0, -cut.yaw)
+      plankRail(b, cut.halfLane * 2, 9)
+      for (const side of [-1, 1]) {
+        const z = side * (cut.halfLane - 0.26)
+        b.box(ink, 0, 0.086, z, 0.95, 0.17, 0.49)
+        b.box('#ee512b', 0, 0.492, z, 0.29, 0.84, 0.31)
+        b.box(chalk, 0, 0.65, z, 0.32, 0.18, 0.34)
+        b.box(ink, 0, 0.98, z, 0.32, 0.24, 0.24)
+        b.ball(yellow, 0, 1.22, z, 0.2, 0.2, 0.16)
+      }
+      b.pop()
+    }
     for (const edge of ['near', 'far'] as const) {
       let prev
       let distance = 0
-      for (let i = 0; i <= 100; i++) {
-        const s = cut.start + ((cut.end - cut.start) * i) / 100
+      for (let s = cut.start; s <= cut.end; s += 0.5) {
         const offset = cut.band(s)[edge]
         if (offset < course.width(s)) continue
         const at = frameAt(course, s, cut.sign * offset, 0.68)
@@ -464,7 +479,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     tent(b, 38, -11, yellow, -0.18)
     tent(b, 2, -33, blue, 0.02)
     tent(b, 8, -33, red, 0.02)
-  } else {
+  } else if (!course.alley) {
     if (course.beach) {
       for (const [i, x] of [-20, -7, -1, 5, 20].entries())
         tent(b, x, 40.5, i % 2 ? flags[0] : i === 2 ? ink : chalk, 0.045 * (i - 2))
@@ -517,7 +532,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     const side = course.reverse && !course.stage ? -flank : flank
     for (let i = 0; i < count; i++) {
       const t = s + i * 1.01
-      if (course.alley && (course.shortcut(t)?.sign === side || course.height(t) > 0.05)) continue
+      if (course.alley && (course.shortcut(t)?.sign === side || Math.abs(course.height(t)) > 0.05)) continue
       if (gate !== undefined && Math.abs(t - gate) < 3) continue
       if (press.some((p) => p.side === side && Math.abs(p.station - t) < 5.6)) continue
       if (course.deckAt(t, 1.1) || Math.abs(t - course.tunnel) < 8.7 || duneEdge(course, t, side) > 0.18) continue

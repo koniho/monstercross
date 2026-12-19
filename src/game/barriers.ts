@@ -41,7 +41,7 @@ type Pose = Pick<Rider, 'position' | 'side' | 'yaw' | 'steer'>
 // longer than the centre line and the front tyre rotates with the bars.
 export function wheelsAtBoard(course: Course, r: Pose, board: number) {
   const f = course.frame(r.position, r.side)
-  const face = course.frame(board)
+  const face = course.frame(board, course.boardSide(board))
   const toFace = (face.x - f.x) * Math.cos(face.yaw) + (face.z - f.z) * Math.sin(face.yaw)
   const angle = f.yaw + r.yaw - face.yaw
   const tilt = Math.atan(bikeSlope(f, r.yaw))
@@ -68,6 +68,12 @@ export function boardGap(course: Course, r: Pose, board: number) {
     return (Math.sign(dx) * front - plankDepth / 2 - frontRadius) / Math.max(0.025, Math.abs(dx))
   }
   const along = board - course.local(r.position)
+  if (course.alley && Number.isFinite(board) && course.boardSide(board)) {
+    // In an alley the distance between two spokes can be less than half
+    // a metre. Time the hop from the tyre to the actual cross street.
+    const { front, frontRadius } = wheelsAtBoard(course, r, board)
+    return front - plankDepth / 2 - frontRadius
+  }
   if (along >= 9) return along - contactLead
   const { front, frontRadius } = wheelsAtBoard(course, r, board)
   const gap = front - plankDepth / 2 - frontRadius
@@ -104,6 +110,6 @@ export function boardLift(course: Course, r: Rider) {
   }
 }
 
-export function upcomingGap(course: Course, r: Rider, board = course.nextBoard(r.position, r.passedBoard)) {
+export function upcomingGap(course: Course, r: Rider, board = course.nextBoard(r.position, r.passedBoard, r.side)) {
   return boardGap(course, r, course.field ? (fieldPlank(r)?.x ?? Infinity) : board)
 }

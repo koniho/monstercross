@@ -1,4 +1,5 @@
 import { boardGap, plankPace } from './barriers.ts'
+import { tapeClearance } from './shortcut.ts'
 import type { Course } from './course.ts'
 import type { MudTracks } from './mud.ts'
 import { clamp, mix, signed, smooth, TAU } from './math.ts'
@@ -54,7 +55,7 @@ export function rideAI(
   const look = 3.7 + r.speed * 0.34
   const turn = signed(course.yaw(s + look) - course.yaw(s), TAU)
   const climb = course.runUpAt(local, 13)
-  const board = course.nextBoard(s, r.passedBoard)
+  const board = course.nextBoard(r.position, r.passedBoard, r.side)
   const nearBoards = boardGap(course, r, board)
   // Overcook some corners, then gather it back up. A rider who has
   // just recovered gets a stretch of uninterrupted decision making.
@@ -74,7 +75,7 @@ export function rideAI(
   }
 
   // Count riders alongside or just ahead. A clear leader can still hop.
-  const approach = board === course.boards[0] && nearBoards < 18
+  const approach = (course.alley || board === course.boards[0]) && nearBoards < 18
   let traffic = 0
   for (const other of pack) {
     if (r === other || other.finish) continue
@@ -141,15 +142,26 @@ export function rideAI(
   }
   const safe = course.width(s + look) - 1.28
   mind.target = clamp(target, -safe, safe)
-  let cutting = false
+  let junction = Infinity
   if (course.alley) {
     const cut = course.shortcut(s + look)
     if (cut) {
-      const lane = s >= cut.start ? cut.branch(cut.band(s).near, r.side, course.width(s)) : undefined
-      // Some couriers take the tighter line, others stay on the boulevard.
-      // Once past the fork, take whichever side the pack left us on.
-      cutting = lane ?? (r.id + course.cuts.indexOf(cut)) % 3 === 1
-      if (cutting) mind.target = cut.sign * cut.band(s + look).line
+      const lane =
+        s >= cut.start
+          ? cut.branch(cut.band(s, tapeClearance).near, r.side, course.width(s) - tapeClearance)
+          : undefined
+      // Couriers know different alleys. Follow the route the pack actually
+      // left us on once the streets split, even after a shoulder check.
+      const slot = (r.id * 2 + course.cuts.indexOf(cut)) % course.cuts.length
+      if (lane ?? slot < (r.id === 1 ? 5 : 2 + (r.id % 3))) {
+        mind.target = cut.aim(course, s + look, !late)
+        junction = Math.min(Math.abs(s - cut.enter), Math.abs(s - cut.leave))
+      }
+    }
+    if (junction === Infinity) {
+      junction = course.bends.find((v) => v > s - 1) ?? Infinity
+      junction -= s
+      if (junction < 17 && !late && !r.blocked) mind.target *= 0.48
     }
   }
   // Aim down the track in world space. Nobody gets a free rotation from
@@ -164,13 +176,13 @@ export function rideAI(
 
   // Decide once per plank. Sprout prefers to dismount, and the rest can
   // miss their timing independently, including after a good first jump.
-  const plan = r.lap * course.boards.length + course.boards.indexOf(board) + 1
+  const plan = course.alley ? board : r.lap * course.boards.length + course.boards.indexOf(board) + 1
   if (nearBoards < 18 && mind.plan !== plan) {
     mind.plan = plan
     mind.miss = random() > skill
   }
   const set = course.boards
-  const between = r.passedBoard > 0 && local < set.at(-1)! + 1.8
+  const between = r.passedBoard > 0 && local < (course.alley ? r.passedBoard : set.at(-1)!) + 1.8
   // Stay on foot if an elbow sends us across the seam of a split ramp.
   // A mounted rider can meet another riser even just short of the crest.
   const onSteps = !!climb && local >= climb.foot && (r.side < 0 || (r.carry && r.stepsRun > 0))
@@ -246,13 +258,15 @@ export function rideAI(
       !late && Math.abs(turn) > (ice ? 0.48 : 0.7) + skill * 0.31 && r.speed > (ice ? 7.2 : 8.2) + skill * 7.4
   // Ease off before the set. The late riders can still overcook the
   // entry, and a dismount carries through all the planks in one run.
-  if (!runBoards && !late && nearBoards < 10 + r.speed * 0.3 && board !== set.at(-1)) {
+  if (!course.alley && !runBoards && !late && nearBoards < 10 + r.speed * 0.3 && board !== set.at(-1)) {
     keys.sprint = keys.boost = false
     keys.brake ||= r.speed > plankPace(course) - 0.85 + (1 - skill) * 3.4
   }
-  if (cutting && r.speed > 14 + skill * 2) {
+  // Brake for the junction, then sprint down the long straight between
+  // buildings. Reading the main street's turn here would brake too late.
+  if (course.alley && !late && junction < 3 + r.speed * 0.42) {
     keys.sprint = false
-    keys.brake = true
+    keys.brake = r.speed > 12.4 + skill * 4.3
   }
   return keys
 }

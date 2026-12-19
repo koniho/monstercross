@@ -18,7 +18,9 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one.
 
-After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and back between the high-rises. Take the wide streets to carry speed or duck down three narrow alleys to save about 47 metres. Four couriers each have a $75 cash drop. Spend the prize money and drops in the shop. This unsanctioned lap awards no points and stays out of the head-to-head stats.
+After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and down into Lower Wacker. The 2.89 km street circuit has 30 square corners. Six brick alleys cut up to 266 metres off the route if you can hop the rails and steer around the slicks. Once you commit, the camera looks straight down the alley. On touchscreens, push up to ride straight. Watch the yellow chevrons for the exit turn as the street view returns.
+
+With Reduce Motion on, the camera keeps a steady three-quarter view through the alleys. Four couriers each have a $75 cash drop. Spend the prize money and drops in the shop. This unsanctioned lap awards no points and stays out of the head-to-head stats.
 
 To practice just the city race, add `?stage=alley-cat` or `?stage=alley-cat&reverse` to the local web URL on localhost or 127.0.0.1. This starts an unranked lap with a stock bike and keeps your season and Cup saves intact.
 
@@ -409,7 +411,7 @@ Press the backtick key during a race to show the performance overlay and tuning 
 
 ## Design notes
 
-- The simulation steps at 120 Hz. The course uses distance along a closed spline, lateral position, elevation and ordered gates. A rider above the tunnel has a different course distance from a rider underneath. This keeps the two decks separate and makes shortcuts easy to reject.
+- The simulation steps at 120 Hz. Courses use distance along a closed spline, lateral position, elevation and ordered gates. A rider above a tunnel has a different course distance from a rider underneath. Alley Cat uses straight blocks with square corners. The two routes around a block share progress markers, with separate kerbs and hazards.
 - The mud shader, handling and rivals read the same pressure map. On the middle Blackwater bog, a simulated rider covered 53.9 metres to the remount point in 8.84 seconds sprinting through fresh mud, 5.44 after one previous pass, and 3.45 after two. Lifting the bike and running took 4.53 seconds. The [test](tests/mud.test.ts) uses stock equipment, a 15 m/s entry and the same line for every pass. In rain, the corresponding times were 9.66, 5.75, 3.50 and 4.53 seconds.
 - Steering uses a critically damped spring. Reversing direction crosses centre faster than an ordinary turn. The simulation tests compare short taps, held inputs and reversals. They also run 64 paired races with the same late start to measure how much time and position a chaser can recover.
 - The photographer uses a second camera only on shutter frames. The short, low lens emphasizes the front tire and the slope. Each print keeps its own paper wear, dirt and date. [MonsterCross Ballpoint](src/art/fonts/MonsterCrossBallpoint.ttf) shares its outlines with the [animated pen](docs/screenshots/inscription.jpg).

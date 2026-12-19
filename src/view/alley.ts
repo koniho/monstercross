@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { riverStreets } from '../game/stages.ts'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
 import { Batch, canvasTexture, type XYZ } from './batch.ts'
@@ -13,8 +14,8 @@ const ink = '#212338',
 const red = '#bc3636',
   yellow = '#ffbe25'
 const texels = 2048,
-  span = 256
-const park = [-90, -78, 88, 62]
+  span = 640
+const park = [-166, -164, 152, 114]
 
 // A single street plan stays locked to the scenery and both directions
 // of travel. The river shader only animates the strip between the quays.
@@ -24,9 +25,9 @@ export function cityFloor() {
     c.translate(texels / 2, texels / 2)
     c.scale(texels / span, texels / span)
     c.fillStyle = '#777582'
-    c.fillRect(-128, -128, 256, 256)
-    for (let x = -128; x < 128; x += 3.2)
-      for (let z = -128; z < 128; z += 3.2) {
+    c.fillRect(-span / 2, -span / 2, span, span)
+    for (let x = -span / 2; x < span / 2; x += 3.2)
+      for (let z = -span / 2; z < span / 2; z += 3.2) {
         c.fillStyle = rand() > 0.55 ? '#b5b3ac' : '#a3a4a5'
         c.fillRect(x, z, 3.1, 3.1)
       }
@@ -46,21 +47,24 @@ export function cityFloor() {
       }
       c.restore()
     }
-    for (const x of [-34, 34]) {
-      street(x, 10, 118)
-      street(x, -128, 115)
+    for (const x of [...riverStreets, -240, 0, 100, 244]) {
+      street(x, 16, 280)
+      street(x, -280, 264)
     }
-    street(-128, 82, 256, -Math.PI / 2)
-    street(-128, -12, 256, -Math.PI / 2)
-    street(-128, -75, 256, -Math.PI / 2)
-    street(91, -128, 256)
-    street(-90, -128, 256)
+    for (const z of [-144, -52, 78, 172]) street(-span / 2, z, span, -Math.PI / 2)
+    street(28, -80, 72, -Math.PI / 2)
+    street(82, 120, 70, -Math.PI / 2)
+    street(82, 120, 52)
+    street(152, 120, 52)
+    street(-170, 28, 278, -Math.PI / 2)
+    street(172, 36, 72, -Math.PI / 2)
+    street(-112, 128, 82, -Math.PI / 2)
     // Kerbside loading bays beside the starting straight.
     for (const dir of [-1, 1]) {
       c.fillStyle = '#686973'
-      c.fillRect(dir * 14 - 12, 76, 24, 7)
+      c.fillRect(dir * 14 - 12, 182, 24, 7)
       c.fillStyle = '#f3e7c4'
-      for (let i = 0; i < 9; i++) c.fillRect(dir * 14 - 12 + i * 3, 76, 0.13, 5)
+      for (let i = 0; i < 9; i++) c.fillRect(dir * 14 - 12 + i * 3, 182, 0.13, 5)
     }
     // The park's perimeter paths tie into an open gravel entrance.
     const [x, z, w, d] = park
@@ -75,19 +79,20 @@ export function cityFloor() {
     c.strokeStyle = '#d8bf88'
     c.lineWidth = 2.3
     for (const [a, b] of [
-      [-90, -40],
-      [-42, -78],
-      [-2, -27],
-      [-15, -17],
+      [-166, -127],
+      [-96, -164],
+      [-19, -142],
+      [-23, -52],
+      [-150, -51],
     ]) {
       c.beginPath()
-      c.moveTo(-48, -43)
+      c.moveTo(-112, -114)
       c.lineTo(a, b)
       c.stroke()
     }
     c.fillStyle = '#e7d4aa'
     c.beginPath()
-    c.arc(-48, -43, 8.4, 0, TAU)
+    c.arc(-112, -114, 8.4, 0, TAU)
     c.fill()
     // Loading alleys, concrete door aprons and contact shadows.
     for (const [x, z, w, d, h] of lots) {
@@ -104,17 +109,17 @@ export function cityFloor() {
     }
     for (let i = 0; i < 68000; i++) {
       c.fillStyle = i % 2 ? '#ede1cd55' : '#251d324a'
-      c.fillRect(rand() * 256 - 128, rand() * 256 - 128, 0.13 + rand() * 0.29, 0.12 + rand() * 0.16)
+      c.fillRect(rand() * span - span / 2, rand() * span - span / 2, 0.13 + rand() * 0.29, 0.12 + rand() * 0.16)
     }
     c.fillStyle = '#177d88'
-    c.fillRect(-128, -12, 256, 24)
+    c.fillRect(-span / 2, -12, span, 24)
     for (let i = 0; i < 1500; i++) {
       c.fillStyle = i % 3 ? '#23556c55' : '#55dedc55'
-      c.fillRect(rand() * 256 - 128, rand() * 24 - 12, rand() * 7, 0.12 + rand() * 0.38)
+      c.fillRect(rand() * span - span / 2, rand() * 24 - 12, rand() * 7, 0.12 + rand() * 0.38)
     }
     for (const s of [-1, 1]) {
       c.fillStyle = '#132d47a6'
-      c.fillRect(-128, 11 * s - 1, 256, 2)
+      c.fillRect(-span / 2, 11 * s - 1, span, 2)
     }
   })
   map.repeat.set(1020 / span, 1020 / span)
@@ -133,14 +138,14 @@ export function riverLight(m: T.MeshLambertMaterial) {
         '#include <map_fragment>',
         `
       #include <map_fragment>
-      vec2 p = (vMapUv - .5)*256.;
+      vec2 p = (vMapUv - .5)*${span}.;
       if(abs(p.y)<11.9) {
         float ripple = sin(8.*p.y+sin(.71*p.x-waterTime)*2.3+sin(11.*p.y+waterTime*.6));
         float glint = sin(1.7*p.x+sin(4.*p.y)-waterTime*1.7);
         float sky = smoothstep(.0,1.,sin(.33*p.x+1.1*ripple));
         diffuseColor.rgb *= .86+.28*sky+.14*ripple;
         diffuseColor.rgb += vec3(.42,.6,.57)*smoothstep(1.63,1.84,glint+ripple);
-        diffuseColor.rgb *= .54+.46*smoothstep(4.,10.,abs(abs(p.x)-35.));
+        diffuseColor.rgb *= .54+.46*smoothstep(4.,10.,min(abs(p.x - ${riverStreets[0]}.),abs(p.x - ${riverStreets[1]}.)));
       }
     `,
       )
@@ -150,7 +155,7 @@ export function riverLight(m: T.MeshLambertMaterial) {
 
 function riverBridge(b: Batch, course: Course, mark: number, iron: string) {
   // Follow the same crest and lane centre as the wheels, including the
-  // short, curved approaches. Open trusses keep both directions visible.
+  // sloping approaches. Open trusses keep both directions visible.
   const tie = (s: number, side: number, up: number): XYZ => {
     const p = course.frame(mark + s, side)
     return [p.x, p.y + up, p.z]
@@ -230,14 +235,18 @@ function curbside(b: Batch, signs: Signs) {
     b.pop()
   }
   for (const [i, x] of [-24.5, -15.5, -12.5, 3.5, 9.5, 21.5, 24.5].entries())
-    car(x, 78.7, Math.PI / 2, [red, yellow, '#6894c4', cream, ink, yellow, aqua][i])
-  car(30, 43, Math.PI / 2, yellow)
-  car(-30, 47, Math.PI / 2, cream)
-  car(39.2, -46, -Math.PI / 2, red)
-  car(30, -31, Math.PI / 2, cream)
+    car(x, 185.3, Math.PI / 2, [red, yellow, '#6894c4', cream, ink, yellow, aqua][i])
+  car(74, 149, Math.PI / 2, yellow)
+  car(-120, 110, Math.PI / 2, cream)
+  car(206, -44, 0, red)
+  car(78, -72, Math.PI, cream)
+  car(-194, -57, Math.PI, yellow)
+  car(19, -113, Math.PI / 2, aqua)
+  car(116, -152, Math.PI, yellow)
+  car(-184, 70, 0, red)
   for (const side of [-1, 1]) {
     for (const x of [-27, 27]) {
-      const z = 68 + side * 8
+      const z = 172 + side * 8
       b.part('tube', ink, x, 2.18, z, 0.12, 4.48, 0.12)
       b.box('#0a7859', x, 3.82, z, 3.35, 0.67, 0.12)
       signs.put(x < 0 ? 'W Lake St' : 'N State St', [x, 3.82, z + 0.08], 0, 3.3, 0.63, '#0b735d', cream)
@@ -246,32 +255,19 @@ function curbside(b: Batch, signs: Signs) {
         b.ball(j === 1 ? '#fc373d' : '#422832', x, 2.56 + j * 0.45, z + 0.28, 0.18, 0.18, 0.085)
     }
     for (const x of [-18, 20]) {
-      const z = 68 + side * 8.1
+      const z = 172 + side * 8.1
       b.part('tube', red, x, 0.49, z, 0.24, 0.99, 0.24)
       b.part('tube', red, x, 0.55, z, 0.17, 0.84, 0.17, 0, 0, Math.PI / 2)
       b.part('tube', cream, x, 0.87, z, 0.265, 0.08, 0.265)
       b.ball(red, x, 1, z, 0.25, 0.22, 0.25)
     }
   }
-  for (const [x, z] of [
-    [70, 39],
-    [69.7, -50],
-    [-69, 51],
-    [-69, 43],
-    [70, -39],
-  ]) {
-    b.box('#0c655d', x, 0.67, z, 1.27, 1.39, 2.27)
-    b.box(ink, x, 1.43, z, 1.39, 0.18, 2.39)
-    for (const y of [0.23, 1.01]) b.box('#17847a', x, y, z, 1.31, 0.12, 2.32)
-    b.box(cream, x, 0.79, z, 1.32, 0.3, 0.66)
-    for (const sign of [-1, 1]) b.part('rock', ink, x, 0.32, z + sign * 1.68, 0.46, 0.5, 0.45)
-  }
 }
 
 function parkland(b: Batch, offRoad: (x: number, z: number, radius: number) => boolean) {
   const rand = randomSource(79125)
   const props: { x: number; z: number; radius: number }[] = []
-  b.push(-48, 0, -43)
+  b.push(-112, 0, -114)
   b.part('disc', steel, 0, 0.1, 0, 6.32, 0.48, 6.32)
   b.part('disc', stone, 0, 0.52, 0, 6.12, 0.46, 6.12)
   b.part('disc', '#30bcbe', 0, 0.76, 0, 5.7, 0.08, 5.7)
@@ -287,12 +283,11 @@ function parkland(b: Batch, offRoad: (x: number, z: number, radius: number) => b
   }
   b.part('taper', '#acf2eb', 0, 3.87, 0, 0.31, 2, 0.31)
   b.pop()
-  props.push({ x: -48, z: -43, radius: 7.5 })
-  for (let i = 0; i < 105; i++) {
-    const x = -88 + rand() * 82,
-      z = -76 + rand() * 57
+  props.push({ x: -112, z: -114, radius: 7.5 })
+  for (let i = 0; i < 212; i++) {
+    const x = park[0] + 3 + rand() * (park[2] - 6),
+      z = park[1] + 3 + rand() * (park[3] - 6)
     if (!offRoad(x, z, 5.1) || props.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2.3)) continue
-    if (x > -15 && z > -50) continue
     const scale = 0.68 + rand() * 0.44
     b.push(x, 0, z, 0, rand() * TAU, 0, scale)
     b.part('tube', '#634331', 0, 1.82, 0, 0.28, 3.78, 0.28)
@@ -317,8 +312,8 @@ export function riverwalk(
   riverBridge(b, course, course.river[0], red)
   riverBridge(b, course, course.river[1], '#39788b')
   for (const side of [-1, 1]) {
-    for (let x = -115; x < 115; x += 2) {
-      if (Math.abs(Math.abs(x) - 35) < 6.45) continue
+    for (let x = -275; x < 275; x += 2) {
+      if (riverStreets.some((at) => Math.abs(x - at) < 6.45)) continue
       b.box(steel, x, 0.23, side * 12, 2.01, 0.91, 1)
       b.box(stone, x, 0.74, side * 12, 2.01, 0.16, 1.18)
       b.box(ink, x, 0.11, side * 11.33, 0.26, 0.87, 0.24)
@@ -331,14 +326,17 @@ export function riverwalk(
       }
     }
   }
-  boat(b, 14, -6, 1)
-  boat(b, -56, 5, -1)
-  boat(b, 61, 3, -1)
+  boat(b, 150, -6, 1)
+  boat(b, -152, 5, -1)
+  boat(b, 191, 3, -1)
+  boat(b, -196, -5, 1)
+  boat(b, -72, -6, -1)
+  boat(b, 23, 3, 1)
   for (const [x, z] of [
-    [20, -12],
-    [-20, 12],
-    [-60, -12],
-    [59, 12],
+    [157, -12],
+    [-154, 12],
+    [-186, -12],
+    [188, 12],
   ])
     signs.put('Riverwalk', [x, 1.27, z + Math.sign(z) * -0.16], 0, 8.6, 1.1, ink, cream)
   return props

@@ -18,13 +18,16 @@ export interface View {
   height: number
   pitch?: number
   bearing?: number
+  // Signed displacement from a fixed alley centreline, in metres.
+  laneOffset?: number
 }
 
 type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 0.9]
+const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 1.11]
+const streetPitch = 0.49
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
 export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
@@ -60,7 +63,7 @@ export function steeringProjection(
 
 // Perspective projection onto the plane through the tyres. Use it to
 // look ahead into the next bend, even when the approach is foreshortened.
-function relative(lens: ReturnType<typeof raceLens>, here: Point, p: Point) {
+function relative(lens: ReturnType<typeof raceLens>, here: Point, p: Point, lane = 0) {
   const dx = p.x - here.x,
     dy = p.y - here.y,
     dz = p.z - here.z
@@ -68,13 +71,13 @@ function relative(lens: ReturnType<typeof raceLens>, here: Point, p: Point) {
   const depth = along * lens.cos + dy * lens.sin
   const scale = 1 / Math.max(0.25, 1 - depth / lens.distance)
   return {
-    x: (dx * lens.front - dz * lens.side) * scale,
+    x: (dx * lens.front - dz * lens.side + lane) * scale - lane,
     y: (along * lens.sin - dy * lens.cos) * scale,
   }
 }
 
 export function screenOffset(view: View, here: Point, p: Point = here) {
-  const shift = here === p ? { x: 0, y: 0 } : relative(raceLens(view), here, p)
+  const shift = here === p ? { x: 0, y: 0 } : relative(raceLens(view), here, p, view.laneOffset)
   return { x: here.x - view.x + shift.x, y: (plane(here) - view.z) * vertical + shift.y }
 }
 
@@ -84,13 +87,16 @@ export function frameHill(camera: PerspectiveCamera, view: View, here: Point) {
   const { distance, side, front, cos, sin } = raceLens(view)
   if (!Number.isFinite(distance)) return
   const shift = screenOffset(view, here)
-  camera.position.set(here.x + side * cos * distance, here.y + sin * distance, here.z + front * cos * distance)
-  camera.lookAt(here.x, here.y, here.z)
+  const offset = view.laneOffset ?? 0
+  const x = here.x - front * offset,
+    z = here.z + side * offset
+  camera.position.set(x + side * cos * distance, here.y + sin * distance, z + front * cos * distance)
+  camera.lookAt(x, here.y, z)
   camera.fov = (360 / Math.PI) * Math.atan(view.height / (2 * distance))
   camera.near = Math.max(distance * 0.07, distance - 140)
-  camera.far = distance + 320
+  camera.far = distance + (view.laneOffset === undefined ? 320 : 78)
   camera.updateProjectionMatrix()
-  camera.projectionMatrix.elements[8] = (-2 * shift.x) / (view.height * camera.aspect)
+  camera.projectionMatrix.elements[8] = (-2 * (shift.x - offset)) / (view.height * camera.aspect)
   camera.projectionMatrix.elements[9] = (2 * shift.y) / view.height
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
   // Keep haze continuous as the focus shifts from the ground to the bike.
@@ -313,7 +319,7 @@ export class RaceCamera {
     }
     // A steady three-quarter view shows the trusses and the second
     // facade of each tower. Keep the compass fixed across both bridges.
-    if (course.alley) reveal = 0.39
+    if (course.alley) reveal = streetPitch
     if (changed || !motion) this.pitch = reveal
     else if (!r.jump && !r.crash && !hold) this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
     // Keep the whole plank set in view and preserve the minimum sight
@@ -329,6 +335,13 @@ export class RaceCamera {
     const here = course.frame(r.position, r.side)
     const z = plane(here)
     const bearing = this.pitch * hillsideAngle[course.stage]
+    // Fitting the whole city on one screen makes the bike only a few
+    // pixels tall. Reduce Motion keeps the same framing all the way
+    // through town, with no camera cuts, zoom or swings at junctions.
+    if (course.alley && !motion) {
+      this.follow = { x: here.x, z, height: touch ? 26 : 46, pitch: this.pitch, bearing }
+      return this.follow
+    }
     // A steep descent towards the camera can hide the road even at
     // walking pace. Leave room for the next nine metres before easing.
     const cutLane = course.alley ? course.shortcut(r.position) : undefined
@@ -392,6 +405,30 @@ export class RaceCamera {
       height,
       pitch: this.pitch,
       bearing,
+    }
+    // Cut only once both wheels are in the alley. Keep the street
+    // camera running underneath, ready for the next right-angle turn.
+    if (cutLane && motion && this.blend === 1) {
+      const { along, across } = cutLane.local(here.x, here.z)
+      const left = cutLane.length - along
+      // Keep the last 16 metres in street view so there's time to line
+      // up the turn even at a sprint. Only dolly along the alley axis.
+      const inside = along - 6.2
+      const remaining = left - 16
+      if (inside > 0 && remaining > 0 && Math.abs(across) < cutLane.halfLane) {
+        const entry = smooth(inside / 9)
+        const exit = smooth(remaining / 8)
+        const weight = Math.min(entry, exit)
+        const height = Math.max(11.6, 14.2 / aspect) + 1.35 * (1 - weight)
+        return {
+          x: here.x - across,
+          z: z - (height * 0.286) / vertical,
+          height,
+          pitch: 1.105 - 0.08 * (1 - weight),
+          bearing: -Math.PI / 2 - cutLane.yaw,
+          laneOffset: across,
+        }
+      }
     }
     if (this.blend === 1) return this.follow
     const fixed = fixedView(race, aspect, touch)

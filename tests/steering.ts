@@ -21,7 +21,7 @@ export function steer(race: Race, target = 0) {
 // Brake while there is another plank to clear after this one. This is a
 // test rider's brake button, separate from the player's manual controls.
 export function brakeForBoards({ course, player: r }: Race) {
-  const board = course.nextBoard(r.position, r.passedBoard)
+  const board = course.nextBoard(r.position, r.passedBoard, r.side)
   return (
     board < course.boards.at(-1)! &&
     board - course.local(r.position) < 21 &&
@@ -29,7 +29,7 @@ export function brakeForBoards({ course, player: r }: Race) {
   )
 }
 export function tapForBoard({ course, player: r }: Race, lead = 0) {
-  const board = course.nextBoard(r.position, r.passedBoard)
+  const board = course.nextBoard(r.position, r.passedBoard, r.side)
   return !r.queuedHop && !r.carry && !r.crash && hopNow(r, boardGap(course, r, board), lead)
 }
 

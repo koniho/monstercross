@@ -3,6 +3,7 @@ import { Course, surfaces } from '../game/course.ts'
 import { clamp, mix, randomSource, smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
 import { lakeLight } from './montrose.ts'
+import { cityPlane, tunnelLight } from './wacker.ts'
 import { cityFloor, riverLight } from './alley.ts'
 import { blackwater, waterLight } from './wetland.ts'
 import { mudPrint } from './mud.ts'
@@ -70,7 +71,7 @@ function grass(stage: number) {
   return texture
 }
 
-export function lawn(stage: number, geometry = new T.PlaneGeometry(1020, 1020)) {
+export function lawn(stage: number, geometry = stage === 8 ? cityPlane() : new T.PlaneGeometry(1020, 1020)) {
   const plane = new T.Mesh(
     geometry,
     new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : stage === 8 ? cityFloor() : grass(stage) }),
@@ -194,16 +195,18 @@ export function paintRoad(c: Paint, course: Course) {
         c.fillStyle = '#ffcf55'
         c.fillRect(W / 2 + sign * 6 - 2, a, 4, b - a)
         c.fillStyle = '#efe6ca'
-        for (let y = a; y < b; y += 37) c.fillRect(sign < 0 ? 13 : W - 18, y, 5, Math.min(27, b - y))
+        const interval = course.alley ? 13 : 37
+        for (let y = a; y < b; y += interval)
+          c.fillRect(sign < 0 ? 13 : W - 18, y, 5, Math.min(interval * 0.73, b - y))
       }
       if (course.alley) {
         // Patch seams and cast-iron drains along the two gutters.
         for (let y = a + 33; y < b; y += 106) {
           const x = random() > 0.5 ? 22 : W - 53
           c.fillStyle = '#252834'
-          c.fillRect(x, y, 30, 15)
+          c.fillRect(x, y, 30, 5)
           c.fillStyle = '#8b9396'
-          for (let i = 0; i < 6; i++) c.fillRect(x + i * 5 + 1, y + 2, 2, 11)
+          for (let i = 0; i < 6; i++) c.fillRect(x + i * 5 + 1, y + 1, 2, 3)
         }
       }
     } else if (field === 'cobbles') {
@@ -445,7 +448,9 @@ export function paintRoad(c: Paint, course: Course) {
       for (const x of [0, W - 11]) c.fillRect(x, y, 11, end - y)
     }
   }
-  for (let n = 0; n < 88; ++n) {
+  // The long street circuit stretches a single atlas over nearly 3 km.
+  // Leave the asphalt markings clear between the occasional tyre tracks.
+  for (let n = 0; n < (course.alley ? 16 : 88); ++n) {
     const center = random() * W
     const phi = random() * 7
     const w = 0.6 + random() * 3.4
@@ -470,18 +475,25 @@ export function paintRoad(c: Paint, course: Course) {
   }
   if (course.alley) {
     // Ladder crosswalks continue the grid of side streets on the plaza.
-    for (const mark of [25, course.length - 25, ...course.river.flatMap((s) => [s - 16, s + 16])]) {
+    for (const mark of [
+      25,
+      course.length - 25,
+      ...course.river.flatMap((s) => [s - 16, s + 16]),
+      ...course.bends
+        .filter((s) => course.surface(s) === 'cobbles' && !course.shortcut(s))
+        .flatMap((s) => [s - 10, s + 10]),
+    ]) {
       const y = yAt(mark)
       c.fillStyle = '#38394d'
-      c.fillRect(0, y - 18, W, 36)
+      c.fillRect(0, y - 5, W, 10)
       c.fillStyle = '#e9ebd6'
-      for (let i = 0; i < 11; i++) c.fillRect(7 + i * 34, y - 15, 19, 30)
+      for (let i = 0; i < 11; i++) c.fillRect(7 + i * 34, y - 4, 19, 8)
     }
-    for (const edge of [0, H - 9]) {
+    for (const edge of [0, H - 4]) {
       c.fillStyle = '#141426'
-      c.fillRect(0, edge, W, 9)
+      c.fillRect(0, edge, W, 4)
       c.fillStyle = '#fff5ce'
-      for (let x = edge === 0 ? 0 : 16; x < W; x += 32) c.fillRect(x, edge, 16, 9)
+      for (let x = edge === 0 ? 0 : 16; x < W; x += 32) c.fillRect(x, edge, 16, 4)
     }
   }
 }
@@ -518,29 +530,19 @@ export function track(course: Course, b: Batch) {
           1.72,
         )
         const cool = 1 - smooth(light - 0.35)
-        colors.push(light * (1.05 - 0.25 * cool), light, light * (0.86 + 0.46 * cool))
+        if (course.lower && f.y < 0) {
+          const { dark, lamp } = tunnelLight(f.x)
+          colors.push(
+            mix(light, 0.21 + 2.66 * lamp, dark),
+            mix(light, 0.23 + 0.94 * lamp, dark),
+            mix(light, 0.49 + 0.13 * lamp, dark),
+          )
+        } else colors.push(light * (1.05 - 0.25 * cool), light, light * (0.86 + 0.46 * cool))
       }
       uv.push((side + 1) / 2, 1 - i / n)
     }
     const a = i * 2
     if (i < n) indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
-  }
-  // Reuse the unmarked asphalt between the painted lines for each alley.
-  // Keep the surface a hair below the main road in the shared entrances.
-  for (const cut of course.cuts) {
-    const rows = 160
-    for (let i = 0; i <= rows; ++i) {
-      const s = cut.start + ((cut.end - cut.start) * i) / rows
-      const { near, far } = cut.band(s)
-      const a = points.length / 3
-      for (const side of [-1, 1]) {
-        const f = course.frame(s, (side === cut.sign ? far : near) * cut.sign)
-        points.push(f.x, f.y - 0.014, f.z)
-        colors.push(0.81, 1.29, 1.12)
-        uv.push(side < 0 ? 0.158 : 0.449, 1 - s / course.length)
-      }
-      if (i < rows) indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
-    }
   }
   // Broad grass verges support the moving crowd on the hilltops. Taper
   // the bank into the infield, tightening its footprint inside a turn.

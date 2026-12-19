@@ -29,7 +29,7 @@ export function preview(stage: number | 'alley') {
     for (let i = 0; i < 256; i++) {
       const s = (i * course.length) / 256
       const f = course.frame(s)
-      path.push(f.x, f.z)
+      if (!course.alley) path.push(f.x, f.z)
       // Metres above the grid. Use the same vertical scale for every route.
       const rise = f.y - start
       peak = Math.max(peak, rise)
@@ -63,14 +63,21 @@ export function preview(stage: number | 'alley') {
     profile.push(50, 0)
     // Fit long mountain circuits without stretching their turns. Track art,
     // hand-painted landmarks and the live dots share one projection.
-    const cuts = course.cuts.map((cut) => {
-      const lane: number[] = []
-      for (let i = 0; i <= 32; ++i) {
-        const s = cut.start + ((cut.end - cut.start) * i) / 32
-        const f = course.frame(s, cut.sign * cut.band(s).line)
-        lane.push(f.x, f.z)
+    if (course.alley) {
+      for (const s of [0, ...course.bends]) {
+        const { x, z } = course.frame(s)
+        path.push(x, z)
       }
-      return lane
+      if (course.lower) {
+        const a = course.frame(course.lower.entry)
+        const b = course.frame(course.lower.exit)
+        highlights.push([a.x, a.z, b.x, b.z])
+      }
+    }
+    const cuts = course.cuts.map((cut) => {
+      const a = course.frame(cut.enter),
+        b = course.frame(cut.leave)
+      return [a.x, a.z, b.x, b.z]
     })
     const xs = path.filter((_, i) => i % 2 === 0)
     const zs = path.filter((_, i) => i % 2 === 1)

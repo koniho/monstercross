@@ -140,7 +140,7 @@ try {
             keys.pedal = race.phase !== 'ready' && (!late || race.time > 13)
             const target = s + 4.4 + 0.33 * r.speed
             const cut = c.shortcut(target)
-            keys.steer = steer(race, cut ? cut.sign * cut.band(target).line : drop ? drop.side : climb ? -1.8 : 0)
+            keys.steer = steer(race, cut ? cut.aim(c, target) : drop ? drop.side : climb ? -1.8 : 0)
             keys.brake = brakeForBoards(race) || brakeForDescent(race)
             keys.sprint = !keys.brake && (r.stamina > 0.32 || sand)
             keys.jump = tapForBoard(race)
@@ -151,6 +151,8 @@ try {
         function advance(until) {
           for (let j = 0; j < 2000 && game.screen === 'race' && r.position < until; ++j) game.update(0.1)
         }
+        window.rideOut = () => advance(c.cuts[0].end + 20)
+        window.rideUnder = () => advance(c.lower.middle)
         window.rideToCamera = () => advance(race.photographer.site.mark)
         window.finishSeasonRace = () => {
           advance(Infinity)
@@ -164,6 +166,14 @@ try {
         assert.equal(current.laps, 1)
         assert.ok(await page.evaluate(() => Math.abs(game.race.player.side) > 8))
         await snap('alley')
+        assert.ok(
+          await page.evaluate(
+            () => stage.inAlley && !stage.effects.marker.visible && stage.alleys.paint.map.image?.complete,
+          ),
+        )
+        await page.evaluate(() => rideOut())
+        await page.waitForFunction(() => !stage.inAlley)
+        await snap('avenue')
         // Check the actual tower materials against the active race camera.
         // Moving a rival must never change which buildings fade.
         const visibility = await page.evaluate(() => {
@@ -184,9 +194,28 @@ try {
         assert.deepEqual(visibility.current, visibility.moved)
         assert.ok(visibility.current.some(([opacity, depth]) => opacity < 0.1 && !depth))
         assert.ok(visibility.current.some(([opacity, depth]) => opacity === 1 && depth))
+        const tunnel = async () => {
+          await page.evaluate(() => rideUnder())
+          await snap('wacker')
+          assert.ok(
+            await page.evaluate(() => {
+              const bays = stage.wacker.sections
+              const { course, player } = game.race
+              return (
+                course.height(player.position) < -11 &&
+                !stage.inAlley &&
+                bays.some((b) => b.joist && !b.surface.visible && !b.joist.visible) &&
+                bays.some((b) => b.joist && b.surface.visible && b.joist.visible)
+              )
+            }),
+          )
+        }
+        // The order of the first shoot and Lower Wacker reverses with the lap.
+        if (mobile) await tunnel()
         await page.evaluate(() => rideToCamera())
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
         await snap('photographer')
+        if (!mobile) await tunnel()
       } else assert.equal(current.stage, slot > 4 ? slot - 1 : slot)
       await page.evaluate(() => finishSeasonRace())
       await wait('podium')

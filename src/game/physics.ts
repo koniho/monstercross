@@ -464,6 +464,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const dunes = sand && p.weather === 'Wind'
   const beach = sand && !!course.beach
   const gust = dunes ? course.gust(r.position, p.time) : 0
+  const alley = course.alley ? course.shortcut(r.position) : undefined
+  const gunk = alley && !r.jump && !running ? alley.gunk(frame.x, frame.z) : 0
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
   // Keep pedalling with a quiet front wheel to carry momentum. Tires
@@ -488,6 +490,12 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       const wear = p.wear[wearIndex]
       p.wear[wearIndex] = Math.min(1, wear + dt * r.speed * 0.086)
       roll += wear * (soft ? 0.09 : wet ? -0.08 : -0.02)
+    }
+    if (gunk) {
+      // A straight wheel ploughs through the sludge. A loaded tyre keeps
+      // sliding, giving a rider a reason to set up on the dry side early.
+      grip *= 1 - 0.79 * gunk
+      roll *= 1 - 0.74 * gunk
     }
     if (course.vegas && surface === 'cobbles') {
       const asphalt = course.asphalt(r.position, r.side)
@@ -540,8 +548,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // Gusts blow inland across the exposed dunes. On ice, the tyres
     // need time to redirect momentum. Neither force turns the bars.
     const wind = dunes && !running ? Math.cos(frame.yaw) * (4.2 + 10 * gust) * (1 - 0.72 * packed) : 0
-    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + wheels * 0.13) : 0
-    const drag = cross ? contact : ice ? 2.9 + 4 * snow : wind ? 3.6 : 7
+    const drift = (-r.steer * speed * (ice ? 0.87 * (1 - snow) : 1.45 * gunk)) / (1 + wheels * 0.13)
+    const drag = cross ? contact : ice ? 2.9 + 4 * snow : gunk ? 1.5 : wind ? 3.6 : 7
     r.slide = (r.slide + (gravity + wind + drift) * dt * Math.min(1, r.speed / 6)) * Math.exp(-drag * dt)
   }
 
@@ -573,15 +581,12 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Let the tyre rasp and throw grit just as the front starts to push.
   // Braking also leaves a lighter mark on the approach.
   const braking = input.brake ? (input.brakePressure ?? 1) * load * smooth((speed - 8) / 9) : 0
-  r.scrub = Math.min(1, r.skid * 3 + Math.abs(requested - turn) * 0.56 + braking * 0.38)
+  r.scrub = Math.min(1, gunk * smooth(speed / 12) + r.skid * 3 + Math.abs(requested - turn) * 0.56 + braking * 0.38)
   const corner = clamp((speed * Math.abs(r.steer) * rate) / (44 * grip + 8), 0, 1.45)
   let edge = course.field ? 0 : Math.max(0, Math.abs(r.side) - frame.width * 0.75)
-  if (course.alley && edge) {
-    const cut = course.shortcut(r.position)
-    if (cut) {
-      const { min, max } = cut.limits(r.position, r.side, frame.width, 0)
-      edge = Math.max(0, 1 - Math.min(r.side - min, max - r.side))
-    }
+  if (alley && edge) {
+    const { min, max } = alley.limits(r.position, r.side, frame.width, 0)
+    edge = Math.max(0, 1 - Math.min(r.side - min, max - r.side))
   }
   r.lean = mix(r.lean, r.steer * Math.min(0.59, speed * 0.041), dt * 11)
 
@@ -758,22 +763,20 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     const side = next.side < left ? -1 : 1
     const boundary = side < 0 ? left : right
     let tangent = frame.yaw
-    if (cut && Math.abs(boundary) > limit + 0.001) {
-      // A wall at a diagonal moves across the progress spokes. Project
-      // onto its tangent so leaning on the wall cannot pull a bike along.
-      const at = Math.min(next.position + 0.05, cut.end)
-      const ahead = cut.limits(at, boundary, course.width(at))
-      const step = at - next.position
-      const forward = step * (1 - frame.bend * boundary)
-      const across = (side < 0 ? ahead.min : ahead.max) - boundary
-      if (forward > 0 && Math.abs(across) < 0.3) {
-        tangent += Math.atan2(across, forward)
-        const slide = ((next.side - boundary) * across) / (forward * forward + across * across)
-        const ds = clamp(slide * step, r.position - next.position, cut.end - next.position)
-        next.position += ds
-        next.yaw = course.yaw(next.position)
-        next.side = boundary + (across * ds) / step
-      } else next.side = boundary
+    if (course.alley) {
+      // Progress spokes rotate through the junction, but the wall is
+      // straight. Keep only the distance rolled parallel to that kerb.
+      tangent =
+        cut && Math.abs(boundary) > limit + 1e-5 ? cut.yaw : Math.round(next.yaw / (Math.PI / 2)) * (Math.PI / 2)
+      const edge = course.frame(next.position, boundary)
+      const point = course.frame(next.position, next.side)
+      const acrossX = Math.abs(Math.cos(tangent)) > 0.5
+      const slide = course.project(r.position, acrossX ? point.x : edge.x, acrossX ? edge.z : point.z)
+      next.position = slide.position
+      next.yaw = slide.yaw
+      const span = course.width(slide.position)
+      const bounds = course.shortcut(slide.position)?.limits(slide.position, slide.side, span)
+      next.side = clamp(slide.side, bounds?.min ?? -span + tapeClearance, bounds?.max ?? span - tapeClearance)
     } else next.side = boundary
     const angle = clamp(side * Math.sin(r.travelYaw - tangent), 0, 1)
     if (r.slip * side > 0) r.slip = 0
@@ -921,7 +924,7 @@ export function crossBoard(
   const course = p.course
   const board = course.field
     ? fieldPlank({ position: from, side: lane, yaw, passedBoard: r.passedBoard })?.x
-    : course.nextBoard(from, r.passedBoard)
+    : course.nextBoard(from, r.passedBoard, lane)
   if (board === undefined || Math.abs(board - course.local(from)) > 6) return
   const gap = boardGap(course, r, board)
   if (gap > 0) return
@@ -931,7 +934,7 @@ export function crossBoard(
   // A timed lift right at the board still gets the front wheel over it.
   if ((r.jump >= 0.42 || (r.manualHop && r.jumpVelocity > 0)) && !r.hopped) {
     r.hopped = true
-    if (course.field ? !!fieldPlank(r) : board !== course.boards.at(-1)) {
+    if (course.field ? !!fieldPlank(r) : !course.alley && board !== course.boards.at(-1)) {
       // Count settling from touchdown. Only a fresh press can queue hop two.
       r.hopDelay = Math.max(r.hopDelay, plankCycle(r.skills) - r.airTime)
     }

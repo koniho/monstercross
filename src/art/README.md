@@ -147,3 +147,17 @@ All eight courses share the original sunburst backdrop. [Rostrum](../view/rostru
 | Vegas Inferno | Stacks of casino chips | Burning spade |
 
 Only the winner wears a pendant. OpenAI image generation produced the [eight pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows in course order. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain.
+
+## Alley Cat murals
+
+The built-in OpenAI image generation tool created `alley-murals.webp`. The eight pieces are mapped onto brick walls around Chicago. The brick streets, loading docks, utilities and fire escapes are built in Three.js.
+
+### Mural atlas prompt
+
+Use case: stylized-concept. Asset type: a single urban graffiti MURAL TEXTURE ATLAS to UV map onto 3D back-alley walls in an original cyclocross arcade game.
+Generate a 1536 x 1024 horizontal 3:2 image. This is the actual print-ready albedo texture. Split the canvas exactly into a 2 COLUMN by 4 ROW edge-to-edge grid of EIGHT very wide distinct mural tiles, each 3:1. Equal row heights at quarters, split right down the middle. No gaps, no frames, no borders. Keep each motif centered within its own tile. Straight orthographic flat front view of a wall fills each rectangle, no perspective, neutral even lighting across the texture. No street, foreground, people, overhead objects, pipes, roofs, curb, floor, sky, doors or windows. Only paint, worn bricks and rough wall surfaces.
+Style: gritty old Chicago loading alleys behind punk venues, big chunky real aerosol throw-ups and bold two/three ink stenciled street art over distressed ochre, faded charcoal and burgundy exposed BRICK. Visible chipped paint, uneven mortar lines, splatters, drips, little scrawled secondary tags, pasted-paper fragments. Strong black outlines, hand style, flat saturated spots of MonsterCross pink, teal, cream, rusty orange and taxi yellow. Big silhouettes legible in an arcade game zoomed out. Avoid perfect typography, logos, legible words, brands, artist signatures, watermarks and UI. Invent original graffiti abstract letter shapes.
+Row 1 left snarling black alley cat with lime eyes against yellow and pink abstract throw-ups; right huge slanted tangled red-orange silver and dark 3D angular graff letterforms on flaking yellow.
+Row 2 left soaring white dove in black halftone with turquoise paint swirls on dark red brick; right silver and bubblegum blocky bubble letters on exposed brown brick half painted black.
+Row 3 left punk skull in a bike cap and stylized crossed bike wrenches on cyan paint with black lightning; right big teal and purple wildstyle burner tag with cream border on crimson brick.
+Row 4 left huge graphic yellow and white six-point Chicago stars and abstract lettering on weathered cyan; right menacing stencil pair of staring cat eyes across a very dark old brick wall, yellow spray paint and bright red scrawls.

@@ -527,67 +527,122 @@ export const alleyCat = {
   tip: 'Four cash drops. Cut through the alleys.',
 } as const
 
-// A city block has two ways round it. The outside street sweeps through
-// a half-circle and the back lane goes between the buildings on the inside.
-export const blockRadius = 22
-export const cityBlocks = [
-  { start: 3, x: 64, z: 46 },
-  { start: 19, x: 64, z: -46 },
-  { start: 46, x: -64, z: 46 },
-] as const
-const cityTurn = ({ x, z }: (typeof cityBlocks)[number]): Layout['nodes'] =>
-  Array.from({ length: 9 }, (_, i) => {
-    const t = (Math.PI * i) / 8
-    return [x + Math.sign(x) * blockRadius * Math.sin(t), z + Math.sign(x) * blockRadius * Math.cos(t), 0, 3.95]
-  })
-
-// The two river bridges share a deck elevation. The northwestern stretch
-// goes off the street, down a park path and across the lawn by the fountain.
+// Chicago streets use actual corners. Intermediate points only set elevation,
+// opening width or a landmark on the same straight block.
+export const lowerWacker = {
+  z: 28,
+  start: -154,
+  entry: -104,
+  middle: -31,
+  exit: 42,
+  end: 92,
+  width: 5.5,
+}
+export const riverStreets = [172, -170] as const
+const [state, wells] = riverStreets
+const lower = (x: number, y: number): Layout['nodes'][number] => [x, lowerWacker.z, y, lowerWacker.width]
+const bridge = (x: number, direction: number): Layout['nodes'] => [
+  [x, -direction * 27, 0, 4.55],
+  [x, -direction * 13, 1.98, 4.55],
+  [x, 0, 2.72, 4.55],
+  [x, direction * 13, 1.98, 4.55],
+  [x, direction * 27, 0, 4.55],
+]
 export const alleyLayout: Layout = {
   nodes: [
-    [0, 68, 0, 6.7],
-    [28, 68, 0, 6.7],
-    [55, 68, 0, 4.35],
-    ...cityTurn(cityBlocks[0]), // 3–11
-    [53, 24, 0, 4.25],
-    [41, 23, 0, 4.3],
-    [35, 15, 1.2, 4.55],
-    [35, 0, 1.85, 4.55],
-    [35, -15, 1.2, 4.55],
-    [41, -23, 0, 4.3],
-    [53, -24, 0, 4.25],
-    ...cityTurn(cityBlocks[1]), // 19–27
-    [55, -68, 0, 4.35],
-    [28, -68, 0, 4.55],
-    [6, -68, 0, 4.6],
-    [-7, -63, 0, 4.1],
-    [-19, -52, 0, 4.1],
-    [-33, -51, 0, 4.2],
-    [-49, -64, 0, 4.1],
-    [-64, -65, 0, 4.2],
-    [-78, -56, 0, 4.1],
-    [-75, -41, 0, 4.2],
-    [-58, -26, 0, 4.1],
-    [-43, -24, 0, 4.1],
-    [-35, -15, 1.2, 4.55],
-    [-35, 0, 1.85, 4.55],
-    [-35, 15, 1.2, 4.55],
-    [-41, 23, 0, 4.3],
-    [-53, 24, 0, 4.25],
-    [-58, 24, 0, 4],
-    ...cityTurn(cityBlocks[2]), // 46–54
-    [-55, 68, 0, 4.35],
-    [-28, 68, 0, 6.7],
+    [0, 172, 0, 6.7],
+    [33, 172, 0, 6.7],
+    [82, 172, 0, 4.6],
+    [82, 120, 0, 4.6], // 3  Loading docks
+    [152, 120, 0, 4.6],
+    [152, 172, 0, 4.6],
+    [244, 172, 0, 4.6], // 6  Printer's Row
+    [244, 36, 0, 4.6],
+    [state, 36, 0, 4.55],
+    ...bridge(state, -1),
+    [state, -52, 0, 4.6],
+    [244, -52, 0, 4.6], // 15  River North
+    [244, -144, 0, 4.6],
+    [100, -144, 0, 4.6],
+    [100, -80, 0, 4.6], // 18  Market
+    [28, -80, 0, 4.6],
+    [28, -144, 0, 4.6],
+    [-18, -144, 0, 4.4],
+    [-74, -144, 0, 4.4],
+    [-74, -86, 0, 4.4], // 23  Park hurdles
+    [-152, -86, 0, 4.4],
+    [-152, -144, 0, 4.4],
+    [-178, -144, 0, 4.6],
+    [-240, -144, 0, 4.6], // 27  Warehouse district
+    [-240, -50, 0, 4.6],
+    [wells, -50, 0, 4.55],
+    ...bridge(wells, 1),
+    [wells, lowerWacker.z, 0, 4.55],
+    lower(lowerWacker.start, 0),
+    lower(lowerWacker.entry, -8.4),
+    lower(lowerWacker.middle, -11.6),
+    lower(lowerWacker.exit, -7.8),
+    lower(lowerWacker.end, 0),
+    [108, lowerWacker.z, 0, 4.6],
+    [108, 78, 0, 4.6],
+    [-30, 78, 0, 4.6],
+    [-30, 128, 0, 4.6],
+    [-112, 128, 0, 4.6],
+    [-112, 78, 0, 4.6],
+    [-240, 78, 0, 4.6], // 47  Exchange
+    [-240, 172, 0, 4.6],
+    [-84, 172, 0, 4.6],
+    [-33, 172, 0, 6.7],
   ],
   sectors: [
     [0, 'cobbles'],
-    [31, 'dirt'],
-    [34, 'grass'],
-    [37, 'dirt'],
-    [39, 'cobbles'],
+    [21, 'grass'],
+    [22, 'dirt'],
+    [24, 'grass'],
+    [26, 'cobbles'],
   ],
-  boards: 37,
-  boardOffset: 7,
+  boards: 23,
+  boardOffset: 39,
   boardGaps: [],
-  bends: [7, 13, 17, 23, 31, 33, 36, 39, 43, 50],
 }
+
+// Slicks are measured along the physical alley from its midpoint and
+// across it towards the inside (+) or the street (-), in metres.
+export const cityBlocks = [
+  { node: 3, reach: 34, offset: 17, halfLane: 2.85, hurdle: true, slicks: [] },
+  {
+    node: 6,
+    reach: 49,
+    offset: 27,
+    halfLane: 3.45,
+    hurdle: true,
+    slicks: [
+      [-31, 1.1],
+      [31, -1],
+    ],
+  },
+  {
+    node: 15,
+    reach: 44,
+    offset: 24,
+    halfLane: 3.3,
+    hurdle: false,
+    slicks: [
+      [-13, -1],
+      [13, 1],
+    ],
+  },
+  { node: 18, reach: 35, offset: 18, halfLane: 3.3, hurdle: true, slicks: [] },
+  {
+    node: 27,
+    reach: 45,
+    offset: 22,
+    halfLane: 2.9,
+    hurdle: false,
+    slicks: [
+      [-12, 0.9],
+      [12, -0.9],
+    ],
+  },
+  { node: 47, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]] },
+] as const

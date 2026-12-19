@@ -1,59 +1,109 @@
 import * as T from 'three'
 import { randomSource, smooth, TAU } from '../game/math.ts'
+import { alleyLayout, cityBlocks } from '../game/stages.ts'
+import type { Course } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
 import { canvasTexture, type XYZ } from './batch.ts'
 import { celMaterial } from './print.ts'
 
 type Style = 'glass' | 'stone' | 'brick' | 'marina' | 'deco'
-type Lot = [x: number, z: number, width: number, depth: number, height: number, style: Style]
+type Lot = [x: number, z: number, width: number, depth: number, height: number, style: Style, dock?: number]
 
-// Fixed city blocks, independent of race direction. The three very thin
-// buildings are the islands between the street and the service alley.
-export const lots: Lot[] = [
-  [-9, -24.5, 14, 14, 44, 'marina'],
-  [9, -24.5, 14, 14, 44, 'marina'],
-  [-22, -26, 9, 16, 23, 'stone'],
-  [22, -25, 9, 14, 26, 'glass'],
-  [16, -45.5, 20, 16, 48, 'deco'],
-  [-5, -42, 13, 10, 19, 'brick'],
-  [-17, 25.5, 17, 16, 37, 'glass'],
-  [1, 26, 13, 16, 24, 'stone'],
-  [18, 25, 14, 14, 42, 'deco'],
-  [15, 48.5, 21, 17, 23, 'brick'],
-  [-15, 47, 18, 19, 35, 'stone'],
-  [0, 49, 8, 14, 14, 'glass'],
-  [47, 44.5, 14, 20, 30, 'stone'],
-  [62.5, 45, 10, 25, 35, 'glass'],
-  [78.95, 46, 3.95, 8.45, 13, 'brick'],
-  [-47, 45, 13, 23, 43, 'glass'],
-  [-62, 46, 11, 26, 23, 'brick'],
-  [-78.95, 46, 3.95, 8.45, 16, 'stone'],
-  [47, -45, 15, 22, 39, 'glass'],
-  [62, -46, 11, 26, 16, 'brick'],
-  [78.95, -46, 3.95, 8.45, 18, 'glass'],
-  [96, -21, 15, 12, 25, 'brick'],
-  [99, -43, 14, 23, 48, 'stone'],
-  [99, -64, 17, 12, 43, 'glass'],
-  [98, 24, 18, 14, 32, 'deco'],
-  [100, 47, 16, 25, 53, 'glass'],
-  [95, 70, 16, 14, 21, 'stone'],
-  [-97, 25, 17, 15, 22, 'stone'],
-  [-99, 46, 14, 22, 39, 'deco'],
-  [-99, 69, 19, 16, 38, 'glass'],
-  [-97, -32, 18, 24, 42, 'glass'],
-  [-97, -62, 17, 23, 25, 'stone'],
-  [-67, -87, 23, 16, 34, 'glass'],
-  [-45, -89, 15, 19, 41, 'stone'],
-  [-18, -87, 26, 18, 56, 'deco'],
-  [10, -86, 19, 15, 34, 'glass'],
-  [34, -89, 20, 24, 41, 'brick'],
-  [55, -87, 15, 17, 61, 'glass'],
-  [77, -85, 19, 13, 38, 'stone'],
-  [-68, 87, 18, 17, 19, 'brick'],
-  [-41, 88, 17, 18, 24, 'glass'],
-  [46, 87, 20, 16, 22, 'stone'],
-  [69, 88, 14, 19, 18, 'brick'],
-]
+// Rectangular parcels leave space for the streets, both riverbanks and
+// the ramps. Fill the same lots in both directions of the race.
+function blocks() {
+  const lots: Lot[] = [
+    [151, -25, 14.5, 14.5, 44, 'marina'],
+    [133, -25, 14.5, 14.5, 44, 'marina'],
+  ]
+  const random = randomSource(129)
+  const fill = (west: number, north: number, east: number, south: number, low = false, dock = 0) => {
+    const columns = Math.max(1, Math.round((east - west) / 21))
+    const rows = Math.max(1, Math.round((south - north) / 21))
+    const dx = (east - west) / columns,
+      dz = (south - north) / rows
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const x = west + (col + 0.5) * dx,
+          z = north + (row + 0.5) * dz
+        const style = random()
+        const kind = low
+          ? style < 0.73
+            ? 'brick'
+            : 'stone'
+          : style < 0.16
+            ? 'deco'
+            : style < 0.46
+              ? 'stone'
+              : style < 0.82
+                ? 'glass'
+                : 'brick'
+        const h = low ? 8 + 10 * random() : (kind === 'deco' ? 30 : 16) + 22 * random()
+        lots.push([x, z, dx - 1.5, dz - 1.65, h, kind, dock])
+      }
+  }
+  // River North, the market and the park to its west.
+  fill(-270, -181, 269, -165)
+  fill(-272, -161, -248, -20)
+  fill(-210, -137, -174, -58, true)
+  fill(-237, -42, -179, -17)
+  fill(-162, -43, -8, -17)
+  fill(-7, -137, 20, -74)
+  fill(36, -137, 92, -106, true)
+  fill(108, -137, 212, -61)
+  fill(253, -157, 278, -19)
+  fill(180, -44, 244, -17, true)
+  fill(5, -68, 91, -20)
+  fill(101, -55, 119, -17)
+  // South bank and the Loop. The riverside apron gives way to the
+  // double-deck avenue, with stations and warehouses further west.
+  fill(-274, 18, -248, 196)
+  fill(-237, 18, -180, 68)
+  fill(-157, 49, 99, 70)
+  fill(116, 17, 162, 66)
+  fill(183, 17, 239, 28, true)
+  fill(253, 24, 277, 201)
+  fill(-207, 86, -121, 163, true)
+  fill(-102, 85, -39, 118)
+  fill(-99, 137, 62, 158)
+  fill(-20, 86, 65, 126)
+  fill(74, 86, 143, 112)
+  fill(90, 145, 144, 163, true)
+  fill(161, 76, 208, 162)
+  fill(180, 45, 207, 68)
+  fill(-234, 183, -47, 212)
+  fill(-42, 190, 39, 212)
+  fill(45, 181, 242, 210)
+  // Narrow rows of real buildings separate each pair of routes.
+  for (const { node: first, offset, halfLane: half } of cityBlocks) {
+    const [ax, az] = alleyLayout.nodes[first - 1]
+    const [x, z, , width] = alleyLayout.nodes[first]
+    const [bx, bz] = alleyLayout.nodes[first + 1]
+    const from = width + 1,
+      to = offset - half - 1
+    const dx = Math.sign(ax - x),
+      dz = Math.sign(az - z)
+    if (dx)
+      fill(
+        x + Math.min(from * dx, to * dx),
+        Math.min(z, bz) + 7,
+        x + Math.max(from * dx, to * dx),
+        Math.max(z, bz) - 7,
+        true,
+      )
+    else
+      fill(
+        Math.min(x, bx) + 7,
+        z + Math.min(from * dz, to * dz),
+        Math.max(x, bx) - 7,
+        z + Math.max(from * dz, to * dz),
+        true,
+        dz,
+      )
+  }
+  return lots
+}
+export const lots = blocks()
 
 const charcoal = '#243043',
   limestone = '#eadbbd',
@@ -190,7 +240,7 @@ class Block {
     }
   }
 
-  build([, , w, d, h, style]: Lot) {
+  build([, , w, d, h, style, dock]: Lot) {
     this.box(0, -0.13, 0, w + 0.65, 0.35, d + 0.65, slate)
     if (style === 'marina') {
       this.cylinder(0, 5.65, h, charcoal)
@@ -216,6 +266,7 @@ class Block {
         this.box((i / piers - 0.5) * (w - 0.33), 0.2, sign * d * 0.5, 0.36, h, 0.39, ledge)
         this.box(sign * w * 0.5, 0.2, (i / piers - 0.5) * (d - 0.33), 0.39, h, 0.36, ledge)
       }
+      if (sign === dock) continue
       // Recessed shop doors, striped awnings and high contrast lintels.
       const span = Math.min(w * 0.66, 6.4)
       this.box(0, 0.2, sign * (d * 0.5 + 0.035), span * 0.65, 2.48, 0.2, charcoal)
@@ -253,6 +304,57 @@ class Block {
   }
 }
 
+// Oil covers the same ellipse the tyres sample, with a broken, iridescent
+// meniscus and flecks of grit. One cutout texture serves the entire city.
+function oilSlicks(course: Course) {
+  const random = randomSource(198)
+  const map = canvasTexture(512, 192, (c) => {
+    c.translate(256, 96)
+    const pool = (x: number, y: number, w: number, h: number, color: string, noise: number) => {
+      c.beginPath()
+      for (let i = 0; i < 100; i++) {
+        const a = (i * TAU) / 100
+        const radius = 1 + noise * (Math.sin(a * 6) + 0.55 * Math.sin(a * 11) + random() - 0.5)
+        c.lineTo(x + Math.cos(a) * w * radius, y + Math.sin(a) * h * radius)
+      }
+      c.closePath()
+      c.fillStyle = color
+      c.fill()
+    }
+    pool(0, 0, 223, 79, '#100f23', 0.046)
+    pool(2, 0, 213, 75, '#573574', 0.04)
+    pool(6, 5, 206, 70, '#151431', 0.04)
+    pool(-15, 1, 177, 56, '#0c5a67', 0.06)
+    pool(-18, -6, 166, 53, '#42d6c8', 0.05)
+    pool(-22, -10, 166, 52, '#13213d', 0.04)
+    pool(65, -7, 112, 38, '#bd427c', 0.05)
+    pool(53, -1, 117, 35, '#432253', 0.05)
+    pool(48, 2, 100, 28, '#110e23', 0.05)
+    for (let i = 0; i < 84; i++) {
+      const a = random() * TAU,
+        r = 0.12 + random()
+      const x = 222 * r * Math.cos(a),
+        y = 77 * r * Math.sin(a)
+      c.fillStyle = r > 0.95 ? '#141125' : i % 3 ? '#0a0e1e' : '#93f2df'
+      c.beginPath()
+      c.ellipse(x, y, r > 0.95 ? 2 + random() * 4 : 1 + random() * 16, 1.1 + random() * 1.6, -0.14, 0, TAU)
+      c.fill()
+    }
+  })
+  const spills = course.cuts.flatMap((cut) => cut.slicks.map((spot) => ({ spot, yaw: cut.yaw })))
+  const mesh = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({ map, alphaTest: 0.45 }),
+    spills.length,
+  )
+  for (const [i, { spot, yaw }] of spills.entries()) {
+    const matrix = new T.Matrix4().makeRotationY(-yaw).multiply(new T.Matrix4().makeRotationX(-Math.PI / 2))
+    matrix.scale(new T.Vector3((spot.halfLength * 512) / 222, (spot.halfWidth * 192) / 79, 1))
+    mesh.setMatrixAt(i, matrix.setPosition(spot.x, 0.015, spot.z))
+  }
+  return mesh
+}
+
 // Trace from the bike to the actual lens. Orthographic rays stay parallel
 // even when the camera leads the rider around a turn. Use a modest margin
 // for the front wheel, jump and a little visibility before contact.
@@ -270,6 +372,13 @@ export class Downtown extends T.Group {
     this.add(mesh)
     return { mesh, bounds: mesh.geometry.boundingBox!.clone().translate(mesh.position) }
   })
+  private readonly spills: ReturnType<typeof oilSlicks>
+  constructor(course: Course) {
+    super()
+    this.spills = oilSlicks(course)
+    this.add(this.spills)
+  }
+
   private ray = new T.Ray()
   private box = new T.Box3()
   private hit = new T.Vector3()
@@ -302,7 +411,7 @@ export class Downtown extends T.Group {
           if (blocks(1.8 + 3 * t)) high = t
           else low = t
         }
-        opacity = 0.066 + 0.934 * smooth(low)
+        opacity = 0.012 + 0.988 * smooth(low)
       }
       const m = mesh.material
       m.opacity = opacity
@@ -315,6 +424,10 @@ export class Downtown extends T.Group {
   }
 
   dispose() {
+    this.spills.geometry.dispose()
+    this.spills.material.map?.dispose()
+    this.spills.material.dispose()
+    this.spills.dispose()
     for (const { mesh } of this.towers) {
       mesh.geometry.dispose()
       mesh.material.dispose()

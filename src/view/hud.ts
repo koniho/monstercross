@@ -553,8 +553,11 @@ export class Hud extends Ink {
           : 1.08
         : 1
     const p = race.player
+    // The cash drops are on the avenues, behind solid alley walls.
+    if (this.stage.inAlley) return
     for (const [i, item] of race.items.entries()) {
       if (!available(item, p)) continue
+      if (race.course.alley && Math.abs(item.s - p.position) > 64) continue
       if (!race.training && p.position > item.s + item.lap * race.course.length + 1.15) continue
       const pose = offering(race, item, t, motion)
       const side = Math.sign(item.side) * (race.course.width(item.s) + railOffset - pose.z * helperScale)
@@ -611,7 +614,7 @@ export class Hud extends Ink {
     const practice = race.course.practice
     const ready = race.phase === 'ready'
     const here = race.course.local(p.position)
-    const nextBoard = race.course.nextBoard(p.position, p.passedBoard)
+    const nextBoard = race.course.nextBoard(p.position, p.passedBoard, p.side)
     const distance = boardGap(race.course, p, nextBoard)
     const takeoff = hopNow(p, distance, input.hopLead)
     const approach =
@@ -667,17 +670,25 @@ export class Hud extends Ink {
     const markerY = player.y - 3 + Math.sin(t * 5.3) * 2.2
     const below =
       ready || race.time < 0.35 || (markerY < 145 && (player.x < 490 || player.x > w - 310 || game.feedback.header))
-    c.save()
-    if (touch) magnify(player.x, below ? foot.y : markerY, 1.13)
-    if (below) {
-      this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)
-      this.poly([player.x - 9, foot.y + 18, player.x, foot.y + 10, player.x + 9, foot.y + 18], gold, dark, 3)
-      this.text('YOU', player.x, foot.y + 29, 21, dark, 'center')
-    } else this.marker(player.x, markerY)
-    c.restore()
+    if (!this.stage.inAlley) {
+      c.save()
+      if (touch) magnify(player.x, below ? foot.y : markerY, 1.13)
+      if (below) {
+        this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)
+        this.poly([player.x - 9, foot.y + 18, player.x, foot.y + 10, player.x + 9, foot.y + 18], gold, dark, 3)
+        this.text('YOU', player.x, foot.y + 29, 21, dark, 'center')
+      } else this.marker(player.x, markerY)
+      c.restore()
+    }
     if (game.feedback.pop) {
       const popX = Math.max(95, Math.min(w - 95, player.x))
-      const popY = markerY < 190 || below ? foot.y + 100 * statusScale : markerY - 53 * statusScale
+      // Down an alley the exit chevrons sit just above the rider's head.
+      // Keep the callout above the vanishing point even after a clean hop.
+      const popY = this.stage.inAlley
+        ? h * 0.205
+        : markerY < 190 || below
+          ? foot.y + 100 * statusScale
+          : markerY - 53 * statusScale
       c.save()
       flare(this, game.feedback.pop, popX, popY, false, motion)
       c.restore()
@@ -719,7 +730,7 @@ export class Hud extends Ink {
     }
     c.restore()
 
-    if (game.profile.motion && !practice) {
+    if ((motion || race.course.alley) && !practice) {
       const scale = touch ? 1.86 : 2.06
       radioMap(this, game, w - this.safeRight - 18 - 63 * scale, 18 * statusScale + 33 * scale, scale)
     }
@@ -841,7 +852,7 @@ export class Hud extends Ink {
     const slow = approach && nextBoard === course.boards[0] && p.speed > plankPace(course, p.skills) + 0.7
     if (approach && (slow || takeoff) && !p.queuedHop && !input.hopPending) {
       const key = input.usingPad && !input.actionHeld ? 'A' : jumpKey
-      const point = this.project(nextBoard, 0, 0.75)
+      const point = this.project(nextBoard, course.boardSide(nextBoard), 0.75)
       const cx = touch ? clamp(point.x - 88, 84, w - 84) : point.x - 88,
         cy = touch ? clamp(point.y + 55, 152, bottom - 98 * telemetryScale) : point.y + 55
       const bg = slow ? pink : gold

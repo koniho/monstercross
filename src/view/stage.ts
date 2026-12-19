@@ -8,6 +8,9 @@ import type { Exchange } from '../game/banter.ts'
 import { FINISH_RATE, type Race } from '../game/race.ts'
 import { finishPose } from './finish.ts'
 import { Batch } from './batch.ts'
+import { Backstreets } from './backstreets.ts'
+import muralURL from '../art/alley-murals.webp'
+import { LowerWacker } from './wacker.ts'
 import { Downtown } from './downtown.ts'
 import { Effects } from './effects.ts'
 import { Showcase } from './showcase.ts'
@@ -110,6 +113,9 @@ export class Stage {
   private tape!: CourseTape
   private bridges: ReturnType<typeof flyovers> = []
   downtown?: Downtown
+  inAlley = false
+  private alleys?: Backstreets
+  private wacker?: LowerWacker
   private signs = new Signs()
   private night?: Vegas
   private color?: Weather
@@ -166,6 +172,10 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   setCourse(course: Course) {
+    this.alleys?.dispose()
+    this.alleys = undefined
+    this.wacker?.dispose()
+    this.wacker = undefined
     this.downtown?.dispose()
     this.downtown = undefined
     this.night?.dispose()
@@ -201,7 +211,7 @@ export class Stage {
     this.course = course
     const b = (this.venue = new Batch()),
       signs = (this.signs = new Signs())
-    b.spatial = this.touch
+    b.spatial = this.touch || course.alley
     this.tape = new CourseTape(b)
     if (course.field) {
       this.pitch = trainingGround(b, signs, course, this.tape)
@@ -213,8 +223,10 @@ export class Stage {
     }
     this.surface = track(course, b)
     if (course.alley) {
-      this.downtown = new Downtown()
-      this.field.add(this.downtown)
+      this.downtown = new Downtown(course)
+      this.wacker = new LowerWacker(course, b, signs)
+      this.alleys = new Backstreets(course, b, muralURL)
+      this.field.add(this.downtown, this.wacker, this.alleys)
     }
     groundDetails(b, course)
     tapeAndObstacles(b, course, signs, this.tape)
@@ -321,6 +333,7 @@ export class Stage {
     const automatic = motion
     const view = this.raceCamera.update(race, this.width / this.height, this.touch, automatic, dt, motion)
     const { x: focusX, z: focusZ, height: viewHeight } = view
+    this.inAlley = view.laneOffset !== undefined && !finish && !close
     this.frameView(viewHeight)
     this.fill.position.set(4, 3, 7)
     this.fill.intensity = finish ? (race.weather === 'Rain' ? 1.43 : 1.12) : 0.39 * (1 - t)
@@ -424,7 +437,7 @@ export class Stage {
       const haze = race.weather === 'Mist'
       if (focus !== undefined) {
         fog.near = focus + (haze ? 7 : 9)
-        fog.far = focus + (haze ? 65 : 94) + 8 * (view.pitch ?? 0)
+        fog.far = focus + (this.inAlley ? 76 : (haze ? 65 : 94) + 8 * (view.pitch ?? 0))
       } else {
         fog.near = haze ? 143 : 145
         fog.far = haze ? 201 : 230
@@ -438,7 +451,9 @@ export class Stage {
       this.active = top
     }
     this.active.updateMatrixWorld(true)
+    if (this.alleys) this.alleys.inside = this.inAlley
     this.downtown?.update(this.active, race)
+    this.wacker?.update(race.course, race.player.position)
     // A mobile viewport usually sees only a small piece of the track.
     // Cull before posing the animated models in each instanced batch.
     if (this.touch)
@@ -446,7 +461,9 @@ export class Stage {
         this.clip.multiplyMatrices(this.active.projectionMatrix, this.active.matrixWorldInverse),
       )
     this.sky.position.copy(this.active.position)
-    this.sky.scale.setScalar(this.active instanceof T.PerspectiveCamera ? 1 + this.active.near / 240 : 1)
+    this.sky.scale.setScalar(
+      this.active instanceof T.PerspectiveCamera ? Math.min(1 + this.active.near / 240, this.active.far / 245) : 1,
+    )
     this.drawRiders(race, time, motion, finish || intro > 0.35, exchange)
     this.tape.update(this.peloton, dt, motion)
     // A trackside photo reuses the crowd from a different viewpoint.
@@ -459,6 +476,7 @@ export class Stage {
       close,
       this.touch && !shot ? this.frustum : undefined,
     )
+    if (this.inAlley) this.effects.marker.visible = false
     this.print.draw(this.renderer, this.scene, this.active, finish ? 1 : 1 - t, race.weather, this.width, this.height)
     if (shot && film) {
       this.trackside ??= new TracksideCamera()
@@ -487,9 +505,18 @@ export class Stage {
     const speaker = motion && exchange ? race.riders.find((r) => r.avatar === exchange.line[0]) : undefined
     const listener = motion && exchange ? race.riders.find((r) => r.avatar === exchange.other) : undefined
     const inFrame = site ? frameRiders(race, site) : undefined
+    const lane = !site && this.inAlley && this.course.shortcut(race.player.position)
     for (const r of race.riders) {
       const f = this.course.frame(r.position, r.side)
       if (r.id && inFrame && !inFrame(f)) continue
+      if (r.id && lane && r.position < race.player.position) {
+        // A drafting rival is between the camera and the player. Keep
+        // shoulder-to-shoulder battles visible without filling the lens.
+        const p = this.course.frame(race.player.position, race.player.side)
+        const dx = p.x - f.x,
+          dz = p.z - f.z
+        if (dx * Math.cos(lane.yaw) + dz * Math.sin(lane.yaw) > 1.6) continue
+      }
       if (r.id && this.touch && !site) {
         // Include the raised bike, the shadow beneath a jump and the
         // neighbouring tape that can still be moving from wheel contact.
@@ -525,7 +552,7 @@ export class Stage {
         r,
         motion ? time : 0,
         race.levels,
-        !!race.training || (detail && (!site || !r.id)),
+        !!race.training || (!r.id && this.inAlley) || (detail && (!site || !r.id)),
         r.finish
           ? finishPose(
               race.results.indexOf(r.id) + 1,

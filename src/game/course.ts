@@ -1,7 +1,7 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
-import { alleyCat, alleyLayout, cityBlocks, layouts, stages, type Span } from './stages.ts'
-import { Shortcut } from './shortcut.ts'
+import { alleyCat, alleyLayout, layouts, stages, type Span } from './stages.ts'
+import { type Shortcut, streetPlan } from './shortcut.ts'
 export type { Weather } from './stages.ts'
 export const LAPS = 3
 export const surfaces = {
@@ -190,6 +190,7 @@ export class Course {
   readonly alley: boolean
   readonly cuts: Shortcut[] = []
   readonly river: number[] = []
+  readonly lower?: { start: number; entry: number; middle: number; exit: number; end: number }
   readonly laps: number
   readonly reverse: boolean
   readonly traverse: typeof traverse
@@ -229,7 +230,7 @@ export class Course {
     const markers: number[] = []
     const raw: Center[] = []
     let length = 0
-    const samples = 80
+    const samples = this.alley ? 1 : 80
     for (let i = 0; i <= nodes.length * samples; ++i) {
       const n = Math.floor(i / samples)
       const t = (i % samples) / samples
@@ -290,7 +291,7 @@ export class Course {
       this.line.forEach((p, i) => (p.s = i * this.stride))
     }
     // Average over four metres on each side to keep the inside of a hairpin open.
-    const span = Math.round(4 / this.stride)
+    const span = this.alley ? 1 : Math.round(4 / this.stride)
     for (let i = 0; i < count; ++i) {
       const a = this.line[wrap(i - span, count)],
         b = this.line[(i + span) % count]
@@ -301,15 +302,31 @@ export class Course {
       this.reverse ? { start: length - end, end: length - start } : { start, end }
     const inactive = { start: Infinity, end: Infinity }
     if (this.alley) {
-      this.river.push(distance(markers[15]), distance(markers[41]))
-      for (const block of cityBlocks) {
-        const { start, end } = section(markers[block.start], markers[block.start + 8])
-        this.cuts.push(new Shortcut(start, end, this.reverse))
+      this.river.push(distance(markers[11]), distance(markers[32]))
+      const bore = section(markers[37], markers[39])
+      this.lower = {
+        ...section(markers[36], markers[40]),
+        entry: bore.start,
+        middle: distance(markers[38]),
+        exit: bore.end,
       }
-      this.cuts.sort((a, b) => a.start - b.start)
+      const { corners, cuts } = streetPlan(markers, this.reverse)
+      this.cuts = cuts
+      this.bends = corners.map((c) => c.s)
+      // Only rotate the coordinate axes. Both the road and the kerbs
+      // stay on their surveyed block all the way to the intersection.
+      for (const { s, reach, sign, yaw } of corners) {
+        const begin = Math.round((s - reach) / this.stride)
+        const end = Math.round((s + reach) / this.stride)
+        for (let i = begin; i <= end; i++) {
+          const d = this.line[i].s - s
+          this.line[i].yaw = yaw + sign * Math.atan2(reach + Math.min(0, d), reach - Math.max(0, d))
+        }
+      }
+    } else {
+      this.bends = (layout?.bends ?? []).map((node) => distance(markers[node])).sort((a, b) => a - b)
     }
     const original = !practice && !layout
-    this.bends = (layout?.bends ?? []).map((node) => distance(markers[node])).sort((a, b) => a - b)
     const spans = original ? countyBridges : layout?.flyover ? [layout.flyover] : []
     this.flyovers = spans.map(({ name, node, offset = 0, under, height, climb, table, descent }) => {
       const top = distance(markers[node] + offset)
@@ -330,7 +347,7 @@ export class Course {
       }
     })
     this.bridge = this.flyovers[0]?.top ?? Infinity
-    this.tunnel = this.flyovers[0]?.tunnel ?? Infinity
+    this.tunnel = this.lower?.middle ?? this.flyovers[0]?.tunnel ?? Infinity
     // Store the profile on the arc samples so tyre loads, the camera,
     // the road and its supports all agree on the height of each tread.
     for (const deck of this.flyovers) {
@@ -403,7 +420,7 @@ export class Course {
       : Array.from({ length: practice ? 4 : 12 }, (_, i) => (length * (i + 1)) / (practice ? 5 : 13))
     this.gates = gates.map(distance).sort((a, b) => a - b)
     const offers = this.alley
-      ? [markers[1] + 9, markers[18] - 3, markers[30] + 4, markers[44] - 4]
+      ? [markers[1] + 9, markers[6] + 68, markers[16] + 58, markers[42] + 58]
       : original
         ? [markers[5] + 6, markers[9], markers[13] + 4, markers[15], markers[20] + 2, markers[23], markers[27] + 4]
         : [0.118, 0.226, 0.352, 0.504, 0.643, 0.772, 0.882].map((u) => u * length)
@@ -506,9 +523,18 @@ export class Course {
   local(s: number) {
     return wrap(s, this.length)
   }
-  nextBoard(s: number, passed = 0) {
-    const here = Math.max(this.local(s), passed)
+  nextBoard(s: number, passed = 0, side = 0) {
+    const local = this.local(s)
+    const here = Math.max(local, passed)
+    if (this.alley) {
+      const cut = this.shortcut(local)
+      if (cut?.board && cut.board > here && cut.sign * side > this.width(local)) return cut.board
+    }
     return this.boards.find((board) => board > here) ?? Infinity
+  }
+  boardSide(board: number) {
+    const cut = this.alley ? this.shortcut(board) : undefined
+    return cut?.board === board ? cut.sign * cut.offset : 0
   }
   gap(a: number, b: number) {
     return signed(a - b, this.length)
@@ -569,7 +595,9 @@ export class Course {
         dz = z - mix(a.z, b.z, t)
       const along = dx * cos + dz * sin
       const side = dz * cos - dx * sin
-      if (i === 5 || Math.abs(along) < 1e-8) return { position: s, side, yaw }
+      if (i === 5 || Math.abs(along) < 1e-8) {
+        return { position: s, side: this.alley ? side * Math.max(Math.abs(sin), Math.abs(cos)) : side, yaw }
+      }
       const stride = (b.x - a.x) * cos + (b.z - a.z) * sin - side * bend
       s = Math.max(previous, s + (along * this.stride) / Math.max(stride, this.stride * 0.15))
     }
@@ -577,9 +605,14 @@ export class Course {
   frame(s: number, side = 0): Frame {
     const { a, b, t } = this.pair(s)
     const yaw = a.yaw + signed(b.yaw - a.yaw, TAU) * t
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw)
+    // On city streets measure width perpendicular to the kerb, including
+    // when the spoke is diagonal at a 90-degree corner.
+    const offset = this.alley ? side / Math.max(Math.abs(sin), Math.abs(cos)) : side
     return {
-      x: mix(a.x, b.x, t) - Math.sin(yaw) * side,
-      z: mix(a.z, b.z, t) + Math.cos(yaw) * side,
+      x: mix(a.x, b.x, t) - sin * offset,
+      z: mix(a.z, b.z, t) + cos * offset,
       y: this.height(s, side),
       camber: this.camber(s),
       yaw,
