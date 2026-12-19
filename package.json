@@ -29,6 +29,7 @@
     "test:montrose": "node tests/montrose.mjs",
     "test:vegas": "node tests/vegas.mjs",
     "test:season": "node tests/season.mjs",
+    "test:loading": "node tests/loading.mjs",
     "test:dev-panel": "node tests/dev-panel.mjs",
     "bench:season": "node scripts/season-bench.ts",
     "test:cup": "node tests/cup.mjs",

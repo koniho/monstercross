@@ -23,7 +23,7 @@ import { stopPose } from './stop.ts'
 import { tumblePlane, tumblePose } from './tumble.ts'
 import { stance } from '../game/stride.ts'
 import { riderScale } from './running.ts'
-import { groundDetails, lawn, paintRoad, track } from './terrain.ts'
+import { groundDetails, lawn, track, type Track } from './terrain.ts'
 import { festival, Signs, tapeAndObstacles } from './venue.ts'
 import { CourseTape } from './tape.ts'
 import { fieldPlane, trainingGround } from './field.ts'
@@ -78,6 +78,12 @@ const titleDirection = new T.Vector3()
 const overhead = new T.Vector3(0, eyeY, eyeZ)
 const highDirection = overhead.clone().normalize()
 
+function complete(work: Generator<void>) {
+  while (!work.next().done) {
+    // Cold starts and live course edits need the whole image this frame.
+  }
+}
+
 export class Stage {
   readonly renderer = new T.WebGLRenderer({ alpha: false, powerPreference: 'high-performance' })
   readonly scene = new T.Scene()
@@ -106,9 +112,10 @@ export class Stage {
   quality: Quality = 'high'
   private touch = false
   private portrait = false
-  private surface?: ReturnType<typeof track>
+  private surface?: Track
   private pitch?: ReturnType<typeof trainingGround>
   private course!: Course
+  private assembling?: Generator<void>
   private venue = new Batch()
   private tape!: CourseTape
   private bridges: ReturnType<typeof flyovers> = []
@@ -126,7 +133,7 @@ export class Stage {
   width = 1
   height = 1
   scale = 1
-  constructor(course: Course) {
+  constructor() {
     const renderer = this.renderer
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
@@ -141,7 +148,6 @@ export class Stage {
     this.scene.add(this.sky, this.sun, this.fill, this.hemi, this.field, this.peloton, this.contact, this.effects)
     this.scene.fog = new T.Fog(0xf5ebcb, 42, 120)
     this.resize()
-    this.setCourse(course)
   }
   resize(touch = matchMedia('(pointer: coarse)').matches) {
     this.width = window.innerWidth
@@ -172,7 +178,30 @@ export class Stage {
     })
     this.camera.updateProjectionMatrix()
   }
-  setCourse(course: Course) {
+  // Post-race screens draw their own scene, so the old venue can be
+  // recycled in place. Yield between chunks so the podium stays interactive.
+  preload(course: Course) {
+    if (course !== this.course) this.assembling = this.buildCourse(course)
+    if (!this.assembling) return
+    const until = performance.now() + 4
+    while (!this.assembling.next().done) {
+      if (performance.now() >= until) return
+    }
+    this.assembling = undefined
+    // Warm the start area, its shaders and the static shadow map off
+    // screen. Reuse the print buffer without touching the visible canvas.
+    this.lighting(course.event.weather)
+    const { x, z } = course.frame(-6)
+    this.frameView(32)
+    this.camera.position.set(x, eyeY, z + eyeZ)
+    this.camera.lookAt(x, 0, z)
+    this.renderer.setRenderTarget(this.print.target)
+    this.renderer.clear()
+    this.renderer.shadowMap.needsUpdate = true
+    this.renderer.render(this.scene, this.camera)
+    this.renderer.setRenderTarget(null)
+  }
+  private *buildCourse(course: Course) {
     this.alleys?.dispose()
     this.alleys = undefined
     this.wacker?.dispose()
@@ -214,6 +243,7 @@ export class Stage {
       signs = (this.signs = new Signs())
     b.spatial = this.touch || course.alley
     this.tape = new CourseTape(b)
+    yield
     if (course.field) {
       this.pitch = trainingGround(b, signs, course, this.tape)
       this.effects.spectators = festival(b, signs, course, () => 0)
@@ -222,16 +252,24 @@ export class Stage {
       this.renderer.shadowMap.needsUpdate = true
       return
     }
-    this.surface = track(course, b)
+    this.renderer.initTexture(this.ground.material.map!)
+    this.surface = yield* track(course, b)
+    yield
+    this.renderer.initTexture(this.surface.material[0].map!)
+    yield
     if (course.alley) {
       this.downtown = new Downtown(course)
+      yield
       this.wacker = new LowerWacker(course, b, signs)
       this.alleys = new Backstreets(course, b, muralURL)
       this.field.add(this.downtown, this.wacker, this.alleys)
+      yield
     }
     groundDetails(b, course)
     tapeAndObstacles(b, course, signs, this.tape)
+    yield
     this.effects.spectators = festival(b, signs, course, this.surface.groundAt)
+    yield
     this.bridges = flyovers(b, course, signs, this.surface.decks)
     pressAccess(b, course, this.bridges, this.surface.groundAt)
     if (course.vegas) {
@@ -250,6 +288,7 @@ export class Stage {
     b.end()
     this.field.add(this.ground, this.surface, b, signs, ...this.bridges.map((bridge) => bridge.batch))
     this.renderer.shadowMap.needsUpdate = true
+    yield
   }
 
   showRail(site: PhotoSpot, visible: boolean) {
@@ -269,10 +308,8 @@ export class Stage {
 
   repaint() {
     if (!this.surface) return
-    const map = this.surface.material[0].map!
-    const ctx = (map.image as HTMLCanvasElement).getContext('2d')!
-    paintRoad(ctx, this.course)
-    map.needsUpdate = true
+    complete(this.surface.paint())
+    this.surface.material[0].map!.needsUpdate = true
   }
 
   project(x: number, y: number, z: number) {
@@ -319,7 +356,12 @@ export class Stage {
   ) {
     this.renderer.info.reset()
     this.renderer.clear()
-    if (race.course !== this.course) this.setCourse(race.course)
+    // Direct starts and fast shoppers finish any remaining slices here.
+    if (race.course !== this.course) this.assembling = this.buildCourse(race.course)
+    if (this.assembling) {
+      complete(this.assembling)
+      this.assembling = undefined
+    }
     const shot = film?.expose(race)
     const close = intro > 0.001
     const finish = motion && race.phase === 'coast'
