@@ -136,6 +136,8 @@ async function start() {
       game.screen === 'title' ||
       game.screen === 'opening' ||
       game.screen === 'stages' ||
+      game.screen === 'records' ||
+      game.screen === 'replace' ||
       game.screen === 'riders' ||
       game.screen === 'podium' ||
       game.screen === 'album' ||

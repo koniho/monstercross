@@ -153,7 +153,10 @@ export class Photographer {
         const toNext = course.length + this.sites[0].mark - this.sites[1].mark
         const journey = route.at(-1)!.distance + other.at(-1)!.distance + 2 * (course.width(this.gate) + verge)
         const visitedBoth = this.distance > 0 || race.player.lap > 0
-        const stay = this.i === 1 && visitedBoth && (race.player.lap === 2 || journey / dash + 3 > toNext / pace)
+        const stay =
+          this.i === 1 &&
+          visitedBoth &&
+          (race.player.lap === race.course.laps - 1 || journey / dash + 3 > toNext / pace)
         this.phase = stay ? 'aim' : 'approach'
         this.segment = 0
         this.time = 0

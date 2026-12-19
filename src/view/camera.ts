@@ -3,7 +3,6 @@ import type { Frame } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
 import { clamp, mix, smooth } from '../game/math.ts'
 import { fence, practiceHill, sideline } from '../game/field.ts'
-import { LAPS } from '../game/rider.ts'
 
 // Both views look down from the same side. Project elevations onto the
 // ground plane so the rider stays framed on both decks and on the wall.
@@ -25,7 +24,7 @@ type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28]
+const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 0]
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
 export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
@@ -158,7 +157,7 @@ function ahead(race: Race, marker: number) {
   const { course, player } = race
   const gap = course.gap(marker, player.position)
   const at = player.position + gap
-  return at >= 0 && at < LAPS * course.length ? gap : Infinity
+  return at >= 0 && at < course.laps * course.length ? gap : Infinity
 }
 
 function remountCue(race: Race) {

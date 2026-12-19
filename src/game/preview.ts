@@ -14,8 +14,8 @@ export type Preview = {
   centerZ: number
   scale: number
 }
-const previews = new Map<number, Preview>()
-export function preview(stage: number) {
+const previews = new Map<number | 'alley', Preview>()
+export function preview(stage: number | 'alley') {
   let track = previews.get(stage)
   if (!track) {
     const course = new Course(false, stage)
@@ -70,7 +70,7 @@ export function preview(stage: number) {
     for (const line of [path, ...highlights, ...gates])
       for (let i = 0; i < line.length; i++) line[i] = (line[i] - (i % 2 ? centerZ : centerX)) * scale
     track = {
-      stage,
+      stage: course.stage,
       path,
       highlights,
       gates,

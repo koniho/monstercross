@@ -17,7 +17,6 @@ import {
   isRunning,
   onWheels,
   packedSandGrip,
-  LAPS,
   sandContact,
   spinWheels,
   STEP,
@@ -711,7 +710,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   }
   // In the last few metres a standing sprint throws the bike forward.
   // Only the extension counts towards the timing line, once per finish.
-  const toLine = LAPS * course.length - r.position
+  const toLine = course.laps * course.length - r.position
   const extension = !course.practice && r.sprint && !r.jump && toLine < 5 ? Math.min(1 - r.throwBike, dt * 5.5) : 0
   r.throwBike += extension
   const heading = frame.yaw + r.yaw

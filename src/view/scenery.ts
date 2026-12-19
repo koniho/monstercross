@@ -1,4 +1,5 @@
 import type { Batch } from './batch.ts'
+import { railYard } from './alley.ts'
 import { desert } from './vegas.ts'
 import { montrose } from './montrose.ts'
 import { duneEdge } from './hills.ts'
@@ -26,6 +27,7 @@ export const liveries = [
   { tape: '#e62555', accent: '#066dd2' },
   { tape: '#c21839', accent: '#0ba9d9' },
   { tape: '#ff287a', accent: '#43eaff' },
+  { tape: '#fcc324', accent: '#ff2460' },
 ]
 
 function pine(b: Batch, groundAt: Ground, x: number, z: number, size: number, snow = false) {
@@ -503,6 +505,7 @@ export function scenery(
   groundAt: Ground,
 ) {
   const { stage } = course
+  if (course.alley) return railYard(b, offRoad, signs)
   if (course.vegas) return desert(b, course, offRoad, groundAt)
   if (course.beach) return montrose(b, course, offRoad, trackside, signs)
   const scene = [citadel, promenade, strand, marsh, alpine][stage - 1]

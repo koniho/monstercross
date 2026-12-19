@@ -156,7 +156,7 @@ try {
   assert.ok(Math.abs(intro[0] - intro[1]) < 0.13 && intro[3] > -38)
   await press('j')
   await press('ArrowLeft')
-  await press('k')
+  await press('t')
   await page.waitForFunction(() => game.screen === 'stages')
   await press('j')
   await page.waitForFunction(() => game.screen === 'race' && game.race.phase === 'ready')

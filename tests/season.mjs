@@ -1,0 +1,237 @@
+import { strict as assert } from 'node:assert'
+import { mkdir } from 'node:fs/promises'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const folder = 'playtest/season'
+await mkdir(folder, { recursive: true })
+const server = await createServer({
+  server: { host: '127.0.0.1', port: 5199, watch: null, hmr: false },
+  logLevel: 'error',
+})
+await server.listen()
+let browser
+try {
+  browser = await chromium.launch({
+    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }),
+    headless: true,
+    args: ['--enable-gpu', '--enable-unsafe-swiftshader'],
+  })
+  const errors = []
+  for (const mobile of [true, false]) {
+    const page = await browser.newPage(
+      mobile
+        ? { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
+        : { viewport: { width: 1440, height: 810 } },
+    )
+    page.on('pageerror', (error) => {
+      errors.push(String(error))
+      console.log(String(error))
+    })
+    const wait = async (screen) => {
+      try {
+        await page.waitForFunction((v) => window.game?.screen === v, screen, { timeout: 7000 })
+      } catch (e) {
+        console.error(
+          'Expected',
+          screen,
+          'got',
+          await page.evaluate(() => [game.screen, hud.hits.map((h) => h.action)]),
+        )
+        await snap('failed')
+        throw e
+      }
+    }
+    const snap = async (name) => {
+      await page.waitForTimeout(380)
+      await page.screenshot({ path: folder + '/' + (mobile ? 'phone-' : '') + name + '.png', scale: 'css' })
+    }
+    const action = async (key, action, index) => {
+      if (!mobile) return page.keyboard.press(key)
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+      await page.waitForFunction(
+        ([action, index]) => hud.hits.some((h) => h.action === action && (index == null || index === h.index)),
+        [action, index],
+        { timeout: 4500 },
+      )
+      const [x, y] = await page.evaluate(
+        ([action, index]) => {
+          const h = hud.hits.find((h) => h.action === action && (index == null || index === h.index))
+          return [(h.x + h.w / 2) * hud.unit, (h.y + h.h / 2) * hud.unit]
+        },
+        [action, index],
+      )
+      assert.ok(x > 0 && y > 0 && x < 844 && y < 390, action)
+      await page.touchscreen.tap(x, y)
+    }
+    const recordCounts = () =>
+      page.evaluate(() => [
+        game.profile.seasons.active?.results.length ?? -1,
+        game.profile.seasons.records.length,
+        game.profile.races,
+      ])
+    await page.clock.setFixedTime(new Date('2026-12-19T11:00:00Z'))
+    await page.goto(server.resolvedUrls.local[0])
+    await wait('title')
+    await page.evaluate(() => game.act('toggleMute'))
+    await snap('title')
+    await action('r', 'records')
+    await wait('records')
+    await snap('blank')
+    await action('Escape', 'leaveRecords')
+    await wait('title')
+    await action('j', 'play')
+    await wait('opening')
+    await action('k', 'riders')
+    await wait('riders')
+    await action('ArrowRight', 'pick', 1)
+    await snap('riders')
+    if (mobile) await action('Tab', 'direction')
+    await action('j', 'startSeason')
+    await wait('race')
+    assert.deepEqual(
+      await page.evaluate(() => [game.race.player.avatar, game.race.course.reverse, game.race.course.laps]),
+      [1, mobile, 2],
+    )
+    await action('Escape', 'pause')
+    await wait('pause')
+    await snap('pause')
+    if (!mobile) await page.keyboard.press('ArrowUp')
+    await action('j', 'title')
+    await wait('title')
+    await page.reload()
+    await wait('title')
+    await snap('resume')
+    await action('t', 'play')
+    await wait('opening')
+    await action('k', 'riders')
+    await wait('riders')
+    await action('j', 'startSeason')
+    await wait('replace')
+    await snap('replace')
+    await action('Escape', 'cancelReplace')
+    await wait('riders')
+    await action('Escape', 'title')
+    await wait('title')
+    await action('j', 'continueSeason')
+    for (let slot = 0; slot < 9; ++slot) {
+      await wait('race')
+      if (slot === 4 || slot === 0) await snap('start-' + slot)
+      assert.deepEqual(await recordCounts(), [slot, 0, 0])
+      const current = await page.evaluate(async (late) => {
+        const { steer, brakeForBoards, brakeForDescent, tapForBoard } = await import('/tests/steering.ts')
+        const { neutral } = await import('/src/game/rider.ts')
+        const { race, input } = game
+        const r = race.player,
+          c = race.course
+        const keys = neutral()
+        const read = input.read
+        let n = 0
+        // Only accelerate the clock. The course, riders, physics and result
+        // handling are the same ones used with keyboard or touch input.
+        input.read = () => {
+          if (n++ % 6 === 0) {
+            const s = c.local(r.position)
+            const sand = c.surface(s) === 'sand'
+            const climb = c.runUpAt(s, 8)
+            const drop = c.alley && race.items.find((i) => i.s > s && i.s < s + 17)
+            keys.pedal = race.phase !== 'ready' && (!late || race.time > 13)
+            keys.steer = steer(race, drop ? drop.side : climb ? -1.8 : 0)
+            keys.brake = brakeForBoards(race) || brakeForDescent(race)
+            keys.sprint = !keys.brake && (r.stamina > 0.32 || sand)
+            keys.jump = tapForBoard(race)
+            keys.carry = !!climb || c.inBog(s) || (sand && !!c.beach)
+          } else keys.jump = false
+          return keys
+        }
+        function advance(until) {
+          for (let j = 0; j < 2000 && game.screen === 'race' && r.position < until; ++j) game.update(0.1)
+        }
+        window.rideToCamera = () => advance(race.photographer.site.mark)
+        window.finishSeasonRace = () => {
+          advance(Infinity)
+          input.read = read
+        }
+        advance(c.alley ? c.length * 0.29 : 13)
+        return { name: c.event.name, laps: c.laps, stage: c.stage, difficulty: race.difficulty }
+      }, mobile)
+      if (slot === 4) {
+        assert.equal(current.name, 'Alley Cat')
+        assert.equal(current.laps, 1)
+        await snap('alley')
+        await page.evaluate(() => rideToCamera())
+        await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
+        await snap('loading-dock')
+      } else assert.equal(current.stage, slot > 4 ? slot - 1 : slot)
+      await page.evaluate(() => finishSeasonRace())
+      await wait('podium')
+      if (slot === 4) assert.equal(await page.evaluate(() => game.film.current.course), 'Alley Cat')
+      const result = await page.evaluate(() => [game.result.order.length, game.race.place])
+      assert.equal(result[0], 8)
+      console.log(mobile ? 'phone' : 'desktop', current.name, 'place', result[1])
+      assert.deepEqual(await recordCounts(), slot === 8 ? [-1, 1, 0] : [slot + 1, 0, 0])
+      if (!slot || slot === 4 || slot === 8) await snap('podium-' + slot)
+      else await page.evaluate(() => game.update(0.3))
+      await action('k', 'shop')
+      if (slot === 8) break
+      await wait('shop')
+      if (slot === 0) {
+        if (await page.evaluate(() => game.bike.cash >= 110)) await action('j', 'buy', 0)
+        const bike = await page.evaluate(() => structuredClone(game.bike))
+        await page.reload()
+        await wait('title')
+        await action('j', 'continueSeason')
+        await wait('shop')
+        assert.deepEqual(await page.evaluate(() => game.bike), bike)
+      }
+      if (slot === 3) {
+        await snap('shop')
+        await action('Tab', 'records')
+        await wait('records')
+        await snap('standings')
+        await action('Escape', 'leaveRecords')
+        await wait('shop')
+      }
+      await action('Enter', 'next')
+    }
+    await wait('records')
+    await snap('final')
+    await action('Tab', 'rivals')
+    await snap('rivals')
+    const saved = await page.evaluate(() => game.profile.seasons.records[0])
+    assert.equal(saved.results.length, 9)
+    const status = await page.evaluate(() => [
+      game.sheet.stats.scores[0],
+      game.sheet.stats.place,
+      game.sheet.stats.target,
+      game.maxCategory,
+    ])
+    console.log('Summary', status)
+    if (mobile) {
+      assert.ok(status[0] < 80 && status[2])
+      assert.equal(status[3], 0)
+    } else assert.equal(status[3], 1)
+    await page.reload()
+    await wait('title')
+    await action('r', 'records')
+    await wait('records')
+    assert.deepEqual(await page.evaluate(() => game.profile.seasons.records[0]), saved)
+    await snap('archive')
+    await action(mobile ? 'j' : 'k', mobile ? 'rematch' : 'catUp')
+    await wait('race')
+    assert.deepEqual(await recordCounts(), [0, 1, 0])
+    assert.equal(await page.evaluate(() => game.season.category), mobile ? 0 : 1)
+    assert.deepEqual(await page.evaluate(() => [game.bike, game.race.player.avatar, game.race.course.reverse]), [
+      { cash: 0, cans: 0, levels: [0, 0, 0, 0] },
+      1,
+      mobile,
+    ])
+    await page.close()
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

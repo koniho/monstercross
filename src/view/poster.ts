@@ -1,4 +1,5 @@
 import { smooth, mix } from '../game/math.ts'
+import { categories, roundAt } from '../game/season.ts'
 import { roster } from '../game/profile.ts'
 import type { Session } from '../game/session.ts'
 import { grimRider } from './art.ts'
@@ -113,6 +114,21 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   const x = g.safeLeft + (touch ? 15 * scale : 28),
     y = touch ? 10 * scale : 18
   const span = touch ? 201 : 245
+  const recordX = x + (span + 10) * scale
+  const rw = touch ? 162 : 204
+  const glow = g.hit('records', recordX, y, rw * scale, 73 * scale) && !touch
+  c.save()
+  c.translate(recordX, y - (glow ? 3 : 0))
+  c.scale(scale, scale)
+  c.rotate(0.016)
+  const recordFace = glow ? yellow : dark
+  const recordInk = glow ? dark : stock
+  g.panel(1, 8, rw - 5, 62, pink, 12, dark, 3)
+  g.panel(4, 1, rw - 4, 64, recordFace, 12, stock, 3)
+  const wordX = (rw - (touch ? 0 : 41)) / 2
+  g.text('RECORDS', wordX, 31, 32, recordInk, 'center', flyerFont, wordX * 2 - 32)
+  if (!touch) g.key(game.input.usingPad ? 'RB' : 'R', rw - 34, 31, 32, 32, recordInk, recordFace)
+  c.restore()
   const hot = g.hit('album', x, y, span * scale, 73 * scale) && !touch
   const face = hot ? yellow : dark,
     text = hot ? dark : stock
@@ -144,11 +160,25 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
   const { floor, tall, minTap } = a
   const depth = h - floor
   const height = Math.max(minTap, depth * 0.64)
-  const width = Math.min(w * (tall ? 0.74 : 0.51), height * 5.2)
+  const active = game.profile.seasons.active
+  const width = Math.min(w * (tall ? 0.74 : 0.51), height * 5.9)
   const cy = Math.min(floor + depth * 0.53, h - g.safeBottom - height * 0.55)
-  const cx = w / 2
+  const second = active ? Math.min(width * 0.69, w * 0.32) : 0
+  const cx = w / 2 - (active ? second * 0.5 + 14 : 0)
+  if (active && game.screen === 'title')
+    g.button(
+      'play',
+      'Start Season',
+      cx + width / 2 + 28,
+      cy - height * 0.415,
+      second,
+      height * 0.83,
+      game.input.usingPad ? 'LB' : 'T',
+    )
   const hover =
-    game.screen === 'title' && g.hit('play', cx - width / 2, cy - height / 2, width, height) && !game.input.usingTouch
+    game.screen === 'title' &&
+    g.hit(active ? 'continueSeason' : 'play', cx - width / 2, cy - height / 2, width, height) &&
+    !game.input.usingTouch
   const { c } = g
   c.save()
   c.translate(cx, cy - (hover ? 4 : 0) + Math.sin(t * 3.5) * 2)
@@ -166,7 +196,27 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
     g.rect(left + height * 0.27, -keyH * 0.5, keyW, keyH, dark)
     g.label(key, left + height * 0.27 + keyW * 0.5, -2, keyH * 0.76, face, 'center', keyW * 0.84)
   }
-  g.text('START!', keyW / 2, 0, height * 0.7, dark, 'center', flyerFont, width * 0.84 - keyW)
+  const title = active ? 'RESUME SEASON' : 'START SEASON'
+  g.text(
+    title,
+    keyW / 2,
+    active ? -height * 0.138 : 0,
+    height * (active ? 0.492 : 0.61),
+    dark,
+    'center',
+    flyerFont,
+    width * 0.84 - keyW,
+  )
+  if (active)
+    g.label(
+      roster[active.avatar].name + '  /  ' + categories[active.category] + '  /  ' + roundAt(active.results.length),
+      keyW / 2,
+      height * 0.228,
+      height * 0.241,
+      dark,
+      'center',
+      width * 0.77 - keyW,
+    )
   c.restore()
 }
 

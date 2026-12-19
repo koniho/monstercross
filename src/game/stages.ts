@@ -517,3 +517,58 @@ export const layouts: (Layout | undefined)[] = [
     flyover: { name: 'High Roller', node: 28, height: 7.25, climb: 15, table: 7, descent: 14 },
   },
 ]
+
+// This side race has its own venue, but no slot in the Cup or its unlocks.
+export const alleyCat = {
+  name: 'Alley Cat',
+  region: 'Chicago',
+  weather: 'Sunset',
+  color: aqua,
+  tip: 'Grab four cash drops. No points.',
+} as const
+
+// The loading docks and rail yard are linked by a narrow cut through the
+// warehouses. Long straight approaches on either side of the freight pallet.
+export const alleyLayout: Layout = {
+  nodes: [
+    [0, 30, 0, 6.7],
+    [23, 30, 0, 6.7],
+    [42, 29, 0, 5.1],
+    [50, 21, 0, 4.3],
+    [50, 6, 0, 4.15],
+    [43, -1, 0, 4],
+    [23, -2, 0, 3.95],
+    [15, -9, 0, 3.95],
+    [22, -17, 0, 4.1],
+    [43, -18, 0, 4.25],
+    [50, -26, 0, 4.3],
+    [43, -34, 0, 4.3],
+    [18, -35, 0, 4.7],
+    [-6, -35, 0, 4.7],
+    [-20, -32, 0, 4.45],
+    [-33, -24, 0, 4.3],
+    [-47, -22, 0, 4.3],
+    [-53, -14, 0, 4.2],
+    [-45, -7, 0, 4.2],
+    [-21, -7, 0, 3.9],
+    [-9, 0, 0, 3.9],
+    [-16, 9, 0, 4.1],
+    [-38, 10, 0, 4.1],
+    [-48, 17, 0, 4.4],
+    [-42, 28, 0, 5],
+    [-23, 30, 0, 6.7],
+  ],
+  sectors: [
+    [0, 'cobbles'],
+    [5, 'dirt'],
+    [8, 'cobbles'],
+    [14, 'dirt'],
+    [15, 'water'],
+    [16, 'dirt'],
+    [18, 'cobbles'],
+  ],
+  boards: 12,
+  boardOffset: 5,
+  boardGaps: [],
+  bends: [3, 5, 7, 10, 14, 17, 20, 23],
+}

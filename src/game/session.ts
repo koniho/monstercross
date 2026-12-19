@@ -31,6 +31,25 @@ import {
   type Result,
 } from './profile.ts'
 import { stages } from './stages.ts'
+import {
+  categories,
+  catUp,
+  enterSeason,
+  eventAt,
+  finishRound,
+  highestCategory,
+  previousBest,
+  raceFinish,
+  report,
+  roundAt,
+  schedule,
+  seasonDifficulty,
+  seasonLaps,
+  stockBike,
+  type Checkpoint,
+  type Entry,
+  type Season,
+} from './season.ts'
 import { clamp, smooth, wrap } from './math.ts'
 import { Input } from '../input.ts'
 import { TouchHaptics } from '../haptics.ts'
@@ -38,6 +57,8 @@ import { TouchHaptics } from '../haptics.ts'
 export type Screen =
   | 'title'
   | 'opening'
+  | 'records'
+  | 'replace'
   | 'riders'
   | 'stages'
   | 'grid'
@@ -50,6 +71,17 @@ export type Screen =
   | 'drills'
 export type Action =
   | 'play'
+  | 'continueSeason'
+  | 'startSeason'
+  | 'replaceSeason'
+  | 'cancelReplace'
+  | 'category'
+  | 'records'
+  | 'browse'
+  | 'rivals'
+  | 'leaveRecords'
+  | 'rematch'
+  | 'catUp'
   | 'help'
   | 'back'
   | 'resume'
@@ -95,8 +127,8 @@ export const options = ['sfx', 'music'] as const
 const settings = [...options, 'defaults', 'resetAll'] as const
 export const resetWarning = [
   'This permanently erases upgrades, cash, cans,',
-  'stage progress, records and every Palmarès photo.',
-  'Rival difficulty resets to zero. Your settings stay.',
+  'seasons, stage progress and every Palmarès photo.',
+  'All records and categories reset. Settings stay.',
 ]
 
 const resultsSeconds = 8
@@ -134,6 +166,16 @@ export class Session {
   selection = 0
   shortfall?: { slot: number; remaining: number }
   linkedStage?: number
+  // A saved season can be parked while the player trains or plays the Cup.
+  season?: Checkpoint
+  seasonPicker = false
+  private seasonReverse = false
+  category = 0
+  private readonly stock = stockBike()
+  sheetMode: 'archive' | 'final' | 'live' = 'archive'
+  recordIndex = 0
+  showRivals = false
+  sheet?: { run: Season; stats: ReturnType<typeof report>; best: ReturnType<typeof previousBest> }
   single?: number
   private singleReverse?: boolean
   private autoShop = false
@@ -171,10 +213,29 @@ export class Session {
     })
   }
 
+  get bike() {
+    return this.season?.bike ?? (this.seasonPicker && this.screen === 'riders' ? this.stock : this.profile)
+  }
+  get maxCategory() {
+    return highestCategory(this.profile.seasons, this.riderIndex)
+  }
+  get seasonOver() {
+    return this.season?.results.length === schedule.length
+  }
+  get seasonSlot() {
+    return this.season ? Math.min(this.season.results.length, schedule.length - 1) : 0
+  }
+  get seasonRound() {
+    return roundAt(this.seasonSlot)
+  }
   get scheduled() {
     return this.profile.next?.stage ?? this.profile.round
   }
   get stageIndex() {
+    if (this.season) {
+      const stop = schedule[this.seasonSlot]
+      return stop === 'alley' ? stages.length : stop
+    }
     const p = this.profile
     const next = this.single ?? this.scheduled
     if (next < p.unlocked) return next
@@ -187,11 +248,13 @@ export class Session {
     return this.pickedStage >= this.profile.unlocked
   }
   get reverse() {
+    if (this.season) return this.season.reverse
     if ((this.single ?? this.scheduled) >= this.profile.unlocked) return this.profile.reverse[this.stageIndex]
     const direction = this.single === undefined ? this.profile.next?.reverse : this.singleReverse
     return direction ?? this.profile.reverse[this.stageIndex]
   }
   get scoring() {
+    if (this.season) return schedule[this.seasonSlot] !== 'alley'
     return this.single === undefined && this.stageIndex === this.profile.round
   }
   get pickedMode() {
@@ -202,6 +265,8 @@ export class Session {
     return this.pickedStage === this.profile.next?.stage ? 'Bonus race' : 'Single race'
   }
   get raceType() {
+    if (this.season)
+      return categories[this.season.category] + '  /  ' + (this.scoring ? this.seasonRound : 'Unsanctioned')
     return this.single !== undefined || this.scheduled >= this.profile.unlocked
       ? 'Single race'
       : this.scoring
@@ -217,7 +282,7 @@ export class Session {
       : undefined
   }
   get event() {
-    return stages[this.stageIndex]
+    return this.season ? eventAt(this.seasonSlot) : stages[this.stageIndex]
   }
   readonly stageColumns = 3
   get deskOpacity() {
@@ -233,7 +298,7 @@ export class Session {
   }
   get postRide() {
     const base = this.screen === 'controls' ? this.previous : this.screen
-    return base === 'podium' || base === 'shop'
+    return base === 'podium' || base === 'shop' || (base === 'records' && this.sheetMode !== 'archive')
   }
   get frozen() {
     return this.screen === 'pause' || this.screen === 'controls' || this.screen === 'drills'
@@ -282,6 +347,8 @@ export class Session {
       (screen === 'race' && !!this.race.training) ||
       screen === 'title' ||
       screen === 'opening' ||
+      screen === 'records' ||
+      (screen === 'shop' && !!this.season) ||
       screen === 'riders' ||
       screen === 'stages'
     this.cursor = 0
@@ -293,9 +360,32 @@ export class Session {
       this.announce('Training field with Coach Mika. T for drills. R to retry.')
     } else if (screen === 'race')
       this.announce(this.race.phase === 'ready' ? 'Wait for the whistle' : 'Racing, lap ' + this.race.lap)
+    else if (screen === 'records') {
+      const row = this.sheet
+      this.announce(
+        row
+          ? roster[row.run.avatar].name +
+              ', ' +
+              categories[row.run.category] +
+              '. Place ' +
+              row.stats.place +
+              ' with ' +
+              row.stats.scores[0] +
+              ' points. Tab for rivals.'
+          : 'No completed seasons yet.',
+      )
+    } else if (screen === 'replace') this.announce('Replace your unfinished season? Cancel selected.')
     else if (screen === 'opening') this.announce('MonsterCross. Press J to skip the intro.')
     else if (screen === 'riders') {
-      this.announce('Choose a rider with the arrows. ' + roster[this.riderIndex].name)
+      this.announce(
+        'Choose a rider with the arrows. ' +
+          roster[this.riderIndex].name +
+          (this.seasonPicker
+            ? '. ' +
+              categories[this.category] +
+              '. Up or down changes category. Tab reverses the circuit. J to start.'
+            : ''),
+      )
     } else if (screen === 'podium') {
       this.photoAt = this.clock
       this.photoSlide = undefined
@@ -306,8 +396,10 @@ export class Session {
           (!this.testOnly && this.result?.unlockedStage !== undefined
             ? stages[this.result.unlockedStage].name + ' unlocked. '
             : '') +
-          (this.autoShop ? 'Bike shop opens in ' + resultsSeconds + ' seconds. ' : '') +
-          'K for the bike shop.' +
+          (this.autoShop
+            ? (this.seasonOver ? 'Season results in ' : 'Bike shop opens in ') + resultsSeconds + ' seconds. '
+            : '') +
+          (this.seasonOver ? 'K for the season results.' : 'K for the bike shop.') +
           (this.film.current ? ' Left and right to flip photos. J to save one.' : ''),
       )
     } else if (screen === 'shop') {
@@ -319,21 +411,30 @@ export class Session {
   private begin(practice: boolean | 'training' = false) {
     // A reload, a direct stage link or a stale Next action must still
     // honour the shop stop saved with the previous race's payout.
-    if (this.screen === 'podium' || (!practice && this.profile.shopDue)) return this.act('shop')
+    const run = this.season
+    if (this.screen === 'podium' || (!practice && (run ? run.shop : this.profile.shopDue))) return this.act('shop')
     this.feedback = new Feedback()
     this.result = undefined
     const selected = this.race.course
-    const course =
-      practice === 'training'
+    const course = run
+      ? new Course(false, schedule[this.seasonSlot], run.reverse, seasonLaps)
+      : practice === 'training'
         ? (this.field ??= new TrainingField())
         : practice
           ? this.arena
-          : !selected.practice && selected.stage === this.stageIndex && selected.reverse === this.reverse
+          : !selected.practice &&
+              selected.laps === this.county.laps &&
+              selected.stage === this.stageIndex &&
+              selected.reverse === this.reverse
             ? selected
             : this.stageIndex === 0 && !this.reverse
               ? this.county
               : new Course(false, this.stageIndex, this.reverse)
-    this.race = new Race(course, this.profile)
+    this.race = run
+      ? new Race(course, { ...this.profile, ...run.bike, avatar: run.avatar }, undefined, {
+          difficulty: seasonDifficulty(run),
+        })
+      : new Race(course, this.profile)
     this.film = new Film()
     this.buffer = 0
     this.waitingForPedal = false
@@ -343,6 +444,7 @@ export class Session {
     this.editor = false
     this.debug = practice === true
     this.show(practice ? 'race' : 'grid')
+    if (run) this.announce(this.raceType + '. ' + course.event.name + '. ' + course.event.tip)
     this.onMenu('start')
   }
 
@@ -462,12 +564,39 @@ export class Session {
       if (step && this.film.current) this.act('flip', step)
       return
     }
+    if (this.screen === 'records') {
+      if (back) return this.act('leaveRecords')
+      if (key === 'Tab' || key === 'PadX' || key === 'ArrowUp' || key === 'ArrowDown') return this.act('rivals')
+      if (step) return this.act('browse', step)
+      if (this.sheetMode === 'live') {
+        if (accept || select) this.act('leaveRecords')
+      } else if (!this.sheet || this.profile.seasons.active) {
+        if (accept || select) this.act(this.profile.seasons.active ? 'continueSeason' : 'play')
+      } else if (
+        (key === 'KeyK' || key === 'PadRB') &&
+        this.sheet.run.category < highestCategory(this.profile.seasons, this.sheet.run.avatar)
+      )
+        this.act('catUp')
+      else if (accept || select) this.act('rematch')
+      return
+    }
+    if (this.screen === 'replace') {
+      if (back) return this.act('cancelReplace')
+      if (accept || select) return this.act(this.cursor ? 'replaceSeason' : 'cancelReplace')
+      if (step) {
+        this.cursor = 1 - this.cursor
+        this.onMenu('navigate')
+      }
+      return
+    }
     const start = accept || key === 'PadA' || (key === 'Enter' && this.input.usingPad)
-    if (this.screen === 'riders' && ((key === 'KeyT' && !binding) || key === 'PadX')) return this.act('stages')
+    if (this.screen === 'riders' && (key === 'KeyT' || key === 'PadX')) return this.act('stages')
     if (step && !accept && this.screen !== 'title') this.onMenu('navigate')
     switch (this.screen) {
       case 'title':
-        if (start) this.act('play')
+        if (start) this.act(this.profile.seasons.active ? 'continueSeason' : 'play')
+        else if (key === 'KeyR' || key === 'PadRB') this.act('records')
+        else if (this.profile.seasons.active && (key === 'KeyT' || key === 'PadLB')) this.act('play')
         else if (key === 'Tab' || key === 'PadX') this.act('riders')
         break
       case 'opening':
@@ -491,8 +620,15 @@ export class Session {
         break
       }
       case 'riders':
+        if (this.seasonPicker && key === 'Tab') return this.act('direction')
         if (back || key === 'Tab') this.act('title')
-        else if (select || accept) this.act('stages')
+        else if (select || accept) this.act(this.seasonPicker ? 'startSeason' : 'stages')
+        else if (this.seasonPicker && (key === 'PadRB' || key === 'PadLB')) this.act('direction')
+        else if (
+          this.seasonPicker &&
+          (key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake')
+        )
+          this.act('category', wrap(this.category + step, this.maxCategory + 1))
         else if (step) this.cycleRider(step)
         break
       case 'pause':
@@ -508,12 +644,43 @@ export class Session {
         } else this.cursor = wrap(this.cursor + step, bindingKeys.length + settings.length)
         break
       case 'shop':
+        if (this.season && (key === 'Tab' || key === 'PadRB')) return this.act('records')
         if (back) this.act('title')
         else if (key === 'Enter' || key === 'KeyR') this.act('next')
         else if (select || accept) this.act(this.selection === equipment.length ? 'next' : 'buy')
         else if (step) this.selection = wrap(this.selection + step, equipment.length + 1)
         break
     }
+  }
+
+  private launchSeason(entry: Entry) {
+    this.season = enterSeason(this.profile.seasons, entry)
+    this.continueSeason(this.season)
+  }
+
+  private continueSeason(run: Checkpoint) {
+    this.seasonPicker = false
+    this.sheet = undefined
+    this.season = run
+    this.profile.avatar = this.riderIndex = run.avatar
+    this.single = this.singleReverse = this.linkedStage = undefined
+    this.save()
+    if (run.shop) this.act('shop')
+    else this.begin()
+  }
+
+  private openSheet(mode: Session['sheetMode'], index = this.profile.seasons.records.length - 1) {
+    this.sheetMode = mode
+    this.recordIndex = index
+    const run = mode === 'live' ? this.season : this.profile.seasons.records[index]
+    this.sheet = run && {
+      run,
+      stats: report(run),
+      best: previousBest(this.profile.seasons, run, mode === 'live' ? undefined : index),
+    }
+    this.showRivals = false
+    this.show('records')
+    this.onMenu('paper')
   }
 
   private cycleRider(step: number) {
@@ -540,7 +707,73 @@ export class Session {
             else this.note('Fullscreen unavailable')
           })
         return
+      case 'records':
+        if (this.screen === 'title') this.openSheet('archive')
+        else if (this.screen === 'shop' && this.season) this.openSheet('live')
+        return
+      case 'browse': {
+        const count = p.seasons.records.length
+        if (this.screen !== 'records' || this.sheetMode !== 'archive' || count < 2 || !index) return
+        this.openSheet('archive', wrap(this.recordIndex + index, count))
+        return
+      }
+      case 'rivals':
+        if (this.screen !== 'records' || !this.sheet) return
+        this.showRivals = !this.showRivals
+        this.onMenu('paper')
+        this.announce(this.showRivals ? 'Season standings and head to head' : 'Race history')
+        return
+      case 'leaveRecords':
+        if (this.screen !== 'records') return
+        if (this.sheetMode === 'live') {
+          this.sheet = undefined
+          this.show('shop')
+          break
+        }
+        return this.act('title')
+      case 'rematch':
+      case 'catUp': {
+        if (this.screen !== 'records' || !this.sheet || p.seasons.active) return
+        const { run } = this.sheet
+        const category = run.category + Number(action === 'catUp')
+        if (category > highestCategory(p.seasons, run.avatar)) return
+        this.launchSeason({ ...run, category })
+        return
+      }
+      case 'category':
+        if (!this.seasonPicker || this.screen !== 'riders' || index === undefined || !categories[index]) return
+        if (index > this.maxCategory) {
+          this.onMenu('deny')
+          this.note(catUp + ' points in ' + categories[index - 1] + ' to unlock')
+          this.announce(this.notice)
+          return
+        }
+        this.category = index
+        this.announce(categories[index])
+        return
+      case 'continueSeason':
+        if (!p.seasons.active || (this.screen !== 'title' && this.screen !== 'records')) return
+        this.continueSeason(p.seasons.active)
+        return
+      case 'startSeason':
+        if (this.screen !== 'riders' || !this.seasonPicker) return
+        if (p.seasons.active) {
+          this.show('replace')
+          break
+        }
+        this.launchSeason({ avatar: this.riderIndex, category: this.category, reverse: this.reversed })
+        return
+      case 'replaceSeason':
+        if (this.screen !== 'replace' || !this.seasonPicker) return
+        this.launchSeason({ avatar: this.riderIndex, category: this.category, reverse: this.reversed })
+        return
+      case 'cancelReplace':
+        if (this.screen !== 'replace') return
+        this.show('riders')
+        break
       case 'play': {
+        if (this.screen !== 'title' && this.screen !== 'records') return
+        this.seasonPicker = true
         // Start the reveal on the nearest beat of the running 150 BPM song.
         // The playback clock keeps advancing through the 68-second loop.
         const at = this.titlePosition() ?? 0
@@ -597,10 +830,16 @@ export class Session {
         if (this.screen === 'album' && this.album.current && !this.album.loading) this.onDownload(this.album.current)
         return
       case 'next':
+        if (this.season) {
+          if (this.screen !== 'shop') return
+          this.season.shop = false
+          this.save()
+        }
         this.begin()
         return
       case 'stages':
         if (this.screen !== 'riders') return
+        this.seasonReverse = this.reversed
         this.show('stages')
         this.act('selectStage', this.linkedStage ?? this.stageIndex)
         break
@@ -631,6 +870,11 @@ export class Session {
         )
         return
       case 'direction':
+        if (this.seasonPicker && this.screen === 'riders') {
+          this.reversed = !this.reversed
+          this.announce(this.reversed ? 'Reverse' : 'Forward')
+          break
+        }
         if (this.screen !== 'stages' || this.locked || this.pickedStage === trainingStage) return
         this.reversed = !this.reversed
         this.announce(this.reversed ? 'Reverse' : 'Forward')
@@ -641,6 +885,7 @@ export class Session {
           this.onMenu('deny')
           return
         }
+        this.seasonPicker = false
         p.avatar = this.riderIndex
         if (this.pickedStage === trainingStage) {
           this.save()
@@ -656,19 +901,27 @@ export class Session {
         this.begin()
         return
       case 'riders':
+        if (this.season) return
+        this.seasonPicker = this.screen === 'opening' && this.linkedStage === undefined
         this.titleTime = this.titlePosition() ?? this.titleTime
         this.riderIndex = p.avatar
+        if (this.seasonPicker) {
+          this.category = this.maxCategory
+          this.reversed = false
+        }
         this.chosenTime = 0
         this.show('riders')
         return
       case 'pick':
         if (index !== undefined && playable.includes(index)) {
           if (index !== this.riderIndex) this.chosenTime = 0
+          if (this.riderIndex !== index && this.seasonPicker) this.category = highestCategory(p.seasons, index)
           this.riderIndex = index
-          this.announce(roster[index].name)
+          this.announce(roster[index].name + (this.seasonPicker ? ', ' + categories[this.category] : ''))
         }
         return
       case 'practice':
+        if (this.season || this.screen === 'replace') return
         this.begin(true)
         return
       case 'training':
@@ -701,6 +954,9 @@ export class Session {
         this.begin(this.race.course.practice)
         return
       case 'title':
+        this.season = undefined
+        this.seasonPicker = false
+        this.sheet = undefined
         this.linkedStage = undefined
         if (this.edited) {
           this.county = new Course()
@@ -745,11 +1001,13 @@ export class Session {
         if (this.input.usingPad) this.cursor = bindingKeys.length
         break
       case 'back':
+        if (this.screen === 'stages' && this.seasonPicker) this.reversed = this.seasonReverse
         this.show(this.screen === 'stages' ? 'riders' : this.previous)
         break
       case 'shop':
         this.autoShop = false
-        if (p.shopDue) {
+        if (this.seasonOver) return this.openSheet('final')
+        if (!this.season && p.shopDue) {
           p.shopDue = false
           this.save()
         }
@@ -759,13 +1017,13 @@ export class Session {
       case 'buy':
         if (index !== undefined) this.selection = index
         this.shortfall = undefined
-        if (buy(p, this.selection)) {
+        if (buy(this.bike, this.selection)) {
           this.save()
           this.onMenu('spend')
           this.note(
             this.selection === part.drink ? 'Crossed Heart packed!' : equipment[this.selection].name + ' upgraded!',
           )
-        } else if (price(p, this.selection) === Infinity) {
+        } else if (price(this.bike, this.selection) === Infinity) {
           this.onMenu('deny')
           this.note('Maxed out')
         } else {
@@ -879,12 +1137,15 @@ export class Session {
             photo.date +
             (gallery
               ? '. ' + this.album.note + ' Enter to download. Escape to return.'
-              : '. J to save this photo. K for the bike shop.')
+              : this.seasonOver
+                ? '. J to save this photo. K for season results.'
+                : '. J to save this photo. K for the bike shop.')
         : this.album.error || 'Album empty. Finish a race to keep one photo.',
     )
   }
 
   private tune(key: string) {
+    if (this.season && !['F3', 'F4'].includes(key)) return false
     const c = this.race.course
     switch (key) {
       case 'F3':
@@ -981,8 +1242,8 @@ export class Session {
     for (const event of race.events) {
       if (!event.rider) {
         if (event.kind === 'go') this.announce('Go! Pedal now.')
-        if (event.kind === 'lap') this.announce('Lap ' + race.lap + ' of 3')
-        if (event.kind === 'last') this.announce('Bell lap! Last lap, 3 of 3.')
+        if (event.kind === 'lap') this.announce('Lap ' + race.lap + ' of ' + race.course.laps)
+        if (event.kind === 'last') this.announce('Bell lap! Last lap, ' + race.lap + ' of ' + race.course.laps)
         if (event.kind === 'finish') this.announce('Finished in place ' + race.place)
       }
       this.onCue(event)
@@ -1000,6 +1261,12 @@ export class Session {
     race.events.length = 0
     if (race.phase === 'done') {
       if (this.testOnly) this.autoShop = false
+      if (this.season) {
+        this.result = finishRound(this.profile.seasons, raceFinish(race))
+        this.save()
+        this.show('podium')
+        return
+      }
       const waitingForUnlock = this.scheduled >= this.profile.unlocked
       this.result = settle(
         this.testOnly ? structuredClone(this.profile) : this.profile,

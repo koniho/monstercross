@@ -1,5 +1,4 @@
 import { clamp, smooth } from './math.ts'
-import { LAPS } from './rider.ts'
 import type { Race } from './race.ts'
 
 // A fixed source at the start/finish tape. A nearby switchback can hear
@@ -23,7 +22,7 @@ export function lineBellGain({ course, player }: Race) {
 // keeps a bunch sprint from firing eight overlapping crowd recordings.
 export function finishCrowd(race: Race) {
   if (race.course.practice || race.phase === 'ready' || race.phase === 'done') return 0
-  const line = race.course.length * LAPS
+  const line = race.course.length * race.course.laps
   let intensity = 0,
     sprinters = 0
   for (const r of race.riders) {
@@ -32,7 +31,7 @@ export function finishCrowd(race: Race) {
       continue
     }
     const left = line - r.position
-    if (r.lap !== LAPS - 1 || left > 58 || r.crash || r.speed < 4) continue
+    if (r.lap !== race.course.laps - 1 || left > 58 || r.crash || r.speed < 4) continue
     const sprint = r.sprint || r.boost > 0 || r.throwBike > 0
     if (sprint) sprinters++
     const closeness = smooth(1 - left / 58)

@@ -1,7 +1,8 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
-import { layouts, stages, type Span } from './stages.ts'
+import { alleyCat, alleyLayout, layouts, stages, type Span } from './stages.ts'
 export type { Weather } from './stages.ts'
+export const LAPS = 3
 export const surfaces = {
   dirt: { grip: 1.0, roll: 1.0, rough: 0.05, wetLoss: 0.13, color: '#ce8a51' },
   grass: { grip: 0.96, roll: 0.98, rough: 0.11, wetLoss: 0.26, color: '#98af48' },
@@ -185,6 +186,8 @@ function ramp(t: number, distance: number) {
 
 export class Course {
   readonly stage: number
+  readonly alley: boolean
+  readonly laps: number
   readonly reverse: boolean
   readonly traverse: typeof traverse
   readonly highBank: boolean
@@ -212,11 +215,13 @@ export class Course {
   private readonly line: Sample[] = []
   private readonly stride: number
 
-  constructor(practice = false, stage = 0, reverse = false) {
+  constructor(practice = false, stage: number | 'alley' = 0, reverse = false, laps = LAPS) {
     this.practice = practice
-    this.stage = !practice && stages[stage] ? stage : 0
+    this.alley = !practice && stage === 'alley'
+    this.stage = this.alley ? stages.length : !practice && typeof stage === 'number' && stages[stage] ? stage : 0
+    this.laps = this.alley ? 1 : laps
     this.reverse = reverse && !practice
-    const layout = layouts[this.stage]
+    const layout = this.alley ? alleyLayout : layouts[this.stage]
     const nodes = practice ? arena : (layout?.nodes ?? county)
     const markers: number[] = []
     const raw: Center[] = []
@@ -386,9 +391,11 @@ export class Course {
       ? [2, 3, 5, 8, 10, 13, 16, 18, 21, 24, 27, 29].map((i) => markers[i])
       : Array.from({ length: practice ? 4 : 12 }, (_, i) => (length * (i + 1)) / (practice ? 5 : 13))
     this.gates = gates.map(distance).sort((a, b) => a - b)
-    const offers = original
-      ? [markers[5] + 6, markers[9], markers[13] + 4, markers[15], markers[20] + 2, markers[23], markers[27] + 4]
-      : [0.118, 0.226, 0.352, 0.504, 0.643, 0.772, 0.882].map((u) => u * length)
+    const offers = this.alley
+      ? [markers[2] - 6, markers[6] + 1, markers[14] - 4, markers[21] + 9]
+      : original
+        ? [markers[5] + 6, markers[9], markers[13] + 4, markers[15], markers[20] + 2, markers[23], markers[27] + 4]
+        : [0.118, 0.226, 0.352, 0.504, 0.643, 0.772, 0.882].map((u) => u * length)
     this.handups = []
     if (!practice) {
       for (const at of offers) this.handups.push(this.stationAt(distance(at), this.handups))
@@ -455,7 +462,7 @@ export class Course {
   }
 
   get event() {
-    return stages[this.stage]
+    return this.alley ? alleyCat : stages[this.stage]
   }
   get vegas() {
     return this.event.weather === 'Night'

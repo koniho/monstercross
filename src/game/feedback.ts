@@ -45,6 +45,13 @@ export class Feedback {
       if (!this.pop || this.pop.priority <= priority) this.pop = { text, sub: '', color, age: 0, duration, priority }
     }
     switch (kind) {
+      case 'cash': {
+        if (!race.course.alley) return pop(itemText.cash, aqua, 0.89, 3)
+        const count = race.courierDrops()
+        pop('DROP ' + count + ' / ' + race.items.length + '  +$' + value, aqua, 1, 4)
+        if (count === race.items.length) this.confetti = 0.85
+        break
+      }
       case 'go':
         head('GO!', '', gold, 5, 0.64)
         this.impact = 0.11
@@ -83,7 +90,7 @@ export class Feedback {
         break
       case 'pass':
         if (value === 1) head('IN THE LEAD!', '', gold, 1, 0.87)
-        else if (race.lap === 3) pop('PASS!', paper, 0.63, 1)
+        else if (race.lap === race.course.laps) pop('PASS!', paper, 0.63, 1)
         break
       case 'skid':
         pop('SKID!', aqua, 0.54, 2)
@@ -153,7 +160,7 @@ export class Feedback {
         this.confetti = 1.4
         break
       default:
-        if (kind in itemText) pop(itemText[kind as HandupKind], kind === 'cash' ? aqua : gold, 0.89, 3)
+        if (kind in itemText) pop(itemText[kind as HandupKind], gold, 0.89, 3)
     }
   }
 }

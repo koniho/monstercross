@@ -1,19 +1,10 @@
 import { clamp } from './math.ts'
 import { stages, type Weather } from './stages.ts'
 
-export const roster = [
-  { name: 'Trackstand', color: '#ffdb22', trim: '#151d39', skin: '#c07951', bib: 17 },
-  { name: 'Jett', color: '#ed2346', trim: '#fff6de', skin: '#955139', bib: 1 },
-  { name: 'Mika', color: '#08c7e8', trim: '#1d2956', skin: '#f4b47c', bib: 23 },
-  { name: 'Bonk', color: '#f87516', trim: '#4a2134', skin: '#e8a46a', bib: 88 },
-  { name: 'Lola', color: '#ba62ff', trim: '#faf6d7', skin: '#c0845f', bib: 9 },
-  { name: 'Sprout', color: '#86ec32', trim: '#113751', skin: '#ffb385', bib: 42 },
-  { name: 'Kit', color: '#ff55a7', trim: '#4a1744', skin: '#f8bf91', bib: 13 },
-  { name: 'Diesel', color: '#2d60ee', trim: '#eaf8ff', skin: '#f4aa79', bib: 65 },
-]
-export const playable: readonly number[] = [0, 1, 3]
-export const prizes = [350, 265, 210, 170, 140, 120, 100, 85]
-export const points = [15, 12, 10, 8, 6, 4, 2, 1]
+import { equipment, part, playable, points, prizes, roster } from './lineup.ts'
+import { freshSeasons, loadSeasons, type Bike } from './season.ts'
+export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
+
 // Bonus races have their own records and prize money. Keep existing
 // six-round Cup saves on the same schedule, including the final payout.
 export const cupSize = 6
@@ -28,15 +19,6 @@ export function nextCourse(stage: number, reverse: boolean) {
   return { stage: next, reverse: next === 0 ? !reverse : reverse }
 }
 export const weatherCycle: Weather[] = stages.map((stage) => stage.weather)
-// The order is shared by the shop, saved levels and the race simulation.
-export const part = { wheels: 0, drivetrain: 1, fitness: 2, skills: 3, drink: 4 } as const
-export const equipment = [
-  { name: 'Monster Wheels', cost: 110 },
-  { name: 'Drivetrain', cost: 105 },
-  { name: 'Fitness', cost: 145 },
-  { name: 'Skills', cost: 120 },
-  { name: 'Crossed Heart', cost: 45 },
-]
 export const defaults = {
   pedal: 'KeyW',
   brake: 'KeyS',
@@ -53,6 +35,7 @@ export const bindingKeys = Object.keys(defaults) as Binding[]
 // Reset the career in place without changing the player's controls or preferences.
 export function freshProgress() {
   return {
+    seasons: freshSeasons(),
     races: 0,
     unlocked: startingCourses,
     cleared: stages.map(() => false),
@@ -97,6 +80,7 @@ export function loadProfile(): Profile {
     p.motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const v = JSON.parse(localStorage.getItem(saveKey) || '{}')
     if (!v || typeof v !== 'object') return p
+    p.seasons = loadSeasons(v.seasons)
     if (playable.includes(v.avatar)) p.avatar = v.avatar
     for (const k of ['races', 'cash', 'wins', 'cups', 'cans'] as const) {
       if (Number.isSafeInteger(v[k]) && v[k] >= 0) p[k] = Math.min(v[k], k === 'cans' ? 3 : 1e8)
@@ -212,14 +196,14 @@ export function saveProfile(p: Profile) {
   }
 }
 
-export function price(p: Profile, slot: number) {
+export function price(p: Bike, slot: number) {
   if (!equipment[slot]) return Infinity
   if (slot === part.drink) return p.cans < 3 ? equipment[slot].cost : Infinity
   const level = p.levels[slot]
   return level < 5 ? equipment[slot].cost + level * 65 : Infinity
 }
 
-export function buy(p: Profile, slot: number) {
+export function buy(p: Bike, slot: number) {
   const cost = price(p, slot)
   if (!Number.isFinite(cost) || cost > p.cash) return false
   p.cash -= cost

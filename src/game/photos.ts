@@ -26,6 +26,11 @@ export function photoSpots(course: Course) {
   const outer = (s: number) => (course.curvature(s, 5) > 0 ? -1 : 1)
   const direction = course.reverse ? -1 : 1
   const sites = (): PhotoSpot[] => {
+    if (course.alley)
+      return [
+        spot('Loading dock', course.boards[0] - 0.35, 4.8, direction, 1.25),
+        spot('Dispatch', course.handups[3] + 1, 5, -direction),
+      ]
     switch (course.stage) {
       case 0:
         return [

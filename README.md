@@ -2,9 +2,9 @@
 
 [Play MonsterCross on GitHub Pages](https://koniho.github.io/monstercross/) · [Train with Mika](https://koniho.github.io/monstercross/?stage=training) · [Scan the phone QR code](docs/monstercross-qr.png)
 
-Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. The Monster Cup takes you through six stages, from the timber flyover at Cowbell County to the ice at Frostbite Pass. [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) on the Chicago lakefront and [Vegas Inferno](https://koniho.github.io/monstercross/?stage=vegas-inferno) under the floodlights follow as bonus races. Then you ride the same eight venues in reverse. Each race lasts three laps. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
+Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
 
-**Play in landscape.** Choose **Start!**, pick a courier, then choose a stage. Training, Cowbell County and Citadel Grind are open on a fresh save. Your first top-three finish at each venue unlocks the next course. Either direction counts, once per venue. You can race any open stage again.
+**Play in landscape.** In the local season build, choose **Start Season**, pick a rider and hit **Race!** You can also open **Stages** for Training, the original Monster Cup or a single race. The public links above still point to the released game.
 
 ![MonsterCross race flyer with a courier in a yellow cap on a pink fatbike](docs/screenshots/title.webp)
 
@@ -13,6 +13,25 @@ Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics
 [See the race photos](#race-photos) · [Play on a phone](#play-on-a-phone) · [Six stages and their World Cup inspirations](docs/world-cup.md) · [Ride or run at Montrose Beach](docs/montrose.md) · [Hear 20 seconds from the starting line](docs/crowd.mp3) · [Trackstand](docs/screenshots/trackstand.webp) · [Jett](docs/screenshots/jett.webp) · [Bonk](docs/screenshots/bonk.webp)
 
 Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Press **J + K** together to use a Crossed Heart. The stamina bars appear during a sprint, a crash, recovery or a refill. Yellow means sprinting, pink means exhausted and teal means recovering. A separate strip counts down an active boost. [See the keyboard layout](docs/screenshots/controls.webp).
+
+## Start a season
+
+Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one. After round four you get a one-lap **Alley Cat** in the Chicago rail yard. Dart between the loading docks for four $75 cash drops. The prize money and drops are yours to spend in the shop. This unsanctioned race awards no points and stays out of the head-to-head stats.
+
+Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 3** and **Cat 2** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
+
+Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. **Resume Season** returns to the shop or the start of the unfinished race. Starting another season asks before replacing that checkpoint.
+
+Only a completed season goes into **Records**. The sheet tracks each finish, race time, points, wins, podiums and head-to-head gaps. A dashed line compares each round with your highest-scoring previous season on the same rider, class and route direction. After a loss, the yellow strip shows how much faster you’d have needed to ride on one course to change the outcome or gain points. Press **J** for **Run it back** to restart immediately with the same rider, direction and class. **K** takes you up a class when available. Your bike, cash and extra cans stay behind.
+
+| Screen | Keyboard | Controller |
+| --- | --- | --- |
+| Title | J starts or resumes, T starts fresh when paused, R opens Records | A, LB, RB |
+| Rider | Left/right picks a rider, up/down changes class, Tab reverses the routes | D-pad, RB to reverse |
+| Rider | J races, T opens Stages | A, X |
+| Shop | Tab opens Standings, Enter races | RB, Y |
+| Records | Left/right browses seasons, Tab switches to head-to-head | D-pad, X |
+| Results | J starts a rematch, K moves up if unlocked | A, RB |
 
 ## Ride with Coach Mika
 
@@ -37,7 +56,9 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. To test the production build, run these commands.
+Open the local URL Vite prints. Run `npm run test:season` for the desktop and touch season checks in Chrome. Run `npm run bench:season -- 719 --attack --reverse` to compare the four fields over nine races with the same steering inputs. Use `--stock` to skip purchases or `--expert` for more aggressive riding and spending.
+
+To test the production build, run these commands.
 
 ```sh
 npm run build
@@ -144,15 +165,17 @@ After the finish replay, the top three stand together and raise their joined han
 
 The **bike shop** opens after eight seconds. Tap **Bike shop**, press **K** or use **Y** or **A** to open it sooner. If you browse or save a photo, open help or switch away, the game waits for you to open the shop.
 
-Every race goes through the shop. On a phone, tap a part to buy it. With a keyboard, choose a part and press **J** or **K** to buy it, or **A** on a controller. If you’re short on cash, the part flashes red and a buzzer sounds. Tap **Next race**, press **Enter** or use **Y** to ride the course shown under the rider. A **Reverse** label marks courses run backwards.
+The shop opens between races. After the last season race, **Season results** takes its place. On a phone, tap a part to buy it. With a keyboard, choose a part and press **J** or **K** to buy it, or **A** on a controller. If you’re short on cash, the part flashes red and a buzzer sounds. Tap **Next race**, press **Enter** or use **Y** to ride the course shown under the rider. A **Reverse** label marks courses run backwards.
 
-If your next Cup race is locked, the shop offers an open course you haven’t cleared yet. Earn a podium to open the next course. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
+In **Stages**, Training, Cowbell County and Citadel Grind are open on a fresh save. If your next Cup race is locked, the shop offers an open course you haven’t cleared yet. Earn a podium to open the next course. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
 
 The Cup pays out at Frostbite Pass. Montrose and Vegas follow for cash and records. After Vegas, the next Cup begins at Cowbell County with every course reversed, in the same order. Finish that pass to return to forward racing. The next stop and direction survive a reload with browser storage enabled.
 
 ### How the pack responds
 
-Rivals gain 0.28 difficulty per completed race. That part stops at 0.9 on a stock bike. Each level of Monster Wheels, Drivetrain or Fitness raises this ceiling by 0.25. Repeated wins add up to 0.65 more, starting with the second win and tapering as your win rate falls. Total difficulty tops out at 5. Buying Skills or packing extra cans leaves it unchanged.
+In seasons the four classes start at difficulty 0.35, 1.00, 1.65 and 2.30. Each scored round steps up by 0.10, with the Alley Cat halfway between rounds four and five. The field ignores old race totals, wins and upgrades.
+
+In the original Cup, rivals gain 0.28 difficulty per completed race. That part stops at 0.9 on a stock bike. Each level of Monster Wheels, Drivetrain or Fitness raises this ceiling by 0.25. Repeated wins add up to 0.65 more, starting with the second win and tapering as your win rate falls. Total difficulty tops out at 5. Buying Skills or packing extra cans leaves it unchanged.
 
 After the first four seconds, rivals more than six metres behind you start chasing. A clear lead of 36 metres lets them aim for up to 16% more pedalling pace and react faster to obstacles. When you trail, nearby riders behind you ease their pursuit. Rivals more than 18 metres ahead can ease off by up to 5%. Everyone still has to steer, brake and clear the planks.
 
@@ -162,7 +185,7 @@ The adjustment fades as the leader approaches the line and ends with 50 metres t
 
 Open **Controls** with **H**, the **?** button or **Pause → Controls**. Choose [**Reset All**](docs/screenshots/reset-all.webp). The confirmation starts on **Cancel**. Tap **Reset All** again or press **→** then **J** to confirm.
 
-**This permanently deletes every Palmarès photo in this browser’s game save.** Download any prints you want to keep first. Reset All ends the current ride, clears upgrades, cash, packed cans, Cup points, unlocks and records, and returns you to the title. You start with a stock bike, beginner rivals, Training and the first two stages. Your controls, sound, haptics, motion and camera settings stay the same.
+**This permanently deletes every Palmarès photo in this browser’s game save.** Download any prints you want to keep first. Reset All ends the current ride, clears upgrades, cash, packed cans, Cup points, unlocks, season checkpoints, rider categories and records, and returns you to the title. You start with a stock bike, beginner rivals, Training and the first two stages. Your controls, sound, haptics, motion and camera settings stay the same.
 
 ## Vegas Inferno
 
@@ -199,7 +222,7 @@ The [course benchmark](docs/stage-scores.md) scores every route against a fixed 
 
 ## The first corner at Cowbell County
 
-Press **J** to start the intro on the beat. Press it again to skip, or use **Tab** on the title screen to go straight to the picker. Choose your rider with the **arrow keys** and press **J** or **K**. Pick a stage and confirm with either key. Let go and wait for the whistle. At GO, hold **W** to pedal and hold **J** to sprint. Press **J + K** together to drink a Crossed Heart.
+Press **J** to start the intro on the beat. Press it again to skip. Choose your rider with **left** or **right** and press **J** to race the season. For the original three-lap races, press **T** at the picker to open **Stages**, then choose a map and confirm with **J** or **K**. Let go and wait for the whistle. At GO, hold **W** to pedal and hold **J** to sprint. Press **J + K** together to drink a Crossed Heart.
 
 Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [bike shop](docs/screenshots/shop.webp). Watch their bikes rock away from the pedal on each downstroke. With Reduce Motion on, they hold the sprint pose.
 
@@ -227,7 +250,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **[Montrose sand](docs/montrose.md).** The beach stretches for 67 metres. If you’re first into fresh sand, start lifting the bike before your sprint runs out. Hold **K** or **Carry** and keep pedaling until the bike is on your shoulder. Coasting on the beach or in the Training pit tips you over immediately, even in a groove. Hold **K** during a fall to get up running. Release on the yellow stripe and pedal away. After a pause on the sand, the field waits for you to pedal or carry.
 
-**[Deep mud](docs/screenshots/mud.webp).** Fresh mud has no fast line. Hold **K** to [shoulder and run](docs/screenshots/mud-run.webp). Release near the exit before the underpass. Every bike that rolls through leaves a shallow rut. Repeated passes pack it down and darken it. Follow the darkest groove with small steering inputs. Once the grip bar reaches the yellow mark, hold **J** or use a **Crossed Heart** for speed. The pack can split the line, so look ahead at forks. Tire tracks last all three laps and clear with a new race.
+**[Deep mud](docs/screenshots/mud.webp).** Fresh mud has no fast line. Hold **K** to [shoulder and run](docs/screenshots/mud-run.webp). Release near the exit before the underpass. Every bike that rolls through leaves a shallow rut. Repeated passes pack it down and darken it. Follow the darkest groove with small steering inputs. Once the grip bar reaches the yellow mark, hold **J** or use a **Crossed Heart** for speed. The pack can split the line, so look ahead at forks. Tire tracks last the entire race and clear with a new race.
 
 **[Close planks](docs/screenshots/hop.webp).** The pairs are 9.5 metres apart. The three flaming planks in [Vegas](#vegas-inferno) are 9.75 metres apart. At full speed you’ll usually hit the second one before you can lift again. Brake with **S**, **↓** or **LT** on the approach. Press **Space** once per plank. You can keep **J** held for a sprint, or let go and tap **J** for each hop. The rider crouches as you press, lifts the front wheel first and tucks the rear over the plank with level pedals. The rear tire lands first. Watch for the next tap cue as the front wheel clears the first plank. A clean bike hop earns speed and stamina.
 

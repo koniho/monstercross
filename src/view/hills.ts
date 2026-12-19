@@ -42,6 +42,7 @@ export function hillside(course: Course) {
     [0.59, 0.36],
     [0.32, 0.13],
     [0.63, 0.35],
+    [0.22, 0.01],
   ][course.stage]
   for (const p of samples) {
     const dx = -Math.sin(p.yaw),
@@ -111,6 +112,7 @@ const rock = [
   ['#f7fbff', '#aabee2', '#696d95', '#3e405d'],
   ['#88b849', '#af9c50', '#546632', '#322832'],
   ['#70536a', '#a05445', '#613546', '#281730'],
+  ['#665866', '#976e55', '#4d5364', '#30263b'],
 ]
 export function rockPalette(stage: number) {
   return rock[stage].map((hex) => new T.Color(hex))
@@ -154,7 +156,7 @@ function outcrop(
         )
     }
   } else {
-    const highlight = ['#d5cf43', '#b9be4b', '#f8b346', '#ffc861', '', '', '#afbe4a', '#e98254'][stage]
+    const highlight = ['#d5cf43', '#b9be4b', '#f8b346', '#ffc861', '', '', '#afbe4a', '#e98254', '#c39b82'][stage]
     b.part('rock', palette[2], 0, -0.06, 0, 0.57, 0.19, 0.39)
     for (let j = -2; j <= 2; j++) {
       b.part(

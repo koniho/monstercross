@@ -13,7 +13,6 @@ import {
   CHASE_GAP,
   handupKinds,
   HOLESHOT_PRIZE,
-  LAPS,
   neutral,
   newRider,
   REFILL,
@@ -46,6 +45,7 @@ function supplies(course: Course, lap: number): Handup[] {
     cooldown: 0,
     taken: 0,
   })
+  if (course.alley) return course.handups.map((s, i) => ({ ...station(s, i, 'cash'), courier: true }))
   const row = course.handups.map((s, i) => station(s, i, handupKinds[i]))
   // Leave room to change lines after the regular offer. These three run-ins
   // give a chaser a can for the sand, a kick out of the mud and a final sprint.
@@ -96,9 +96,14 @@ export class Race {
   private passCooldown = 0
   private muted = false
 
-  constructor(course: Course, profile: Profile, seed = Date.now(), view: 'race' | 'title' = 'race') {
+  constructor(
+    course: Course,
+    profile: Profile,
+    seed = Date.now(),
+    view: 'race' | 'title' | { difficulty: number } = 'race',
+  ) {
     this.course = course
-    this.adaptive = !course.practice && view === 'race'
+    this.adaptive = !course.practice && view !== 'title'
     if (this.adaptive) this.photographer = new Photographer(course, photoSpots(course))
     const random = randomSource(seed)
     this.whistle = 1.35 + random() * 1.18
@@ -115,7 +120,7 @@ export class Race {
     const experience = Math.min(profile.races * 0.28, 0.9 + fitted / 4)
     const winRate = profile.wins / Math.max(1, profile.races)
     const form = smooth((profile.wins - 1) / 2) * smooth((winRate - 0.25) / 0.6)
-    this.difficulty = Math.min(5, experience + 0.65 * form)
+    this.difficulty = typeof view === 'object' ? view.difficulty : Math.min(5, experience + 0.65 * form)
     this.mud = new MudTracks(course)
     this.wear = new Float32Array(Math.ceil(course.length / 2) * (course.field ? fence.z : 9))
     // Start one lane in from the right. Both ramp and run-up are
@@ -144,7 +149,7 @@ export class Race {
       this.training = new Training()
       this.training.reset(this.player, this.items)
       this.riders.push(this.training.coach)
-    } else this.supplies = Array.from({ length: LAPS }, (_, lap) => supplies(course, lap))
+    } else this.supplies = Array.from({ length: course.laps }, (_, lap) => supplies(course, lap))
     if (course.practice) this.phase = 'running'
   }
 
@@ -154,8 +159,11 @@ export class Race {
   get items() {
     return this.supplies[this.lap - 1]
   }
+  courierDrops(id = 0) {
+    return this.items.reduce((n, item) => n + ((item.taken >> id) & 1), 0)
+  }
   get lap() {
-    return Math.min(this.player.lap + 1, LAPS)
+    return Math.min(this.player.lap + 1, this.course.laps)
   }
   kit(id: number) {
     return roster[this.riders[id].avatar]
@@ -251,8 +259,8 @@ export class Race {
     // Freeze the gap for this tick so AI and player see exactly the same field.
     let front = this.player.position
     for (const r of this.riders) front = Math.max(front, r.position)
-    front = Math.min(front, LAPS * this.course.length)
-    const remaining = LAPS * this.course.length - front
+    front = Math.min(front, this.course.laps * this.course.length)
+    const remaining = this.course.laps * this.course.length - front
     const deficit = front - this.player.position
     for (const r of this.riders) {
       r.behind = Math.max(0, front - r.position)
@@ -393,12 +401,12 @@ export class Race {
     r.passedBoard = 0
     r.cleanThisLap = 0
     r.nextGate = 0
-    if (r.lap === LAPS && !course.practice) {
+    if (r.lap === this.course.laps && !course.practice) {
       r.finish = crossing
       this.results.push(r.id)
       this.results.sort((a, b) => this.riders[a].finish - this.riders[b].finish)
     } else {
-      this.emit(r.lap === LAPS - 1 ? 'last' : 'lap', r.id, r.splits[r.lap - 1])
+      this.emit(r.lap === this.course.laps - 1 ? 'last' : 'lap', r.id, r.splits[r.lap - 1])
     }
   }
 
@@ -439,7 +447,7 @@ export class Race {
           break
       }
       this.emit(item.kind, r.id, value)
-      item.cooldown = REFILL
+      item.cooldown = item.courier ? 0 : REFILL
       item.taken |= 1 << r.id
     }
   }

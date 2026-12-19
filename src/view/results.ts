@@ -1,4 +1,5 @@
 import type { Session } from '../game/session.ts'
+import { catUp, categories, scoreSeason } from '../game/season.ts'
 import { stages } from '../game/stages.ts'
 import { randomSource } from '../game/math.ts'
 import {
@@ -81,10 +82,25 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
   const pts = w * 0.947
   const mw = Math.min(0.063 * w, row * 0.6)
   const head = Math.min(0.098 * w, h * 0.071)
-  const kind = result.cupOver ? 'Cup standings' : 'Race results'
+  const season = game.season ? scoreSeason(game.season) : undefined
+  const kind = game.season
+    ? race.course.alley
+      ? 'Alley Cat'
+      : 'Round ' + season!.rounds.length + ' / 8'
+    : result.cupOver
+      ? 'Cup standings'
+      : 'Race results'
   g.text(kind, w * 0.052, h * 0.06, head, gold, 'left', titleFont, w * 0.54)
   g.label(result.cupOver ? 'Final race' : 'Time', time, h * 0.069, mw * 0.74, paper, 'right', w * 0.165)
-  g.label(result.single ? 'Best lap' : 'Cup pts', pts, h * 0.069, mw * 0.74, paper, 'right', w * 0.18)
+  g.label(
+    race.course.alley ? 'Drops' : result.single ? 'Best lap' : season ? 'Total pts' : 'Cup pts',
+    pts,
+    h * 0.069,
+    mw * 0.74,
+    paper,
+    'right',
+    w * 0.18,
+  )
   result.displayOrder.forEach((id, i) => {
     const cy = h * 0.155 + i * row
     const fg = id ? paper : dark
@@ -98,7 +114,11 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
     g.text(race.name(id), w * 0.26, cy, mw * 1.075, fg, 'left', titleFont, w * (result.single ? 0.234 : 0.272))
     g.label(duration(race.riders[id].finish), time, cy, mw, fg, 'right', w * 0.218)
     g.label(
-      result.single ? duration(Math.min(...race.riders[id].splits)) : String(profile.scores[id]),
+      race.course.alley
+        ? race.courierDrops(id) + ' / ' + race.items.length
+        : result.single
+          ? duration(Math.min(...race.riders[id].splits))
+          : String((season?.scores ?? profile.scores)[id]),
       pts,
       cy,
       mw,
@@ -150,18 +170,32 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
     )
   } else {
     const span = board.x - margin
-    const stats = [
-      [
-        'Holeshot',
-        game.race.holeshot < 0 ? '-' : game.race.name(game.race.holeshot) + (game.unranked ? '' : '  +$50'),
-      ],
-      unlocked
-        ? ['Unlocked', unlocked]
-        : winner
-          ? ['Fastest lap', game.race.name(winner) + '  ' + duration(lap[winner])]
-          : ['Race time', duration(game.race.player.finish)],
-      [game.result!.personalBest ? 'New best lap' : winner ? 'Your best lap' : 'Fastest lap', best],
-    ]
+    const run = game.season
+    const scoring = run && scoreSeason(run)
+    const need = scoring && catUp - scoring.scores[0]
+    const stats =
+      run && scoring
+        ? [
+            [categories[run.category], ordinal(scoring.place) + '  /  ' + scoring.scores[0] + ' pts'],
+            game.race.course.alley
+              ? ['Unsanctioned', 'Cash only']
+              : run.category === categories.length - 1
+                ? ['Leader', game.race.name(scoring.order[0])]
+                : ['Cat Up', need! > 0 ? need + (game.seasonOver ? ' pts short' : ' pts left') : 'Target hit!'],
+            game.seasonOver ? ['Final race', duration(game.race.player.finish)] : ['Next up', game.event.name],
+          ]
+        : [
+            [
+              'Holeshot',
+              game.race.holeshot < 0 ? '-' : game.race.name(game.race.holeshot) + (game.unranked ? '' : '  +$50'),
+            ],
+            unlocked
+              ? ['Unlocked', unlocked]
+              : winner
+                ? ['Fastest lap', game.race.name(winner) + '  ' + duration(lap[winner])]
+                : ['Race time', duration(game.race.player.finish)],
+            [game.result!.personalBest ? 'New best lap' : winner ? 'Your best lap' : 'Fastest lap', best],
+          ]
     stats.forEach(([title, value], i) => {
       const x = margin + ((i + 0.5) * span) / 3
       const max = span * 0.287
@@ -194,7 +228,16 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
     g.text(countdown + 's', clock, cy - size * 0.01, size * 0.412, bg, 'center', labelFont)
     right -= size * 0.9
   }
-  g.text('Bike shop', (left + right) / 2, cy, size * 0.63, dark, 'center', titleFont, right - left - size * 0.15)
+  g.text(
+    game.seasonOver ? 'Season results' : 'Bike shop',
+    (left + right) / 2,
+    cy,
+    size * 0.63,
+    dark,
+    'center',
+    titleFont,
+    right - left - size * 0.15,
+  )
 }
 
 export function results(g: Ink, game: Session, w: number, h: number) {

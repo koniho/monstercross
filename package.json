@@ -27,6 +27,8 @@
     "test:training": "node tests/training.mjs",
     "test:montrose": "node tests/montrose.mjs",
     "test:vegas": "node tests/vegas.mjs",
+    "test:season": "node tests/season.mjs",
+    "bench:season": "node scripts/season-bench.ts",
     "test:cup": "node tests/cup.mjs",
     "test:camera": "node scripts/camera-bench.ts",
     "test:stages": "node scripts/stage-bench.ts && node scripts/stage-touch.ts",

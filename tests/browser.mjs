@@ -159,7 +159,7 @@ try {
   await waitFor('opening')
   await press('j')
   await waitFor('riders')
-  await press('k')
+  await press('t')
   await waitFor('stages')
   await snap('stages')
   await press('j')

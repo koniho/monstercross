@@ -33,6 +33,7 @@ const grounds = [
   ['#bbd6e8', '#8aa6d2', '#ffffff', '#6a86be', '#ffffff'],
   ['#6b9957', '#3c6239', '#e6bb4b', '#32452f', '#ead27a'],
   ['#5e4e64', '#22172e', '#cd9280', '#352638', '#ffca92'],
+  ['#646371', '#272539', '#b19a99', '#3a3746', '#dcdddd'],
 ]
 function grass(stage: number) {
   const [base, deep, light, dark, specks] = grounds[stage]
@@ -115,7 +116,7 @@ export function paintRoad(c: Paint, course: Course) {
       field = segment.surface
     const a = yAt(segment.start),
       b = yAt(course.segments[i + 1]?.start ?? course.length)
-    const paved = (course.beach || course.vegas) && field === 'cobbles'
+    const paved = (course.beach || course.vegas || course.alley) && field === 'cobbles'
     const base = paved ? '#535b66' : field === 'ice' ? '#4cb6df' : surfaces[field].color
     c.fillStyle = base
     c.fillRect(0, a, W, b - a + 2)
@@ -625,6 +626,7 @@ export function track(course: Course, b: Batch) {
 }
 
 export function groundDetails(b: Batch, course: Course) {
+  if (course.alley) return
   const random = randomSource(7304)
   const [base, deep, light, dark] = grounds[course.stage]
   // Uneven banks around rollers and the run-up.

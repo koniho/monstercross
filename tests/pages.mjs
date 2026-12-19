@@ -156,7 +156,8 @@ try {
       return frame.text
     }
     const title = await printed('title')
-    for (const label of ['START!', 'PALMARÈS', 'PHOTO ALBUM']) assert.ok(title.includes(label), device + ' ' + label)
+    for (const label of ['START SEASON', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
+      assert.ok(title.includes(label), device + ' ' + label)
     assert.doesNotMatch(
       title,
       /Click for sound|\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
@@ -197,10 +198,12 @@ try {
     await status('Choose a rider')
     const picker = await printed('rider selection')
     assert.match(picker, /PICK YOUR RIDER/)
-    assert.doesNotMatch(picker, /\b(SPACE|ENTER|J|K|ARROW KEYS)\b|Cowbell County/i)
-    await pick(585, 178, 'ArrowRight')
+    assert.match(picker, /CAT 4.5/i)
+    assert.match(picker, /80 PTS TO CAT UP/i)
+    assert.doesNotMatch(picker, /\b(SPACE|ENTER|ARROW KEYS)\b|Cowbell County/i)
+    await pick(585, 145, 'ArrowRight')
     await status('Jett')
-    await pick(589, 311, 'k')
+    await pick(589, 331, 't')
     await status('Cowbell County')
     const menu = await printed('stage menu')
     assert.match(menu, /CHOOSE A STAGE/)
@@ -225,7 +228,8 @@ try {
     assert.doesNotMatch(locked, /START RACE|Top 3 on a new course/i)
     await shot('locked')
     await pick(694, 23, 'Escape')
-    await openStages()
+    await status('Choose a rider')
+    await pick(589, 331, 't')
     await status('Cowbell County')
     await startRace()
     const raceText = await printed('HUD')
@@ -433,7 +437,7 @@ try {
     await status('Reset all?')
     const warning = await printed('reset all')
     assert.match(warning, /Palmarès photo/)
-    assert.match(warning, /Rival difficulty resets to zero/)
+    assert.match(warning, /All records and categories reset/)
     await shot('reset-all')
     if (!mobile) await page.keyboard.press('ArrowRight')
     await pick(545, 282, 'k')

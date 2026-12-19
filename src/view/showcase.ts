@@ -174,7 +174,7 @@ export class Showcase {
       const angle = motion ? -0.71 + Math.sin(t * 0.84) * 0.48 + (1 - inFrame) * 0.12 : -0.68
       b.part('disc', dark, 0, -0.071, 0, 4.75, 0.04, 0.94, 0, angle)
       b.push((inFrame - 1) * 2.2, 0, 0, 0, angle, 0, 2.78)
-      cyclist(b, this.sprinter, t, game.profile.levels, true)
+      cyclist(b, this.sprinter, t, game.bike.levels, true)
       b.pop()
     } else if (shop) {
       const turn = motion ? -0.56 + 0.44 * Math.sin(t * 0.73) : -0.47
@@ -183,12 +183,13 @@ export class Showcase {
       b.part('disc', teal, 0, -0.28, 0, 5.7, 0.25, 5.7)
       b.part('disc', shade, 0, -0.124, 0, 5.48, 0.062, 5.48)
       b.push(0, 0, 0, 0, turn, 0, (0.74 + 0.26 * enter) * 2.67)
-      cyclist(b, this.sprinter, t, game.profile.levels, true)
+      cyclist(b, this.sprinter, t, game.bike.levels, true)
       b.pop()
       b.part('disc', dark, 0, -0.07, 0, 4.9, 0.021, 0.76, 0, turn)
     } else if (podium) {
       // Every course uses the same printed sunburst behind the live podium.
-      const stage = game.race.course.stage
+      // Both Chicago races use the city podium and its pendant.
+      const stage = game.race.course.alley ? 6 : game.race.course.stage
       const key = [w, h, podium.x, podium.y, podium.h].join('/')
       if (key !== this.backSize) {
         this.backSize = key

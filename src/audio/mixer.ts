@@ -341,7 +341,7 @@ export class Mixer {
         this.sound('clank', 0.48)
         break
       case 'pass':
-        this.stands.react(value === 1 ? 0.93 : this.game.race.lap === 3 ? 0.73 : 0.32)
+        this.stands.react(value === 1 ? 0.93 : this.game.race.lap === this.game.race.course.laps ? 0.73 : 0.32)
         break
       case 'lap':
         this.sound('clank', 0.46, 0.92)
@@ -416,7 +416,15 @@ export class Mixer {
       this.results.start()
       this.results.level(0.235, 0.22)
     } else if (this.results.playing) this.results.stop(true, 0.42)
-    if (!postRide && (screen === 'title' || screen === 'opening' || screen === 'riders' || screen === 'stages')) {
+    if (
+      !postRide &&
+      (screen === 'title' ||
+        screen === 'opening' ||
+        screen === 'riders' ||
+        screen === 'stages' ||
+        screen === 'records' ||
+        screen === 'replace')
+    ) {
       this.theme.start()
       this.theme.level(screen === 'riders' ? 0.315 : this.caller ? 0.267 : 0.406, this.caller ? 0.048 : 0.11)
     }

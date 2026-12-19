@@ -151,7 +151,7 @@ export type Rider = ReturnType<typeof newRider>
 
 export const crankPerWheel = 0.47
 export const crankAngle = (r: Rider) => (r.spin - r.freewheel) * crankPerWheel + r.id * 1.53
-export const LAPS = 3
+export { LAPS } from './course.ts'
 export const STEP = 1 / 120
 
 // One third of a second each way on stock equipment. Each Skills level
@@ -215,6 +215,7 @@ export interface Handup {
   cooldown: number
   lap: number
   chase: boolean
+  courier?: boolean
   taken: number
 }
 // Ten metres is about half a second at race speed. A second or third group
@@ -223,6 +224,7 @@ export const CHASE_GAP = 10
 export const REFILL = 0.55
 export function available(item: Handup, rider: Rider) {
   if (item.lap !== rider.lap || rider.finish || item.cooldown > 0) return false
+  if (item.courier) return !(item.taken & (1 << rider.id))
   if (item.kind === 'drink' && rider.cans >= 5) return false
   return item.chase ? rider.chasing && !(item.taken & (1 << rider.id)) : !item.taken
 }

@@ -202,7 +202,7 @@ export function rideAI(
     nearBoards < Math.max(1, r.speed * 0.32) &&
     !mind.miss &&
     !late
-  const finishing = r.lap === 2 && local > course.length - 50
+  const finishing = r.lap === course.laps - 1 && local > course.length - 50
   // Chasers on mountain stages go again just over half stamina and can
   // spend what they recovered on foot. They still have to pedal and rest.
   const chasing = course.mountain && r.chasing
