@@ -74,6 +74,7 @@ export function radioMap(g: Ink, game: Session, x: number, y: number, scale: num
   g.panel(-59, -31, 122, 66, pink, 5, dark, 1.6)
   g.panel(-61, -33, 122, 66, dark, 5, paper, 1)
   g.line(track.path, teal, 3.4, true)
+  for (const cut of track.cuts) g.line(cut, paper, 1.6)
   c.globalAlpha = 0.58
   markings(g, track, true)
   c.globalAlpha = 1

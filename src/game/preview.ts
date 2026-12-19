@@ -5,6 +5,7 @@ import { Course } from './course.ts'
 export type Preview = {
   stage: number
   path: number[]
+  cuts: number[][]
   highlights: number[][]
   gates: number[][]
   profile: number[]
@@ -62,16 +63,26 @@ export function preview(stage: number | 'alley') {
     profile.push(50, 0)
     // Fit long mountain circuits without stretching their turns. Track art,
     // hand-painted landmarks and the live dots share one projection.
+    const cuts = course.cuts.map((cut) => {
+      const lane: number[] = []
+      for (let i = 0; i <= 32; ++i) {
+        const s = cut.start + ((cut.end - cut.start) * i) / 32
+        const f = course.frame(s, cut.sign * cut.band(s).line)
+        lane.push(f.x, f.z)
+      }
+      return lane
+    })
     const xs = path.filter((_, i) => i % 2 === 0)
     const zs = path.filter((_, i) => i % 2 === 1)
     const centerX = (Math.min(...xs) + Math.max(...xs)) / 2
     const centerZ = (Math.min(...zs) + Math.max(...zs)) / 2
     const scale = Math.min(1, 103 / (Math.max(...xs) - Math.min(...xs)), 53 / (Math.max(...zs) - Math.min(...zs)))
-    for (const line of [path, ...highlights, ...gates])
+    for (const line of [path, ...cuts, ...highlights, ...gates])
       for (let i = 0; i < line.length; i++) line[i] = (line[i] - (i % 2 ? centerZ : centerX)) * scale
     track = {
       stage: course.stage,
       path,
+      cuts,
       highlights,
       gates,
       profile,

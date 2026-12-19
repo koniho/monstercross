@@ -1,94 +1,345 @@
-import type { Batch } from './batch.ts'
+import type * as T from 'three'
+import type { Course } from '../game/course.ts'
+import { randomSource, TAU } from '../game/math.ts'
+import { Batch, canvasTexture, type XYZ } from './batch.ts'
 import type { Signs } from './venue.ts'
-import { randomSource } from '../game/math.ts'
+import { lots } from './downtown.ts'
 
-const ink = '#252638',
-  cream = '#ffebc3',
-  steel = '#727888',
-  yellow = '#ffc121',
-  teal = '#13b5b1',
-  red = '#cf3a54'
+const ink = '#212338',
+  stone = '#d8d3b7',
+  steel = '#737c8b',
+  aqua = '#00bac5',
+  cream = '#fff3d2'
+const red = '#bc3636',
+  yellow = '#ffbe25'
+const texels = 2048,
+  span = 256
+const park = [-90, -78, 88, 62]
 
-// Sunset behind Chicago's loading docks. Tall structures stay beyond the
-// north kerb so the near side of each turn is visible from the race camera.
-export function railYard(b: Batch, offRoad: (x: number, z: number, radius: number) => boolean, signs: Signs) {
-  const random = randomSource(8805)
-  const props: { x: number; z: number; radius: number }[] = []
-  for (let i = -5; i <= 5; ++i) {
-    const x = i * 14.6
-    const z = -56 - random() * 4
-    const h = 10 + random() * 15
-    b.box(i % 2 === 0 ? '#673341' : '#96443e', x, h * 0.5, z, 14.5, h, 13)
-    b.box(ink, x, h, z, 14.8, 0.54, 13.3)
-    b.box(steel, x + 3, h + 0.95, z + 1, 3.5, 1.6, 3)
-    for (let j = 1; j < h / 3.3; ++j) {
-      for (let k = 0; k < 5; k++) {
-        b.box(ink, x - 5.6 + k * 2.8, 3.15 * j, z + 6.51, 2.3, 2, 0.1)
-        b.box(random() > 0.52 ? '#f99748' : '#4e546a', x - 5.6 + k * 2.8, 3.15 * j + 0.16, z + 6.59, 1.99, 1.47, 0.12)
+// A single street plan stays locked to the scenery and both directions
+// of travel. The river shader only animates the strip between the quays.
+export function cityFloor() {
+  const rand = randomSource(2187)
+  const map = canvasTexture(texels, texels, (c) => {
+    c.translate(texels / 2, texels / 2)
+    c.scale(texels / span, texels / span)
+    c.fillStyle = '#777582'
+    c.fillRect(-128, -128, 256, 256)
+    for (let x = -128; x < 128; x += 3.2)
+      for (let z = -128; z < 128; z += 3.2) {
+        c.fillStyle = rand() > 0.55 ? '#b5b3ac' : '#a3a4a5'
+        c.fillRect(x, z, 3.1, 3.1)
+      }
+    const street = (x: number, z: number, length: number, angle = 0) => {
+      c.save()
+      c.translate(x, z)
+      c.rotate(angle)
+      c.fillStyle = '#5a5562'
+      c.fillRect(-5.65, 0, 11.3, length)
+      c.fillStyle = '#32394b'
+      c.fillRect(-5.22, 0, 10.44, length)
+      for (const s of [-1, 1]) {
+        c.fillStyle = '#cfaf65'
+        c.fillRect(s * 0.18 - 0.07, 0, 0.14, length)
+        c.fillStyle = '#c1c5be'
+        for (let i = 0; i < length - 2; i += 4) c.fillRect(s * 3.5, i, 0.12, 2.6)
+      }
+      c.restore()
+    }
+    for (const x of [-34, 34]) {
+      street(x, 10, 118)
+      street(x, -128, 115)
+    }
+    street(-128, 82, 256, -Math.PI / 2)
+    street(-128, -12, 256, -Math.PI / 2)
+    street(-128, -75, 256, -Math.PI / 2)
+    street(91, -128, 256)
+    street(-90, -128, 256)
+    // Kerbside loading bays beside the starting straight.
+    for (const dir of [-1, 1]) {
+      c.fillStyle = '#686973'
+      c.fillRect(dir * 14 - 12, 76, 24, 7)
+      c.fillStyle = '#f3e7c4'
+      for (let i = 0; i < 9; i++) c.fillRect(dir * 14 - 12 + i * 3, 76, 0.13, 5)
+    }
+    // The park's perimeter paths tie into an open gravel entrance.
+    const [x, z, w, d] = park
+    c.fillStyle = '#dfcda4'
+    c.fillRect(x - 1, z - 1, w + 2, d + 2)
+    c.fillStyle = '#81aa55'
+    c.fillRect(x, z, w, d)
+    for (let i = 0; i < 5300; i++) {
+      c.fillStyle = i % 2 ? '#4867384d' : '#c4cf5a70'
+      c.fillRect(x + rand() * w, z + rand() * d, rand() * 2.5, 0.12 + rand() * 0.58)
+    }
+    c.strokeStyle = '#d8bf88'
+    c.lineWidth = 2.3
+    for (const [a, b] of [
+      [-90, -40],
+      [-42, -78],
+      [-2, -27],
+      [-15, -17],
+    ]) {
+      c.beginPath()
+      c.moveTo(-48, -43)
+      c.lineTo(a, b)
+      c.stroke()
+    }
+    c.fillStyle = '#e7d4aa'
+    c.beginPath()
+    c.arc(-48, -43, 8.4, 0, TAU)
+    c.fill()
+    // Loading alleys, concrete door aprons and contact shadows.
+    for (const [x, z, w, d, h] of lots) {
+      c.fillStyle = '#4b485855'
+      c.fillRect(x - w / 2 - 1, z - d / 2 - 0.7, w + 2.4, d + 1.8)
+      c.fillStyle = '#2e30453d'
+      c.beginPath()
+      c.moveTo(x - w / 2, z + d / 2)
+      c.lineTo(x + w / 2, z - d / 2)
+      c.lineTo(x + w / 2 + h * 0.13, z - d / 2 + h * 0.076)
+      c.lineTo(x + w / 2 + h * 0.13, z + d / 2 + h * 0.076)
+      c.lineTo(x - w / 2 + h * 0.13, z + d / 2 + h * 0.076)
+      c.fill()
+    }
+    for (let i = 0; i < 68000; i++) {
+      c.fillStyle = i % 2 ? '#ede1cd55' : '#251d324a'
+      c.fillRect(rand() * 256 - 128, rand() * 256 - 128, 0.13 + rand() * 0.29, 0.12 + rand() * 0.16)
+    }
+    c.fillStyle = '#177d88'
+    c.fillRect(-128, -12, 256, 24)
+    for (let i = 0; i < 1500; i++) {
+      c.fillStyle = i % 3 ? '#23556c55' : '#55dedc55'
+      c.fillRect(rand() * 256 - 128, rand() * 24 - 12, rand() * 7, 0.12 + rand() * 0.38)
+    }
+    for (const s of [-1, 1]) {
+      c.fillStyle = '#132d47a6'
+      c.fillRect(-128, 11 * s - 1, 256, 2)
+    }
+  })
+  map.repeat.set(1020 / span, 1020 / span)
+  map.offset.set((1 - map.repeat.x) / 2, (1 - map.repeat.y) / 2)
+  return map
+}
+
+export function riverLight(m: T.MeshLambertMaterial) {
+  const time = { value: 0 }
+  m.customProgramCacheKey = () => 'chicago-reflections'
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.waterTime = time
+    shader.fragmentShader =
+      'uniform float waterTime;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      vec2 p = (vMapUv - .5)*256.;
+      if(abs(p.y)<11.9) {
+        float ripple = sin(8.*p.y+sin(.71*p.x-waterTime)*2.3+sin(11.*p.y+waterTime*.6));
+        float glint = sin(1.7*p.x+sin(4.*p.y)-waterTime*1.7);
+        float sky = smoothstep(.0,1.,sin(.33*p.x+1.1*ripple));
+        diffuseColor.rgb *= .86+.28*sky+.14*ripple;
+        diffuseColor.rgb += vec3(.42,.6,.57)*smoothstep(1.63,1.84,glint+ripple);
+        diffuseColor.rgb *= .54+.46*smoothstep(4.,10.,abs(abs(p.x)-35.));
+      }
+    `,
+      )
+  }
+  return time
+}
+
+function riverBridge(b: Batch, course: Course, mark: number, iron: string) {
+  // Follow the same crest and lane centre as the wheels, including the
+  // short, curved approaches. Open trusses keep both directions visible.
+  const tie = (s: number, side: number, up: number): XYZ => {
+    const p = course.frame(mark + s, side)
+    return [p.x, p.y + up, p.z]
+  }
+  const rib = (u: number) => 1.07 + 1.83 * Math.sin((Math.PI * (u + 12)) / 24)
+  for (const sign of [-1, 1]) {
+    const bank = sign * 5.06
+    for (let i = -18; i < 18; i++) {
+      b.beam(steel, tie(i, sign * 4.6, -0.29), tie(i + 1, sign * 4.6, -0.29), 0.93, 'box')
+      b.beam(iron, tie(i, sign * 5.12, -0.48), tie(i + 1, sign * 5.12, -0.48), 0.61, 'box')
+      b.beam(stone, tie(i, sign * 4.76, -0.039), tie(i + 1, sign * 4.76, -0.039), 0.29, 'box')
+    }
+    for (let i = -12; i <= 12; i += 3) {
+      b.beam(ink, tie(i, bank, -0.7), tie(i, bank, rib(i) + 0.08), 0.31, 'box')
+      b.beam(iron, tie(i, bank, -0.39), tie(i, bank, rib(i) + 0.13), 0.26, 'box')
+      if (i === 12) break
+      const a = tie(i, bank, rib(i)),
+        d = tie(i + 3, bank, rib(i + 3))
+      b.beam(iron, a, d, 0.35, 'box')
+      b.beam(iron, tie(i, bank, 0.12), tie(i + 3, bank, 0.12), 0.33, 'box')
+      const bottom = tie(i + 1.5, bank, 0.12)
+      b.beam(iron, a, bottom, 0.2, 'box')
+      b.beam(iron, bottom, d, 0.2, 'box')
+      b.box(ink, ...bottom, 0.44, 0.34, 0.42)
+      b.ball(yellow, ...a, 0.17, 0.17, 0.22)
+    }
+    for (const end of [-12, 12]) {
+      const [x, y, z] = tie(end, bank, 0)
+      b.box(steel, x, y * 0.5, z, 1.7, y + 2.6, 1.9)
+      b.box(stone, x, y + 1.46, z, 1.84, 0.33, 2)
+      b.box(ink, x, y + 1.88, z, 0.8, 0.58, 0.87)
+      b.box(cream, x, y + 2.39, z, 0.61, 0.55, 0.64)
+      b.box(iron, x, y + 2.78, z, 1, 0.21, 1.01)
+    }
+  }
+  for (let i = -12; i <= 12; i += 4) {
+    b.beam(ink, tie(i, -4.58, -0.32), tie(i, 4.58, -0.32), 0.61, 'box')
+    b.beam(steel, tie(i, -4.28, 0.008), tie(i, 4.28, 0.008), 0.083, 'box')
+  }
+}
+
+function boat(b: Batch, x: number, z: number, dir: number) {
+  b.push(x, 0, z, 0, dir < 0 ? Math.PI : 0)
+  b.box(ink, 0, 0.19, 0, 11, 0.56, 3.1)
+  b.box(cream, 0.26, 0.58, 0, 11.7, 0.57, 3.24)
+  b.box(red, 0.15, 0.93, 0, 11.5, 0.16, 3.28)
+  b.box('#265771', -0.48, 1.46, 0, 8.5, 1.06, 2.63)
+  b.box(cream, -0.48, 2, 0, 9, 0.18, 3.03)
+  b.box(aqua, -1.65, 2.14, 0, 5.95, 0.18, 2.8)
+  for (const s of [-1, 1]) {
+    for (let i = -4; i < 4; i++) b.box(cream, i, 1.49, s * 1.33, 0.13, 1, 0.15)
+    for (let i = -4; i <= 4; i += 4) b.part('rim', red, i, 0.76, s * 1.68, 0.37, 0.37, 0.64)
+  }
+  b.beam(ink, [2.4, 2.1, 0], [2.4, 3.9, 0], 0.084)
+  b.box(yellow, 2, 3.57, 0, 0.8, 0.45, 0.062)
+  b.pop()
+}
+
+function curbside(b: Batch, signs: Signs) {
+  // A row of parked cabs, vans and bike racks below the Loop.
+  const car = (x: number, z: number, angle: number, paint: string) => {
+    b.push(x, 0, z, 0, angle)
+    b.box(ink, 0, 0.37, 0, 4.45, 0.33, 1.93)
+    b.box(paint, 0, 0.77, 0, 4.64, 0.67, 1.93)
+    b.box('#223853', -0.23, 1.39, 0, 2.55, 0.68, 1.71)
+    b.box(paint, -0.15, 1.77, 0, 2.54, 0.19, 1.77)
+    if (paint === yellow) b.box(cream, 0, 1.98, 0, 0.45, 0.25, 0.98)
+    for (const s of [-1, 1]) {
+      b.box(paint, -0.09, 1.42, s * 0.86, 0.15, 0.72, 0.12)
+      b.box(cream, 2.34, 0.81, s * 0.66, 0.08, 0.25, 0.47)
+      b.box(red, -2.34, 0.81, s * 0.66, 0.08, 0.27, 0.45)
+      for (const axle of [-1.32, 1.32]) {
+        b.part('tube', ink, axle, 0.38, s * 0.92, 0.42, 0.28, 0.42, Math.PI / 2)
+        b.part('tube', steel, axle, 0.38, s * 1.07, 0.22, 0.02, 0.22, Math.PI / 2)
       }
     }
-    if (i % 3 === 0) {
-      for (const dx of [-1, 1]) b.box(ink, x + dx * 1.1, h + 1.76, z, 0.3, 3.6, 0.37)
-      b.part('tube', '#93513a', x, h + 5, z, 2.23, 4.2, 2.23)
-      for (const dy of [-1.6, 0, 1.6]) b.part('tube', ink, x, h + 5 + dy, z, 2.31, 0.18, 2.31)
-      b.part('cone', steel, x, h + 7.75, z, 2.52, 1.63, 2.52)
-    }
-  }
-  // Elevated tracks with riveted columns and a silver train.
-  b.box(ink, 0, 4.98, -44, 161, 0.54, 4.7)
-  b.box('#ba7352', 0, 5.18, -41.6, 161, 0.38, 0.23)
-  for (let i = -7; i <= 7; i++) {
-    const x = i * 11
-    b.box(ink, x, 2.45, -43, 0.62, 4.9, 0.74)
-    for (const dir of [-1, 1]) b.box('#493547', x + dir * 1.15, 3.72, -43, 3.35, 0.34, 0.53, 0, 0, dir * 0.82)
-  }
-  for (let i = -3; i < 3; i++) {
-    const x = 13 * i
-    b.box('#acacb2', x, 7.12, -44, 12.6, 3.05, 3.8)
-    b.box(steel, x, 8.69, -44, 12.56, 0.16, 3.65)
-    b.box(teal, x, 6.24, -42.07, 12.6, 0.26, 0.09)
-    for (let j = -3; j <= 3; j++) b.box(ink, x + j * 1.68, 7.57, -42.03, 1.32, 1.12, 0.13)
-  }
-  for (const [x, z, width] of [
-    [-15, -18, 21],
-    [16, 13, 28],
-    [-3, 12, 8],
-    [34, -10, 12],
-    [-31, 1, 17],
-  ]) {
-    const bays = Math.floor(width / 5.5)
-    b.box('#874036', x, 1.41, z, width, 2.86, 4.1)
-    b.box(ink, x, 2.93, z, width + 0.22, 0.38, 4.36)
-    b.box('#65616c', x, 3.14, z, width - 0.41, 0.08, 3.84)
-    for (let j = 0; j < bays; j++) {
-      const px = x + (j - (bays - 1) / 2) * 5.5
-      props.push({ x: px, z, radius: 3.5 })
-      b.box(ink, px, 1.24, z + 2.06, 4.78, 2.56, 0.09)
-      b.box(steel, px, 1.21, z + 2.12, 4.4, 2.36, 0.09)
-      for (let k = 1; k < 7; k++) b.box('#4f4958', px, k * 0.32, z + 2.19, 4.32, 0.06, 0.09)
-      b.box(yellow, px, 2.57, z + 2.16, 2.14, 0.18, 0.28)
-      for (const dir of [-1, 1]) b.part('tube', yellow, px + dir * 2.32, 0.5, z + 2.42, 0.105, 1, 0.105)
-    }
-  }
-  signs.put('ALLEY CAT', [18, 3.63, 14.8], 0, 10, 2, ink, yellow, -0.78)
-  signs.put('SAME DAY', [-15, 3.59, -16.3], 0, 9, 1.82, red, cream, -0.74)
-  signs.put('DISPATCH', [-31, 3.62, 2.44], 0, 9, 1.75, ink, teal, -0.75)
-  // Low corrugated freight containers frame the open blocks.
-  for (let i = 0; i < 148; ++i) {
-    const x = random() * 132 - 66,
-      z = random() * 74 - 39
-    if (!offRoad(x, z, 5.1) || props.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 4.25)) continue
-    const paint = [red, teal, yellow, '#bc5337'][i % 4]
-    props.push({ x, z, radius: 4.12 })
-    b.push(x, 0, z, 0, random() > 0.55 ? 0 : Math.PI / 2)
-    b.box(ink, 0, 1, 0, 7.92, 2.07, 2.94)
-    b.box(paint, 0, 1.08, 0, 7.82, 2, 3)
-    for (let k = -8; k <= 8; ++k) {
-      b.box(paint, k * 0.44, 2.09, 0, 0.19, 0.13, 2.94)
-      b.box(paint, k * 0.44, 1.06, 1.5, 0.19, 1.84, 0.13)
-    }
-    for (const sign of [-1, 1]) b.box(cream, sign * 3.63, 1.13, 1.6, 0.15, 1.8, 0.06)
     b.pop()
   }
+  for (const [i, x] of [-24.5, -15.5, -12.5, 3.5, 9.5, 21.5, 24.5].entries())
+    car(x, 78.7, Math.PI / 2, [red, yellow, '#6894c4', cream, ink, yellow, aqua][i])
+  car(30, 43, Math.PI / 2, yellow)
+  car(-30, 47, Math.PI / 2, cream)
+  car(39.2, -46, -Math.PI / 2, red)
+  car(30, -31, Math.PI / 2, cream)
+  for (const side of [-1, 1]) {
+    for (const x of [-27, 27]) {
+      const z = 68 + side * 8
+      b.part('tube', ink, x, 2.18, z, 0.12, 4.48, 0.12)
+      b.box('#0a7859', x, 3.82, z, 3.35, 0.67, 0.12)
+      signs.put(x < 0 ? 'W Lake St' : 'N State St', [x, 3.82, z + 0.08], 0, 3.3, 0.63, '#0b735d', cream)
+      b.box(ink, x, 2.56, z, 0.58, 1.61, 0.56)
+      for (const j of [-1, 0, 1])
+        b.ball(j === 1 ? '#fc373d' : '#422832', x, 2.56 + j * 0.45, z + 0.28, 0.18, 0.18, 0.085)
+    }
+    for (const x of [-18, 20]) {
+      const z = 68 + side * 8.1
+      b.part('tube', red, x, 0.49, z, 0.24, 0.99, 0.24)
+      b.part('tube', red, x, 0.55, z, 0.17, 0.84, 0.17, 0, 0, Math.PI / 2)
+      b.part('tube', cream, x, 0.87, z, 0.265, 0.08, 0.265)
+      b.ball(red, x, 1, z, 0.25, 0.22, 0.25)
+    }
+  }
+  for (const [x, z] of [
+    [70, 39],
+    [69.7, -50],
+    [-69, 51],
+    [-69, 43],
+    [70, -39],
+  ]) {
+    b.box('#0c655d', x, 0.67, z, 1.27, 1.39, 2.27)
+    b.box(ink, x, 1.43, z, 1.39, 0.18, 2.39)
+    for (const y of [0.23, 1.01]) b.box('#17847a', x, y, z, 1.31, 0.12, 2.32)
+    b.box(cream, x, 0.79, z, 1.32, 0.3, 0.66)
+    for (const sign of [-1, 1]) b.part('rock', ink, x, 0.32, z + sign * 1.68, 0.46, 0.5, 0.45)
+  }
+}
+
+function parkland(b: Batch, offRoad: (x: number, z: number, radius: number) => boolean) {
+  const rand = randomSource(79125)
+  const props: { x: number; z: number; radius: number }[] = []
+  b.push(-48, 0, -43)
+  b.part('disc', steel, 0, 0.1, 0, 6.32, 0.48, 6.32)
+  b.part('disc', stone, 0, 0.52, 0, 6.12, 0.46, 6.12)
+  b.part('disc', '#30bcbe', 0, 0.76, 0, 5.7, 0.08, 5.7)
+  b.part('taper', stone, 0, 1.69, 0, 1.17, 2.12, 1.17)
+  b.part('disc', cream, 0, 2.74, 0, 2.71, 0.35, 2.71)
+  b.part('disc', '#6feeee', 0, 2.94, 0, 2.49, 0.06, 2.49)
+  for (let i = 0; i < 12; i++) {
+    b.push(0, 0, 0, 0, (TAU * i) / 12)
+    b.beam('#a1efed', [2.42, 2.94, 0], [3.32, 2.19, 0], 0.14)
+    b.beam('#55d6dd', [3.32, 2.19, 0], [3.6, 0.81, 0], 0.14)
+    b.ball(cream, 3.58, 0.8, 0, 0.41, 0.21, 0.33)
+    b.pop()
+  }
+  b.part('taper', '#acf2eb', 0, 3.87, 0, 0.31, 2, 0.31)
+  b.pop()
+  props.push({ x: -48, z: -43, radius: 7.5 })
+  for (let i = 0; i < 105; i++) {
+    const x = -88 + rand() * 82,
+      z = -76 + rand() * 57
+    if (!offRoad(x, z, 5.1) || props.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2.3)) continue
+    if (x > -15 && z > -50) continue
+    const scale = 0.68 + rand() * 0.44
+    b.push(x, 0, z, 0, rand() * TAU, 0, scale)
+    b.part('tube', '#634331', 0, 1.82, 0, 0.28, 3.78, 0.28)
+    b.part('crown', '#407449', 0, 3.9, 0, 2.74, 2.61, 2.5)
+    b.part('crown', i % 3 ? '#82bb4b' : '#c2bc42', -0.57, 5.16, 0.25, 2.53, 2.33, 2.44)
+    b.part('crown', '#a9cd55', 0.91, 5.4, -0.31, 1.48, 1.8, 1.88)
+    b.pop()
+    props.push({ x, z, radius: 2.7 })
+  }
+  return props
+}
+
+export function riverwalk(
+  b: Batch,
+  course: Course,
+  offRoad: (x: number, z: number, radius: number) => boolean,
+  signs: Signs,
+) {
+  const props = lots.map(([x, z, w, d]) => ({ x, z, radius: Math.hypot(w, d) / 2 }))
+  props.push(...parkland(b, offRoad))
+  curbside(b, signs)
+  riverBridge(b, course, course.river[0], red)
+  riverBridge(b, course, course.river[1], '#39788b')
+  for (const side of [-1, 1]) {
+    for (let x = -115; x < 115; x += 2) {
+      if (Math.abs(Math.abs(x) - 35) < 6.45) continue
+      b.box(steel, x, 0.23, side * 12, 2.01, 0.91, 1)
+      b.box(stone, x, 0.74, side * 12, 2.01, 0.16, 1.18)
+      b.box(ink, x, 0.11, side * 11.33, 0.26, 0.87, 0.24)
+      b.box(ink, x, 1.29, side * 12, 0.1, 0.95, 0.1)
+      b.box(ink, x, 1.7, side * 12, 2.02, 0.13, 0.13)
+      if ((x + 115) % 12 === 0) {
+        b.part('tube', ink, x, 2.36, side * 13.24, 0.115, 4.84, 0.115)
+        b.part('taper', cream, x, 5, side * 13.24, 0.33, 0.68, 0.33)
+        b.part('cone', ink, x, 5.54, side * 13.24, 0.52, 0.41, 0.52)
+      }
+    }
+  }
+  boat(b, 14, -6, 1)
+  boat(b, -56, 5, -1)
+  boat(b, 61, 3, -1)
+  for (const [x, z] of [
+    [20, -12],
+    [-20, 12],
+    [-60, -12],
+    [59, 12],
+  ])
+    signs.put('Riverwalk', [x, 1.27, z + Math.sign(z) * -0.16], 0, 8.6, 1.1, ink, cream)
   return props
 }

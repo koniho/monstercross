@@ -3,6 +3,7 @@ import { Course, surfaces } from '../game/course.ts'
 import { clamp, mix, randomSource, smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
 import { lakeLight } from './montrose.ts'
+import { cityFloor, riverLight } from './alley.ts'
 import { blackwater, waterLight } from './wetland.ts'
 import { mudPrint } from './mud.ts'
 import { addHills, bankMaterial, duneEdge, hillside, rockPalette } from './hills.ts'
@@ -70,8 +71,18 @@ function grass(stage: number) {
 }
 
 export function lawn(stage: number, geometry = new T.PlaneGeometry(1020, 1020)) {
-  const plane = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : grass(stage) }))
-  const ripple = stage === 4 ? waterLight(plane.material) : stage === 6 ? lakeLight(plane.material) : undefined
+  const plane = new T.Mesh(
+    geometry,
+    new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : stage === 8 ? cityFloor() : grass(stage) }),
+  )
+  const ripple =
+    stage === 4
+      ? waterLight(plane.material)
+      : stage === 6
+        ? lakeLight(plane.material)
+        : stage === 8
+          ? riverLight(plane.material)
+          : undefined
   plane.rotation.x = -Math.PI / 2
   plane.position.y = -0.09
   plane.receiveShadow = true
@@ -117,7 +128,7 @@ export function paintRoad(c: Paint, course: Course) {
     const a = yAt(segment.start),
       b = yAt(course.segments[i + 1]?.start ?? course.length)
     const paved = (course.beach || course.vegas || course.alley) && field === 'cobbles'
-    const base = paved ? '#535b66' : field === 'ice' ? '#4cb6df' : surfaces[field].color
+    const base = paved ? (course.alley ? '#465571' : '#535b66') : field === 'ice' ? '#4cb6df' : surfaces[field].color
     c.fillStyle = base
     c.fillRect(0, a, W, b - a + 2)
     if (field === 'wood') {
@@ -143,7 +154,14 @@ export function paintRoad(c: Paint, course: Course) {
     for (let j = 0; j < (b - a) * 0.55; ++j) {
       const x = random() * W,
         y = a + random() * (b - a)
-      const color = random() > 0.45 ? '#ffe7a919' : '#622a2712'
+      const color =
+        course.alley && paved
+          ? random() > 0.5
+            ? '#abceec0b'
+            : '#1319320e'
+          : random() > 0.45
+            ? '#ffe7a919'
+            : '#622a2712'
       oval(c, color, x, y, 6 + random() * 26, 12 + random() * 62, random() * 0.42 - 0.21)
     }
     if (paved && course.vegas) {
@@ -177,6 +195,16 @@ export function paintRoad(c: Paint, course: Course) {
         c.fillRect(W / 2 + sign * 6 - 2, a, 4, b - a)
         c.fillStyle = '#efe6ca'
         for (let y = a; y < b; y += 37) c.fillRect(sign < 0 ? 13 : W - 18, y, 5, Math.min(27, b - y))
+      }
+      if (course.alley) {
+        // Patch seams and cast-iron drains along the two gutters.
+        for (let y = a + 33; y < b; y += 106) {
+          const x = random() > 0.5 ? 22 : W - 53
+          c.fillStyle = '#252834'
+          c.fillRect(x, y, 30, 15)
+          c.fillStyle = '#8b9396'
+          for (let i = 0; i < 6; i++) c.fillRect(x + i * 5 + 1, y + 2, 2, 11)
+        }
       }
     } else if (field === 'cobbles') {
       for (let y = a, j = 0; y < b; y += 13, j++) {
@@ -440,6 +468,22 @@ export function paintRoad(c: Paint, course: Course) {
     const x = random() ** 3 * 56
     grit(i % 2 ? x : W - x, random() * H, 1 + random() * 10, 1 + random() * 6, i % 3 ? '#53362783' : '#fff59c8f')
   }
+  if (course.alley) {
+    // Ladder crosswalks continue the grid of side streets on the plaza.
+    for (const mark of [25, course.length - 25, ...course.river.flatMap((s) => [s - 16, s + 16])]) {
+      const y = yAt(mark)
+      c.fillStyle = '#38394d'
+      c.fillRect(0, y - 18, W, 36)
+      c.fillStyle = '#e9ebd6'
+      for (let i = 0; i < 11; i++) c.fillRect(7 + i * 34, y - 15, 19, 30)
+    }
+    for (const edge of [0, H - 9]) {
+      c.fillStyle = '#141426'
+      c.fillRect(0, edge, W, 9)
+      c.fillStyle = '#fff5ce'
+      for (let x = edge === 0 ? 0 : 16; x < W; x += 32) c.fillRect(x, edge, 16, 9)
+    }
+  }
 }
 
 export function track(course: Course, b: Batch) {
@@ -449,7 +493,7 @@ export function track(course: Course, b: Batch) {
   const n = Math.ceil(course.length * 4)
   const flooded = course.stage === 4
   const top = course.hill ? course.height(course.hill.crest) : flooded ? 0.55 : 2.2
-  const land = !course.practice && !flooded ? hillside(course) : undefined
+  const land = !course.practice && !flooded && !course.alley ? hillside(course) : undefined
   const natural = (s: number) => (course.deckAt(s) ? 0 : course.height(s))
   const colors: number[] = []
   for (let i = 0; i <= n; ++i) {
@@ -481,6 +525,23 @@ export function track(course: Course, b: Batch) {
     const a = i * 2
     if (i < n) indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
   }
+  // Reuse the unmarked asphalt between the painted lines for each alley.
+  // Keep the surface a hair below the main road in the shared entrances.
+  for (const cut of course.cuts) {
+    const rows = 160
+    for (let i = 0; i <= rows; ++i) {
+      const s = cut.start + ((cut.end - cut.start) * i) / rows
+      const { near, far } = cut.band(s)
+      const a = points.length / 3
+      for (const side of [-1, 1]) {
+        const f = course.frame(s, (side === cut.sign ? far : near) * cut.sign)
+        points.push(f.x, f.y - 0.014, f.z)
+        colors.push(0.81, 1.29, 1.12)
+        uv.push(side < 0 ? 0.158 : 0.449, 1 - s / course.length)
+      }
+      if (i < rows) indices.push(a, a + 1, a + 2, a + 2, a + 1, a + 3)
+    }
+  }
   // Broad grass verges support the moving crowd on the hilltops. Taper
   // the bank into the infield, tightening its footprint inside a turn.
   // A high verge must taper before the next lane, especially where
@@ -492,7 +553,7 @@ export function track(course: Course, b: Batch) {
   const roadEnd = indices.length
   const rock = rockPalette(course.stage)
   const color = new T.Color()
-  if (!course.practice)
+  if (!course.practice && !course.alley)
     for (const side of [-1, 1]) {
       const start = points.length / 3
       const rows = 9

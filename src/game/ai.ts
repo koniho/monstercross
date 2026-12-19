@@ -141,6 +141,17 @@ export function rideAI(
   }
   const safe = course.width(s + look) - 1.28
   mind.target = clamp(target, -safe, safe)
+  let cutting = false
+  if (course.alley) {
+    const cut = course.shortcut(s + look)
+    if (cut) {
+      const lane = s >= cut.start ? cut.branch(cut.band(s).near, r.side, course.width(s)) : undefined
+      // Some couriers take the tighter line, others stay on the boulevard.
+      // Once past the fork, take whichever side the pack left us on.
+      cutting = lane ?? (r.id + course.cuts.indexOf(cut)) % 3 === 1
+      if (cutting) mind.target = cut.sign * cut.band(s + look).line
+    }
+  }
   // Aim down the track in world space. Nobody gets a free rotation from
   // the spline. At low speed the rider can pivot back off the tape.
   const here = course.frame(s, r.side)
@@ -238,6 +249,10 @@ export function rideAI(
   if (!runBoards && !late && nearBoards < 10 + r.speed * 0.3 && board !== set.at(-1)) {
     keys.sprint = keys.boost = false
     keys.brake ||= r.speed > plankPace(course) - 0.85 + (1 - skill) * 3.4
+  }
+  if (cutting && r.speed > 14 + skill * 2) {
+    keys.sprint = false
+    keys.brake = true
   }
   return keys
 }

@@ -56,6 +56,39 @@ function finish(game: Session, rank = 0) {
   assert.equal(game.screen, 'podium')
 }
 
+test('A local city practice lap leaves the active season, Cup shop, upgrades and records alone', (t) => {
+  const p = freshProfile()
+  p.shopDue = true
+  p.cash = 985
+  p.levels[0] = 2
+  environment(t, p)
+  const game = new Session()
+  game.profile.seasons.active = {
+    avatar: 1,
+    category: 0,
+    reverse: false,
+    results: [],
+    bike: { ...stockBike(), cash: 104 },
+    shop: false,
+  }
+  const before = structuredClone(game.profile)
+  for (const reverse of [false, true]) {
+    game.practiceAlley(reverse)
+    assert.equal(game.unranked, true)
+    assert.deepEqual(game.bike, stockBike())
+    game.act('restart')
+    assert.equal(game.race.course.alley, true)
+    assert.equal(game.race.course.reverse, reverse)
+    game.race.player.cash = 300
+    finish(game)
+    assert.equal(game.result!.purse, 0)
+    assert.equal(game.result!.cash, 0)
+    game.act('shop')
+    assert.equal(game.screen, 'title')
+    assert.deepEqual(game.profile, before)
+  }
+})
+
 test('A season can stop at a shop or a start grid. Resume never pays twice or borrows a Cup bike', (t) => {
   const legacy = freshProfile()
   legacy.levels = [4, 3, 5, 1]

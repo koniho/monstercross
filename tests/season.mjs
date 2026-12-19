@@ -138,7 +138,9 @@ try {
             const climb = c.runUpAt(s, 8)
             const drop = c.alley && race.items.find((i) => i.s > s && i.s < s + 17)
             keys.pedal = race.phase !== 'ready' && (!late || race.time > 13)
-            keys.steer = steer(race, drop ? drop.side : climb ? -1.8 : 0)
+            const target = s + 4.4 + 0.33 * r.speed
+            const cut = c.shortcut(target)
+            keys.steer = steer(race, cut ? cut.sign * cut.band(target).line : drop ? drop.side : climb ? -1.8 : 0)
             keys.brake = brakeForBoards(race) || brakeForDescent(race)
             keys.sprint = !keys.brake && (r.stamina > 0.32 || sand)
             keys.jump = tapForBoard(race)
@@ -154,16 +156,37 @@ try {
           advance(Infinity)
           input.read = read
         }
-        advance(c.alley ? c.length * 0.29 : 13)
+        advance(c.alley ? (c.cuts[0].start + c.cuts[0].end) / 2 : 13)
         return { name: c.event.name, laps: c.laps, stage: c.stage, difficulty: race.difficulty }
       }, mobile)
       if (slot === 4) {
         assert.equal(current.name, 'Alley Cat')
         assert.equal(current.laps, 1)
+        assert.ok(await page.evaluate(() => Math.abs(game.race.player.side) > 8))
         await snap('alley')
+        // Check the actual tower materials against the active race camera.
+        // Moving a rival must never change which buildings fade.
+        const visibility = await page.evaluate(() => {
+          const { downtown, active } = stage
+          const { race } = game
+          const rival = race.riders[1]
+          const before = rival.position
+          function materials() {
+            downtown.update(active, race)
+            return downtown.children.map(({ material: m }) => [m.opacity, m.depthWrite])
+          }
+          const current = materials()
+          rival.position = race.course.cuts[2].start + 30
+          const moved = materials()
+          rival.position = before
+          return { current, moved }
+        })
+        assert.deepEqual(visibility.current, visibility.moved)
+        assert.ok(visibility.current.some(([opacity, depth]) => opacity < 0.1 && !depth))
+        assert.ok(visibility.current.some(([opacity, depth]) => opacity === 1 && depth))
         await page.evaluate(() => rideToCamera())
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
-        await snap('loading-dock')
+        await snap('photographer')
       } else assert.equal(current.stage, slot > 4 ? slot - 1 : slot)
       await page.evaluate(() => finishSeasonRace())
       await wait('podium')

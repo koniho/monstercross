@@ -229,7 +229,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
     right -= size * 0.9
   }
   g.text(
-    game.seasonOver ? 'Season results' : 'Bike shop',
+    game.alleyPractice ? 'Title' : game.seasonOver ? 'Season results' : 'Bike shop',
     (left + right) / 2,
     cy,
     size * 0.63,

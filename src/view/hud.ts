@@ -862,7 +862,7 @@ export class Hud extends Ink {
         360,
       )
       if (bad) this.label('Keep pedaling', w / 2, 78, 20, paper, 'center')
-      else if (game.season) {
+      else if (game.season || race.course.alley) {
         const alley = race.course.alley
         this.panel(w / 2 - 241, 98, 482, 42, alley ? gold : paper, 9, dark, 5)
         this.label(

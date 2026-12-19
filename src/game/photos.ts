@@ -28,8 +28,8 @@ export function photoSpots(course: Course) {
   const sites = (): PhotoSpot[] => {
     if (course.alley)
       return [
-        spot('Loading dock', course.boards[0] - 0.35, 4.8, direction, 1.25),
-        spot('Dispatch', course.handups[3] + 1, 5, -direction),
+        spot('Park hurdles', course.boards[0] - 0.35, 4.8, direction, 1.25),
+        spot('River crossing', course.river[0] - 1, 5, -direction),
       ]
     switch (course.stage) {
       case 0:

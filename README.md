@@ -16,7 +16,11 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 ## Start a season
 
-Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one. After round four you get a one-lap **Alley Cat** in the Chicago rail yard. Dart between the loading docks for four $75 cash drops. The prize money and drops are yours to spend in the shop. This unsanctioned race awards no points and stays out of the head-to-head stats.
+Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one.
+
+After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and back between the high-rises. Take the wide streets to carry speed or duck down three narrow alleys to save about 47 metres. Four couriers each have a $75 cash drop. Spend the prize money and drops in the shop. This unsanctioned lap awards no points and stays out of the head-to-head stats.
+
+To practice just the city race, add `?stage=alley-cat` or `?stage=alley-cat&reverse` to the local web URL on localhost or 127.0.0.1. This starts an unranked lap with a stock bike and keeps your season and Cup saves intact.
 
 Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 3** and **Cat 2** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
 

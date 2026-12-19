@@ -1,5 +1,5 @@
 import type { Batch } from './batch.ts'
-import { railYard } from './alley.ts'
+import { riverwalk } from './alley.ts'
 import { desert } from './vegas.ts'
 import { montrose } from './montrose.ts'
 import { duneEdge } from './hills.ts'
@@ -505,7 +505,7 @@ export function scenery(
   groundAt: Ground,
 ) {
   const { stage } = course
-  if (course.alley) return railYard(b, offRoad, signs)
+  if (course.alley) return riverwalk(b, course, offRoad, signs)
   if (course.vegas) return desert(b, course, offRoad, groundAt)
   if (course.beach) return montrose(b, course, offRoad, trackside, signs)
   const scene = [citadel, promenade, strand, marsh, alpine][stage - 1]

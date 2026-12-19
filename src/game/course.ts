@@ -1,6 +1,7 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
-import { alleyCat, alleyLayout, layouts, stages, type Span } from './stages.ts'
+import { alleyCat, alleyLayout, cityBlocks, layouts, stages, type Span } from './stages.ts'
+import { Shortcut } from './shortcut.ts'
 export type { Weather } from './stages.ts'
 export const LAPS = 3
 export const surfaces = {
@@ -187,6 +188,8 @@ function ramp(t: number, distance: number) {
 export class Course {
   readonly stage: number
   readonly alley: boolean
+  readonly cuts: Shortcut[] = []
+  readonly river: number[] = []
   readonly laps: number
   readonly reverse: boolean
   readonly traverse: typeof traverse
@@ -297,6 +300,14 @@ export class Course {
     const section = (start: number, end: number) =>
       this.reverse ? { start: length - end, end: length - start } : { start, end }
     const inactive = { start: Infinity, end: Infinity }
+    if (this.alley) {
+      this.river.push(distance(markers[15]), distance(markers[41]))
+      for (const block of cityBlocks) {
+        const { start, end } = section(markers[block.start], markers[block.start + 8])
+        this.cuts.push(new Shortcut(start, end, this.reverse))
+      }
+      this.cuts.sort((a, b) => a.start - b.start)
+    }
     const original = !practice && !layout
     this.bends = (layout?.bends ?? []).map((node) => distance(markers[node])).sort((a, b) => a - b)
     const spans = original ? countyBridges : layout?.flyover ? [layout.flyover] : []
@@ -392,7 +403,7 @@ export class Course {
       : Array.from({ length: practice ? 4 : 12 }, (_, i) => (length * (i + 1)) / (practice ? 5 : 13))
     this.gates = gates.map(distance).sort((a, b) => a - b)
     const offers = this.alley
-      ? [markers[2] - 6, markers[6] + 1, markers[14] - 4, markers[21] + 9]
+      ? [markers[1] + 9, markers[18] - 3, markers[30] + 4, markers[44] - 4]
       : original
         ? [markers[5] + 6, markers[9], markers[13] + 4, markers[15], markers[20] + 2, markers[23], markers[27] + 4]
         : [0.118, 0.226, 0.352, 0.504, 0.643, 0.772, 0.882].map((u) => u * length)
@@ -538,6 +549,10 @@ export class Course {
   width(s: number) {
     const { a, b, t } = this.pair(s)
     return mix(a.width, b.width, t)
+  }
+
+  shortcut(s: number) {
+    return this.cuts.find((cut) => s >= cut.start && s <= cut.end)
   }
 
   // Invert frame() locally after rolling straight along the rider's heading.

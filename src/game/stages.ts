@@ -522,53 +522,72 @@ export const layouts: (Layout | undefined)[] = [
 export const alleyCat = {
   name: 'Alley Cat',
   region: 'Chicago',
-  weather: 'Sunset',
+  weather: 'Clear',
   color: aqua,
-  tip: 'Grab four cash drops. No points.',
+  tip: 'Four cash drops. Cut through the alleys.',
 } as const
 
-// The loading docks and rail yard are linked by a narrow cut through the
-// warehouses. Long straight approaches on either side of the freight pallet.
+// A city block has two ways round it. The outside street sweeps through
+// a half-circle and the back lane goes between the buildings on the inside.
+export const blockRadius = 22
+export const cityBlocks = [
+  { start: 3, x: 64, z: 46 },
+  { start: 19, x: 64, z: -46 },
+  { start: 46, x: -64, z: 46 },
+] as const
+const cityTurn = ({ x, z }: (typeof cityBlocks)[number]): Layout['nodes'] =>
+  Array.from({ length: 9 }, (_, i) => {
+    const t = (Math.PI * i) / 8
+    return [x + Math.sign(x) * blockRadius * Math.sin(t), z + Math.sign(x) * blockRadius * Math.cos(t), 0, 3.95]
+  })
+
+// The two river bridges share a deck elevation. The northwestern stretch
+// goes off the street, down a park path and across the lawn by the fountain.
 export const alleyLayout: Layout = {
   nodes: [
-    [0, 30, 0, 6.7],
-    [23, 30, 0, 6.7],
-    [42, 29, 0, 5.1],
-    [50, 21, 0, 4.3],
-    [50, 6, 0, 4.15],
-    [43, -1, 0, 4],
-    [23, -2, 0, 3.95],
-    [15, -9, 0, 3.95],
-    [22, -17, 0, 4.1],
-    [43, -18, 0, 4.25],
-    [50, -26, 0, 4.3],
-    [43, -34, 0, 4.3],
-    [18, -35, 0, 4.7],
-    [-6, -35, 0, 4.7],
-    [-20, -32, 0, 4.45],
-    [-33, -24, 0, 4.3],
-    [-47, -22, 0, 4.3],
-    [-53, -14, 0, 4.2],
-    [-45, -7, 0, 4.2],
-    [-21, -7, 0, 3.9],
-    [-9, 0, 0, 3.9],
-    [-16, 9, 0, 4.1],
-    [-38, 10, 0, 4.1],
-    [-48, 17, 0, 4.4],
-    [-42, 28, 0, 5],
-    [-23, 30, 0, 6.7],
+    [0, 68, 0, 6.7],
+    [28, 68, 0, 6.7],
+    [55, 68, 0, 4.35],
+    ...cityTurn(cityBlocks[0]), // 3–11
+    [53, 24, 0, 4.25],
+    [41, 23, 0, 4.3],
+    [35, 15, 1.2, 4.55],
+    [35, 0, 1.85, 4.55],
+    [35, -15, 1.2, 4.55],
+    [41, -23, 0, 4.3],
+    [53, -24, 0, 4.25],
+    ...cityTurn(cityBlocks[1]), // 19–27
+    [55, -68, 0, 4.35],
+    [28, -68, 0, 4.55],
+    [6, -68, 0, 4.6],
+    [-7, -63, 0, 4.1],
+    [-19, -52, 0, 4.1],
+    [-33, -51, 0, 4.2],
+    [-49, -64, 0, 4.1],
+    [-64, -65, 0, 4.2],
+    [-78, -56, 0, 4.1],
+    [-75, -41, 0, 4.2],
+    [-58, -26, 0, 4.1],
+    [-43, -24, 0, 4.1],
+    [-35, -15, 1.2, 4.55],
+    [-35, 0, 1.85, 4.55],
+    [-35, 15, 1.2, 4.55],
+    [-41, 23, 0, 4.3],
+    [-53, 24, 0, 4.25],
+    [-58, 24, 0, 4],
+    ...cityTurn(cityBlocks[2]), // 46–54
+    [-55, 68, 0, 4.35],
+    [-28, 68, 0, 6.7],
   ],
   sectors: [
     [0, 'cobbles'],
-    [5, 'dirt'],
-    [8, 'cobbles'],
-    [14, 'dirt'],
-    [15, 'water'],
-    [16, 'dirt'],
-    [18, 'cobbles'],
+    [31, 'dirt'],
+    [34, 'grass'],
+    [37, 'dirt'],
+    [39, 'cobbles'],
   ],
-  boards: 12,
-  boardOffset: 5,
+  boards: 37,
+  boardOffset: 7,
   boardGaps: [],
-  bends: [3, 5, 7, 10, 14, 17, 20, 23],
+  bends: [7, 13, 17, 23, 31, 33, 36, 39, 43, 50],
 }

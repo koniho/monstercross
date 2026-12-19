@@ -8,6 +8,7 @@ import type { Exchange } from '../game/banter.ts'
 import { FINISH_RATE, type Race } from '../game/race.ts'
 import { finishPose } from './finish.ts'
 import { Batch } from './batch.ts'
+import { Downtown } from './downtown.ts'
 import { Effects } from './effects.ts'
 import { Showcase } from './showcase.ts'
 import { eyeY, eyeZ, RaceCamera, frameHill, steeringProjection } from './camera.ts'
@@ -108,6 +109,7 @@ export class Stage {
   private venue = new Batch()
   private tape!: CourseTape
   private bridges: ReturnType<typeof flyovers> = []
+  downtown?: Downtown
   private signs = new Signs()
   private night?: Vegas
   private color?: Weather
@@ -164,6 +166,8 @@ export class Stage {
     this.camera.updateProjectionMatrix()
   }
   setCourse(course: Course) {
+    this.downtown?.dispose()
+    this.downtown = undefined
     this.night?.dispose()
     this.night = undefined
     this.field.clear()
@@ -208,6 +212,10 @@ export class Stage {
       return
     }
     this.surface = track(course, b)
+    if (course.alley) {
+      this.downtown = new Downtown()
+      this.field.add(this.downtown)
+    }
     groundDetails(b, course)
     tapeAndObstacles(b, course, signs, this.tape)
     this.effects.spectators = festival(b, signs, course, this.surface.groundAt)
@@ -430,6 +438,7 @@ export class Stage {
       this.active = top
     }
     this.active.updateMatrixWorld(true)
+    this.downtown?.update(this.active, race)
     // A mobile viewport usually sees only a small piece of the track.
     // Cull before posing the animated models in each instanced batch.
     if (this.touch)

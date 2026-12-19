@@ -43,26 +43,35 @@ for (const [category, name] of categories.entries()) {
       if (step % (attack ? 6 : 12) === 0) {
         const s = course.local(r.position)
         const ahead = s + 4.4 + r.speed * 0.33
+        // A shove can leave even the steady rider on the inside of a
+        // divider. Follow that lane until it rejoins the main road.
+        const cut = course.shortcut(ahead)
+        const inside = cut && s >= cut.start ? cut.branch(cut.band(s).near, r.side, course.width(s)) : undefined
         const sand = course.surface(s) === 'sand'
         const mud = course.bogAt(s)
         keys.pedal = race.phase !== 'ready'
         keys.steer = steer(
           race,
-          course.runUpAt(ahead, 8, 1)
-            ? -1.8
-            : !attack
-              ? 0
-              : course.alley
-                ? course.handups.reduce((target, d, i) => (Math.abs(d - ahead) < 10 ? race.items[i].side : target), 0)
-                : course.vegas
-                  ? course.stripLine(ahead)
-                  : sand || mud
-                    ? (race.mud.best(ahead, r.side) ?? 0)
-                    : course.surface(ahead) === 'ice'
-                      ? course.snowLine(ahead)
-                      : course.launches.some((x) => Math.abs(ahead - x) < 10)
-                        ? course.launchLine(ahead)
-                        : Math.max(-1.7, Math.min(1.7, course.curvature(ahead, 6) * 17)),
+          cut && (inside ?? expert)
+            ? cut.sign * cut.band(ahead).line
+            : course.runUpAt(ahead, 8, 1)
+              ? -1.8
+              : !attack
+                ? 0
+                : course.alley
+                  ? course.handups.reduce(
+                      (target, d, i) => (Math.abs(d - ahead) < 10 ? race.items[i].side : target),
+                      0,
+                    )
+                  : course.vegas
+                    ? course.stripLine(ahead)
+                    : sand || mud
+                      ? (race.mud.best(ahead, r.side) ?? 0)
+                      : course.surface(ahead) === 'ice'
+                        ? course.snowLine(ahead)
+                        : course.launches.some((x) => Math.abs(ahead - x) < 10)
+                          ? course.launchLine(ahead)
+                          : Math.max(-1.7, Math.min(1.7, course.curvature(ahead, 6) * 17)),
         )
         keys.brake = brakeForDescent(race) || brakeForBoards(race)
         keys.carry =

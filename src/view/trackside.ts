@@ -98,8 +98,10 @@ export class TracksideCamera {
       for (const sign of signs) sign.visible = false
       marker.visible = false
       stage.effects.press.visible = false
+      stage.downtown?.update(near, race)
       this.print.draw(renderer, scene, near, 1, weather, size, size, this.negative)
     } finally {
+      stage.downtown?.update(stage.active, race)
       stage.showRail(site, true)
       for (const sign of signs) sign.visible = true
       marker.visible = marked

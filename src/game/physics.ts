@@ -1,4 +1,5 @@
 import { brushTape, onTape } from './turns.ts'
+import { tapeClearance } from './shortcut.ts'
 import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle } from './barriers.ts'
 import { fence, fieldPlank } from './field.ts'
 import { advanceHurdle, startHurdle, stepRunner } from './stride.ts'
@@ -574,7 +575,14 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const braking = input.brake ? (input.brakePressure ?? 1) * load * smooth((speed - 8) / 9) : 0
   r.scrub = Math.min(1, r.skid * 3 + Math.abs(requested - turn) * 0.56 + braking * 0.38)
   const corner = clamp((speed * Math.abs(r.steer) * rate) / (44 * grip + 8), 0, 1.45)
-  const edge = course.field ? 0 : Math.max(0, Math.abs(r.side) - frame.width * 0.75)
+  let edge = course.field ? 0 : Math.max(0, Math.abs(r.side) - frame.width * 0.75)
+  if (course.alley && edge) {
+    const cut = course.shortcut(r.position)
+    if (cut) {
+      const { min, max } = cut.limits(r.position, r.side, frame.width, 0)
+      edge = Math.max(0, 1 - Math.min(r.side - min, max - r.side))
+    }
+  }
   r.lean = mix(r.lean, r.steer * Math.min(0.59, speed * 0.041), dt * 11)
 
   // Amplify the uphill component of g * sin(atan(grade)) by 50%.
@@ -723,7 +731,12 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     frame.x + Math.cos(r.travelYaw) * travel - Math.sin(acrossYaw) * sideways * dt,
     frame.z + Math.sin(r.travelYaw) * travel + Math.cos(acrossYaw) * sideways * dt,
   )
-  const limit = course.width(next.position) - 0.76
+  const width = course.width(next.position)
+  const limit = width - tapeClearance
+  const cut = course.alley ? course.shortcut(next.position) : undefined
+  const walls = cut?.limits(next.position, next.side, width)
+  const left = walls?.min ?? -limit
+  const right = walls?.max ?? limit
   if (course.field) {
     // Scrub against the outside fence, but retain steering at a standstill.
     const x = clamp(next.position, -fence.x + 1.75, fence.x - 1.75)
@@ -739,16 +752,38 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     const angle = brushTape(next, r.travelYaw)
     if (angle === undefined) r.blocked = Number(hit)
     else rubTape(p, r, speed, angle, 0, wheels, 0)
-  } else if (Math.abs(next.side) > limit) {
+  } else if (next.side < left || next.side > right) {
     // Keep the distance actually rolled along the tape. Only the motion
     // through it is blocked, so a graze doesn't bring the bike to a halt.
-    const side = Math.sign(next.side)
-    const angle = clamp(side * Math.sin(r.travelYaw - frame.yaw), 0, 1)
-    next.side = side * limit
+    const side = next.side < left ? -1 : 1
+    const boundary = side < 0 ? left : right
+    let tangent = frame.yaw
+    if (cut && Math.abs(boundary) > limit + 0.001) {
+      // A wall at a diagonal moves across the progress spokes. Project
+      // onto its tangent so leaning on the wall cannot pull a bike along.
+      const at = Math.min(next.position + 0.05, cut.end)
+      const ahead = cut.limits(at, boundary, course.width(at))
+      const step = at - next.position
+      const forward = step * (1 - frame.bend * boundary)
+      const across = (side < 0 ? ahead.min : ahead.max) - boundary
+      if (forward > 0 && Math.abs(across) < 0.3) {
+        tangent += Math.atan2(across, forward)
+        const slide = ((next.side - boundary) * across) / (forward * forward + across * across)
+        const ds = clamp(slide * step, r.position - next.position, cut.end - next.position)
+        next.position += ds
+        next.yaw = course.yaw(next.position)
+        next.side = boundary + (across * ds) / step
+      } else next.side = boundary
+    } else next.side = boundary
+    const angle = clamp(side * Math.sin(r.travelYaw - tangent), 0, 1)
     if (r.slip * side > 0) r.slip = 0
     if (r.slide * side > 0) r.slide = 0
     rubTape(p, r, speed, angle, side, wheels, load)
-  } else if (r.blocked * next.side < limit - 0.32 || r.blocked * Math.sin(r.travelYaw - frame.yaw) < 0) r.blocked = 0
+  } else if (
+    (r.blocked < 0 ? next.side - left : right - next.side) > 0.32 ||
+    r.blocked * Math.sin(r.travelYaw - frame.yaw) < 0
+  )
+    r.blocked = 0
   if (!r.jump && !running && !r.crash && (!sand || rolling)) p.mud.roll(r.position, r.side, next.position, next.side)
   if (running && stairs) r.stepsRun += next.position - r.position
   if (running && bog) r.bogRun += next.position - r.position

@@ -24,7 +24,7 @@ type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 0]
+const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 0.9]
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
 export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
@@ -311,6 +311,9 @@ export class RaceCamera {
       }
       reveal *= 1 - smooth((55 - gap) / 38) * smooth((gap + 58) / 22)
     }
+    // A steady three-quarter view shows the trusses and the second
+    // facade of each tower. Keep the compass fixed across both bridges.
+    if (course.alley) reveal = 0.39
     if (changed || !motion) this.pitch = reveal
     else if (!r.jump && !r.crash && !hold) this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
     // Keep the whole plank set in view and preserve the minimum sight
@@ -328,7 +331,15 @@ export class RaceCamera {
     const bearing = this.pitch * hillsideAngle[course.stage]
     // A steep descent towards the camera can hide the road even at
     // walking pace. Leave room for the next nine metres before easing.
-    const sight = phone ? course.frame(r.position + 9) : undefined
+    const cutLane = course.alley ? course.shortcut(r.position) : undefined
+    const laneWeight = cutLane ? smooth((cutLane.sign * r.side - 2) / 3) : 0
+    const lookAt = (delta: number) => {
+      const at = r.position + delta
+      if (cutLane && laneWeight && at < cutLane.end)
+        return course.frame(at, cutLane.sign * cutLane.band(at).line * laneWeight)
+      return course.frame(at)
+    }
+    const sight = phone ? lookAt(9) : undefined
     if (sight) {
       const p = relative(raceLens({ height: desired, pitch: this.pitch, bearing }), here, sight)
       desired = Math.max(desired, Math.abs(p.y) / 0.54, Math.abs(p.x) / (0.54 * aspect))
@@ -347,8 +358,8 @@ export class RaceCamera {
     // Sample the next arc of road, not the moving bars. Counter-steering,
     // a shoulder check or turning in the air must not whip the camera.
     const look = mix(10 + 12 * speedZoom, 26, approach)
-    const turn = course.frame(r.position + look * 0.62)
-    const far = course.frame(r.position + look * 1.15)
+    const turn = lookAt(look * 0.62)
+    const far = lookAt(look * 1.15)
     const lens = raceLens({ height, pitch: this.pitch, bearing })
     const nearPoint = relative(lens, here, turn)
     const exitPoint = relative(lens, here, far)

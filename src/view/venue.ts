@@ -105,6 +105,12 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   const press = photoSpots(course)
   const gate = crossing(course, press)
   const height = course.beach ? 0.29 : livery ? 0.22 : 0.169
+  const opening = (s: number, sign: number) => {
+    const cut = course.shortcut(s)
+    if (!cut || cut.sign !== sign) return false
+    const { near, far } = cut.band(s)
+    return far > course.width(s) - 0.25 && near < course.width(s) + 0.3
+  }
   for (const sign of [-1, 1]) {
     const knots = Array.from({ length: count * 4 }, (_, i) => {
       const s = (i * step) / 4
@@ -115,10 +121,11 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
       const s = i * step
       if (course.deckAt(s + step / 2)) continue
       b.occluder = nearRail(press, s + step / 2, sign)
-      tape.stake(knots[i * 4], ink, yellow)
+      if (!course.alley || !opening(s, sign)) tape.stake(knots[i * 4], ink, yellow)
       const access = gate !== undefined && Math.abs(s + step / 2 - gate) < 0.01
       for (let j = 0; j < 4; ++j) {
         const k = i * 4 + j
+        if (course.alley && opening(((k + 0.5) * step) / 4, sign)) continue
         const a = knots[k],
           d = knots[(k + 1) % knots.length]
         const stripe = j === 1 && (course.beach || i % 2 === 0)
@@ -149,6 +156,30 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
     }
   }
   b.occluder = undefined
+  // Follow only exposed edges. The two mouths share the main street so
+  // there's no invisible ribbon or post across either way into the cut.
+  for (const cut of course.cuts) {
+    for (const edge of ['near', 'far'] as const) {
+      let prev
+      let distance = 0
+      for (let i = 0; i <= 100; i++) {
+        const s = cut.start + ((cut.end - cut.start) * i) / 100
+        const offset = cut.band(s)[edge]
+        if (offset < course.width(s)) continue
+        const at = frameAt(course, s, cut.sign * offset, 0.68)
+        const knot = tape.knot(at)
+        if (prev) {
+          tape.ribbon(prev, knot, distance > 1.9 ? chalk : '#09c2be', 0.17)
+          distance += Math.hypot(at[0] - prev.x, at[2] - prev.z)
+        }
+        if (!prev || distance > 2.6) {
+          tape.stake(knot, ink, yellow)
+          distance = 0
+        }
+        prev = knot
+      }
+    }
+  }
   if (course.practice) return
   for (const [index, s] of course.boards.entries()) {
     const f = course.frame(s)
@@ -181,6 +212,27 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   }
   const start = course.frame(0)
   b.push(start.x, 0, start.z, 0, -start.yaw)
+  // At the unsanctioned race a painted stripe and curbside flags
+  // leave the whole grid visible in the diagonal street view.
+  if (course.alley) {
+    for (const side of [-1, 1]) {
+      b.box(ink, 0, 1.69, side * 7.15, 0.21, 3.4, 0.21)
+      b.box(yellow, 0, 0.52, side * 7.15, 0.72, 1.04, 0.68)
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 4; j++)
+          b.box(
+            (i + j) % 2 ? ink : chalk,
+            i * 0.31 + 0.14,
+            3.36 - j * 0.31,
+            side * 7.15 + 0.09 * Math.sin(i),
+            0.32,
+            0.32,
+            0.13,
+          )
+    }
+    b.pop()
+    return
+  }
   for (const side of [-1, 1]) {
     const z = side * 7
     b.box(ink, 0, 2.4, z, 0.86, 4.8, 0.98)
@@ -465,6 +517,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     const side = course.reverse && !course.stage ? -flank : flank
     for (let i = 0; i < count; i++) {
       const t = s + i * 1.01
+      if (course.alley && (course.shortcut(t)?.sign === side || course.height(t) > 0.05)) continue
       if (gate !== undefined && Math.abs(t - gate) < 3) continue
       if (press.some((p) => p.side === side && Math.abs(p.station - t) < 5.6)) continue
       if (course.deckAt(t, 1.1) || Math.abs(t - course.tunnel) < 8.7 || duneEdge(course, t, side) > 0.18) continue
