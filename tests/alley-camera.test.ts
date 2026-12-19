@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { Course } from '../src/game/course.ts'
+import { signed, TAU } from '../src/game/math.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
@@ -132,6 +133,60 @@ test('Each shortcut gets one rear view, with the junction back in street view be
       r.side = cut.sign * cut.offset
       assert.equal(view(true, false).laneOffset, undefined)
       assert.equal(new RaceCamera().update(race, 16 / 9, false, false, 0, true).laneOffset, undefined)
+    }
+  }
+})
+
+test('The street view eases both ways on the short arc and settles for the hop', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    const race = new Race(course, freshProfile(), 719)
+    const r = race.player
+    Object.assign(r, { launched: true, speed: 20 })
+    for (const cut of course.cuts) {
+      const p = course.frame(cut.enter)
+      for (const touch of [false, true]) {
+        const aspect = touch ? 844 / 390 : 16 / 9
+        const follow = new RaceCamera()
+        const camera = new PerspectiveCamera(40, aspect, 0.1, 500)
+        r.position = cut.enter
+        r.side = 0
+        const update = () => follow.update(race, aspect, touch, true, 1 / 60, true)
+        const street = update()
+        const turn = signed(-Math.PI / 2 - cut.yaw - street.bearing!, TAU)
+        let prev = street
+        let previousFoot = screenOffset(prev, p)
+        // Travel in physical metres, including the rotating spokes at
+        // each mouth. At race speed a frame is a third of a metre.
+        for (let tick = 1; tick <= cut.length * 3; tick++) {
+          const along = tick / 3
+          const next = course.project(r.position, p.x + along * Math.cos(cut.yaw), p.z + along * Math.sin(cut.yaw))
+          r.position = next.position
+          r.side = next.side
+          const here = course.frame(r.position, r.side)
+          const view = update()
+          const t = view.alleyBlend ?? 0
+          const dt = t - (prev.alleyBlend ?? 0)
+          assert.ok(along < cut.length / 2 ? dt >= 0 : dt <= 0)
+          assert.ok(Math.abs(dt) < 0.035)
+          if (along < 6 || along > cut.length - 16) near(t, 0)
+          if (Math.abs(along - cut.length / 2) < 3) near(t, 1)
+          near(view.bearing!, street.bearing! + turn * t)
+          assert.ok(Math.abs(view.pitch! - prev.pitch!) < 0.025)
+          assert.ok(Math.abs(Math.log(view.height / prev.height)) < 0.055)
+          frameHill(camera, view, here)
+          camera.updateMatrixWorld(true)
+          const foot = screenOffset(view, here)
+          const point = new Vector3(here.x, here.y, here.z).project(camera)
+          near(point.x, (2 * foot.x) / (aspect * view.height))
+          near(point.y, (-2 * foot.y) / view.height)
+          assert.ok(Math.abs(point.x) < 0.4 && Math.abs(point.y) < 0.6)
+          assert.ok(Math.abs(foot.x / view.height - previousFoot.x / prev.height) < 0.05)
+          assert.ok(Math.abs(foot.y / view.height - previousFoot.y / prev.height) < 0.05)
+          prev = view
+          previousFoot = foot
+        }
+      }
     }
   }
 })

@@ -672,6 +672,7 @@ export class Hud extends Ink {
       ready || race.time < 0.35 || (markerY < 145 && (player.x < 490 || player.x > w - 310 || game.feedback.header))
     if (!this.stage.inAlley) {
       c.save()
+      c.globalAlpha *= this.stage.markerOpacity
       if (touch) magnify(player.x, below ? foot.y : markerY, 1.13)
       if (below) {
         this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)

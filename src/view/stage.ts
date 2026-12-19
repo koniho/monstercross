@@ -114,6 +114,7 @@ export class Stage {
   private bridges: ReturnType<typeof flyovers> = []
   downtown?: Downtown
   inAlley = false
+  markerOpacity = 1
   private alleys?: Backstreets
   private wacker?: LowerWacker
   private signs = new Signs()
@@ -333,7 +334,9 @@ export class Stage {
     const automatic = motion
     const view = this.raceCamera.update(race, this.width / this.height, this.touch, automatic, dt, motion)
     const { x: focusX, z: focusZ, height: viewHeight } = view
-    this.inAlley = view.laneOffset !== undefined && !finish && !close
+    const alleyBlend = finish || close ? 0 : (view.alleyBlend ?? 0)
+    this.inAlley = alleyBlend >= 0.7
+    this.markerOpacity = smooth((0.7 - alleyBlend) / 0.4)
     this.frameView(viewHeight)
     this.fill.position.set(4, 3, 7)
     this.fill.intensity = finish ? (race.weather === 'Rain' ? 1.43 : 1.12) : 0.39 * (1 - t)
@@ -437,7 +440,7 @@ export class Stage {
       const haze = race.weather === 'Mist'
       if (focus !== undefined) {
         fog.near = focus + (haze ? 7 : 9)
-        fog.far = focus + (this.inAlley ? 76 : (haze ? 65 : 94) + 8 * (view.pitch ?? 0))
+        fog.far = focus + mix((haze ? 65 : 94) + 8 * (view.pitch ?? 0), 76, alleyBlend)
       } else {
         fog.near = haze ? 143 : 145
         fog.far = haze ? 201 : 230
@@ -451,7 +454,7 @@ export class Stage {
       this.active = top
     }
     this.active.updateMatrixWorld(true)
-    if (this.alleys) this.alleys.inside = this.inAlley
+    this.alleys?.update(this.active, alleyBlend ? this.course.shortcut(race.player.position) : undefined)
     this.downtown?.update(this.active, race)
     this.wacker?.update(race.course, race.player.position)
     // A mobile viewport usually sees only a small piece of the track.
@@ -476,7 +479,7 @@ export class Stage {
       close,
       this.touch && !shot ? this.frustum : undefined,
     )
-    if (this.inAlley) this.effects.marker.visible = false
+    if (this.effects.marker.visible) this.effects.marker.fade(this.markerOpacity)
     this.print.draw(this.renderer, this.scene, this.active, finish ? 1 : 1 - t, race.weather, this.width, this.height)
     if (shot && film) {
       this.trackside ??= new TracksideCamera()

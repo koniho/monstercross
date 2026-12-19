@@ -137,6 +137,19 @@ export class Batch extends T.Group {
     for (const pool of this.pools.values()) pool.count = reuse ? pool.retained : 0
   }
 
+  fade(opacity: number) {
+    this.visible = opacity > 0.006
+    if (!this.visible) return
+    const m = this.material
+    m.opacity = opacity
+    const transparent = opacity < 1
+    if (m.transparent !== transparent) {
+      m.transparent = transparent
+      m.depthWrite = !transparent
+      m.needsUpdate = true
+    }
+  }
+
   // Preserve the first group of instances while rebuilding the rest.
   // Spectators and handups can then share draws at different animation rates.
   retain() {

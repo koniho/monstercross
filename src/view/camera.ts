@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three'
 import type { Frame } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
-import { clamp, mix, smooth } from '../game/math.ts'
+import { clamp, mix, signed, smooth, TAU } from '../game/math.ts'
 import { fence, practiceHill, sideline } from '../game/field.ts'
 
 // Both views look down from the same side. Project elevations onto the
@@ -18,7 +18,8 @@ export interface View {
   height: number
   pitch?: number
   bearing?: number
-  // Signed displacement from a fixed alley centreline, in metres.
+  // Move the pivot from the rider to the lane centre as we turn in.
+  alleyBlend?: number
   laneOffset?: number
 }
 
@@ -94,7 +95,7 @@ export function frameHill(camera: PerspectiveCamera, view: View, here: Point) {
   camera.lookAt(x, here.y, z)
   camera.fov = (360 / Math.PI) * Math.atan(view.height / (2 * distance))
   camera.near = Math.max(distance * 0.07, distance - 140)
-  camera.far = distance + (view.laneOffset === undefined ? 320 : 78)
+  camera.far = distance + mix(320, 78, view.alleyBlend ?? 0)
   camera.updateProjectionMatrix()
   camera.projectionMatrix.elements[8] = (-2 * (shift.x - offset)) / (view.height * camera.aspect)
   camera.projectionMatrix.elements[9] = (2 * shift.y) / view.height
@@ -345,7 +346,8 @@ export class RaceCamera {
     // A steep descent towards the camera can hide the road even at
     // walking pace. Leave room for the next nine metres before easing.
     const cutLane = course.alley ? course.shortcut(r.position) : undefined
-    const laneWeight = cutLane ? smooth((cutLane.sign * r.side - 2) / 3) : 0
+    // Let the look-ahead cross the mouth of the alley gradually, too.
+    const laneWeight = cutLane ? smooth((cutLane.sign * r.side - 2) / 9) : 0
     const lookAt = (delta: number) => {
       const at = r.position + delta
       if (cutLane && laneWeight && at < cutLane.end)
@@ -406,27 +408,34 @@ export class RaceCamera {
       pitch: this.pitch,
       bearing,
     }
-    // Cut only once both wheels are in the alley. Keep the street
-    // camera running underneath, ready for the next right-angle turn.
+    // Keep the street framing live throughout the sweep, including
+    // the look-ahead into the right-angle turn at the far end.
     if (cutLane && motion && this.blend === 1) {
       const { along, across } = cutLane.local(here.x, here.z)
-      const left = cutLane.length - along
-      // Keep the last 16 metres in street view so there's time to line
-      // up the turn even at a sprint. Only dolly along the alley axis.
-      const inside = along - 6.2
-      const remaining = left - 16
-      if (inside > 0 && remaining > 0 && Math.abs(across) < cutLane.halfLane) {
-        const entry = smooth(inside / 9)
-        const exit = smooth(remaining / 8)
-        const weight = Math.min(entry, exit)
-        const height = Math.max(11.6, 14.2 / aspect) + 1.35 * (1 - weight)
+      const start = 6.2
+      const end = cutLane.length - 16
+      if (along > start && along < end && Math.abs(across) < cutLane.halfLane) {
+        // Ease by distance like a hill. Shorten both ramps on short
+        // blocks so the lens is steady over the mid-alley hurdle.
+        const middle = cutLane.length / 2
+        const entry = (along - start) / Math.min(28, middle - 8 - start)
+        const exit = (end - along) / Math.min(27, end - middle - 4)
+        const t = smooth(Math.min(entry, exit))
+        const turn = signed(-Math.PI / 2 - cutLane.yaw - bearing, TAU)
+        const rear = Math.max(11.6, 14.2 / aspect)
+        const size = height * (rear / height) ** t
+        // Blend the rider's position in screen units. Interpolating
+        // world metres directly would shove them off-centre as we zoom.
+        const scale = ((1 - t) * size) / height
+        const offset = across * t
         return {
-          x: here.x - across,
-          z: z - (height * 0.286) / vertical,
-          height,
-          pitch: 1.105 - 0.08 * (1 - weight),
-          bearing: -Math.PI / 2 - cutLane.yaw,
-          laneOffset: across,
+          x: here.x + (this.follow.x - here.x) * scale - offset,
+          z: z + (this.follow.z - z) * scale - (size * 0.286 * t) / vertical,
+          height: size,
+          pitch: mix(this.pitch, 1.105, t),
+          bearing: bearing + turn * t,
+          laneOffset: offset,
+          alleyBlend: t,
         }
       }
     }

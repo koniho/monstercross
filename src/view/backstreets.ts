@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Course } from '../game/course.ts'
-import { randomSource, TAU } from '../game/math.ts'
+import { randomSource, smooth, TAU } from '../game/math.ts'
+import type { Shortcut } from '../game/shortcut.ts'
 import { Batch, canvasTexture, type XYZ } from './batch.ts'
 
 const iron = '#232131',
@@ -398,8 +399,11 @@ export class Backstreets extends T.Group {
     inner.end()
   }
 
-  set inside(active: boolean) {
-    this.inner.visible = active
+  update(camera: T.Camera, lane?: Shortcut) {
+    // Wait for the lens to clear the kerb before revealing the pipes
+    // and fire escapes on the camera side of the street.
+    const { x, z } = camera.position
+    this.inner.fade(lane ? smooth((lane.halfLane - Math.abs(lane.local(x, z).across)) / 2) : 0)
   }
 
   dispose() {

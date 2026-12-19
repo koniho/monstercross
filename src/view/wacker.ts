@@ -39,19 +39,6 @@ export function tunnelLight(x: number) {
   return { dark, lamp }
 }
 
-function fade(b: Batch, opacity: number) {
-  b.visible = opacity > 0.006
-  if (!b.visible) return
-  const m = b.material
-  m.opacity = opacity
-  const transparent = opacity < 1
-  if (m.transparent !== transparent) {
-    m.transparent = transparent
-    m.depthWrite = !m.transparent
-    m.needsUpdate = true
-  }
-}
-
 // The two streets share a footprint. Keep the far wall, pools of light
 // and pillars in view when cutting away the upper street above the bike.
 export class LowerWacker extends T.Group {
@@ -179,8 +166,8 @@ export class LowerWacker extends T.Group {
     const x = road.middle + (s - lower.middle) * (course.reverse ? -1 : 1)
     for (const part of this.sections) {
       const distance = onLower ? Math.abs(x - part.x) : Infinity
-      fade(part.surface, smooth((distance - 18) / 12))
-      if (part.joist) fade(part.joist, onLower ? smooth((Math.abs(x + 2 - (part.x - spacing / 2)) - 5.4) / 5.1) : 1)
+      part.surface.fade(smooth((distance - 18) / 12))
+      part.joist?.fade(onLower ? smooth((Math.abs(x + 2 - (part.x - spacing / 2)) - 5.4) / 5.1) : 1)
     }
   }
 
