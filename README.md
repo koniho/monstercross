@@ -12,19 +12,21 @@ Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics
 
 [See the race photos](#race-photos) · [Play on a phone](#play-on-a-phone) · [Six stages and their World Cup inspirations](docs/world-cup.md) · [Ride or run at Montrose Beach](docs/montrose.md) · [Hear 20 seconds from the starting line](docs/crowd.mp3) · [Trackstand](docs/screenshots/trackstand.webp) · [Jett](docs/screenshots/jett.webp) · [Bonk](docs/screenshots/bonk.webp)
 
-Tap **J** to hop, hold **J** to sprint and hold **K** to carry. Press **J + K** together to use a Crossed Heart. The stamina bars appear during a sprint or while you recover. Yellow means sprinting, pink means exhausted and teal means recovering. A separate strip counts down an active boost. [See the keyboard layout](docs/screenshots/controls.webp).
+Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Press **J + K** together to use a Crossed Heart. The stamina bars appear during a sprint, a crash, recovery or a refill. Yellow means sprinting, pink means exhausted and teal means recovering. A separate strip counts down an active boost. [See the keyboard layout](docs/screenshots/controls.webp).
 
 ## Ride with Coach Mika
 
-Open the [training field](https://koniho.github.io/monstercross/?stage=training) or choose **Training** on the stage screen after picking your courier. It’s the top-left tile, one step left of Cowbell County. The three-quarter camera looks diagonally across the field and stays pointed the same way as you turn. Press **V** for a fixed overhead view. Mika parks off to the left at the start of each drill. Her tips stay on screen as you ride away. Ride anywhere. There are no laps, prizes or changes to your Cup.
+Open the [training field](https://koniho.github.io/monstercross/?stage=training) or choose **Get Trained** on the stage screen after picking your courier. It’s the top-left tile, one step left of Cowbell County. The three-quarter camera looks diagonally across the field and stays pointed the same way as you turn. Mika parks off to the left at the start of each drill. Her tips stay on screen as you ride away. Ride anywhere. There are no laps, prizes or changes to your Cup.
 
 ![Mika watching from the sideline at the three handup tents in Training](docs/screenshots/training.webp)
 
-Open **Drills** with **T** or **RB**, select a skill and press **J** or **A**. Tap a drill on a phone. **Retry**, **R** or **LB** lines you up again. The [13 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart and [Taped turns](docs/screenshots/training-turns.webp). Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
+Open **Drills** with **T** or **RB**, select a skill and press **J** or **A**. Tap a drill on a phone. **Retry**, **R** or **LB** lines you up again. The [14 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart, [Taped turns](docs/screenshots/training-turns.webp) and [Hill & descent](docs/screenshots/training-hill.webp). Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
 
-Ride past the tents from either direction. Each volunteer’s icon shows what you can grab. The Crossed Heart panel slides down while you drink and returns if you have cans left. On a phone, check the count on **Hop** and swipe up from that button to use a can.
+Try the hill along the west fence. Keep pedaling at a steady effort. Feel the bike slow down as the camera drops toward the crest, then let it roll down the other side. Try braking just before the bottom. You can ride the hill in either direction.
 
-On a phone, [scan the Training QR code](docs/monstercross-training-qr.png) and try both [steering modes](#play-on-a-phone) around the cones or in [Taped turns](docs/screenshots/training-screen.webp). Ride toward the bottom of the screen and turn toward its right edge. With **Rider**, turn the bars left. With **Screen**, point right. To compare, change modes under **Pause → Controls** and tap **Retry** to start from the same spot.
+Ride past the tents from either direction. Each volunteer’s icon shows what you can grab. The Crossed Heart panel slides down while you drink and returns if you have cans left. On a phone, swipe up on the jumping bike to use a can. The number beside it shows how many you have left.
+
+On a phone, [scan the Training QR code](docs/monstercross-training-qr.png) and try [Taped turns](docs/screenshots/training-screen.webp). Aim your thumb at the next gap in the tape. Try the same section in the other direction.
 
 ## Run it
 
@@ -58,36 +60,33 @@ Open [the game](https://koniho.github.io/monstercross/) on your phone or scan th
 
 The [Home Screen version](public/manifest.webmanifest) requests landscape and launches without the browser toolbar. iOS decides whether to rotate. Use a stable game URL for the icon. A temporary test server must stay running for its link to work, and saved games may be separate between Safari and a Home Screen app.
 
-[Turn the phone sideways](docs/screenshots/rotate-phone.webp) or tap **Play in landscape** if available. If it stays upright, turn off **Portrait Orientation Lock** in Control Center on iPhone or turn on **Auto-rotate** in Quick Settings on Android. Tap **Start!** on the flyer and tap again to skip the intro. Choose a courier, tap **Choose a stage**, then select a map and **Start race** or **Train**. Turning upright during a ride clears the controls and pauses the race. Turn back and tap **Resume** when you’re ready. The camera follows your bike and looks into the next bend. Auto widens the view before paired barriers.
+[Turn the phone sideways](docs/screenshots/rotate-phone.webp) or tap **Play in landscape** if available. If it stays upright, turn off **Portrait Orientation Lock** in Control Center on iPhone or turn on **Auto-rotate** in Quick Settings on Android. Tap **Start!** on the flyer and tap again to skip the intro. Choose a courier, tap **Choose a stage**, then select a map and **Start race** or **Train**. Turning upright during a ride clears the controls and pauses the race. Turn back and tap **Resume** when you’re ready. The camera follows your bike and looks into the next bend. The view widens before paired barriers.
 
-Open **?** on the title screen or **Pause → Controls** during a ride. Under [**Steering**](docs/screenshots/mobile-steering.webp), choose **Rider** or **Screen**. Your browser remembers the choice for Training and every race in either direction. Keyboard and gamepad controls stay the same.
+Hold **Pedal** to ride straight. The first touch sets the center. Drag toward the direction you want to ride on the screen. Dragging down steers toward the bottom edge. Lift your thumb to coast. The pedals stay put while the wheels roll. In the sand at Montrose, keep pedaling until the bike is on your shoulder.
 
-Your first touch on **Pedal** sets the center. Lift your thumb to coast. In the sand at Montrose, hold **Carry** before coasting or braking to avoid a fall.
+At a stop, including on the starting grid, your rider puts one foot down. Drag sideways to shoulder the bike and turn. Keep pointing where you want to go to ride away.
 
-- **Screen** is the default for new players. Hold the circle to pedal straight. Drag toward the direction you want to ride, even when riding toward the camera. Drag down to ride toward the bottom of the screen.
-- **Rider** uses a semicircle. Push up to pedal straight or diagonally up to pedal through a turn. [Slide left or right](docs/screenshots/touch.webp) along the flat edge to steer while coasting. The knob turns white and reads **Coast** when you return to the flat edge or slide below it.
+The three buttons on the right run from top to bottom.
 
-Both steering modes use the same three buttons on the right, from top to bottom.
+- **Carry** shows a rider running with a bike on their shoulder. Hold to run through sand or mud, up steps or over barriers. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
+- **Jumping bike** is the middle button. Tap to hop, hold to sprint or swipe up to boost. The lightning bolt appears during a sprint. To hop out of a sprint, release and tap again. Each boost uses one Crossed Heart. The can icon and count disappear when you run out.
+- **Brake** shows a skidding tire. Hold it to slow down. You can keep steering with your left thumb.
 
-- **Carry** works like holding K. Hold to run through sand or mud, up steps or over barriers. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
-- **Hop + Run** is the middle button. Tap to hop or hold to sprint. To hop out of a sprint, release, then tap again. Swipe up from this button to spend one Crossed Heart for a boost. The counter shows your remaining cans.
-- **Brake** slows you down while you hold it. You can keep steering with your left thumb.
+Open **?** on the title screen or **Controls** while paused to switch **Haptics** on or off. The setting appears in [browsers that support vibration](https://caniuse.com/vibration), including Chrome on Android. Safari on iPhone doesn’t offer it. The game remembers your choice independently of sound.
 
-Open **?** on the title screen or **Controls** while paused to switch **Haptics** on or off. The setting appears in [browsers that support vibration](https://caniuse.com/vibration), including Chrome on Android. Safari on iPhone doesn’t offer it. The game remembers your choice independently of sound and extra motion.
+A double tap marks the lift onto your shoulder. Lighter taps follow your footsteps. A single pulse marks ground contact when you fall in sand or go over the bars. Feel the difference between a bunny hop landing, a hit on the tape and a crash. Ground pulses get farther apart on packed sand and in a firm mud rut. The tires go quiet in the air.
 
-A double tap marks the lift onto your shoulder. Lighter taps follow your footsteps. A single pulse marks ground contact when you fall in sand or on the stairs. Feel the difference between a bunny hop landing, a hit on the tape and a crash. Ground pulses get farther apart on packed sand and in a firm mud rut. The tires go quiet in the air.
+**Pause** by tapping the lap counter or timer during a race. In a race or Training, swipe right from the left edge, use your phone’s **Back** action or press **Escape**. A drag that starts on the steering stick stays with the stick. In menus, swipe from the left edge to go back. To flip photos, start the swipe on the print.
 
-Use **Back** on your phone or **Escape** on a keyboard to pause a race or Training. In fullscreen, Back also exits fullscreen. Using a keyboard or gamepad switches the prompts. Tap the course to bring the touch pad back.
+A browser may use Back to leave fullscreen. Using a keyboard or gamepad switches the prompts. Tap the course to bring the touch pad back.
 
 During a ride, the game adjusts rendering detail in steps to keep the race smooth and restores it after sustained smooth frames. See [mobile frame rates](docs/mobile-performance.md) for the desktop and phone comparisons.
 
 ### Race camera
 
-On a phone, **Auto** starts with the pack centered between your thumbs. It stays close in Training and through tight turns, then pulls back at speed and on steep drops to keep the next nine metres of track in view.
+On a phone, the camera starts with the pack centered between your thumbs. It stays close in Training and through tight turns, then pulls back at speed and on steep drops to keep the next nine metres of track in view.
 
-**Auto** lowers the camera and moves a little to the side as you climb. At the crest the view opens up so you can see the next bend. The angle follows the land, and steering stays in your hands. At the [planks](docs/screenshots/camera-planks.webp) you can see the whole set before the first hop, including the [Vegas triple](docs/screenshots/vegas.webp). The camera holds steady through jumps and timed remounts. Fixed view and reduced motion keep the overhead angle.
-
-Switch to [**Fixed**](docs/screenshots/camera-fixed.webp) for a stationary overview of the course. Press **V** during a race, or choose **Camera** in [Pause](docs/screenshots/camera-pause.webp) or Controls on any device. A custom riding control on V takes priority. The game remembers the view. Players who use reduced motion start with Fixed unless they already chose a camera.
+The camera lowers and moves a little to the side as you climb. At the crest the view opens up so you can see the next bend. The angle follows the land, and steering stays in your hands. At the [planks](docs/screenshots/camera-planks.webp) you can see the whole set before the first hop, including the [Vegas triple](docs/screenshots/vegas.webp). The camera holds steady through jumps and timed remounts. With Reduce Motion enabled on your device, the game uses a steady overhead view.
 
 ### Test local changes on your phone
 
@@ -99,6 +98,26 @@ npm run play:phone
 
 On your phone, open Safari or Chrome and enter the **Network** address from the terminal. The launcher builds the game, then serves `dist` on one private address at port 4173. Other devices on that network can also open the build. Press **Ctrl+C** to stop sharing. If a VPN or a second adapter is selected, use `npm run play:phone -- <Wi-Fi-IP>` with the computer’s Wi-Fi address. A `127.0.0.1` address only works on the computer serving the game.
 
+### Run the iPhone build
+
+On a Mac with Xcode and Node 24 or later, run these commands from the project root.
+
+```sh
+npm ci
+npm run ios:sync
+open ios/App/App.xcodeproj
+```
+
+Choose the **App** scheme and an iPhone simulator, then press **Run**. The app opens in landscape. It bundles the game, music and art locally and keeps its own saves. Rerun `npm run ios:sync` after game changes. The bundle ID is `com.koniho.monstercross`.
+
+### Android and Mac builds
+
+For Android, use JDK 21 and an Android SDK with the platform listed in [variables.gradle](android/variables.gradle). Run `npm run android:sync`, then open `android/` in Android Studio or use `cd android && ./gradlew :app:assembleDebug`. The native apps bundle the music and game locally. Saves stay on each device.
+
+For macOS, install Xcode and XcodeGen. Run `npm run mac:build` and open `macos/build/Build/Products/Debug/MonsterCross.app`. The Mac client packages the offline browser build. Use the keyboard, mouse or gamepad. The touch controls only appear on phones and tablets.
+
+[MonsterCross fastlane commands](docs/store-builds.md) cover local builds, Android signing, Google Play testing drafts and TestFlight.
+
 ## GitHub Pages
 
 The public game runs from the root of the [`gh-pages` branch](https://github.com/koniho/monstercross/tree/gh-pages). To update it, run `npm run build` and `npm run test:pages`. In a separate checkout of `gh-pages`, replace the deployed `assets/` directory and copy `index.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `THIRD-PARTY.txt` and `.nojekyll` from `dist/`. Commit and push that build to `gh-pages`. The standalone `MonsterCross.html` stays local.
@@ -107,13 +126,13 @@ After deployment, run `npm run test:pages -- --live` to check the public URL. Th
 
 ## Race photos
 
-Watch for a photographer in a yellow bib at the double planks, the switchbacks or the lakeside sand. Each course has two shooting spots. One photographer works both sides of the tape, waits for a gap in all eight riders and runs to the other spot. A small flash and shutter click mark the shot. Traffic and your pace determine how many pictures you get. Turning off extra motion disables the flash and pen animation.
+Watch for a photographer in a yellow bib at the double planks, the switchbacks or the lakeside sand. Each course has two shooting spots. One photographer works both sides of the tape, waits for a gap in all eight riders and runs to the other spot. A small flash and shutter click mark the shot. Traffic and your pace determine how many pictures you get. With Reduce Motion on, the flash and pen animation are off and photos switch instantly.
 
 ![Palmarès open to three race photos, with Trackstand jumping the Cowbell County boards](docs/screenshots/palmares.jpg)
 
-- **Pick a print** from the stack to the left of the [podium](docs/screenshots/finish-photos.jpg). In [landscape on a phone](docs/screenshots/finish-photos-phone.jpg), the results sit to the right. Use **←** and **→**, swipe the photo or tap its left or right side. Browsing stops the countdown to the shop.
-- **Keep one per race** with **J** or **Save photo**. Choose another frame and use **Swap pick** to replace it before you move on.
-- **Open Palmarès** from the title screen with **L**, **LT** or a tap. The [notebook](docs/screenshots/palmares-cover.webp) slides in and opens to your latest photo. **Back** folds it shut and returns you to the same screen. Turn off **Extra motion** to open and close it instantly. Turn the pages with **←** and **→**, click a taped print or swipe on a [phone](docs/screenshots/palmares-phone.jpg). When there’s room, the [route sketch](docs/screenshots/palmares-course.jpg) marks the camera spot.
+- **Pick a print** from the stack to the left of the [podium](docs/screenshots/finish-photos.jpg). In [landscape on a phone](docs/screenshots/finish-photos-phone.jpg), the results sit to the right. Use **←** and **→**, swipe the photo or tap its left or right side. The top print slides to the side and slips under the stack. Browsing stops the countdown to the shop.
+- **Keep one per race** with **J** or **Save photo**. Choose another frame and use **Swap pick** to replace it before you move on. The pen writes the course and date on the results screen. In Palmarès, the ink is already on the page.
+- **Open Palmarès** from the title screen with **L**, **LT** or a tap. The [notebook](docs/screenshots/palmares-cover.webp) slides in and opens to your latest photo. **Back** folds it shut and returns you to the same screen. With Reduce Motion on, the album opens and closes instantly. Turn the pages with **←** and **→**, click a taped print or swipe on a [phone](docs/screenshots/palmares-phone.jpg). When there’s room, the [route sketch](docs/screenshots/palmares-course.jpg) marks the camera spot.
 - **Read your journal** beneath each print. The game picks one of [100 handwritten lines](docs/journal.md) based on your finish in that race. Second place might get “Beat six. Forgot one.” Your line stays the same while you flip through the album. Reopen Palmarès for a fresh one. Older photos with no recorded place get a neutral line.
 - **Download** the selected print as a 920 × 1078 PNG with **Enter**. **Esc** goes back. The album lives in this browser on this site. If the browser blocks storage or runs out of space, download the photo before closing or reloading the tab.
 
@@ -121,13 +140,23 @@ Watch for a photographer in a yellow bib at the double planks, the switchbacks o
 
 ## Keep racing
 
-After the finish replay, the podium shows all eight finishers and your earnings. The **bike shop** opens after eight seconds. Tap **Bike shop**, press **K** or use **Y** or **A** to open it sooner. If you browse or save a photo, open help or switch away, the game waits for you to open the shop.
+After the finish replay, the top three stand together and raise their joined hands. Each of the [eight venues has its own 3D podium](docs/screenshots/podiums.webp), from the oak barrels at Cowbell County to the poker chips at Vegas Inferno. Only the winner wears the venue’s [pendant](src/art/podium/pendants.webp). The final Cup podium goes to the top three in the overall standings. The results sheet shows all eight riders and your earnings.
 
-Every race goes through the shop. On a phone, tap a part to buy it. With a keyboard, choose a part and press **J** or **K** to buy it, or **A** on a controller. Tap **Next race**, press **Enter** or use **Y** to ride the next course. A **Reverse** label marks courses run backwards.
+The **bike shop** opens after eight seconds. Tap **Bike shop**, press **K** or use **Y** or **A** to open it sooner. If you browse or save a photo, open help or switch away, the game waits for you to open the shop.
+
+Every race goes through the shop. On a phone, tap a part to buy it. With a keyboard, choose a part and press **J** or **K** to buy it, or **A** on a controller. If you’re short on cash, the part flashes red and a buzzer sounds. Tap **Next race**, press **Enter** or use **Y** to ride the course shown under the rider. A **Reverse** label marks courses run backwards.
 
 If your next Cup race is locked, the shop offers an open course you haven’t cleared yet. Earn a podium to open the next course. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
 
 The Cup pays out at Frostbite Pass. Montrose and Vegas follow for cash and records. After Vegas, the next Cup begins at Cowbell County with every course reversed, in the same order. Finish that pass to return to forward racing. The next stop and direction survive a reload with browser storage enabled.
+
+### How the pack responds
+
+Rivals gain 0.28 difficulty per completed race. That part stops at 0.9 on a stock bike. Each level of Monster Wheels, Drivetrain or Fitness raises this ceiling by 0.25. Repeated wins add up to 0.65 more, starting with the second win and tapering as your win rate falls. Total difficulty tops out at 5. Buying Skills or packing extra cans leaves it unchanged.
+
+After the first four seconds, rivals more than six metres behind you start chasing. A clear lead of 36 metres lets them aim for up to 16% more pedalling pace and react faster to obstacles. When you trail, nearby riders behind you ease their pursuit. Rivals more than 18 metres ahead can ease off by up to 5%. Everyone still has to steer, brake and clear the planks.
+
+The adjustment fades as the leader approaches the line and ends with 50 metres to go. Your own power, grip, jumps and stamina stay the same. Training uses no catch-up.
 
 ### Start over
 
@@ -149,7 +178,7 @@ The photographer catches the [middle jump](docs/screenshots/vegas-print.webp) on
 
 [Ride the highest climb](https://koniho.github.io/monstercross/?stage=citadel-grind). Stage links open the rider picker in single-race mode using the saved direction for that venue. The shop queues the following course without changing your saved Cup. Choose the next Cup stage from the map to resume scoring.
 
-After picking your courier, tap **Choose a stage** or press **J** or **K**. From the shop, tap **Stages** or press **T**. Select a map and tap **Reverse** or press **Tab** to change direction. The arrows on the map show the route. On [phones](docs/screenshots/circuit-phone.webp) and desktop, read the elevation profile from left to right. The number beside it gives the height of the peak above the starting grid. Switching direction flips the profile. Confirm to save the direction for that stage.
+After picking your courier, tap **Choose a stage** or press **J** or **K**. Select a map and tap **Reverse** or press **Tab** to change direction. The arrows on the map show the route. On [phones](docs/screenshots/circuit-phone.webp) and desktop, read the elevation profile from left to right. The number beside it gives the height of the peak above the starting grid. Switching direction flips the profile. Confirm to save the direction for that stage.
 
 ![Training, two open stages and six locked maps on the stage selection screen](docs/screenshots/circuit.webp)
 
@@ -160,10 +189,10 @@ Choose the map marked **Next Cup stage** to score points. You can earn cash and 
 | [Cowbell County](https://koniho.github.io/monstercross/?stage=cowbell-county) | 8 m | Run the first flyover, hop the two planks separately and attack the [Barnstorm trestle](docs/screenshots/barnstorm.webp) after the splash. |
 | [Citadel Grind](https://koniho.github.io/monstercross/?stage=citadel-grind) | 32 m | [Run the wall](docs/screenshots/citadel-wall.webp), brake into [the downhill switchbacks](docs/screenshots/citadel-descent.webp) and cross the [Drawbridge](docs/screenshots/drawbridge.webp). |
 | [Costa Blanca](https://koniho.github.io/monstercross/?stage=costa-blanca) | 8.4 m | Chain the [gold sprint gates](docs/screenshots/costa-gate.webp) into the [Skyline launch](docs/screenshots/skyline.webp). Ride underneath it on the way home. |
-| [Dune Patrol](https://koniho.github.io/monstercross/?stage=dune-patrol) | 12 m | [Read the wind](docs/screenshots/dune-gust.webp) between the [Storm Pier](docs/screenshots/storm-pier.webp) and the [Sand Ladder](docs/screenshots/sand-ladder.webp). Packed sand cuts the crosswind. |
+| [Dune Patrol](https://koniho.github.io/monstercross/?stage=dune-patrol) | 12 m | [Read the wind](docs/screenshots/dune-gust.webp) between the [Storm Pier](docs/screenshots/storm-pier.webp) and the [Sand Ladder](docs/screenshots/sand-ladder.webp). Tire tracks pack the sand and reduce the effect of the crosswind. |
 | [Blackwater](https://koniho.github.io/monstercross/?stage=blackwater) | 0.5 m | Run the [fresh bogs](docs/screenshots/blackwater-fresh.webp). [Remount on yellow](docs/screenshots/bog-release.webp) or sprint down [ruts cut by the field](docs/screenshots/blackwater.webp). |
 | [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and follow the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
-| [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) | 10 m | Stay high on [Cricket Hill](docs/screenshots/cricket-hill.webp). Keep pedaling through both bends on the [dark strip by the lake](docs/screenshots/montrose-beach.webp). Coasting means a fall. Hold **K** or **Carry** to run if you lose speed. Release on yellow. |
+| [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) | 10 m | Stay high on [Cricket Hill](docs/screenshots/cricket-hill.webp). Sprint or carry until riders cut [tracks in the sand](docs/screenshots/montrose-beach.webp). Coasting means a fall. Hold **K** or **Carry** to run if you lose speed. Release on yellow. |
 | [Vegas Inferno](https://koniho.github.io/monstercross/?stage=vegas-inferno) | 14.5 m | Find the gold-edged line, brake for the [flaming triple](#vegas-inferno) and sprint over High Roller. |
 
 The [course benchmark](docs/stage-scores.md) scores every route against a fixed 6/10 reference for Cowbell County. It estimates how much the course rewards your choices. The scores come from simulated riders.
@@ -172,13 +201,13 @@ The [course benchmark](docs/stage-scores.md) scores every route against a fixed 
 
 Press **J** to start the intro on the beat. Press it again to skip, or use **Tab** on the title screen to go straight to the picker. Choose your rider with the **arrow keys** and press **J** or **K**. Pick a stage and confirm with either key. Let go and wait for the whistle. At GO, hold **W** to pedal and hold **J** to sprint. Press **J + K** together to drink a Crossed Heart.
 
-Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [bike shop](docs/screenshots/shop.webp). Watch their bikes rock away from the pedal on each downstroke. With extra motion off, they hold the sprint pose.
+Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [bike shop](docs/screenshots/shop.webp). Watch their bikes rock away from the pedal on each downstroke. With Reduce Motion on, they hold the sprint pose.
 
-On the forward course, start turning left with **A** as you cross the stripe. Tap **A** or **D** to trim your heading, hold to turn and release to ease the bars straight. Keyboard steering follows the rider’s left and right, including when you’re racing back across the screen. Steer at a stop to shoulder the bike and turn on foot. Pedal to remount or hold **K** to run. The [course tape](docs/screenshots/tape.webp) bends around either tire and springs back as you pull away. A graze lets you keep rolling along it. Steer away to get clear. Hitting it head-on costs more speed. All eight riders start with gentler acceleration, steering and top speed. Upgrades make the bike quicker. Rival difficulty starts at 0 and rises by 0.28 per completed race. The cap starts at 0.9 and rises by 0.25 for each level of Monster Wheels, Drivetrain or Fitness. Skills, cans and finishing place have no effect.
+On the forward course, start turning left with **A** as you cross the stripe. Tap **A** or **D** to trim your heading, hold to turn and release to ease the bars straight. Keyboard steering follows the rider’s left and right, including when you’re racing back across the screen. Steer at a stop to shoulder the bike and turn on foot. Pedal to remount or hold **K** to run. The [course tape](docs/screenshots/tape.webp) bends around either tire and springs back as you pull away. A graze lets you keep rolling along it. Steer away to get clear. Hitting it head-on costs more speed. All eight riders start with gentler acceleration, steering and top speed. Upgrades make the bike quicker.
 
 A good start helps you get to the inside. The first rider through the checkpoint after the bend earns the $50 holeshot. Reacting before the whistle costs a little time.
 
-**Left steps.** Hold **K** to shoulder the bike before the steps. Keep **W** down and release **K** on yellow for a flying remount. If you ride into the steps, you have a moment to lift the bike before it stops. At zero speed you fall, even while pedaling or sprinting. After any fall on the steps you get up running. You remount normally at the top or on the ramp unless you keep holding **K**.
+**Left steps.** Hold **K** to shoulder the bike before the steps. Keep **W** down and release **K** on yellow for a flying remount. If the bike stops against a step before you finish the lift, you go over the bars. Pedaling through it won’t save you. After any fall on the steps you get up running. You remount normally at the top or on the ramp unless you keep holding **K**.
 
 **Right ramp.** Stay right to pedal up. It's a good line when the steps are crowded. Sprint and steer into a rider alongside you to shoulder past. This costs stamina. Loose ground and a heavier rival can make you wobble.
 
@@ -194,19 +223,25 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **[Off camber](docs/screenshots/off-camber.webp).** Follow the dry wheel tracks along the [high side](docs/screenshots/citadel-bank.webp). Water and loose soil collect in the muddy gutter below. Counter the downhill drift by steering left going forward or [right in reverse](docs/screenshots/citadel-bank-reverse.webp). The bank reaches 18° in Cowbell County and 24° at the Citadel, where holding the high line gives extra grip.
 
-**[Montrose sand](docs/montrose.md).** Enter fast and hold **W** or the pedal stick on the dark lakeside line for 67 metres. Even the packed line saps momentum. Coasting drops the front wheel and tips you into the sand. You’ll hear a soft thud as you hit the ground. Hold **K** to run before you stop pedaling, or hold it during a fall to start running as you get up. Release on the yellow stripe and pedal away. After a pause on the sand, the field waits for you to pedal or carry.
+**Loose sand.** Every pit starts fresh. Sprint or shoulder the bike. After about two seconds of ordinary riding in loose sand, the front wheel digs in and you fall. Watch for darker grooves where tires have packed the sand. You can pedal along those tracks without sprinting. Carrying the bike leaves the sand loose.
+
+**[Montrose sand](docs/montrose.md).** The beach stretches for 67 metres. If you’re first into fresh sand, start lifting the bike before your sprint runs out. Hold **K** or **Carry** and keep pedaling until the bike is on your shoulder. Coasting on the beach or in the Training pit tips you over immediately, even in a groove. Hold **K** during a fall to get up running. Release on the yellow stripe and pedal away. After a pause on the sand, the field waits for you to pedal or carry.
 
 **[Deep mud](docs/screenshots/mud.webp).** Fresh mud has no fast line. Hold **K** to [shoulder and run](docs/screenshots/mud-run.webp). Release near the exit before the underpass. Every bike that rolls through leaves a shallow rut. Repeated passes pack it down and darken it. Follow the darkest groove with small steering inputs. Once the grip bar reaches the yellow mark, hold **J** or use a **Crossed Heart** for speed. The pack can split the line, so look ahead at forks. Tire tracks last all three laps and clear with a new race.
 
-**[Close planks](docs/screenshots/hop.webp).** The pairs are 9.5 metres apart. The three flaming planks in [Vegas](#vegas-inferno) are 9.75 metres apart. At full speed you’ll usually hit the second one before you can lift again. Brake with **S**, **↓** or **LT** on the approach. Release **J** if you’re sprinting, then tap **J** once for each plank. The rider crouches as you press, lifts the front wheel first and tucks the rear over the plank with level pedals. The rear tire lands first. Watch for the next tap cue as the front wheel clears the first plank. A clean bike hop earns speed and stamina.
+**[Close planks](docs/screenshots/hop.webp).** The pairs are 9.5 metres apart. The three flaming planks in [Vegas](#vegas-inferno) are 9.75 metres apart. At full speed you’ll usually hit the second one before you can lift again. Brake with **S**, **↓** or **LT** on the approach. Press **Space** once per plank. You can keep **J** held for a sprint, or let go and tap **J** for each hop. The rider crouches as you press, lifts the front wheel first and tucks the rear over the plank with level pedals. The rear tire lands first. Watch for the next tap cue as the front wheel clears the first plank. A clean bike hop earns speed and stamina.
 
-**Running over planks.** Hold **K** or **Carry** and your rider automatically jumps each plank with the bike on their shoulder. Pick your line before takeoff. Steering can turn your body in the air, but your landing point stays fixed. A boost used in the air kicks in on landing. Release to remount after the last plank. If you release midair, the rider lands first.
+**Running over planks.** Hold **K** or **Carry** early. Once the bike is on your shoulder, your rider jumps each plank automatically. Until then, the front wheel can still catch the board. Pick your line before takeoff. Steering can turn your body in the air, but your landing point stays fixed. A boost used in the air kicks in on landing. Release to remount after the last plank. If you release midair, the rider lands first. When other riders crowd their line or someone falls directly ahead, rivals shoulder early and run the whole set.
+
+**Going over the bars.** Hit a plank at speed or stall on the way up the steps and the rear wheel kicks up. The rider lets go, braces with both hands and rolls over a shoulder. They dive back over the plank, catch the bars and put a foot down. On stock wheels a low-speed tumble over a plank lasts about a second. A slow tumble lands just beyond the plank. At full sprint you travel about twice as far as at normal pedaling pace, and recovery can take 2.47 seconds. Stalling on stairs always counts as a low-speed crash. You get up carrying the bike. A slow knock against a plank costs speed but leaves your stamina alone.
+
+**Crash recovery.** Going over the bars empties your stamina. A rolling crash or a fall in sand takes 30% of what you have left. The [bar flashes red, then white](docs/screenshots/crash-stamina.webp) and shrinks to the new level. You start recovering when you get up. If you ran out, you can sprint again at 32%. Rivals take the same penalties.
 
 [Starting grid](docs/screenshots/grid.webp) · [Live carry panel](docs/screenshots/shoulder.webp)
 
 **Sideways landings.** Take off on the line you want. In the air, steer with **A** or **D** to [rotate the bike](docs/screenshots/air-turn.webp). Land sideways for a [brief skid](docs/screenshots/skid.webp), or line up the wheels before touchdown to keep your speed. The sharper the angle, the more speed you lose. Wet ground extends the slide.
 
-**Bell lap.** The bell at the start line sounds for every rider who begins lap three. It gets louder and brighter as you approach the line, including while a rival’s bell is still ringing. Your [bell lap banner](docs/screenshots/bell-lap.webp) appears when you cross, then a small yellow bell stays under the clock until the finish. Save some stamina or a Crossed Heart for the straight. Sprint over the line to throw the front wheel forward. A [photo finish](docs/screenshots/finish.webp) is decided at the stripe, before the slow-motion shot. With extra motion enabled, the side view stays on screen for two more seconds to catch the [finish reactions](docs/screenshots/reaction.webp). First and third celebrate, second and fourth pound the bars and the rest slump over the bike.
+**Bell lap.** The bell at the start line sounds for every rider who begins lap three. It gets louder and brighter as you approach the line, including while a rival’s bell is still ringing. Your [bell lap banner](docs/screenshots/bell-lap.webp) appears when you cross, then a small yellow bell stays under the clock until the finish. Save some stamina or a Crossed Heart for the straight. Sprint over the line to throw the front wheel forward. A [photo finish](docs/screenshots/finish.webp) is decided at the stripe, before the slow-motion shot. With Reduce Motion off, the side view stays on screen for two more seconds to catch the [finish reactions](docs/screenshots/reaction.webp). First and third celebrate, second and fourth pound the bars and the rest slump over the bike.
 
 ## Controls
 
@@ -216,20 +251,19 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Drills in Training | T or Tab | RB |
 | Retry a drill | R | LB |
 | Go straight to rider selection | Tab | X |
-| Open Stages from rider selection or the shop | T | X |
+| Open Stages from rider selection | T | X |
 | Change direction in Stages | Tab | X |
 | Choose a courier | Arrows or WASD | Left stick or D-pad |
 | Confirm the rider or selected stage | J, K or Enter | A |
 | Pedal and brake | W and S or ↑ and ↓ | RT and LT |
 | Steer | A and D or ← and → | Left stick or D-pad |
 | Launch at GO | W or J | RT or A |
-| Hop | Tap J | Tap A or press Y |
+| Hop | Press Space or tap J | Tap A or press Y |
 | Sprint | Hold J | Hold A |
-| Hop out of a sprint | Release J, then tap J | Press Y |
+| Hop while sprinting | Hold J and press Space | Press Y |
 | Shoulder the bike on the left steps | Hold K, release on yellow | Hold B, release on yellow |
 | Carry anywhere | Hold K | Hold B |
 | Drink Crossed Heart | J + K together or press Shift | X |
-| Auto or Fixed camera | V | Pause, then Camera |
 | Pause or resume | Esc or P | Start |
 | Restart | R | Pause, then Restart |
 | Controls and options | H | View |
@@ -243,19 +277,19 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Next race from the shop | Enter | Y |
 | Mute or fullscreen | M or F | On-screen buttons |
 
-Press **H** to see the race controls. Tap **J** to hop as soon as you release it. Holding for 180 ms starts a sprint.
+Press **H** to see the race controls. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
 
 For Crossed Heart, press the sprint and carry keys together. To [boost a sprint](docs/screenshots/sprint-boost.webp), keep **J** down and tap **K**. To [boost on foot](docs/screenshots/carry-boost.webp), keep **K** down and tap **J**. Either move uses one can. If you hold both, release **J** to carry or release **K** to sprint. The combination follows both keys if you remap them.
 
-**L** opens Palmarès from the title screen. In **Controls**, select a row and press a new key to rebind it. If another action uses that key, press it again to [confirm the swap](docs/screenshots/key-swap.webp) or **Esc** to cancel. The arrows always work. Extra motion, music and sound effects have separate switches. Extra motion follows the system's reduced motion preference on first launch.
+**L** opens Palmarès from the title screen. In **Controls**, select a row and press a new key to rebind it. If another action uses that key, press it again to [confirm the swap](docs/screenshots/key-swap.webp) or **Esc** to cancel. The arrows and **Space** stay fixed during a ride. Music and sound effects have separate switches. The game checks your device’s Reduce Motion setting at launch.
 
 ## Cash, cans and the Cup
 
-Ride close to an outstretched hand to grab the item without slowing down. Seven regular handups are shared each lap. The volunteers switch sides on the next lap. Cash is worth $75. Waffles refill stamina. Donuts add acceleration. The cowbell helps you hold your line. Hot sauce kicks in immediately. Crossed Heart goes in your rack for later.
+Ride close to an outstretched hand to grab the item without slowing down. Seven regular handups are shared each lap. The volunteers switch sides on the next lap. Cash is worth $75. Waffles refill stamina. The bar lights up and fills when you grab a waffle or a catch-up can. You can spend the stamina right away. Donuts add acceleration. The cowbell helps you hold your line in a crowd for 3.5 seconds. It absorbs bumps without boosting your speed. Crossed Heart goes in your rack for later.
 
 ![A chaser riding up to a Crossed Heart handup](docs/screenshots/handup.webp)
 
-**[Catch-up handups](docs/screenshots/chase.webp).** Fall ten metres behind the leader and three extra handups open on the opposite side of the last regular offer. Take the can in the sand, the donut in the mud or the hot sauce before the finish. The prompt shows which way to steer. The offers stay open until you close to within six metres. Volunteers restock after 0.55 seconds. Each rider can claim each offer once per lap. The computer riders follow the same rules.
+**[Catch-up handups](docs/screenshots/chase.webp).** Fall ten metres behind the leader and three extra handups open on the opposite side of the last regular offer. The extra can restores 34% of your stamina bar and adds one Crossed Heart to your rack. The donut helps you accelerate out of mud. The waffle refills stamina for the finish sprint. The prompt shows which way to steer. The offers stay open until you close to within six metres. Volunteers restock after 0.55 seconds. Each rider can claim each offer once per lap. The computer riders follow the same rules.
 
 Your upgrades and Cup points stay with you when you switch riders. The [bike shop](docs/screenshots/shop.webp) has four permanent upgrades with five levels each. Each level costs $65 more than the previous one. Older saves keep the highest of the tires, wheels and handling levels as **Monster Wheels**. Training carries over to **Fitness**. Riders who already bought **Skills** keep those levels too.
 
@@ -264,7 +298,7 @@ Your upgrades and Cup points stay with you when you switch riders. The [bike sho
 | Monster Wheels | $110 | More grip, faster rolling and sharper turns. Speed after 0.85 s in fresh mud | 5.45 m/s | 5.77 m/s | 7.10 m/s |
 | Drivetrain | $105 | Faster starts and exits. Speed after 0.8 s from rest | 11.36 m/s | 12.98 m/s | 15.47 m/s |
 | Fitness | $145 | Faster pace and recovery. Stamina left after a 2.5 s sprint | 24% | 29.6% | 45.7% |
-| Skills | $120 | Time to shoulder the bike or get back in the saddle | 167 ms | 158 ms | 117 ms |
+| Skills | $120 | Time to shoulder the bike or get back in the saddle | 333 ms | 300 ms | 167 ms |
 
 The [shop tests](tests/stages.test.ts) change one purchase at a time. Speeds are internal simulation values.
 
@@ -272,7 +306,7 @@ The [shop tests](tests/stages.test.ts) change one purchase at a time. Speeds are
 
 **Fitness** also helps you run up steps and through bogs and beach sand. At level five, one full sprint lasts about 4.6 seconds, up from 3.3.
 
-**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. In the [Montrose test](tests/skills.test.ts), the same fast approach took 6.27 seconds through the runout on a stock bike and 5.84 seconds with max Skills. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
+**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. In the [Montrose test](tests/skills.test.ts), the same fast approach took 6.33 seconds through the runout on a stock bike and 5.90 seconds with max Skills. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
 
 You start each race with one free can of [Crossed Heart](docs/screenshots/boost.webp). Buy up to three [extra cans](docs/screenshots/crossed-heart.webp) for $45 each. Each gives a 1.38-second boost on the bike or on foot. You can hold five with handups. The extras expire at the end of the race.
 
@@ -299,6 +333,7 @@ npm run test:montrose
 npm run test:montrose -- --reverse
 npm run test:vegas
 npm run test:stages
+node scripts/stage-bench.ts --cup
 npm run test:camera
 npm run test:offline
 npm run test:pages
@@ -314,16 +349,17 @@ The unit tests and stage benchmark use Node's TypeScript support. The browser ch
 - [Elevation tests](tests/elevation.test.ts) compare the picker profiles to the actual lap heights, exercise all 20 stair approaches, and check clearance and visibility at the crossings. [Stair descent tests](tests/descent.test.ts) check that the stairs stay in the same place in reverse and that each tire clears the tread edges. The elevation tests also cover launch, braking, flight and landing in both directions.
 - [Camera tests](tests/camera.test.ts) check both directions at five screen shapes. They measure plank visibility at three speeds, the camera angle on hills, zoom speed, landing and remount stability, and full course coverage in Fixed.
 - `test:camera` rides every course both ways and samples each lap on four screen shapes at 15, 24, 30, 60 and 120 frames per second, plus a run with dropped frames. It checks the rider, the next nine metres, every plank landing and the zoom rate.
-- `test:browser` drives a complete race with the keyboard and checks key swap confirmation, boosting with J + K, carrying with K, releasing and tapping J to hop after a sprint, sideways landings, pause, restart, the flying remount, the barriers, a crash, shopping, persistence and the next race. It puts the player and seven rivals on opposite decks in both directions to check the road, structure and sign fade together only for the player below. It prints the renderer, frame rate and 95th percentile frame interval.
-- The [steering benchmark](docs/stage-scores.md#mobile-steering) runs 48 simulated laps with jitter, delayed corrections and diagonal thumb drags. Add `--compare` to test both mobile steering modes over 96 laps each. [Haptic tests](tests/haptics.test.ts) check impacts, ground contact, steps and cancellation.
-- `test:training` checks Mika’s prompts, launch, stopped turns, running, remounts, both hop calls, fresh handups, boosts and both touch steering modes in Chrome. At two landscape phone sizes it releases Carry during a running jump, checks the remount after landing, and times the thud in a sand fall. It exits to a regular race to check the layout and saved Cup.
+- `test:browser` drives a complete race with the keyboard and checks key swap confirmation, boosting with J + K, carrying with K, hopping with Space during a sprint, tapping J to hop after a sprint, sideways landings, pause, restart, the flying remount, the barriers, a crash, shopping, persistence and the next race. It puts the player and seven rivals on opposite decks in both directions to check the road, structure and sign fade together only for the player below. It prints the renderer, frame rate and 95th percentile frame interval.
+- The [steering benchmark](docs/stage-scores.md#mobile-steering) runs 48 simulated laps with jitter, delayed corrections and diagonal thumb drags. Add `--compare` to compare the historical rider-relative model with the current screen steering over 96 laps each. [Haptic tests](tests/haptics.test.ts) check impacts, ground contact, steps and cancellation.
+- `test:training` checks Mika’s prompts, launch, stopped turns, running, remounts, both hop calls, fresh handups, boosts and screen steering in Chrome. At two landscape phone sizes it releases Carry during a running jump, checks the remount after landing, rides the hill and times the thud in a sand fall. It exits to a regular race to check the layout and saved Cup.
 - `test:mobile-rendering` emulates the iPhone tab and Home Screen states in Chrome. It checks notch clearance, the fullscreen guide, rotation, pause and three levels of render detail.
-- `test:touch` uses Chrome mobile emulation and multi-touch events. It records vibration requests at the browser boundary. It checks saved steering across reloads, switching from Pause, camera framing, analog steering and the Brake button, taps, holds, swipes, cancellation, pause, the upright rotation prompt, and keyboard switching. It rides three laps of Frostbite Pass in reverse, returns to the Cup through the shop and tests the flaming triple with three 100 ms taps.
+- `test:touch` uses Chrome mobile emulation and multi-touch events. It records vibration requests at the browser boundary. It checks timer taps, canceled and completed edge swipes, saved haptics across reloads, the pause menu, camera framing, analog steering and the Brake button, taps, holds, swipes, cancellation, pause, the upright rotation prompt, and keyboard switching. It rides three laps of Frostbite Pass in reverse, returns to the Cup through the shop and tests the flaming triple with three 100 ms taps.
 - `test:audio` checks automatic playback, the first-gesture fallback, the song clock and the race music loop. It measures both ends of the four outdoor loops, the pre-start crowd and the whistle. It also checks the moving bikes, an opponent's sprint, wind shelter, swamp calls, lake surf, fire, tire sounds on sand and ice, the audio switches and reduced motion.
-- `test:cup` supplies simulated gamepad inputs and advances the regular simulation through six consecutive Cup stages, alternating directions, purchases, the required shop stop before the bonus race and a reload.
-- `test:montrose` races seven rivals on the Chicago course in desktop Chrome. It rides the packed line, runs after a slow entry and pedals through a second slow entry. The [timing notes](docs/montrose.md) compare the choices and show lap times for every course.
+- `test:cup` supplies simulated gamepad inputs and advances the regular simulation through six consecutive reverse Cup stages, purchases, the required shop stop before the bonus race and a reload.
+- `test:montrose` races seven rivals on the Chicago course in desktop Chrome. It sprints into fresh sand and dismounts, runs after a slow entry, then rides the groove left by earlier laps. The [timing notes](docs/montrose.md) compare the choices and show lap times for every course.
 - `test:vegas` races in both directions with seven rivals. It checks the $77 prize, a boosted crash at plank two, carrying all three, the photos, results, records and the return to daylight through the shop.
 - `test:stages` measures both directions of every stage and fails if a redesigned route scores below 8/10 or misses a completion check. A second driver reacts five times a second and misses the first jump to test recovery.
+- `node scripts/stage-bench.ts --cup` compares [20 stock-bike Cups and 20 with purchases](docs/stage-scores.md#cup-difficulty). Each result affects the next race.
 - `test:offline` checks that both builds embed each original recording once and that the offline browser loads MonsterCross Cut and MonsterCross Ballpoint. It opens the portable HTML with networking disabled and checks the rider picker, grid, both songs, whistle, race and pause.
 
 ## Tuning
@@ -333,12 +369,12 @@ Press the backtick key during a race to show the performance overlay and tuning 
 ## Design notes
 
 - The simulation steps at 120 Hz. The course uses distance along a closed spline, lateral position, elevation and ordered gates. A rider above the tunnel has a different course distance from a rider underneath. This keeps the two decks separate and makes shortcuts easy to reject.
-- The mud shader, handling and rivals read the same pressure map. On the middle Blackwater bog, a simulated rider covered 53.9 metres to the remount point in 8.84 seconds sprinting through fresh mud, 5.44 after one previous pass, and 3.45 after two. The same stretch took 4.33 seconds on foot. The [test](tests/mud.test.ts) uses stock equipment, a 15 m/s entry and the same line for every pass. In rain, the corresponding times were 9.66, 5.75, 3.50 and 4.33 seconds.
-- Steering uses a critically damped spring. Reversing direction crosses centre faster than an ordinary turn. The simulation tests compare short taps, held inputs and reversals. They also run 16 paired races with the same late start to measure how much time and position a chaser can recover.
+- The mud shader, handling and rivals read the same pressure map. On the middle Blackwater bog, a simulated rider covered 53.9 metres to the remount point in 8.84 seconds sprinting through fresh mud, 5.44 after one previous pass, and 3.45 after two. Lifting the bike and running took 4.53 seconds. The [test](tests/mud.test.ts) uses stock equipment, a 15 m/s entry and the same line for every pass. In rain, the corresponding times were 9.66, 5.75, 3.50 and 4.53 seconds.
+- Steering uses a critically damped spring. Reversing direction crosses centre faster than an ordinary turn. The simulation tests compare short taps, held inputs and reversals. They also run 64 paired races with the same late start to measure how much time and position a chaser can recover.
 - The photographer uses a second camera only on shutter frames. The short, low lens emphasizes the front tire and the slope. Each print keeps its own paper wear, dirt and date. [MonsterCross Ballpoint](src/art/fonts/MonsterCrossBallpoint.ttf) shares its outlines with the [animated pen](docs/screenshots/inscription.jpg).
 - [MonsterCross Cut](docs/screenshots/monstercross-cut.webp) is an original all-caps display face with eight alternate cuts. The title, selection menus, start and finish calls, bell lap, podium and help screen use the [WOFF2](src/art/fonts/MonsterCrossCut.woff2). Install the [TrueType version](src/art/fonts/MonsterCrossCut.ttf) for local artwork. The normal game build uses the finished fonts. To redraw a letter, edit its points in [the font builder](scripts/build-title-font.py) and run `python3 scripts/build-title-font.py` with Python 3.12, FontTools 4.69.1 and Brotli 1.2.1.
 - On foot, the rider plants each boot in the world and rolls over it before pushing off. The knee lifts for the next step. The same contact triggers the shoe sound, shadow and debris. The pedals stop turning while the bike is on the shoulder.
-- The title uses measured accents from **Monstercross**. The intro lines up with the running song. **Tire Treads and Teeth** loops for 40 bars at a time. It comes up after the whistle. **Liquid DnB Jungle Gaming** starts on the podium and keeps playing through the bike shop and its stage picker. It fades out when you start the next ride or return to the title.
+- The title uses measured accents from **Monstercross**. The intro lines up with the running song. **Tire Treads and Teeth** loops for 40 bars at a time. It comes up after the whistle. **Liquid DnB Jungle Gaming** starts on the podium and keeps playing through the bike shop. It fades out when you start the next ride or return to the title.
 - Wind, birds, chatter, cheers and boos run continuously from the title through the results. Spectators along the tape sound farther away on the back stretch. The 49 calls include the selected rider's name, heckles for carrying, splashing and crashing, and shouts for the bell lap and sprint. Every group along the course waves and jumps as the field goes by. Fans on both sides get louder when any rider sprints for the finish. Turn off effects to silence the crowd. See the [recording credits](src/audio/CREDITS.md).
 - A custom tire and contact model handles manual steering, changing grip, traffic, jumps and the two flyover lines. Tires follow the bike’s heading once they have grip. Takeoff preserves the velocity across the course, including any sideways slip. A local projection measures progress around the course and keeps the upper and lower decks separate. A general rigid-body engine such as Rapier is an option for later courses with loose obstacles or free riding beyond the tape.
 - Three.js draws the venue, animated couriers, bikes, menus and live shoulder panel. The rider rig solves knees to match the pedals. A WebGL shading pass adds stepped lighting. A second pass adds broken contours, crosshatching, print dots and paper grain. [Art notes and prompts](src/art/README.md) cover the original illustrations. The photos and comic references stay out of the build.

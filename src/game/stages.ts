@@ -30,7 +30,7 @@ export const stages = [
     region: 'Koksijde',
     weather: 'Wind',
     color: rose,
-    tip: 'Hide from gusts in the packed sand.',
+    tip: 'Sprint, carry or follow tire tracks.',
   },
   {
     name: 'Blackwater',
@@ -51,7 +51,7 @@ export const stages = [
     region: 'Chicago',
     weather: 'Overcast',
     color: aqua,
-    tip: 'Pedal through sand or fall. Carry if slow.',
+    tip: 'Sprint in loose sand. Carry if slow.',
   },
   {
     name: 'Vegas Inferno',

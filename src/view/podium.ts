@@ -1,3 +1,10 @@
+import type { stages } from '../game/stages.ts'
+
+// Adding a course also requires a stand and a matching prize.
+export type PerStage<T> = readonly T[] & { length: (typeof stages)['length'] }
+
+export const stepHeights = [2.8, 2.24, 1.83]
+
 // One set of bounds for the live podium, printed results and hit targets.
 // Coordinates are in HUD units, with (0, 0) at the top left.
 export function podiumLayout(w: number, h: number, photos: boolean) {

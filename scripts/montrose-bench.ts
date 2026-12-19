@@ -12,16 +12,18 @@ export function timeBeach(course: Course, speed: number, mode: 'ride' | 'run' | 
   const { start, end } = course.beach!
   const race = new Race(course, profile, 335)
   const r = race.player
-  const line = (s: number) => (mode === 'loose' ? 0 : course.sandLine(s))
-  Object.assign(r, { position: start - 2, speed, side: line(start), launched: true })
+  // Three previous riders followed this test line. It is absent in fresh sand.
+  const side = course.reverse ? -1.9 : 1.9
+  if (mode === 'ride') for (let i = 0; i < 3; i++) race.mud.roll(start, side, end, side)
+  Object.assign(r, { position: start - 2, speed, side, launched: true })
   let entry = 0,
     middle = 0,
     exit = 0
   const keys = { ...neutral(), pedal: true }
-  while (r.position < end + 6 && race.time < 12) {
+  while (r.position < end + 6 && race.time < 25) {
     const before = r.position
     keys.carry = mode === 'run' && before >= start && before < end
-    keys.steer = steer(race, line(before + 4.4 + 0.33 * r.speed))
+    keys.steer = steer(race, side)
     ride(race, r, keys)
     race.time += STEP
     if (before < start && r.position >= start) entry = r.speed

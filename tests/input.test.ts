@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Course } from '../src/game/course.ts'
+import { TrainingField } from '../src/game/field.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { stages } from '../src/game/stages.ts'
@@ -60,9 +61,9 @@ test('Screen steering follows the projected bike on hills, banks and reverse cou
   for (const i of stages.keys())
     for (const reverse of [false, true]) {
       const track = new Course(false, i, reverse)
-      const { r, race, keys, key, profile } = setup(0, 12, track)
+      const { r, race, keys, key } = setup(0, 12, track)
       key('KeyW', false)
-      profile.steering = 'screen'
+
       keys.enableTouch()
       // Sample the full course. Aim along the projected tangent while
       // approaching it from both sides, then point straight ahead.
@@ -90,12 +91,103 @@ test('Screen steering follows the projected bike on hills, banks and reverse cou
     }
 })
 
-test('Rider steering continues through a Brake hold and release', () => {
+test('Dragging the phone stick from a stop plants a foot until the bike faces the new heading', () => {
+  for (const track of [new TrainingField(), course, new Course(false, 0, true)]) {
+    for (const delay of [0, 12]) {
+      const { keys, key, r, race } = setup(track.field ? -30 : 10, 0, track)
+      key('KeyW', false)
+      keys.enableTouch()
+      const tick = () => race.tick(keys.read(race, STEP))
+      const lens = { vertical: 1, across: 0, bearing: 0 }
+      const side = delay ? -1 : 1
+      const target = track.yaw(r.position) + side * 1.27
+      // A real pointer starts centred, even when the thumb is about to turn.
+      keys.touch.point(0, 0, lens)
+      for (let i = 0; i < delay; i++) tick()
+      keys.touch.point(Math.cos(target), Math.sin(target), lens)
+      const start = [r.position, r.side, r.spin]
+      for (let i = 0; i < 40; i++) tick()
+      assert.ok(r.pivoting && r.carry && r.onFoot === 1 && !r.stride, 'expected a planted turn')
+      assert.ok(r.yaw * side > 0.3 && r.speed === 0)
+      assert.ok(Math.hypot(r.position - start[0], r.side - start[1]) < 1e-8)
+      assert.equal(r.spin, start[2])
+      for (let i = 0; i < 100; i++) tick()
+      assert.ok(!r.carry && !r.pivoting && r.speed > 3)
+      assert.ok(Math.cos(track.yaw(r.position) + r.yaw - target) > 0.99)
+      assert.deepEqual(
+        race.events.filter((e) => e.kind === 'carry' || e.kind === 'mount').map((e) => e.kind),
+        ['carry', 'mount'],
+      )
+    }
+  }
+})
+
+test('A phone turn away from a wheel pinned against race tape remounts once aligned', () => {
+  for (const side of [-1, 1]) {
+    const { keys, key, r, race } = setup(4, 3)
+    key('KeyW', false)
+    keys.enableTouch()
+    r.side = side * (course.width(r.position) - 0.76)
+    r.yaw = (side * Math.PI) / 2
+    const tick = () => race.tick(keys.read(race, STEP))
+    const lens = { vertical: 1, across: 0, bearing: 0 }
+    keys.touch.point(0, 0, lens)
+    for (let i = 0; i < 24; i++) tick()
+    assert.ok(r.blocked && r.speed > 1 && r.groundSpeed < 0.12)
+    const heading = course.yaw(r.position)
+    keys.touch.point(Math.cos(heading), Math.sin(heading), lens)
+    for (let i = 0; i < 32; i++) tick()
+    assert.ok(r.pivoting && !r.speed)
+    for (let i = 0; i < 110; i++) tick()
+    assert.ok(!r.carry && r.groundSpeed > 2 && r.position > 5)
+    assert.equal(race.events.filter((e) => e.kind === 'carry').length, 1)
+  }
+})
+
+test('The phone stick keeps a straight start, a rolling turn and a whistle launch on the bike', () => {
+  for (const mode of ['straight', 'rolling', 'launch']) {
+    const { keys, key, r, race } = setup(5, mode === 'rolling' ? 1 : 0)
+    key('KeyW', false)
+    keys.enableTouch()
+    const lens = { vertical: 1, across: 0, bearing: 0 }
+    if (mode === 'launch') r.launched = false
+    keys.touch.point(0, 0, lens)
+    if (mode !== 'straight') keys.touch.point(0, 1, lens)
+    for (let i = 0; i < 28; i++) {
+      race.tick(keys.read(race, STEP))
+      assert.ok(!r.carry && r.speed > 0)
+    }
+    if (mode === 'launch') assert.equal(race.launch, 'perfect')
+    else if (mode === 'straight') assert.equal(r.steer, 0)
+    else assert.ok(r.yaw > 0)
+  }
+})
+
+test('Lifting the thumb mid-pivot stays on foot until a new pedal or carry press', () => {
+  for (const run of [true, false]) {
+    const { keys, key, r, race } = setup(-30, 0, new TrainingField())
+    key('KeyW', false)
+    keys.enableTouch()
+    const lens = { vertical: 1, across: 0, bearing: 0 }
+    const tick = () => race.tick(keys.read(race, STEP))
+    keys.touch.point(-1, 0, lens)
+    for (let i = 0; i < 38; i++) tick()
+    keys.touch.coast()
+    for (let i = 0; i < 50; i++) tick()
+    assert.ok(r.carry && r.pivoting && r.speed === 0 && r.steer === 0)
+    if (run) keys.touch.carry = true
+    else keys.touch.point(0, 0, lens)
+    for (let i = 0; i < 24; i++) tick()
+    assert.ok(r.carry === run && !r.pivoting && r.speed > 2)
+  }
+})
+
+test('Screen steering continues through a Brake hold and release', () => {
   const { keys, key, race, profile } = setup()
   key('KeyW', false)
-  profile.steering = 'rider'
   keys.enableTouch()
-  keys.touch.drag(-0.6, -1)
+  const angle = race.course.yaw(race.player.position) + race.player.yaw - 0.6
+  keys.touch.point(Math.cos(angle), Math.sin(angle), { vertical: 1, bearing: 0, across: 0 })
   keys.touch.brakeHeld = true
   const braking = keys.read(race, STEP)
   assert.ok(braking.brake && !braking.pedal && braking.steer < 0)
@@ -108,7 +200,7 @@ test('Rider steering continues through a Brake hold and release', () => {
 test('Switching from Screen steering to keyboard leaves the keys in charge', () => {
   const { keys, key, race, profile } = setup()
   key('KeyW', false)
-  profile.steering = 'screen'
+
   keys.enableTouch()
   keys.touch.point(0, 1, steeringProjection({ height: 1 }))
   keys.touch.brakeHeld = true
@@ -121,8 +213,8 @@ test('Switching from Screen steering to keyboard leaves the keys in charge', () 
   assert.equal(keyboard.steer, -1)
 })
 
-test('Space, C and L neither drive the bike, fire shortcuts nor steal touch focus', () => {
-  for (const code of ['Space', 'KeyC', 'KeyL']) {
+test('C and L neither drive the bike, fire shortcuts nor steal touch focus', () => {
+  for (const code of ['KeyC', 'KeyL']) {
     const { r, keys, key, tap, frames, hops } = setup(43, 0)
     key('KeyW', false)
     keys.enableTouch()
@@ -141,6 +233,56 @@ test('Space, C and L neither drive the bike, fire shortcuts nor steal touch focu
   }
 })
 
+test('Space hops on keydown, never pedals and needs a fresh press for the next hop', () => {
+  const { r, race, keys, key, tap, frames, hops } = setup(42)
+  key('KeyW', false)
+  frames()
+  keys.command = () => assert.fail('Space must not trigger a menu command')
+  key('Space', true)
+  const input = keys.read(race, STEP)
+  assert.ok(input.jump && !input.pedal && !input.sprint && !input.boost && !input.carry)
+  race.tick(input)
+  assert.ok(r.manualHop && r.jump > 0)
+  frames(90)
+  key('Space', true, true)
+  key('Space', true)
+  frames(30)
+  key('Space', false)
+  frames()
+  assert.equal(hops(), 1)
+  assert.equal(r.jump, 0)
+  tap('Space')
+  frames()
+  assert.equal(hops(), 2)
+})
+
+test('Space jumps during a held sprint without consuming a can or interrupting the sprint', () => {
+  const { r, key, tap, frames, hops, profile, keys } = setup(42)
+  profile.bindings.sprint = 'KeyU'
+  assert.equal(keys.label('jump'), 'U')
+  assert.equal(keys.hopLead, keyTapLead)
+  key('KeyU', true)
+  frames(26)
+  assert.ok(r.sprint)
+  assert.equal(keys.label('jump'), 'Space')
+  assert.equal(keys.hopLead, 0)
+  tap('Space')
+  frames()
+  assert.ok(r.manualHop && r.jump > 0)
+  frames(90)
+  assert.ok(r.sprint && !r.jump && !r.boost)
+  assert.equal(r.cans, 1)
+  key('KeyU', false)
+  frames()
+  assert.equal(hops(), 1)
+  assert.equal(keys.label('jump'), 'Space')
+  tap('KeyU')
+  frames()
+  assert.equal(keys.label('jump'), 'U')
+  assert.equal(keys.hopLead, keyTapLead)
+  assert.equal(hops(), 2)
+})
+
 test('Holding W alone pedals without sprinting, hopping or draining stamina', () => {
   const { r, key, frames, hops, race } = setup(43, 0)
   for (let i = 0; i < 12; i++) {
@@ -153,7 +295,7 @@ test('Holding W alone pedals without sprinting, hopping or draining stamina', ()
   assert.ok(!race.events.some((event) => event.kind === 'sprint'))
 })
 
-test('K gets you up the stairs, even when J is still held from the sprint into them', () => {
+test('Late K on a stair cannot dodge a stall or spend a can, even when J is still held', () => {
   const { foot, crest } = course.runUps[0]
   for (const sprint of [true, false]) {
     const { r, key, frames, hops } = setup(foot - 10, 16)
@@ -166,40 +308,48 @@ test('K gets you up the stairs, even when J is still held from the sprint into t
     frames(1, -1.8)
     assert.ok(r.carry && r.cans === 1 && !r.boost)
     if (sprint) key('KeyJ', false)
-    for (let i = 0; i < 320 && r.position < crest - 2; i++) frames(1, -1.8)
-    assert.ok(r.carry && r.position >= crest - 2)
+    for (let i = 0; i < 36 && !r.crash; i++) frames(1, -1.8)
+    assert.ok(r.overBars && !r.carry && r.cans === 1)
     key('KeyK', false)
-    frames(60, -1.8)
-    assert.ok(!r.carry && r.perfectMounts === 1)
+    for (let i = 0; i < 180 && r.crash; i++) frames(1, -1.8)
+    assert.ok(r.stairCarry && r.onFoot === 1)
+    for (let i = 0; i < 380 && r.position < crest + 1; i++) frames(1, -1.8)
+    assert.ok(r.position >= crest && !r.carry && !r.perfectMounts)
     assert.equal(hops(), 0)
   }
 })
 
-test('Lifting W or the pedal stick drops the rider in Montrose sand unless Carry is already down', () => {
+test('Lifting W or the pedal stick in sand is safe only once the bike is fully up', () => {
   const route = new Course(false, 6)
   const at = route.beach!.start + 20
   for (const mode of ['KeyK', 'stick', 'brake']) {
-    for (const save of [false, true]) {
+    for (const when of ['never', 'late', 'early']) {
       const { r, key, frames, keys } = setup(at, 12, route)
-      r.side = route.sandLine(at)
+      r.side = 2
       if (mode === 'stick' || mode === 'brake') {
         key('KeyW', false)
         keys.enableTouch()
-        keys.touch.drag(0, -1)
+        keys.touch.point(0, 0, steeringProjection({ height: 1 }))
       }
       frames(4)
       assert.ok(!r.crash && r.speed > 11)
+      if (when === 'early') {
+        if (mode === 'KeyK') key(mode, true)
+        else keys.touch.carry = true
+        frames(60)
+        assert.equal(r.onFoot, 1)
+      }
       if (mode === 'KeyK') {
         key('KeyW', false)
-        if (save) key(mode, true)
+        if (when === 'late') key(mode, true)
       } else {
-        keys.touch.carry = save
+        keys.touch.carry = when !== 'never'
         if (mode === 'brake') keys.touch.brakeHeld = true
         else keys.touch.coast()
       }
       frames()
-      assert.equal(!!r.crash, !save)
-      assert.equal(r.carry, save)
+      assert.equal(!!r.crash, when !== 'early')
+      assert.equal(r.carry, when === 'early')
     }
   }
 })
@@ -373,7 +523,7 @@ test('With K held, J boosts on that tick and keeps the bike on the shoulder unti
   const { r, key, frames, race, hops } = setup(43, 10.5)
   key('KeyW', false)
   key('KeyK', true)
-  frames(36)
+  frames(48)
   assert.ok(r.carry && r.onFoot === 1 && !r.boost)
   const speed = r.speed
   r.cans = 2
@@ -494,23 +644,27 @@ test('A J tap can be queued before landing, but carrying takes priority', () => 
   assert.equal(hops(), 2)
 })
 
-test('The keyboard cue leaves time to tap for every plank in both directions, including the Vegas triple', () => {
+test('Space and J can clear every plank in both directions on cue, including the Vegas triple', () => {
   for (const stage of stages.keys()) {
     for (const reverse of [false, true]) {
       const route = new Course(false, stage, reverse)
       for (const delay of [0, 12, 24, 30])
-        for (const stroke of [0, 3, 9, 12]) {
-          const { r, key, frames, hops } = setup(route.boards[0] - 20, 18, route)
+        for (const stroke of ['Space', 0, 3, 9, 12] as const) {
+          const { r, race, key, keys, frames, hops } = setup(route.boards[0] - 20, 18, route)
+          // Isolate key timing from the loose-sand sprint requirement. Another
+          // rider has already cut a rut through the Dune Patrol boards.
+          if (route.surface(r.position) === 'sand') race.mud.roll(r.position, 0, route.boards.at(-1)! + 20, 0)
+          const code = stroke === 'Space' ? 'Space' : 'KeyJ'
           const ride = (n = 1) => frames(n, 0, true)
           for (const board of route.boards) {
-            for (let i = 0; i < 480 && !hopNow(r, boardGap(route, r, board), keyTapLead); i++) ride()
+            for (let i = 0; i < 480 && !hopNow(r, boardGap(route, r, board), keys.hopLead); i++) ride()
             assert.ok(board > r.position)
             // The next cue can appear while the rear wheel is still clearing
             // this plank. Start watching as soon as the front wheel clears.
             ride(delay)
-            key('KeyJ', true)
-            ride(stroke)
-            key('KeyJ', false)
+            key(code, true)
+            ride(stroke === 'Space' ? 16 : stroke)
+            key(code, false)
             for (let i = 0; i < 300 && r.passedBoard !== board && !r.crash; i++) ride()
             assert.ok(
               r.passedBoard === board && !r.boardHit && !r.crash,

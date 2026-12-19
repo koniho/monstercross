@@ -59,7 +59,6 @@ test('Eight original layouts and weather types. The reverse route retraces the s
       near(Math.cos(a.yaw - b.yaw), -1)
       assert.equal(forward.surface(s, 2.6), reverse.surface(t, -2.6))
       assert.equal(forward.inBog(s), reverse.inBog(t))
-      if (forward.surface(s) === 'sand') near(forward.sandLine(s), -reverse.sandLine(t))
     }
   }
   assert.equal(lengths.size, stages.length)

@@ -9,8 +9,8 @@ import { neutral, sandContact, fallPose, STEP } from '../src/game/rider.ts'
 import { steer } from './steering.ts'
 
 const routes = [new Course(false, 6), new Course(false, 6, true)]
-// The 67 m beach takes 26 footfalls on stock equipment in both directions.
-const crossing = ['carry', ...Array(26).fill('step'), 'mount']
+// A fast approach rolls a stride farther before the lift finishes.
+const crossing = (steps: number) => ['carry', ...Array(steps).fill('step'), 'mount']
 
 test('Montrose funnels the paved grid onto a rising grass turn, with the bank on Cricket Hill', () => {
   for (const c of routes) {
@@ -36,7 +36,7 @@ test('Montrose funnels the paved grid onto a rising grass turn, with the bank on
   }
 })
 
-test('The lakeside strip and both clear runouts stay on the same ground in reverse', () => {
+test('The open beach and both clear runouts stay on the same ground in reverse', () => {
   const [forward, reverse] = routes
   const { start, end } = forward.beach!
   assert.ok(end - start > 66 && end - start < 68)
@@ -45,11 +45,8 @@ test('The lakeside strip and both clear runouts stay on the same ground in rever
   assert.ok(lake < forward.frame(start).z - 2 && park > forward.frame(end).z + 2)
   for (let s = start - 12; s < end + 12; s += 0.5) {
     const mirrored = reverse.length - s
-    const line = forward.sandLine(s)
-    assert.ok(Math.abs(line + reverse.sandLine(mirrored)) < 1e-6)
-    assert.ok(forward.frame(s, line).z < forward.frame(s).z)
-    assert.ok(line + 1.5 < forward.width(s))
-    assert.ok(forward.sandShelter(s, line) === 1 && forward.sandShelter(s, 0) === 0)
+    assert.equal(forward.surface(s), reverse.surface(mirrored))
+    assert.ok(Math.abs(forward.frame(s, 2).z - reverse.frame(mirrored, -2).z) < 0.01)
   }
   for (const c of routes) {
     const { start, end } = c.beach!
@@ -73,8 +70,10 @@ test('Riding wins with momentum, shouldering wins after slowing, including the r
     assert.ok(fast.middle > runFast.middle && runSlow.middle > slow.middle)
     assert.equal(fast.entry, runFast.entry)
     assert.equal(slow.entry, runSlow.entry)
-    for (const onFoot of [runFast, runSlow]) assert.deepEqual(onFoot.events, crossing)
-    for (const onBike of [fast, slow, loose]) assert.deepEqual(onBike.events, [])
+    assert.deepEqual(runFast.events, crossing(25))
+    assert.deepEqual(runSlow.events, crossing(26))
+    for (const onBike of [fast, slow]) assert.deepEqual(onBike.events, [])
+    assert.ok(loose.events.includes('crash'))
     for (const split of ['exit', 'total'] as const) {
       assert.ok(fast[split] + 0.4 < runFast[split])
       assert.ok(runFast[split] + 0.5 < loose[split])
@@ -83,7 +82,7 @@ test('Riding wins with momentum, shouldering wins after slowing, including the r
   }
 })
 
-test('A slow rider can choose to pedal the whole beach without forced steering or dismounts', () => {
+test('A slow rider can pedal a packed rut without forced steering or dismounts', () => {
   for (const c of routes) {
     const { start, end } = c.beach!
     const race = new Race(c, freshProfile(), 335)
@@ -91,7 +90,16 @@ test('A slow rider can choose to pedal the whole beach without forced steering o
     Object.assign(bike, { position: start + 5, speed: 6, side: 0 })
     const heading = c.reverse ? 0 : Math.PI
     bike.yaw = Math.atan2(Math.sin(heading - c.yaw(bike.position)), Math.cos(heading - c.yaw(bike.position)))
-    const keys = { ...neutral(), pedal: true, sprint: true }
+    // Pack the straight line through the two beach bends with real tyre passes.
+    for (let i = 0; i < 3; i++) {
+      const tyre = { ...bike }
+      for (let n = 0; n < 10 / STEP && tyre.position < end; n++) {
+        tyre.stamina = 1
+        ride(race, tyre, { ...neutral(), pedal: true, sprint: true })
+      }
+    }
+    race.events.length = 0
+    const keys = { ...neutral(), pedal: true }
     for (let i = 0; i < 10 / STEP && bike.position < end - 5; i++) ride(race, bike, keys)
     assert.ok(bike.position >= end - 5 && bike.speed < 10)
     assert.equal(bike.steer, 0)
@@ -110,10 +118,12 @@ test('Sand falls tip in quietly and cue one thud when the shoulder touches down,
     Object.assign(bike, { position: c.beach!.start + 4, side: 0, speed: 11 })
     ride(race, bike, neutral())
     assert.ok(bike.crash > 1.1)
+    assert.equal(bike.stamina, 0.7)
     assert.equal(fallPose(bike), 0)
     assert.equal(race.events.length, 0)
     let elapsed = 0
     while (bike.crash && elapsed < 2) {
+      assert.equal(bike.stamina, 0.7)
       ride(race, bike, neutral())
       elapsed += STEP
       if (elapsed < sandContact - STEP / 2) {
@@ -137,9 +147,10 @@ test('Coasting drops a moving rider once, on either line and even during a boost
   for (const c of routes) {
     const { start, end } = c.beach!
     for (const position of [start + 0.01, (start + end) / 2, end - 1]) {
-      for (const side of [0, c.sandLine(position)]) {
+      for (const side of [0, 2]) {
         const race = new Race(c, freshProfile(), 335)
         const bike = race.player
+        race.mud.roll(start, 2, end, 2)
         Object.assign(bike, { position, side, speed: side ? 16 : 6, boost: 0.8, cans: 1 })
         // The same input that stops pedaling cannot jump or spend a can
         // to duck a fall after the wheels have hit the sand.
@@ -154,21 +165,34 @@ test('Coasting drops a moving rider once, on either line and even during a boost
           ['crash'],
         )
         const onFoot = { ...neutral(), carry: true }
-        for (let i = 0; i < 0.5 / STEP; i++) ride(race, bike, onFoot)
+        for (let i = 0; i < 0.6 / STEP; i++) ride(race, bike, onFoot)
         assert.ok(bike.carry && !bike.crash && bike.speed > 3)
       }
     }
   }
 })
 
-test('A dismount at the instant the rider stops pedaling saves the crossing', () => {
+test('Coasting in sand during a lift still causes an ordinary sand fall', () => {
+  for (const course of routes) {
+    const race = new Race(course, freshProfile(), 335)
+    const r = race.player
+    Object.assign(r, { position: course.beach!.start + 1, side: 0, speed: 12 })
+    for (let i = 0; i < 38; i++) ride(race, r, { ...neutral(), carry: true, pedal: true })
+    assert.ok(r.onFoot > 0 && r.onFoot < 1 && !r.crash)
+    ride(race, r, { ...neutral(), carry: true })
+    assert.ok(r.sandFallTime && r.crash && !r.carry && !r.overBars)
+  }
+})
+
+test('Keep pedaling until the bike is on the shoulder to save a sand crossing', () => {
   for (const c of routes) {
     const { start, end } = c.beach!
     const race = new Race(c, freshProfile(), 335)
     const bike = race.player
-    Object.assign(bike, { position: start, side: c.sandLine(start), speed: 16 })
+    Object.assign(bike, { position: start, side: c.reverse ? -1.85 : 1.85, speed: 16 })
     const keys = { ...neutral(), carry: true }
     for (let i = 0; i < 9 / STEP && bike.position < end; i++) {
+      keys.pedal = bike.onFoot < 1
       keys.steer = steer(race)
       ride(race, bike, keys)
     }
@@ -176,7 +200,7 @@ test('A dismount at the instant the rider stops pedaling saves the crossing', ()
     ride(race, bike, neutral())
     assert.deepEqual(
       race.events.map((e) => e.kind),
-      crossing,
+      crossing(25),
     )
     assert.ok(!bike.crash && bike.speed > 9)
   }
@@ -192,7 +216,7 @@ test('The sand rule applies on wheel contact, leaving the flight path and other 
       ride(race, bike, neutral())
       assert.ok(!bike.crash && bike.speed > 14)
     }
-    Object.assign(bike, { position: start + 4, side: c.sandLine(start), speed: 11 })
+    Object.assign(bike, { position: start + 4, side: c.reverse ? -1.85 : 1.85, speed: 11 })
     ride(race, bike, { ...neutral(), pedal: true, jump: true })
     assert.ok(bike.jump)
     const takeoff = bike.travelYaw

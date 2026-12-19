@@ -625,22 +625,6 @@ export class Course {
     if (!this.vegas || this.surface(s) !== 'cobbles') return 0
     return 1 - smooth((Math.abs(side - this.stripLine(s)) - 0.91) / 0.52)
   }
-  sandLine(s: number) {
-    if (this.beach) {
-      const { start, end } = this.beach
-      const t = clamp((this.local(s) - start) / (end - start), 0, 1)
-      return (this.reverse ? -1 : 1) * (1.85 + 0.5 * Math.sin(Math.PI * t))
-    }
-    const u = this.reverse ? this.length - this.local(s) : this.local(s)
-    if (this.event.weather !== 'Wind') return (this.reverse ? -1 : 1) * 1.48 * Math.sin(0.132 * u)
-    const line = (this.reverse ? -1 : 1) * 2.1 * Math.sin(0.096 * u)
-    // Pack a continuous route between the two flights of the Sand Ladder.
-    // It crosses the middle at the crest and mirrors exactly in reverse.
-    const toTop = this.stairCrest - this.local(s)
-    const gap = Math.abs(toTop) - (this.stairCrest - this.stairFoot)
-    const ramp = 2.65 * clamp(toTop / 4, -1, 1)
-    return mix(ramp, line, smooth(gap / 10))
-  }
   snowLine(s: number) {
     const u = this.reverse ? this.length - this.local(s) : this.local(s)
     // About 27 metres from one slalom apex to the next. Anchor the final
@@ -651,9 +635,6 @@ export class Course {
     return (this.reverse ? -1 : 1) * 2.1 * Math.sin(phase)
   }
   // The road, the tyres and the audio cues share the same soft edges.
-  sandShelter(s: number, side: number) {
-    return 1 - smooth((Math.abs(side - this.sandLine(s)) - 0.85) / 0.97)
-  }
   snowGrip(s: number, side: number) {
     return 1 - smooth((Math.abs(side - this.snowLine(s)) - 0.95) / 0.91)
   }
@@ -670,7 +651,7 @@ export class Course {
     const phase = time * 2.06 - mix(a.z, b.z, t) * 0.135
     return smooth(0.45 + 0.47 * Math.sin(phase) + 0.24 * Math.sin(phase * 0.39 + 1.37))
   }
-  // The coarser wear model covers grass, sand and snow.
+  // The coarser wear model covers grass and snow.
   wearIndex(s: number, side: number) {
     return Math.floor(this.local(s) / 2) * 9 + clamp(4 + Math.round(side), 0, 8)
   }

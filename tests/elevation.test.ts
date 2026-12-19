@@ -14,9 +14,10 @@ import { steer } from './steering.ts'
 const tracks = stages.flatMap((_, i) => [new Course(false, i), new Course(false, i, true)])
 const near = (a: number, b: number, limit = 1e-6) => assert.ok(Math.abs(a - b) < limit, a + ' differs from ' + b)
 
-test('The picker shows the same peaks and climbs as the forward or reverse race', () => {
+test('The picker shows the same lap length, peaks and climbs as the forward or reverse race', () => {
   for (const c of tracks) {
-    const { peak, profile } = preview(c.stage)
+    const { peak, profile, lapMetres } = preview(c.stage)
+    assert.equal(lapMetres, Math.round(c.length))
     assert.equal(peak, [8, 32, 8.4, 12, 0.5, 23, 10, 14.5][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
@@ -119,6 +120,14 @@ test('The whole field loses momentum as the pitch steepens, with room to sprint 
   near(uphillSpeed(0.35, 'jump'), uphillSpeed(0, 'jump'))
 })
 
+test('Coasting feels 1.5 times normal uphill gravity without increasing the downhill assist', () => {
+  const flat = uphillSpeed(0, 'coast')
+  const grade = 0.2
+  const gravity = (9.81 * grade) / Math.hypot(1, grade)
+  near(flat - uphillSpeed(grade, 'coast'), 1.85 * gravity * 1.5)
+  near(uphillSpeed(-grade, 'coast') - flat, grade * 8)
+})
+
 test('Both approaches give a stock rider time to read the mountain and make a move before the stairs', () => {
   for (const c of tracks.filter((course) => course.bends.length)) {
     const race = new Race(c, freshProfile(), 335)
@@ -205,8 +214,8 @@ test('Each ordinary and catch-up volunteer has room to stand away from the decks
 function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
   const race = new Race(course, freshProfile(), 3)
   const r = race.player
-  const side = how === 'ramp' ? 2.85 : -1.9
-  Object.assign(r, { position: run.foot - 4.1, side, speed: how === 'ramp' ? 9.5 : 17, launched: true })
+  const side = how === 'ramp' ? 2.85 : -2.25
+  Object.assign(r, { position: run.foot - 6, side, speed: how === 'ramp' ? 9.5 : 17, launched: true })
   let ticks = 0
   // Allow a second for a tumble and recovery on the longest climb.
   const limit = how === 'ride' ? 6 : 5
@@ -214,6 +223,7 @@ function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
     ride(race, r, {
       ...neutral(),
       pedal: true,
+      sprint: how === 'ramp' && course.surface(r.position) === 'sand',
       // Tight inside ramps need a brake check to stay clear of the first steps.
       brake: how === 'ramp' && r.speed > 9 && Math.abs(course.curvature(r.position + 1)) > 0.085,
       carry: how === 'run' && r.position < run.crest - 2,

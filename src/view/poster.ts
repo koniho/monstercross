@@ -25,7 +25,10 @@ function layout(w: number, h: number, minTap: number) {
     ? Math.max(1.64 * minTap, Math.min(h * 0.125, w * 0.269))
     : Math.min(156, Math.max(145, h * 0.187))
   const floor = h - footer
-  const bike = tall ? Math.min(w * 0.99, floor * 0.762) : Math.min(w * 0.627, floor * 1.22)
+  // Account for the printed buttons as well as their minimum tap targets.
+  // Keep both pedals in view when the cap has to drop below the buttons.
+  const tools = minTap ? Math.max(minTap, 101) : 80
+  const bike = tall ? Math.min(w * 0.99, floor * 0.762) : Math.min(w * 0.627, floor * 1.115, h - tools - 12)
   const safeTop = Math.max(96, minTap) + 24
   const scale = tall
     ? Math.min(w / 845, floor / 1220, (0.42 * floor - safeTop) / 402)
@@ -33,10 +36,10 @@ function layout(w: number, h: number, minTap: number) {
   const x = tall ? w / 2 : Math.max(w * 0.272, w / 2 - bike * 0.46)
   const y = tall ? Math.max(floor * 0.28, safeTop + 205 * scale) : floor * 0.46
   const riderX = tall ? w * 0.52 : x + 361 * scale + bike * 0.44
-  const overlap = riderX + 0.155 * bike > w - minTap * 3.23
+  const overlap = riderX + 0.09 * bike > w - tools * 3.23
   const riderY = tall
     ? Math.max(floor * 0.47 + bike * 0.45, floor - bike * 0.461)
-    : Math.max(floor * 0.108 + bike * 0.466, floor - bike * 0.455, overlap ? bike * 0.5 + minTap : 0)
+    : Math.max(floor * 0.091 + bike * 0.466, floor - bike * 0.455, overlap ? bike * 0.5 + tools + 6 : 0)
   return { tall, floor, bike, x, y, scale, riderX, riderY, minTap }
 }
 
@@ -140,7 +143,6 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
 function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: number, beat: number) {
   const { floor, tall, minTap } = a
   const depth = h - floor
-  tear(g, w, h, floor, tall)
   const height = Math.max(minTap, depth * 0.64)
   const width = Math.min(w * (tall ? 0.74 : 0.51), height * 5.2)
   const cy = Math.min(floor + depth * 0.53, h - g.safeBottom - height * 0.55)
@@ -184,15 +186,18 @@ export function poster(g: Ink, game: Session, w: number, h: number, unit: number
     c.save()
     c.globalAlpha = 1 - wind
     backdrop(g, w, h, a, t, beat)
+    // The low pedal and chainring overlap the torn edge of the flyer.
+    const drop = opening ? smooth(game.titleTime / 0.175) : 0
+    const edge = mix(floor, h, drop)
+    if (drop < 1) tear(g, w, h, edge, tall)
     c.save()
     const exit = opening ? smooth((game.titleTime - 0.012) / 0.293) : 0
-    // On a vertical flyer, clear the rider downward as the lettering takes
-    // the centre. A sideways exit would drag the cap through the title.
-    c.translate(
-      riderX + exit * bike * (tall ? 0.08 : 0.76),
-      riderY + exit * (tall ? h * 0.48 : -bike * 0.06) + Math.sin(t * 2.73) * 4,
-    )
     const size = bike * mix(1 + 0.005 * beat, 0.75, exit)
+    const centerX = riderX + exit * bike * (tall ? 0.08 : 0.76)
+    // Anchor the cropped front tyre to the moving paper as the rider
+    // shrinks. On tall screens slide down clear of the lettering too.
+    const slide = edge - floor + (tall ? exit * h * 0.48 : (bike - size) * 0.5)
+    c.translate(centerX, riderY + slide + Math.sin(t * 2.73) * 4)
     c.rotate(-0.024 * exit)
     c.drawImage(grimRider, -size * 0.5, -size * 0.5, size, size)
     c.restore()
@@ -208,8 +213,10 @@ export function poster(g: Ink, game: Session, w: number, h: number, unit: number
       )
     }
     // Drop the controls before the rider crosses their position on phones.
-    const drop = opening ? smooth(game.titleTime / 0.175) : 0
     if (drop < 1) {
+      // The source cuts off at the front tyre. Tuck that edge behind
+      // the paper, ending in the gap just before the chainring.
+      tear(g, centerX - size * 0.06, h, edge, tall)
       c.globalAlpha *= 1 - drop
       c.translate(0, drop * (h - floor))
       startButton(g, game, w, h, a, t, beat)

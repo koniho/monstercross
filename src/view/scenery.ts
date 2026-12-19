@@ -432,7 +432,7 @@ function cattails(b: Batch) {
 // artwork carries the same information with motion switched off.
 function surfaceCues(course: Course, trackside: Spectator[]) {
   const { stage } = course
-  const sites: { s: number; f: Frame; pitch: number; shelter: number }[] = []
+  const sites: { s: number; f: Frame; pitch: number }[] = []
   for (let s = 5; s < course.length; s += 6.3) {
     if (stage === 3 && course.surface(s) !== 'sand') continue
     if (stage === 4 && s > (course.bogAt(s)?.end ?? 0) - 4) continue
@@ -440,21 +440,19 @@ function surfaceCues(course: Course, trackside: Spectator[]) {
     const side = stage === 3 ? 0 : stage === 4 ? (sites.length % 2 ? -1 : 1) : -Math.sign(course.snowLine(s))
     const f = course.frame(s, side * course.width(s) * 0.59)
     const pitch = Math.atan(f.slope * Math.sin(f.yaw))
-    const shelter = course.sandLine(s)
-    sites.push({ s, f, pitch, shelter })
+    sites.push({ s, f, pitch })
   }
   trackside.push({
     s: 0,
     draw(batch, time, _volume, raceTime) {
       if (!time) return
-      for (const { s, f, pitch, shelter } of sites) {
+      for (const { s, f, pitch } of sites) {
         if (stage === 3) {
           const strength = course.gust(s, raceTime)
           if (strength < 0.22) continue
           const phase = (s * 0.26 + raceTime * 1.42) % 1
           const travel = (phase - 0.5) * 8.9
-          const exposed = Math.abs(travel * Math.cos(f.yaw) - shelter) > 1.2
-          const length = Math.sin(Math.PI * phase) * strength * (exposed ? 3.8 : 0.69)
+          const length = Math.sin(Math.PI * phase) * strength * 3.8
           if (length < 0.25) continue
           // Follow the grade. Keeping the wisps close to the surface
           // prevents the ink pass from tracing them like solid obstacles.
@@ -589,7 +587,7 @@ export function scenery(
       at += 35
     }
     for (let s = 19; s < course.length - 12; s += 14) {
-      if (course.surface(s) === 'sand') mark(s, Math.sign(course.sandLine(s)), () => windbreak(b))
+      if (course.surface(s) === 'sand') mark(s, s % 28 > 14 ? 1 : -1, () => windbreak(b))
     }
   }
   if (stage === 4) {

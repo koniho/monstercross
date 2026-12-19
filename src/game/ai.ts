@@ -1,8 +1,8 @@
 import { boardGap, plankPace } from './barriers.ts'
 import type { Course } from './course.ts'
 import type { MudTracks } from './mud.ts'
-import { clamp, signed, TAU } from './math.ts'
-import { available, type Handup, type Rider } from './rider.ts'
+import { clamp, mix, signed, smooth, TAU } from './math.ts'
+import { available, carryTime, packedSandGrip, STEP, type Handup, type Rider } from './rider.ts'
 
 // Jett is the returning champ. A preference is a line choice, not a lane.
 export const rivals = [
@@ -15,6 +15,21 @@ export const rivals = [
   { pace: 0.955, line: -2.3, reaction: 0.29, nerve: 0.72, specialty: 'sprint', mass: 0.95 },
   { pace: 0.941, line: 1.7, reaction: 0.35, nerve: 0.71, specialty: 'mud', mass: 1.18 },
 ]
+
+// Compare cumulative progress, including laps. A gap across a flyover
+// or the start stripe must never turn into a lead in the other direction.
+export function racePressure(previous: number, gap: number, deficit: number, remaining: number, time: number) {
+  // Leave room to recover if the player has lost the lead. A rider more
+  // than 72 m off the player's wheel can still chase the back of the pack.
+  const relief = smooth((deficit - 6) / 36) * (0.7 - 0.7 * smooth((gap - 36) / 36))
+  const chase = smooth((gap - 6) / 30) * (1 - relief)
+  const ease = smooth((-gap - 18) / 54)
+  const target = (chase - ease) * smooth((time - 4) / 5)
+  const next = mix(previous, target, STEP / (Math.abs(target) > Math.abs(previous) ? 1.35 : 0.65))
+  // Ease out as the leader approaches the sprint. No intervention at the line.
+  const limit = smooth((remaining - 50) / 65)
+  return clamp(next, -limit, limit)
+}
 
 export function rideAI(
   r: Rider,
@@ -32,7 +47,7 @@ export function rideAI(
   keys.action = keys.boost = false
   keys.pedal = time >= r.reaction
   if (time < mind.nextThink) return keys
-  const skill = Math.min(0.98, spec.nerve * 0.81 + difficulty * 0.052)
+  const skill = Math.min(0.98, spec.nerve * 0.81 + difficulty * 0.052 + Math.max(0, mind.pressure) * 0.12)
   mind.nextThink = time + 0.045 + (1 - skill) * 0.121 + random() * 0.041
   const s = r.position
   const local = course.local(s)
@@ -58,10 +73,18 @@ export function rideAI(
     }
   }
 
+  // Count riders alongside or just ahead. A clear leader can still hop.
+  const approach = board === course.boards[0] && nearBoards < 18
+  let traffic = 0
   for (const other of pack) {
     if (r === other || other.finish) continue
     const delta = course.gap(other.position, s)
-    if (delta <= 0 || delta > 6 || Math.abs(r.side - other.side) > 1.9) continue
+    const offset = Math.abs(r.side - other.side)
+    if (approach && delta >= -1.5 && delta <= 5.5 && offset < 3.1) {
+      // One fall directly in the landing lane can block it on its own.
+      traffic += other.crash && delta > 0 && offset < 1.9 ? 2 : 1
+    }
+    if (delta <= 0 || delta > 6 || offset > 1.9) continue
     if (delta > 4 && !mind.effort && other.speed > r.speed) target = other.side
     else if (r.speed > other.speed - 0.6 && (delta < 3.5 || spec.specialty !== 'elbows')) {
       const dir = Math.abs(other.side) > 1.6 ? -Math.sign(other.side) : Math.sign(r.side - other.side) || 1
@@ -83,14 +106,19 @@ export function rideAI(
       target = rut + Math.sin(time * 4 + r.id) * 1.57 * (1 - skill)
   }
   if (Math.abs(course.camber(s + look)) > 0.06 && skill > 0.57) target -= 0.6 * course.lowSide
-  if (course.event.weather === 'Wind' && course.surface(s + look) === 'sand' && skill > 0.59)
-    target = course.sandLine(s + look) + spec.line * 0.36
-  // Take turns challenging for the packed strip. A rider who loses
-  // momentum in traffic can run through, then remount on the grass.
-  const beach = course.beach
-  const shoulderSand = beach && local >= beach.start && local < beach.end && (r.carry || r.speed < 10.5)
-  if (beach && !shoulderSand && local + look + 7 >= beach.start && local < beach.end) {
-    if (spec.specialty === 'sand' || (r.id + r.lap) % 3 !== 0) target = course.sandLine(s + look) + spec.line * 0.36
+  // The first bike cuts a line. Later riders can follow it or risk
+  // sprinting through fresh sand to pass. Run if the effort gives out.
+  const sand = course.surface(s) === 'sand'
+  const rideSand = spec.specialty === 'sand' || (r.id + r.lap) % 3 !== 0
+  const shoulderSand =
+    sand &&
+    !r.mountQueued &&
+    !r.stepsRun &&
+    (r.carry || r.sandTime > 1.18 || (!!course.beach && r.speed < 10.5 && (!rideSand || r.exhausted)))
+  if (rideSand && !shoulderSand && course.surface(s + look) === 'sand') {
+    const rut = tracks.best(s + look, target)
+    if (rut !== undefined) target = rut + spec.line * (1 - skill) * 0.42
+    else if (!late) target += clamp(turn * 2, -1.4, 1.4) * skill
   }
   // Commit to a shortcut early or leave space to overtake. Different
   // riders take chances on different laps, even at the same gate.
@@ -135,11 +163,34 @@ export function rideAI(
   // Stay on foot if an elbow sends us across the seam of a split ramp.
   // A mounted rider can meet another riser even just short of the crest.
   const onSteps = !!climb && local >= climb.foot && (r.side < 0 || (r.carry && r.stepsRun > 0))
-  const runBoards = r.id === 5 || (course.vegas && (r.id + r.lap) % 4 === 0)
+  // After clipping a plank, take the remaining boards on foot instead
+  // of attempting the same jump again from a standing start.
+  // Chasers who missed a clean set on a mountain lap save their
+  // legs for the climb by taking the next set on foot.
+  const cautious = course.mountain && r.chasing && r.cleanHops < r.lap * set.length
+  // Commit while there's still room to lift. Once the first bound starts,
+  // the normal between-plank rule keeps the bike up through the whole set.
+  const congested =
+    approach && !r.jump && (r.carry || (traffic >= 2 && nearBoards > r.speed * (carryTime(r) + 0.035)))
+  const runBoards =
+    congested ||
+    r.id === 5 ||
+    cautious ||
+    (between && (r.boardHit || r.carry)) ||
+    (course.vegas && (r.id + r.lap) % 4 === 0)
+  // Commit to the running line while still riding across to it. Waiting
+  // until the front tyre reaches that lane can make the lift impossible.
+  const liftLead = r.speed * (carryTime(r) + 0.12)
+  const dismount = Math.max(4.2, liftLead + (congested ? 3 : 1.2))
+  const runIn =
+    run &&
+    !!climb &&
+    local < climb.crest - 2.3 &&
+    (r.carry || (!late && climb.foot - local < Math.max(4.5, liftLead)))
   keys.carry =
-    (run && !!climb && course.shoulderZone(s, r.side) && local < climb.crest - 2.3 && !late) ||
+    runIn ||
     (onSteps && (!r.carry || (!r.mountQueued && (r.stepsRun < 5.5 || local < climb.crest - 2.3)))) ||
-    (runBoards && (nearBoards < 4.2 || (r.carry && between))) ||
+    (runBoards && (nearBoards < dismount || (r.carry && (approach || between)))) ||
     shoulderSand ||
     (inMud && shoulderMud && !remount)
   keys.action =
@@ -161,6 +212,7 @@ export function rideAI(
   if (r.stamina < (finishing ? 0.04 : chasing ? Math.min(0.32, reserve) : reserve) || r.crash > 0) mind.effort = false
   keys.sprint = mind.effort && Math.abs(turn) < 0.52 && !late && !r.blocked && time > 0.85
   if (inMud) keys.sprint = !shoulderMud && !late && r.stamina > 0.06
+  if (sand && r.sandGrip < packedSandGrip) keys.sprint = !keys.carry && !late && r.stamina > 0.06
   // Save a drink for the long pitches if the bunch got away. The same
   // stock of cans and the same traction limits apply to everyone.
   const mountain = course.mountain

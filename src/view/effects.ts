@@ -2,6 +2,10 @@ import { photographer } from './photographer.ts'
 import * as T from 'three'
 import { sandMomentum } from '../game/physics.ts'
 import { bikeSlope, bikeRoll, type Frame } from '../game/course.ts'
+import { foothold, trackWidth } from '../game/stride.ts'
+import { riderScale } from '../game/barriers.ts'
+import { tumblePose } from './tumble.ts'
+import { stopWeight } from './stop.ts'
 import { clamp, randomSource, TAU } from '../game/math.ts'
 import type { Race } from '../game/race.ts'
 import type { Rider, Cue, HandupKind } from '../game/rider.ts'
@@ -46,7 +50,6 @@ const itemColors: Record<HandupKind, string> = {
   waffle: '#ffb121',
   donut: '#ff72bb',
   bell: '#ffbc0d',
-  sauce: '#fa432e',
 }
 
 // A tyre mark stays where the wheel left it. Only replace the oldest
@@ -202,9 +205,16 @@ export class Effects extends T.Group {
         )
         break
       }
-      case 'crash':
-        if (r.stairFallTime) {
-          this.burst(race, r, sprayColors[r.surface], 14, 0.62, 'dust')
+      case 'crash': {
+        const fall = tumblePose(r)
+        if (fall) {
+          const f = race.course.frame(r.position, r.side)
+          // At low speed the shoulder rolls along the board. Follow the
+          // turn so the dust comes from the contact point under the jacket.
+          const x = fall.x - 0.4 - 0.8 * Math.cos(fall.yaw)
+          const z = fall.z + 0.8 * Math.sin(fall.yaw)
+          const ground = foothold(race.course, r, f, (z * riderScale) / trackWidth, x * riderScale)
+          this.burst(race, r, sprayColors[r.surface], 16, 0.68, 'dust', ground)
           break
         }
         if (r.sandFallTime) {
@@ -220,6 +230,7 @@ export class Effects extends T.Group {
         this.burst(race, r, impact, 23, 1.12, 'spark')
         this.burst(race, r, sprayColors[r.surface], 24, 1.18, 'splash')
         break
+      }
       case 'rail':
       case 'bump':
         this.burst(race, r, impact, 9, 0.84, 'spark')
@@ -241,9 +252,6 @@ export class Effects extends T.Group {
         break
       case 'boost':
         this.burst(race, r, soda, 29, 1.42, 'spark')
-        break
-      case 'sauce':
-        this.burst(race, r, heat, 32, 1.31, 'spark')
         break
       case 'carry':
         this.burst(race, r, sprayColors[r.surface], 10, 0.81, 'dust')
@@ -347,12 +355,15 @@ export class Effects extends T.Group {
       -f.yaw - player.yaw,
       Math.atan(bikeSlope(f, player.yaw)),
     )
-    if (this.marker.visible)
+    if (this.marker.visible) {
+      // Leave the supporting boot visible when the rider puts a foot down.
+      const width = 1.07 + 0.31 * stopWeight(player)
       for (const d of [-1, 1]) {
-        this.marker.box('#191424', 0, 0, 1.07 * d, 2.5, 0.055, 0.417)
-        this.marker.box('#fff53b', 0, 0.041, 1.07 * d, 2.26, 0.079, 0.23)
-        this.marker.box('#fff53b', 1.01, 0.048, 0.879 * d, 0.75, 0.079, 0.23, 0, d * 0.58)
+        this.marker.box('#191424', 0, 0, width * d, 2.5, 0.055, 0.417)
+        this.marker.box('#fff53b', 0, 0.041, width * d, 2.26, 0.079, 0.23)
+        this.marker.box('#fff53b', 1.01, 0.048, (width - 0.191) * d, 0.75, 0.079, 0.23, 0, d * 0.58)
       }
+    }
     this.marker.pop()
     this.marker.end()
     this.trailClock += dt
@@ -361,12 +372,12 @@ export class Effects extends T.Group {
     for (const r of race.riders) {
       if (r.speed < 4 || r.jump || r.finish || r.carry) continue
       const spray = r.surface === 'mud' || r.surface === 'water' || r.surface === 'sand'
-      const charge = r.boost || r.bell || r.remount
+      const charge = r.boost || r.remount
       const skid = r.scrub
       if (motion) {
         const drag =
-          course.beach && r.surface === 'sand'
-            ? 1 - course.sandShelter(r.position, r.side) * sandMomentum(r)
+          r.surface === 'sand'
+            ? 1 - r.sandGrip * (course.beach ? sandMomentum(r) : 1) + r.sandTime * 0.45
             : course.inBog(r.position)
               ? 1 - r.balance
               : 0
@@ -377,21 +388,13 @@ export class Effects extends T.Group {
           this.burst(
             race,
             r,
-            skid
-              ? sprayColors[r.surface]
-              : r.spicy
-                ? heat
-                : r.boost
-                  ? soda
-                  : charge
-                    ? impact
-                    : sprayColors[r.surface],
+            skid ? sprayColors[r.surface] : r.boost ? soda : charge ? impact : sprayColors[r.surface],
             Math.floor(amount),
             (r.id ? 0.78 : 1.02) + drag * 0.38 + skid * 0.54,
             charge || spray ? 'splash' : 'dust',
           )
       }
-      if (track && r.surface !== 'wood' && r.surface !== 'water' && r.surface !== 'mud') {
+      if (track && r.surface !== 'wood' && r.surface !== 'water' && r.surface !== 'mud' && r.surface !== 'sand') {
         const s = race.course.frame(r.position, r.side)
         const yaw = s.yaw + r.yaw,
           slope = bikeSlope(s, r.yaw)

@@ -136,7 +136,7 @@ function doodle(g: Ink, x: number, y: number, k: number) {
   c.restore()
 }
 
-function mount(c: Ctx, photo: Photograph, x: number, y: number, width: number, seconds: number, small = false) {
+function mount(c: Ctx, photo: Photograph, x: number, y: number, width: number, small = false) {
   const k = width / printWidth
   const random = randomSource(photo.seed ^ 384)
   c.save()
@@ -155,10 +155,10 @@ function mount(c: Ctx, photo: Photograph, x: number, y: number, width: number, s
     c.fillStyle = '#f4e6c9'
     c.fillRect(0, 0, printWidth, printHeight)
     c.drawImage(photo.image, 47, 38, 826, 826)
-    inscribe(c, photo, seconds)
+    inscribe(c, photo)
     tape(c, 465, 8, 372, 108, -0.03, photo.seed)
   } else {
-    print(c, photo, seconds, true)
+    print(c, photo)
     tape(c, 60, 35, 257, 67, -0.59 - random() * 0.21, photo.seed)
     tape(c, 876, 1028, 235, 59, -0.88 + random() * 0.29, photo.seed ^ 33)
   }
@@ -257,13 +257,13 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
         const prev = album.preview(d)
         if (!prev) continue
         const hot = hit('flip', x, -52, 216, 249, d)
-        mount(c, prev, x, -52 - (hot && !input.usingTouch ? 10 : 0), 206, 5, true)
+        mount(c, prev, x, -52 - (hot && !input.usingTouch ? 10 : 0), 206, true)
       }
     }
   }
   if (photo) {
     if (count > 1) hit('holdPrint', right, cy, size * 1.07, size * 1.21)
-    mount(c, photo, right, cy, size, Math.max(0, age - (game.albumDirection ? 0.28 : 0.05)))
+    mount(c, photo, right, cy, size)
     hand(c, album.note, right, single ? 283 : 293, single ? 41 : 35, size + 14)
     const lap = 'Lap ' + photo.lap + (photo.reverse ? '  /  Reverse' : '')
     c.save()
@@ -371,6 +371,6 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
     turn(g, single, age / 0.385, game.albumDirection, () => {
       const previous = game.albumDirection > 0
       const leaf = album.preview(previous ? -1 : 0)
-      if (leaf) mount(c, leaf, right, cy, size, previous ? 5 : 0, true)
+      if (leaf) mount(c, leaf, right, cy, size, true)
     })
 }

@@ -2,7 +2,7 @@ import type { PerspectiveCamera } from 'three'
 import type { Frame } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
 import { clamp, mix, smooth } from '../game/math.ts'
-import { fence, sideline } from '../game/field.ts'
+import { fence, practiceHill, sideline } from '../game/field.ts'
 import { LAPS } from '../game/rider.ts'
 
 // Both views look down from the same side. Project elevations onto the
@@ -246,7 +246,14 @@ export class RaceCamera {
     if (race.training) {
       // An open field has no road to sample. Lead the tyres, with a short
       // pan so pivots at the fence and skids never spin the camera.
-      const height = touch ? Math.max(phoneHeight, (portrait ? 24 : 32) / aspect) : Math.max(25, 39 / aspect)
+      // Approach low enough to see the climb in profile. Rise above
+      // the crown to see the landing and the fence on the far side.
+      const ground = course.frame(r.position, r.side)
+      const reveal = motion ? smooth(ground.y / practiceHill.height) : 0
+      if (changed || !motion) this.pitch = reveal
+      else this.pitch += clamp((reveal - this.pitch) * (1 - Math.exp(-dt * 5)), -dt, dt)
+      const base = touch ? Math.max(phoneHeight, (portrait ? 24 : 32) / aspect) : Math.max(25, 39 / aspect)
+      const height = base * (1 + this.pitch * 0.22)
       const ease = changed ? 1 : 1 - Math.exp(-dt * 5)
       // Start closer to centre on a phone to keep Mika in frame. Look
       // farther ahead as the rider picks up speed across the field.
@@ -256,19 +263,23 @@ export class RaceCamera {
       // Look diagonally across the practice lanes. The angle is independent
       // of the handlebars, including when the rider skids or doubles back.
       const t = smooth(this.blend)
-      const pitch = 0.95 * t,
-        bearing = -0.42 * t
+      // A thumb held along the hill should still point along it at
+      // the crest. Keep the long axis closer to vertical on phones.
+      const west = phone && motion ? smooth((practiceHill.half + 5 - Math.abs(r.position - practiceHill.x)) / 10) : 0
+      const pitch = (0.95 - 0.66 * this.pitch) * t
+      const bearing = -mix(0.42 + 0.25 * this.pitch, 0.22 + 0.1 * this.pitch, west) * t
       const lens = raceLens({ height, pitch, bearing })
       const heading = r.travelYaw + lens.bearing
       const width = height * aspect
       const pan = guard(Math.cos(heading) * lead, this.follow.x - r.position, width * 0.132)
       // The coach stays by the drill. Keep the view with the player.
       const x = r.position + pan
+      const at = plane(ground)
       const z =
-        r.side +
+        at +
         guard(
           (Math.sin(heading) * lead * lens.sin) / vertical + height * (portrait ? 0.054 : -0.061),
-          this.follow.z - r.side,
+          this.follow.z - at,
           height * (portrait ? 0.113 : 0.083),
         )
       this.follow = { x, z, height }

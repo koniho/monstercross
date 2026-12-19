@@ -8,21 +8,24 @@ const side = 47,
   square = printWidth - 2 * side
 const w = printWidth,
   h = printHeight
-let sheet: HTMLCanvasElement | undefined
-let lastSeed: number | undefined,
-  lastDecoded = false
+// The outgoing and incoming prints share the screen during a shuffle.
+// Reuse two canvases so dirt and grain are only generated once per turn.
+const sheets: { seed: number; decoded: boolean; sheet: HTMLCanvasElement }[] = []
 
-// Cream matte stock, with light striations from the roller. Ink and the
-// raised photo edge get different finishes. Only bake the current sheet.
 export function developStock(photo: Photograph) {
   const decoded = photo.image instanceof HTMLImageElement
-  if (!sheet) {
-    sheet = document.createElement('canvas')
+  const index = sheets.findIndex((entry) => entry.seed === photo.seed && entry.decoded === decoded)
+  if (index >= 0) {
+    const hit = sheets[index]
+    if (index) sheets.reverse()
+    return hit.sheet
+  }
+  const sheet = sheets.length === 2 ? sheets.pop()!.sheet : document.createElement('canvas')
+  if (sheet.width !== w) {
     sheet.width = w
     sheet.height = h
-  } else if (lastSeed === photo.seed && lastDecoded === decoded) return sheet
-  lastSeed = photo.seed
-  lastDecoded = decoded
+  }
+  sheets.unshift({ seed: photo.seed, decoded, sheet })
   const c = sheet.getContext('2d')!
   const random = randomSource(photo.seed)
   const tone = c.createLinearGradient(0, 0, 635, h)

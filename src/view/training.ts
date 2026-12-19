@@ -1,7 +1,7 @@
 import { coachLine } from '../game/coach.ts'
 import { clamp } from '../game/math.ts'
 import type { Session } from '../game/session.ts'
-import { fence, sandPit, planks, cones, aidStation } from '../game/field.ts'
+import { fence, sandPit, planks, cones, practiceHill } from '../game/field.ts'
 import { turnTape, turnLine } from '../game/turns.ts'
 import { drills } from '../game/training.ts'
 import { dark, teal, aqua, empty, gold, paper, pink, shade, bodyFont, titleFont, type Ink } from './ink.ts'
@@ -10,7 +10,7 @@ import { mesh } from './flyer.ts'
 
 type Point = { x: number; y: number }
 
-export function fieldMap(g: Ink, game: Session | undefined, x: number, y: number, width: number) {
+function fieldMap(g: Ink, game: Session, x: number, y: number, width: number) {
   const { c } = g
   const k = width / (2 * fence.x)
   c.save()
@@ -18,6 +18,12 @@ export function fieldMap(g: Ink, game: Session | undefined, x: number, y: number
   c.scale(k, k)
   g.rect(-fence.x - 1, -fence.z - 1, 2 * fence.x + 2, 2 * fence.z + 2, dark)
   g.rect(1 - fence.x, 1 - fence.z, 2 * fence.x - 2, 2 * fence.z - 2, '#39624b')
+  for (const [i, color] of ['#679551', '#afc65c', '#fee18c'].entries()) {
+    c.beginPath()
+    c.ellipse(practiceHill.x, 0, practiceHill.half - i * 3, practiceHill.run - i * 6, 0, 0, 2 * Math.PI)
+    c.fillStyle = color
+    c.fill()
+  }
   g.rect(sandPit.start, sandPit.z - sandPit.half, sandPit.end - sandPit.start, sandPit.half * 2, '#ffbb62')
   g.line(
     turnLine.flatMap((p) => [p.x, p.z]),
@@ -32,11 +38,7 @@ export function fieldMap(g: Ink, game: Session | undefined, x: number, y: number
     )
   for (const p of planks) g.rect(p.x - 1, p.z - p.half, 2, 2 * p.half, paper)
   for (const [x, z] of cones) g.circle(x, z, 1.14, gold)
-  for (const item of game?.race.items ?? aidStation()) g.rect(item.s - 3, -30, 6, 4, item.taken ? empty : pink)
-  if (!game) {
-    c.restore()
-    return
-  }
+  for (const item of game.race.items) g.rect(item.s - 3, -30, 6, 4, item.taken ? empty : pink)
   const r = game.race.player
   c.translate(r.position, r.side)
   c.rotate(r.yaw)
@@ -69,7 +71,7 @@ function speak(
   const top = y + height
   const base = clamp(cap.x, x + width * 0.21, x + width * 0.74)
   const distance = Math.hypot(cap.x - base, cap.y - top) / scale
-  if (game.profile.autoCamera && cap.y > top && cap.x < rider.x - 95 * scale && distance < 236) {
+  if (game.profile.motion && cap.y > top && cap.x < rider.x - 95 * scale && distance < 236) {
     c.save()
     c.globalAlpha *= clamp((236 - distance) / 42, 0, 1) * clamp((cap.y - top) / (57 * scale), 0, 1)
     g.poly(
@@ -156,14 +158,14 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
   )
   const clearance = margin + keyH + margin
   const mapW = tall ? 150 * scale : Math.min(175 * scale, w * 0.14)
-  if (game.profile.autoCamera) {
+  if (game.profile.motion) {
     const x = w - g.safeRight - margin - mapW * 0.53,
       y = tall ? h * 0.608 : margin + mapW * 0.34
     fieldMap(g, game, x, y, mapW)
     g.hit('drills', x - mapW * 0.5, y - mapW * 0.32, mapW, mapW * 0.64)
   }
   speak(g, game, w, h, scale, coach, rider, clearance)
-  effortMeter(g, r, touch ? w / 2 : 158, tall ? h * 0.695 : h - margin - g.safeBottom, scale)
+  effortMeter(g, r, touch ? w / 2 : 158, tall ? h * 0.695 : h - margin - g.safeBottom, scale, game.profile.motion)
 }
 
 // A pit-board of optional drills. Picking one just sets up another run-in.
@@ -194,8 +196,8 @@ export function drillMenu(g: Ink, game: Session, w: number, h: number) {
   const py = 135
   const row = 93,
     col = (width - px - 16) / 2
-  fieldMap(g, game, 222, 259, 333)
-  g.label(t.done.size + ' of ' + drills.length + ' done', 222, 402, 32, dark, 'center')
+  fieldMap(g, game, 222, 211, 322)
+  g.label(t.done.size + ' of ' + drills.length + ' done', 222, 322, 32, dark, 'center')
   const x = 48,
     y = 577
   const bw = 336
@@ -212,8 +214,8 @@ export function drillMenu(g: Ink, game: Session, w: number, h: number) {
     450,
   )
   drills.forEach(({ id, label }, i) => {
-    const x = id === 'turns' ? 47 : px + col * (i % 2)
-    const y = id === 'turns' ? 456 : py + Math.floor(i / 2) * row
+    const x = id === 'turns' || id === 'hill' ? 47 : px + col * (i % 2)
+    const y = id === 'turns' ? 363 : id === 'hill' ? 363 + row : py + Math.floor(i / 2) * row
     const wide = col - 21,
       dy = row - 18
     const selected = (hit('drill', x, y, wide, dy, i) && !touch) || (!touch && game.cursor === i)

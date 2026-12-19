@@ -99,6 +99,7 @@ test('Pedals level out on the steps. Jumping, the smooth lane and running suppre
     const race = new Race(course, freshProfile(), 2)
     const r = race.player
     Object.assign(r, { position: crest + 1, speed: 10, spin: 2, side: mode === 'ramp' ? -2 : 2, launched: true })
+    if (mode === 'run') Object.assign(r, { carry: true, onFoot: 1 })
     const input = { ...neutral(), pedal: true, carry: mode === 'run', jump: mode === 'jump' }
     for (let k = 0; k < 0.3 / STEP; k++) {
       ride(race, r, input)

@@ -31,11 +31,11 @@ export const weatherCycle: Weather[] = stages.map((stage) => stage.weather)
 // The order is shared by the shop, saved levels and the race simulation.
 export const part = { wheels: 0, drivetrain: 1, fitness: 2, skills: 3, drink: 4 } as const
 export const equipment = [
-  { name: 'Monster Wheels', effect: 'More grip and speed, sharper turns and faster crash recovery.', cost: 110 },
-  { name: 'Drivetrain', effect: 'Get up to speed faster from the start and out of turns.', cost: 105 },
-  { name: 'Fitness', effect: 'Ride faster, sprint longer and recover stamina sooner.', cost: 145 },
-  { name: 'Skills', effect: 'Get on and off faster. Hop higher. Hold speed in sand.', cost: 120 },
-  { name: 'Crossed Heart', effect: 'One extra boost. Pack up to 3 cans for the next race.', cost: 45 },
+  { name: 'Monster Wheels', cost: 110 },
+  { name: 'Drivetrain', cost: 105 },
+  { name: 'Fitness', cost: 145 },
+  { name: 'Skills', cost: 120 },
+  { name: 'Crossed Heart', cost: 45 },
 ]
 export const defaults = {
   pedal: 'KeyW',
@@ -49,7 +49,6 @@ export const defaults = {
 export type Binding = keyof typeof defaults
 export type Bindings = Record<Binding, string>
 export const bindingKeys = Object.keys(defaults) as Binding[]
-export const steeringModes = ['rider', 'screen'] as const
 
 // Reset the career in place without changing the player's controls or preferences.
 export function freshProgress() {
@@ -85,9 +84,7 @@ export function freshProfile() {
     sfx: true,
     music: true,
     haptics: true,
-    steering: 'screen' as (typeof steeringModes)[number],
     motion: true,
-    autoCamera: true,
     bindings: { ...defaults },
   }
 }
@@ -98,7 +95,6 @@ export function loadProfile(): Profile {
   const p = freshProfile()
   try {
     p.motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    p.autoCamera = p.motion
     const v = JSON.parse(localStorage.getItem(saveKey) || '{}')
     if (!v || typeof v !== 'object') return p
     if (playable.includes(v.avatar)) p.avatar = v.avatar
@@ -149,13 +145,9 @@ export function loadProfile(): Profile {
       })
       if (p.shortBeachRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, cupSize + 1)
     }
-    for (const k of ['muted', 'sfx', 'music', 'haptics', 'motion', 'shopDue'] as const) {
+    for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]
     }
-    if (steeringModes.includes(v.steering)) p.steering = v.steering
-    // Migrate reduced-motion saves to the stationary course overview.
-    // An explicit camera choice always wins, independently of effects.
-    p.autoCamera = typeof v.autoCamera === 'boolean' ? v.autoCamera : p.motion && p.autoCamera
     p.scores = p.scores.map((_, i) =>
       Number.isInteger(v.scores?.[i]) ? clamp(v.scores[i], 0, legacy ? 45 : cupSize * points[0]) : 0,
     )
@@ -197,12 +189,8 @@ export function loadProfile(): Profile {
   return p
 }
 
-export function retiredKey(code: string) {
-  return code === 'Space' || code === 'KeyC'
-}
-
 function reservedKey(code: string) {
-  return retiredKey(code) || code === 'KeyL'
+  return code === 'Space' || code === 'KeyC' || code === 'KeyL'
 }
 
 export function validBinding(code: string) {
@@ -215,7 +203,9 @@ export function validBinding(code: string) {
 
 export function saveProfile(p: Profile) {
   try {
-    localStorage.setItem(saveKey, JSON.stringify(p))
+    // The system's reduced-motion preference is read on each device.
+    const { motion: _motion, ...saved } = p
+    localStorage.setItem(saveKey, JSON.stringify(saved))
     return true
   } catch {
     return false

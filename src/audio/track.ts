@@ -113,10 +113,10 @@ export class TrackSound {
     } else if (this.burners && this.burners.gain.value > 0.0001) this.burners.gain.setTargetAtTime(0, time, 0.055)
     if (race.weather === 'Wind') {
       // Let the windsock, crosswind and audible gust follow one moving front.
-      // The rider can hear when the bank of packed sand shelters the bike.
+      // The rider can hear when packed sand steadies the bike.
       const wind = (this.wind ??= filteredNoise(this.ac, this.noise, this.bus, 8))
       const { player: r, course } = race
-      const shelter = r.surface === 'sand' ? course.sandShelter(r.position, r.side) : 0
+      const shelter = r.surface === 'sand' ? r.sandGrip : 0
       const gust = course.gust(r.position, race.time) * (1 - 0.72 * shelter)
       wind.hz.setTargetAtTime(240 + 480 * gust, time, 0.13)
       wind.gain.setTargetAtTime(0.075 + 0.28 * gust, time, 0.14)
@@ -154,7 +154,7 @@ export class TrackSound {
       w.hz.setTargetAtTime(hz * near, time, skid ? 0.022 : 0.092)
       const beach = race.course.beach && r.surface === 'sand'
       const churn = beach
-        ? 1.86 - race.course.sandShelter(r.position, r.side) * sandMomentum(r)
+        ? 1.86 - r.sandGrip * sandMomentum(r)
         : race.course.inBog(r.position)
           ? 1 + 0.72 * (1 - r.balance)
           : 1

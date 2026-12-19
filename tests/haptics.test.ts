@@ -107,10 +107,10 @@ test('Ground pulses follow distance. Firm lines feel gentler and stops stay quie
   frame(0.2)
   assert.equal(pulses.at(-1), 9)
   p.surface = 'sand'
-  p.side = race.course.sandLine(p.position)
+  p.sandGrip = 1
   frame(0.3)
   p.position += 7
-  p.side = race.course.sandLine(p.position) + 3
+  p.sandGrip = 0
   frame(0.5)
   assert.deepEqual(pulses.slice(-2), [7, 13])
   const count = pulses.length

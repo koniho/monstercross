@@ -1,0 +1,41 @@
+name: MonsterCross
+options:
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  MonsterCross:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+      - path: Generated/MonsterCross.icns
+        buildPhase: resources
+      - path: ../dist/MonsterCross.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.koniho.monstercross
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: 3
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: MonsterCross
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.racing-games
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: YES
+        # WebKit needs its network process even for the bundled file URL.
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_USER_SELECTED_FILES: readwrite
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+schemes:
+  MonsterCross:
+    build:
+      targets:
+        MonsterCross: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -16,13 +16,7 @@ const inline = read(css).replace(/url\(["']?([^'")]+)\.(woff2?)["']?\)/g, (_, pa
   const font = readFileSync(join('dist', dirname(css), path + '.' + type)).toString('base64')
   return 'url("data:font/' + type + ';base64,' + font + '")'
 })
-const licenses =
-  readFileSync('src/audio/CREDITS.md', 'utf8') +
-  '\n\n' +
-  ['three', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/bangers']
-    .map((name) => name + '\n\n' + readFileSync(join('node_modules', name, 'LICENSE'), 'utf8'))
-    .join('\n\n')
-writeFileSync('dist/THIRD-PARTY.txt', licenses)
+const licenses = read('THIRD-PARTY.txt')
 // The hosted entry resolves each image relative to its own module URL.
 // An absolute data URL works in the same expression in the standalone file.
 const assets = join('dist', dirname(js))
@@ -35,6 +29,12 @@ for (const name of readdirSync(assets).filter((file) => file.endsWith('.webp')))
 const file = html
   // Home Screen installation is for the hosted game. Keep the local file self-contained.
   .replace(/<link rel="(?:manifest|apple-touch-icon)"[^>]*>/g, '')
+  // The sandboxed Mac app uses WebKit's network process. All game data
+  // comes from this file, including the fetches that decode the music.
+  .replace(
+    '<head>',
+    `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src data: blob:; media-src data: blob:">`,
+  )
   .replace(style, () => '<style>' + inline + '</style>')
   .replace(script, () => '<script type="module">' + code.replaceAll('</script', '<\\/script') + '</script>')
   .replace('</head>', () => '<script type="text/plain" id="credits">' + licenses + '</script>\n</head>')

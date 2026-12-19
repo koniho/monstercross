@@ -63,13 +63,14 @@ export function newRider(id: number, position: number, side: number, reaction: n
     finish: 0,
     skills: 0,
     stamina: 1,
+    staminaAtFall: undefined as { value: number; duration: number } | undefined,
+    staminaPickup: undefined as { from: number; age: number } | undefined,
     exhausted: false,
     sprint: false,
     cans: 1,
     drops: 0,
     boost: 0,
     boostTime: 0,
-    spicy: 0,
     cash: 0,
     draft: 0,
     launch: 0,
@@ -77,14 +78,21 @@ export function newRider(id: number, position: number, side: number, reaction: n
     wobble: 0,
     crash: 0,
     sandFallTime: 0,
-    stairFallTime: 0,
+    sandTime: 0,
+    sandGrip: 0,
+    overBars: 0,
+    barImpact: 0,
+    // -1 is a tight roll, 0 the normal tumble and +1 a full sprint throw.
+    barThrow: 0,
     recovery: 0,
     jump: 0,
     jumpVelocity: 0,
     landing: 0,
+    // Carry starts the lift. Only a completed lift gets running physics.
     carry: false,
     stairCarry: false,
     pivoting: false,
+    pivotWindow: 0,
     onFoot: 0,
     stride: undefined as Stride | undefined,
     hurdle: undefined as Hurdle | undefined,
@@ -127,6 +135,7 @@ export function newRider(id: number, position: number, side: number, reaction: n
     hopLoad: 0,
     ai: {
       controls: neutral(),
+      pressure: 0,
       nextThink: 0,
       target: 0,
       mistake: 0,
@@ -145,10 +154,18 @@ export const crankAngle = (r: Rider) => (r.spin - r.freewheel) * crankPerWheel +
 export const LAPS = 3
 export const STEP = 1 / 120
 
+// One third of a second each way on stock equipment. Each Skills level
+// saves four simulation ticks, reaching the old 1/6 s at level five.
+export const carryTime = (r: Rider) => (40 - 4 * r.skills) * STEP
+export const isRunning = (r: Rider) => r.carry && r.onFoot === 1
+// The tyres leave the ground last on the lift and touch down last on the return.
+export const onWheels = (r: Rider) => (r.carry ? !isRunning(r) : !r.onFoot)
+export const packedSandGrip = 0.55
+
 // Freewheel through a manual hop. Settle on the closest horizontal pedal
 // stroke, then feed the cadence back in after both wheels touch down.
 // The wheel rotation, timing, speed and barrier contacts are unchanged.
-export function spinWheels(r: Rider, spin: number, downSteps = false) {
+export function spinWheels(r: Rider, spin: number, downSteps = false, pedaling = true) {
   if (downSteps) {
     // Brace on level pedals over the treads, even on landing from a hop.
     r.hopCrank = undefined
@@ -163,20 +180,25 @@ export function spinWheels(r: Rider, spin: number, downSteps = false) {
     r.freewheel += spin + (now - phase) / crankPerWheel
   } else {
     if (!r.landing || r.jump || r.carry || r.crash) r.hopCrank = undefined
-    r.freewheel += spin * (r.hopCrank === undefined ? r.onFoot : smooth(r.landing / 0.125))
+    // A freehub lets the tyres keep rolling without moving the pedals.
+    // Keep the last crank angle so the next stroke starts in place.
+    const free = r.hopCrank === undefined ? r.onFoot : smooth(r.landing / 0.125)
+    r.freewheel += pedaling ? spin * free : spin
   }
   r.spin += spin
 }
 
-// From the front wheel stopping to the shoulder touching down. Hitting a
-// riser is quicker than sinking into sand. Monster Wheels shortens only the recovery.
+// From loss of balance to shoulder contact. At high Wheels levels,
+// keep enough recovery time to get back onto the bike without a cut.
 export const sandContact = 64 * STEP
-export const stairContact = 36 * STEP
+// Recovery uses the speed at contact, before the front wheel stops.
+export const barImpact = (speed: number) => smooth((speed - 12) / 7)
+export const barContact = (duration: number) => Math.min(51, Math.round((duration * 0.43) / STEP)) * STEP
 export function fallPose(r: Rider) {
-  const duration = r.stairFallTime || r.sandFallTime
+  const duration = r.overBars || r.sandFallTime
   if (!duration) return 0
   const elapsed = duration - r.crash
-  const contact = r.stairFallTime ? stairContact : sandContact
+  const contact = r.overBars ? barContact(duration) : sandContact
   const t = elapsed / contact
   if (t < 1) return t * t * (1.6 - 0.6 * t)
   const rise = contact + 0.19
@@ -184,7 +206,7 @@ export function fallPose(r: Rider) {
 }
 
 export const HOLESHOT_PRIZE = 50
-export const handupKinds = ['cash', 'drink', 'waffle', 'sauce', 'donut', 'bell', 'cash'] as const
+export const handupKinds = ['cash', 'drink', 'waffle', 'drink', 'donut', 'bell', 'cash'] as const
 export type HandupKind = (typeof handupKinds)[number]
 export interface Handup {
   s: number

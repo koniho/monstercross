@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 64" width="92" height="64">
+  <defs>
+    <g id="wheel" fill="none" stroke="#171316">
+      <circle r="14.1" cx="-1.7" cy="2" stroke="#fff2d8" stroke-width="6"/>
+      <circle r="14" stroke-width="5.1"/>
+      <circle r="16.6" stroke-width="1.9" stroke-dasharray="2 2.6"/>
+      <path d="M0-12V12M-12 0H12M8 9L-8-9M-9 8L9-8" stroke-width="1"/>
+      <circle r="2"/>
+    </g>
+  </defs>
+  <path fill="#ff316b" d="M0 28l12-12-3 8 10-2L5 33l4-7zM72 6l8-6-1 6 9-1-9 6z"/>
+  <path fill="#171316" d="M0 59l32-6-11 6zm29 2l28-17 2 17zM68 49l15-6-8 7 7 2-19 5 10-6z"/>
+  <path fill="#02bbba" d="M42 59l13-10 1 10zM60 60l19-4-3 4z"/>
+  <use href="#wheel" x="24" y="38"/>
+  <use href="#wheel" x="71" y="24"/>
+  <path fill="none" stroke="#171316" stroke-width="4" stroke-linejoin="round" d="M24 38L35 21 56 12 47 34 24 38ZM47 34L31 16M71 24L56 12 52 6 58 4Q65 3 63 8L60 10"/>
+  <path fill="#171316" d="M22 17l16-7 1 4-14 8zM3 42l7-1 2 4zM9 50l8-2 2 4zM67 3l4-3-1 8z"/>
+  <circle cx="47" cy="34" r="5" fill="#171316"/><circle cx="47" cy="34" r="1.7" fill="#fff2d8"/>
+</svg>

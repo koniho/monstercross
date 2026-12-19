@@ -43,7 +43,7 @@ export class TouchHaptics {
     if (rider) return
     switch (kind) {
       case 'crash':
-        if (player.stairFallTime || player.sandFallTime) return this.offer(5, 32, 0.2)
+        if (player.overBars || player.sandFallTime) return this.offer(5, 32, 0.2)
         return this.offer(5, [62, 42, 29], 0.32)
       case 'plank':
         return this.offer(4, 42)
@@ -69,7 +69,7 @@ export class TouchHaptics {
     }
   }
 
-  private roll({ player: p, course, weather }: Race) {
+  private roll({ player: p, course }: Race) {
     if (p.jump || p.crash || p.onFoot || p.carry || p.speed < 2) {
       this.surface = undefined
       return
@@ -85,8 +85,8 @@ export class TouchHaptics {
         ? course.asphalt(p.position, p.side)
         : p.surface === 'mud'
           ? p.balance
-          : p.surface === 'sand' && (course.beach || weather === 'Wind')
-            ? course.sandShelter(p.position, p.side)
+          : p.surface === 'sand'
+            ? p.sandGrip
             : 0
     if (!changed && p.position - this.last < spacing * (1 + firm)) return
     this.last = p.position

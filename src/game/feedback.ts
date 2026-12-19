@@ -6,12 +6,11 @@ export const itemText: Record<HandupKind, string> = {
   cash: '+$75',
   drink: '+1 CROSSED HEART',
   waffle: 'STAMINA!',
-  sauce: 'HOT SAUCE!',
   donut: 'SUGAR RUSH!',
   bell: 'COWBELL!',
 }
 export type Flash = { text: string; sub: string; color: string; age: number; duration: number; priority: number }
-// One shot per can spent. Gate boosts and hot sauce share the speed effect only.
+// One shot per can spent. Gate boosts share the speed effect only.
 export const tabSnap = 0.16
 export const drinkSeconds = 1.15
 
@@ -77,11 +76,6 @@ export class Feedback {
         else this.drinkAge = 0
         this.impact = 0.13
         this.rumble = 0.105
-        break
-      case 'sauce':
-        pop('HOT SAUCE!', gold, 0.84, 3)
-        this.impact = 0.11
-        this.rumble = 0.09
         break
       case 'draft':
         if (!this.draftDelay && race.time > 3) pop('DRAFT!', aqua, 0.6, 1)

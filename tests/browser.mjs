@@ -101,11 +101,11 @@ try {
   await press('h')
   await waitFor('controls')
   await snap('controls')
-  assert.equal(await page.evaluate(() => game.profile.autoCamera), true)
+  assert.ok(await page.evaluate(() => !hud.hits.some((h) => ['motion', 'autoCamera', 'steering'].includes(h.action))))
   await press('Enter')
   await press('v')
   await press('v')
-  assert.deepEqual(await page.evaluate(() => [game.profile.bindings.pedal, game.profile.autoCamera]), ['KeyV', true])
+  assert.equal(await page.evaluate(() => game.profile.bindings.pedal), 'KeyV')
   await page.evaluate(() => game.act('defaults'))
   await press('Escape')
   await press('h')
@@ -118,7 +118,7 @@ try {
       [pedal, sprint],
     )
   }
-  // Retired controls cannot be restored by trying to remap a control.
+  // Reserved keys, including the dedicated hop, cannot be assigned to pedal.
   await press('Enter')
   for (const code of ['Space', 'c', 'l']) {
     await press(code)
@@ -174,10 +174,8 @@ try {
   await waitFor('pause')
   await snap('pause')
   await press('v')
-  await page.waitForFunction(() => !game.profile.autoCamera && stage.camera.top * 2 > 64)
-  await press('ArrowDown')
-  await press('Enter')
-  await page.waitForFunction(() => game.profile.autoCamera && stage.camera.top * 2 < 54)
+  assert.equal(await page.evaluate(() => game.screen), 'pause')
+  assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'autoCamera')))
   const held = await page.evaluate(() => game.race.waiting)
   await page.waitForTimeout(250)
   assert.equal(await page.evaluate(() => game.race.waiting), held)
@@ -292,6 +290,8 @@ try {
   await snap('water')
   await down('j')
   await page.waitForFunction(() => game.race.lap === 2)
+  // Free K for a dismount. With J held this would request a boost.
+  await up('j')
   await snap('last')
   await page.waitForFunction(() => game.race.player.position > game.race.course.length + 166)
   await down('k')
@@ -299,11 +299,13 @@ try {
   await snap('mud-run')
   await page.waitForFunction(() => game.race.player.position > game.race.course.length + 196)
   await up('k')
-  await page.waitForFunction(() => game.race.player.position > game.race.course.length + 207)
+  await page.waitForFunction(() => game.race.player.position > game.race.course.length + 200)
   await down('k')
+  await page.waitForFunction(() => !!game.race.player.hurdle)
   await snap('carry')
   await page.waitForFunction(() => game.race.player.position > game.race.course.length + 238)
   await up('k')
+  assert.equal(await page.evaluate(() => trace.events.filter(([event]) => event === 'hurdle').length), 2)
   await page.waitForFunction(() => game.race.lap === 3)
   await page.waitForTimeout(240)
   assert.match(await page.locator('#status').textContent(), /Bell lap/)
@@ -388,9 +390,14 @@ try {
   await down('j')
   await page.waitForFunction(() => game.race.player.sprint)
   await page.waitForFunction(() => game.race.player.speed > 13)
+  await down('Space')
+  await page.waitForFunction(() => game.race.player.manualHop, undefined, { timeout: 1000 })
+  await page.waitForFunction(() => !game.race.player.manualHop)
+  assert.ok(await page.evaluate(() => game.race.player.sprint && !game.race.player.boost))
+  await up('Space')
   await up('j')
   await down('w')
-  for (const k of ['Space', 'c', 'l']) {
+  for (const k of ['c', 'l']) {
     await down(k)
     await page.waitForTimeout(280)
     await up(k)
@@ -469,7 +476,7 @@ try {
           [crossing.tunnel + 26, crossing.tunnel, false],
         ]) {
           for (const rider of race.riders) rider.position = rider === race.player ? here : pack
-          stage.draw(race, 0, 0, true, !reverse, 0, 0)
+          stage.draw(race, 0, 0, !reverse, 0, 0)
           for (const [j, deck] of c.flyovers.entries()) {
             const structure = stage.bridges[j].batch.material
             const road = stage.surface.decks[j]

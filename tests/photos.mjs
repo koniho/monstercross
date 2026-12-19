@@ -148,7 +148,37 @@ async function run(page, index, reverse = false, place = 1) {
   }, place)
   await screen(page, 'podium')
   await page.waitForFunction(() => hud.hits.some((hit) => hit.action === 'shop'))
+  await page.waitForFunction(() => stage.showcase.stand.children.length === 3 && stage.showcase.pendant.visible)
   assert.ok(await page.evaluate(() => !hud.hits.some((hit) => hit.action === 'next')))
+  // The schedule can already point at the next course when the results
+  // arrive. Check the live scene against the course that was photographed.
+  const award = await page.evaluate(() => {
+    const { stand, batch, pendant, scene } = stage.showcase
+    return {
+      course: game.race.course.stage,
+      venue: stand.stage,
+      pendant: pendant.stage,
+      necklaces: scene.children.filter((child) => child.isSprite && child.visible).length,
+      collarX: pendant.position.x,
+      places: stand.children.length,
+      solidSteps: stand.children.every(
+        (mesh) =>
+          mesh.isMesh &&
+          mesh.material.isMeshLambertMaterial &&
+          mesh.material.vertexColors &&
+          !mesh.material.map &&
+          !mesh.geometry.attributes.uv,
+      ),
+      riders: batch.instances('face')?.count,
+      wheels: batch.instances('tire')?.count ?? 0,
+    }
+  })
+  assert.equal(award.venue, award.course)
+  assert.equal(award.pendant, award.course)
+  assert.equal(award.necklaces, 1)
+  assert.ok(award.solidSteps)
+  assert.ok(Math.abs(award.collarX) < 0.1)
+  assert.deepEqual([award.places, award.riders, award.wheels], [3, 3, 0])
   return roll.frames[0].course
 }
 async function tap(page, action, delta) {
@@ -219,6 +249,40 @@ try {
   assert.ok(await page.evaluate(() => game.countdown > 0))
   await press('ArrowLeft')
   assert.equal(await page.evaluate(() => game.film.selected), (index + 2) % 3)
+  // Sample the two full-size sheets during an actual keyboard turn.
+  // The old print must be on top on the way out and underneath on the way back.
+  const frames = await page.evaluate(() => {
+    const c = hud.c
+    const draw = c.drawImage
+    const now = game.clock
+    const slides = []
+    let layers
+    c.drawImage = function (image, ...args) {
+      if (image.width === 920 && image.height === 1078) {
+        const m = this.getTransform()
+        const center = m.transformPoint({ x: image.width / 2, y: image.height / 2 })
+        layers.push(center.x / (Math.hypot(m.a, m.b) * image.width))
+      }
+      return draw.call(this, image, ...args)
+    }
+    try {
+      for (const age of [0.1, 0.2, 0.32, 0.5]) {
+        game.clock = game.photoSlide.at + age
+        layers = []
+        hud.draw()
+        slides.push(layers)
+      }
+      return slides
+    } finally {
+      game.clock = now
+      delete c.drawImage
+    }
+  })
+  const [leaving, clear, returning, settled] = frames
+  assert.ok(leaving[1] > leaving[0] + 0.4)
+  assert.ok(Math.abs(clear[1] - clear[0]) > 1.1)
+  assert.ok(returning[0] > returning[1] + 0.4)
+  assert.equal(settled.length, 1)
   await page.evaluate(() => game.update(9))
   assert.ok(await page.evaluate(() => !game.countdown && game.screen === 'podium'))
   assert.deepEqual(
@@ -275,10 +339,8 @@ try {
   await screen(page, 'shop')
   await sameMusic()
   await press('t')
-  await screen(page, 'stages')
-  await sameMusic()
-  await press('Escape')
   await screen(page, 'shop')
+  assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'stages')))
   await sameMusic()
   await press('Escape')
   await screen(page, 'title')
@@ -372,7 +434,7 @@ try {
     canvas.height = 1078
     const c = canvas.getContext('2d', { willReadFrequently: true })
     const info = { course: 'Cowbell County', date: '16 DEC 2026', seed: 31 }
-    return [0, 0.52, 1.61, 2.16, captionTime(info) + 0.01, 6].map((s) => {
+    return [0, 0.52, 1.61, 2.16, captionTime(info) + 0.01, 6, undefined].map((s) => {
       c.clearRect(0, 0, 920, 1078)
       inscribe(c, info, s)
       const count = (y, h) => new Uint32Array(c.getImageData(0, y, 920, h).data.buffer).filter((v) => v).length
@@ -383,6 +445,7 @@ try {
   assert.ok(samples[1][0] > 0 && samples[1][0] < samples[2][0] && samples[2][1] === 0)
   assert.ok(samples[3][1] > 0 && samples[3][1] < samples[4][1])
   assert.deepEqual(samples[4], samples[5])
+  assert.deepEqual(samples[6], samples[5], 'Album captions must be complete on the first frame')
 
   // Hold a third print in the encoder while resetting from the podium.
   // A late IndexedDB write must not put it back in the empty album.
@@ -445,6 +508,7 @@ try {
   const selected = await phone.evaluate(() => game.film.selected)
   await tap(phone, 'holdPrint', -58)
   assert.equal(await phone.evaluate(() => game.film.selected), (selected + 1) % 3)
+  assert.equal(await phone.evaluate(() => game.photoSlide), undefined)
   await tap(phone, 'holdPrint')
   assert.equal(await phone.evaluate(() => game.screen), 'podium')
   assert.equal(await phone.evaluate(() => game.film.selected), (selected + 2) % 3)
@@ -456,6 +520,8 @@ try {
   assert.ok(await phone.evaluate(() => !hud.hits.some((h) => ['album', 'photos', 'flip'].includes(h.action))))
   await tap(phone, 'shop')
   await screen(phone, 'shop')
+  await phone.waitForFunction(() => hud.hits.some((h) => h.action === 'next'))
+  assert.ok(await phone.evaluate(() => !hud.hits.some((h) => h.action === 'stages')))
   await phone.waitForFunction(() => mixer.results.playing && !mixer.theme.playing)
   await tap(phone, 'next')
   await screen(phone, 'race')

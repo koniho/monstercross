@@ -76,7 +76,7 @@ Older photos with no recorded finish draw from four of the same lines that work 
 56. Four ahead. Three heckling.
 57. They dropped me mid-heckle.
 58. I passed my lunch twice.
-59. Next time, less hot sauce.
+59. I missed the waffle.
 60. I should've run that bit.
 61. My socks used to be white.
 62. Fifth on purpose. Honest.

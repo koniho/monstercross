@@ -1,0 +1,230 @@
+# Local builds work without store accounts. Only testing, internal and beta upload.
+require "json"
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+require File.join(ROOT, "fastlane", "testflight_group")
+APP_ID = "com.koniho.monstercross"
+ANDROID_BUNDLE = File.join(ROOT, "android/app/build/outputs/bundle/release/app-release.aab")
+PLAY_NOTES = File.join(ROOT, "fastlane/metadata/android")
+# Public upload certificate registered with Play. Change only after an upload key reset.
+PLAY_UPLOAD_SHA256 = "45E549BC415F43719536464CA55084A6A859BBEA51E48C253B4BEFDA2FDC6966"
+
+def required_setting(name)
+  value = ENV[name].to_s
+  UI.user_error!("Set #{name} for MonsterCross") if value.strip.empty?
+  value
+end
+
+def private_file(name, path = required_setting(name))
+  UI.user_error!("#{name} must be an absolute path to a readable file") unless path.start_with?("/") && File.file?(path) && File.readable?(path)
+  UI.user_error!("Keep #{name} outside the checkout") if File.realpath(path).start_with?(ROOT + "/")
+  path
+end
+
+def credentials(name, keys)
+  path = private_file(name)
+  data = JSON.parse(File.read(path))
+  valid = data.is_a?(Hash) && keys.all? { |field| data[field].is_a?(String) && !data[field].strip.empty? }
+  valid &&= data["type"] == "service_account" if name == "MCX_PLAY_KEY_FILE"
+  UI.user_error!("Check the credential format in #{name}") unless valid
+  [path, data]
+rescue JSON::ParserError
+  UI.user_error!("#{name} must point to valid JSON")
+end
+
+# A team can share an existing private key file without embedding it in a
+# second JSON file. Only use the credential explicitly selected for this app.
+def apple_key_options
+  path, data = credentials("MCX_ASC_KEY_FILE", %w[key_id issuer_id])
+  options = { key_id: data["key_id"], issuer_id: data["issuer_id"] }
+  sources = %w[key key_file].select { |key| data[key].is_a?(String) && !data[key].strip.empty? }
+  UI.user_error!("Provide exactly one key or key_file in MCX_ASC_KEY_FILE") unless sources.size == 1
+  if sources.first == "key_file"
+    key = File.expand_path(data["key_file"], File.dirname(path))
+    options[:key_filepath] = private_file("key_file", key)
+  else
+    options[:key_content] = data["key"]
+    options[:is_key_content_base64] = data["is_key_content_base64"] == true
+  end
+  options
+end
+
+def play_access(options)
+  channel = options[:channel] || "closed"
+  track = { "closed" => "alpha", "internal" => "internal" }[channel]
+  UI.user_error!("Choose channel:closed or channel:internal") unless track
+  # Supply accepts promotion and additional artifacts from the shell, too.
+  # Do not inherit releases configured for a different project on this Mac.
+  %w[SUPPLY_TRACK_PROMOTE_TO SUPPLY_AAB_PATHS SUPPLY_APK SUPPLY_APK_PATHS SUPPLY_ROOT_URL
+     SUPPLY_MAPPING SUPPLY_MAPPING_PATHS SUPPLY_JSON_KEY_DATA].each do |name|
+    UI.user_error!("Unset #{name} for MonsterCross testing") unless ENV[name].to_s.empty?
+  end
+  key, = credentials("MCX_PLAY_KEY_FILE", %w[type client_email private_key])
+  { package_name: APP_ID, track: track, json_key: key }
+end
+
+def verify_play_signature(path)
+  UI.user_error!("Release bundle missing") unless File.file?(path)
+  jdk = ENV["JAVA_HOME"] ? File.join(ENV["JAVA_HOME"], "bin") + "/" : ""
+  result = sh("#{jdk}jarsigner", "-J-Duser.language=en", "-verify", path, log: false)
+  unless result.include?("jar verified.") && !result.include?("unsigned entries")
+    UI.user_error!("Android upload signature missing or incomplete")
+  end
+  cert = sh("#{jdk}keytool", "-J-Duser.language=en", "-printcert", "-jarfile", path, log: false)
+  fingerprint = cert[/^\s*SHA256:\s*([A-Fa-f0-9:]+)\s*$/, 1].to_s.delete(":").upcase
+  UI.user_error!("Wrong MonsterCross upload certificate. Check Play Console under App signing.") unless fingerprint == PLAY_UPLOAD_SHA256
+end
+
+def play_release
+  gradle = File.read(File.join(ROOT, "android/app/build.gradle"))
+  UI.user_error!("Unexpected Android application ID") unless gradle[/^\s*applicationId\s+"([^"]+)"/, 1] == APP_ID
+  code = gradle[/^\s*versionCode\s+(\d+)\s*$/, 1]
+  version = gradle[/^\s*versionName\s+"([^"]+)"/, 1]
+  UI.user_error!("Missing Android version") unless code && version
+  file = File.join(PLAY_NOTES, "en-US/changelogs", "#{code}.txt")
+  UI.user_error!("Add 1–500 characters of release notes at #{file}") unless File.file?(file) && (1..500).cover?(File.read(file).strip.length)
+  {
+    aab: File.join(ROOT, "build/play/MonsterCross-#{code}.aab"),
+    release_status: "draft", version_name: "#{version} (#{code})",
+    skip_upload_aab: false,
+    metadata_path: PLAY_NOTES, skip_upload_apk: true, skip_upload_metadata: true,
+    skip_upload_images: true, skip_upload_screenshots: true, skip_upload_changelogs: false
+  }
+end
+
+platform :android do
+  desc "Build a local debug APK"
+  lane :build do
+    sh("npm", "run", "android:sync")
+    sh("cd ../android && ./gradlew :app:assembleDebug --console=plain")
+  end
+
+  desc "Check Play notes and build an unsigned release bundle locally"
+  lane :check_bundle do
+    play_release
+    sh("npm", "run", "android:sync")
+    sh("cd ../android && ./gradlew :app:bundleRelease --console=plain -PmcxSignUpload=false")
+  end
+
+  desc "Create a signed Play bundle without uploading"
+  lane :bundle do
+    private_file("MCX_UPLOAD_STORE_FILE")
+    required_setting("MCX_UPLOAD_KEY_ALIAS")
+    unless ENV["MCX_MAC_UPLOAD_KEYCHAIN"] == "1"
+      %w[MCX_UPLOAD_STORE_PASSWORD MCX_UPLOAD_KEY_PASSWORD].each { |name| required_setting(name) }
+    end
+    output = play_release.fetch(:aab)
+    sh("npm", "run", "android:sync")
+    sh("sh", "../scripts/sign-android.sh")
+    verify_play_signature(ANDROID_BUNDLE)
+    # An unsigned build reuses Gradle's output. Keep the verified artifact
+    # under its version code so the console and Supply get the same file.
+    FileUtils.mkdir_p(File.dirname(output))
+    FileUtils.cp(ANDROID_BUNDLE, output)
+    UI.success("Verified signed bundle at #{output}")
+    output
+  end
+
+  desc "Read Google Play testing version codes without publishing"
+  lane :verify_access do |options|
+    google_play_track_version_codes(**play_access(options))
+  end
+
+  desc "Build and upload a draft to closed testing (or channel:internal)"
+  lane :testing do |options|
+    upload = play_access(options).merge(play_release)
+    bundle
+    upload_to_play_store(**upload)
+  end
+end
+
+def apple_project(mac:)
+  team = required_setting("MCX_APPLE_TEAM_ID")
+  UI.user_error!("Invalid Apple team ID") unless team.match?(/\A[A-Z0-9]{10}\z/)
+  sh("node", "../scripts/check-apple-icon.mjs")
+  sh("npm", "run", mac ? "mac:sync" : "ios:sync")
+  project = mac ? "macos/MonsterCross.xcodeproj" : "ios/App/App.xcodeproj"
+  { project: File.join(ROOT, project), scheme: mac ? "MonsterCross" : "App", team: team }
+end
+
+# Use the account signed into Xcode. Xcode can cloud-sign during upload without
+# a local distribution key or an App Store Connect team API key.
+def apple_internal(mac:)
+  target = apple_project(mac: mac)
+  dir = File.join(ROOT, "build/testflight", mac ? "mac" : "ios")
+  archive = File.join(dir, "MonsterCross.xcarchive")
+  destination = mac ? "generic/platform=macOS" : "generic/platform=iOS"
+  options = File.join(ROOT, "fastlane/TestFlightInternal.plist")
+  FileUtils.mkdir_p(dir)
+  sh("xcodebuild", "archive", "-quiet", "-project", target[:project], "-scheme", target[:scheme],
+     "-configuration", "Release", "-destination", destination, "-archivePath", archive,
+     "-derivedDataPath", File.join(dir, "DerivedData"), "-allowProvisioningUpdates",
+     "CODE_SIGN_STYLE=Automatic", "DEVELOPMENT_TEAM=#{target[:team]}")
+  id = sh("plutil", "-extract", "ApplicationProperties.CFBundleIdentifier", "raw",
+          File.join(archive, "Info.plist"), log: false).strip
+  UI.user_error!("Unexpected Apple bundle ID") unless id == APP_ID
+  internal = sh("plutil", "-extract", "testFlightInternalTestingOnly", "raw", options, log: false).strip
+  UI.user_error!("Missing internal TestFlight restriction") unless internal == "true"
+  sh("xcodebuild", "-exportArchive", "-archivePath", archive,
+     "-exportPath", File.join(dir, "Upload"), "-exportOptionsPlist", options, "-allowProvisioningUpdates")
+end
+
+def apple_beta(mac:)
+  key = app_store_connect_api_key(**apple_key_options)
+  target = apple_project(mac: mac)
+  team = target[:team]
+  settings = {
+    project: target[:project], scheme: target[:scheme],
+    configuration: "Release", export_method: "app-store", export_team_id: team,
+    xcargs: "DEVELOPMENT_TEAM=#{team}", output_directory: File.join(ROOT, "build", mac ? "mac" : "ios"),
+    output_name: "MonsterCross"
+  }
+  package = mac ? { pkg: build_mac_app(**settings) } : { ipa: build_app(**settings) }
+  upload_to_testflight(**package, app_identifier: APP_ID, app_platform: mac ? "osx" : "ios",
+                       api_key: key, skip_submission: true, skip_waiting_for_build_processing: true)
+end
+
+platform :ios do
+  desc "Check private TestFlight groups. Pass invite:true to add missing DDDumpling testers by email"
+  lane :testers do |options|
+    app_store_connect_api_key(**apple_key_options)
+    report = MonsterCrossTesters.run(Spaceship::ConnectAPI, invite: options[:invite] == true)
+    UI.message(JSON.generate(report))
+  end
+
+  desc "Build the iOS Simulator app locally"
+  lane :build do
+    sh("npm", "run", "ios:sync")
+    sh("xcodebuild", "build", "-project", "../ios/App/App.xcodeproj", "-scheme", "App",
+       "-configuration", "Debug", "-destination", "generic/platform=iOS Simulator",
+       "-derivedDataPath", "../build/ios-simulator")
+  end
+
+  desc "Sign with Xcode and upload for internal iOS TestFlight testing only"
+  lane :internal do
+    apple_internal(mac: false)
+  end
+
+  desc "Archive the iOS app and upload to TestFlight"
+  lane :beta do
+    apple_beta(mac: false)
+  end
+end
+
+platform :mac do
+  desc "Build the local Mac app"
+  lane :build do
+    sh("npm", "run", "mac:build")
+  end
+
+  desc "Sign with Xcode and upload for internal Mac TestFlight testing only"
+  lane :internal do
+    apple_internal(mac: true)
+  end
+
+  desc "Archive the Mac app and upload to TestFlight"
+  lane :beta do
+    apple_beta(mac: true)
+  end
+end

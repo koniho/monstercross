@@ -89,16 +89,17 @@ test('Crosswind varies over time, flips sides, and drops in the packed line with
     const c = new Course(false, 3, reverse)
     const s = (c.boards[0] + c.boards[1]) / 2
     const times = Array.from({ length: 100 }, (_, i) => i / 10).sort((a, b) => c.gust(s, a) - c.gust(s, b))
+    const lane = reverse ? -1.8 : 1.8
     const shift = (time: number, offset: number) => {
       const race = new Race(c, freshProfile(), 2)
       race.time = time
+      for (let pass = 0; pass < 2; pass++) race.mud.roll(s - 3, lane, s + 3, lane)
       const r = rider(s, offset)
       ride(race, r, keys)
       assert.equal(r.steer, 0)
       close(c.yaw(r.position) + r.yaw, c.yaw(s))
       return r.slide
     }
-    const lane = c.sandLine(s)
     const out = lane > 0 ? -2.8 : 2.8
     const gust = shift(times.at(-1)!, out)
     assert.ok(Math.abs(gust) > 2 * Math.abs(shift(times[0], out)))

@@ -159,7 +159,7 @@ try {
     for (const label of ['START!', 'PALMARÈS', 'PHOTO ALBUM']) assert.ok(title.includes(label), device + ' ' + label)
     assert.doesNotMatch(
       title,
-      /\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
+      /Click for sound|\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
     )
     await shot('title')
     if (mobile) await page.touchscreen.tap(59, 27)
@@ -169,9 +169,11 @@ try {
       const help = await printed('keyboard')
       assert.match(help, /TAP TO HOP \/ HOLD TO SPRINT/)
       assert.match(help, /J\+K \/ SHIFT/)
-      assert.match(help, /tap J per plank/i)
+      assert.match(help, /tap J or Space per plank/i)
       assert.match(help, /RESET ALL/)
-      assert.doesNotMatch(help, /\bSPACE\b|\bL\b/)
+      assert.doesNotMatch(help, /EXTRA MOTION|CAMERA/i)
+      assert.match(help, /\bSPACE\s+HOP\b/i)
+      assert.doesNotMatch(help, /\bL\b/)
       await shot('controls')
       await page.keyboard.press('Escape')
       await page.keyboard.press('l')
@@ -202,11 +204,14 @@ try {
     await status('Cowbell County')
     const menu = await printed('stage menu')
     assert.match(menu, /CHOOSE A STAGE/)
-    assert.match(menu, /Training/i)
+    assert.match(menu, /GET TRAINED/)
+    assert.match(menu, /366 M \/ LAP/)
+    assert.match(menu, /529 M \/ LAP/)
+    assert.doesNotMatch(menu, /Coach Mika|Next Cup stage|\b(Clear|Rain|Sunset|Wind|Mist|Night|Overcast)\b/i)
     assert.doesNotMatch(menu, /\b(SPACE|ENTER|J|K)\b/i)
     await pick(640, 107, 'ArrowRight')
     await status('Citadel Grind forward')
-    assert.match(await page.locator('#status').textContent(), /Peak 32 metres/)
+    assert.match(await page.locator('#status').textContent(), /529 metres per lap\. Peak 32 metres/)
     await shot('peaks')
     await pick(471, 345, 'Tab')
     await status('Reverse')
@@ -215,7 +220,9 @@ try {
     await status('Costa Blanca locked')
     await pick(650, 345, 'j')
     await status('Costa Blanca locked')
-    assert.doesNotMatch(await printed('locked'), /START RACE/)
+    const locked = await printed('locked')
+    assert.match(locked, /LOCKED/i)
+    assert.doesNotMatch(locked, /START RACE|Top 3 on a new course/i)
     await shot('locked')
     await pick(694, 23, 'Escape')
     await openStages()
@@ -236,7 +243,9 @@ try {
     }
     if (mobile) {
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
-      assert.match(await page.locator('[data-control="hop"]').textContent(), /Hop \+ Run/)
+      const hop = page.locator('[data-control="hop"]')
+      assert.match(await hop.getAttribute('aria-label'), /Tap to hop\. Hold to sprint\./i)
+      assert.ok(await hop.locator(':scope > img:visible').evaluate((icon) => icon.naturalWidth > 0))
       const inks = await page.locator('.touch-pad').evaluate((node) => {
         const style = getComputedStyle(node)
         return ['ink', 'paper', 'teal', 'gold', 'pink'].map((name) => style.getPropertyValue('--' + name).trim())
@@ -270,7 +279,7 @@ try {
       await status('pause')
       assert.match(await printed('rotation pause', false), /RESUME/i)
       await shot('resume')
-      await page.touchscreen.tap(422, 124)
+      await page.touchscreen.tap(422, 144)
       await page.locator('.touch-pad').waitFor({ state: 'visible' })
       assert.equal(await page.locator('.touch-pad .held').count(), 0)
       await page.goBack()
@@ -285,25 +294,19 @@ try {
     }
     await status('pause')
     if (mobile) {
-      await page.touchscreen.tap(422, 285)
+      await page.touchscreen.tap(422, 255)
       await status('controls')
       const menu = await printed('phone controls', false)
-      assert.match(menu, /STEERING/i)
-      assert.match(menu, /Hold Brake/i)
+      assert.match(menu, /Point Pedal/i)
+      assert.doesNotMatch(menu, /STEERING|RIDER|EXTRA MOTION|CAMERA/i)
+      assert.match(menu, /Hold the bottom button to slow down/i)
       assert.match(menu, /Reset All/i)
-      await page.touchscreen.tap(470, 47)
-      await status('Rider steering')
-      const riderTips = await printed('Rider steering', false)
-      assert.match(riderTips, /Hold Brake/i)
-      assert.match(riderTips, /Push up to ride\. Center to coast/i)
-      assert.doesNotMatch(riderTips, /pull down/i)
-      await page.touchscreen.tap(558, 47)
-      await status('Screen steering')
-      assert.match(await printed('Screen steering', false), /Hold Brake/i)
+      assert.match(menu, /Sound effects/i)
+      assert.match(menu, /Music/i)
       await shot('screen-controls')
       await page.touchscreen.tap(681, 47)
       await status('pause')
-      await page.touchscreen.tap(422, 124)
+      await page.touchscreen.tap(422, 144)
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
     }
     await page.goto(citadel, { timeout: 45000 })
@@ -342,11 +345,7 @@ try {
     }
     if (!mobile) {
       await page.keyboard.press('v')
-      await status('Fixed course view')
-      await page.waitForTimeout(520)
-      await shot('fixed')
-      await page.keyboard.press('v')
-      await status('Automatic race camera')
+      assert.doesNotMatch(await printed('single camera', false), /Fixed course view|Camera.*Fixed/i)
     }
     const field = await page.goto(training, { timeout: 45000 })
     assert.equal(await field.text(), await readFile('dist/index.html', 'utf8'), 'Unexpected training build')
@@ -362,7 +361,7 @@ try {
     await shot('training')
     if (mobile) {
       // The same saved layout follows a direct link into Training.
-      assert.ok(await page.locator('.touch-pad.pointing').isVisible())
+      assert.ok(await page.locator('.touch-pad').isVisible())
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
       await shot('point')
     }
@@ -373,6 +372,8 @@ try {
     if (!mobile) {
       // Use the public drill menu and Mika's announcements in the
       // production build. No access to simulation internals here.
+      await page.keyboard.press('ArrowLeft')
+      await status('Hill & descent')
       await page.keyboard.press('ArrowLeft')
       await status('Taped turns')
       await page.keyboard.press('ArrowLeft')
@@ -411,6 +412,11 @@ try {
     }
     if (mobile) {
       await page.touchscreen.tap(232, 260)
+      await status('Coach Mika. Feel the climb!')
+      await shot('hill')
+      await page.touchscreen.tap(61, 27)
+      await status('Choose a drill')
+      await page.touchscreen.tap(232, 213)
       await status('Coach Mika. First bend goes right!')
       await shot('turns')
     }
@@ -419,7 +425,7 @@ try {
     if (mobile) {
       await page.goBack()
       await status('pause')
-      await page.touchscreen.tap(422, 285)
+      await page.touchscreen.tap(422, 255)
     } else await page.keyboard.press('h')
     await status('controls')
     if (!mobile) await page.keyboard.press('ArrowUp')
@@ -438,7 +444,7 @@ try {
     await status('Vegas Inferno locked')
     const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
     assert.equal(fresh.unlocked, 2)
-    assert.equal(fresh.steering, 'screen')
+    for (const option of ['steering', 'autoCamera', 'motion']) assert.ok(!(option in fresh))
     for (const url of files.keys()) {
       if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
     }

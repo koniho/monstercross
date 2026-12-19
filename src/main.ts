@@ -10,15 +10,20 @@ import { TouchPad } from './view/touch.ts'
 import { downloadPrint } from './view/photos.ts'
 import { Hud } from './view/hud.ts'
 import { Mixer } from './audio/mixer.ts'
-import { loadRecordings } from './audio/recordings.ts'
+import { loadRecordings, type Recordings } from './audio/recordings.ts'
 import { loadArt } from './view/art.ts'
+import { pendantSheet } from './view/podiumArt.ts'
 import { fullscreenGuide, landscapePrompt } from './view/landscape.ts'
 import { pauseOnBack } from './view/navigation.ts'
 
 async function start() {
-  landscapePrompt()
-  const [recordings] = await Promise.all([
-    loadRecordings(),
+  const native = import.meta.env.MODE === 'native'
+  if (!native) landscapePrompt()
+  // The first playable frame only depends on the artwork and lettering.
+  // The mixer picks up each decoded recording as it becomes available.
+  const recordings: Recordings = {}
+  void loadRecordings(recordings)
+  await Promise.all([
     loadArt(),
     ...[
       '400 60px "MonsterCross Ballpoint"',
@@ -29,13 +34,13 @@ async function start() {
     ].map((style) => document.fonts.load(style)),
   ])
   const game = new Session()
-  const guide = fullscreenGuide()
+  const guide = !native && fullscreenGuide()
   if (guide)
     game.fullscreenHelp = () => {
       if (game.input.racing) game.act('pause')
       guide()
     }
-  pauseOnBack(game)
+  if (!native) pauseOnBack(game)
   game.onDownload = downloadPrint
   void game.album.loadCover()
   // Shared stage links open a single race without advancing a saved Cup.
@@ -51,6 +56,11 @@ async function start() {
   const hud = new Hud(stage, game)
   const touch = new TouchPad(game)
   const audio = new Mixer(game, recordings)
+  if (native) {
+    void import('./native.ts')
+      .then(({ connectPhone }) => connectPhone(game, touch, hud.cancelEdgeSwipe, audio))
+      .catch((error) => console.warn('Using browser controls for Back', error))
+  }
   game.titlePosition = () => audio.titlePosition
   // Browsers can stop rendering as soon as a tab goes into the background.
   // Apply the pause and mute before waiting for another animation frame.
@@ -61,7 +71,10 @@ async function start() {
   window.addEventListener('pointerup', (e) => {
     if (e.pointerType === 'touch' && game.soundBlocked) audio.unlock()
   })
-  game.onMenu = (name) => audio.menu(name)
+  game.onMenu = (name) => {
+    if (name === 'start' && !game.race.training) pendantSheet()
+    audio.menu(name)
+  }
   game.onCue = (event) => {
     stage.effects.event(game.race, event, game.profile.motion)
     audio.cue(event)
@@ -91,7 +104,6 @@ async function start() {
   audio.unlock()
   audio.update()
 
-  let warmed = false
   let then = performance.now(),
     revision = game.revision
   function frame(t: number) {
@@ -119,10 +131,9 @@ async function start() {
       revision = game.revision
     }
     if (dt > 0) hud.fps += 0.05 * (1 / dt - hud.fps)
-    // Prepare the start line once, then let the opaque printed title run
-    // without drawing eight hidden game models behind it on every frame.
+    // Never hold the first title frame for a hidden 3D race.
     if (
-      (warmed && game.screen === 'title') ||
+      game.screen === 'title' ||
       game.screen === 'opening' ||
       game.screen === 'stages' ||
       game.screen === 'riders' ||
@@ -133,13 +144,11 @@ async function start() {
       stage.renderer.info.reset()
       stage.renderer.clear()
     } else {
-      warmed = true
       const shutter = stage.draw(
         game.race,
         game.clock,
         game.intro,
         game.profile.motion,
-        game.profile.autoCamera,
         game.frozen ? 0 : dt,
         game.feedback.rumble,
         game.banter,
@@ -156,7 +165,7 @@ async function start() {
     if (podium) hud.draw()
     requestAnimationFrame(frame)
   }
-  if (import.meta.env.DEV) Object.assign(window, { game, stage, hud, mixer: audio })
+  if (import.meta.env.DEV) Object.assign(window, { game, stage, hud, touchPad: touch, mixer: audio })
   requestAnimationFrame(frame)
 }
 start().catch((error) => {

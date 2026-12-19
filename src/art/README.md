@@ -57,7 +57,7 @@ python -m pip install fonttools==4.69.1 brotli==1.2.1
 python scripts/build-title-font.py
 ```
 
-The built-in OpenAI image generation tool created [the skeletal courier](grim-rider.webp) in two passes. The transparent cutout retains the original 1254 by 1254 resolution. [The poster](../view/poster.ts) adds the halftone pattern, spokes, course details, dialogue and navigation. The title and intro share the same live lettering.
+The built-in OpenAI image generation tool created [the skeletal courier](grim-rider.webp). The transparent cutout retains the original 1254 by 1254 resolution. [The poster](../view/poster.ts) adds the halftone pattern, spokes, course details, dialogue and navigation. The title and intro share the same live lettering.
 
 ### Illustration prompt
 
@@ -76,6 +76,27 @@ Only the rider and their bicycle as a clean irregular cutout. Actual transparent
 Use case: precise-object-edit
 The source is my original transparent cycling mascot for a punk bike race flyer. Keep this beautiful exact illustration, print texture, camera angle, pose, colors, drop bars, yellow lightning cap, skull, hands, shoes, bike and alpha. Fix just the far bent leg, which is impossibly high up at the handlebar. Lower its bent KNEE so it is level with the horizontal handlebar, behind the bar, below the rider's chin. Lower its yellow shoe straight DOWN into the middle of the empty black triangle of the bicycle frame to rest on a raised far pedal, just ABOVE and to the LEFT of the crankset at the bottom bracket. The far pedal needs a real visible metal crank arm with matching length to the opposite crank so the bike works. The two pedals are opposite one another, one high and one low on the vertical axis through the crankset. The far foot is well below the top pink frame tube. Keep the pink tube visible IN FRONT of that far ankle, which should be BEHIND the frame with the knee on the far side. Preserve the stretched leg and its shoe.
 Maintain the screen printed hand-inked quality, colour and anatomy. No new elements, text, logos, graphics, surroundings, signatures or floor. Fully transparent background, including spaces between spokes.
+```
+
+### Grip correction
+
+The built-in image tool used a 372 × 372 crop starting at (44, 242) and a mirrored close-up of the far hand in the supplied drop-bar photo. The final composite preserves the original elbow and puts the thumb in front of the bar, with the fingertips visible underneath.
+
+```text
+Use case: precise-object-edit. Correct which side of a skeleton cyclist's grip we see. Image 1 is the edit target, a transparent square crop from a punk woodcut illustration. Image 2 is the exact correct hand pose and occlusion reference, already facing the right way, the far hand on the bike.
+Replace ONLY the wrong four long bones drawn across the handlebar in image 1. Show the INNER thumb side of the skeleton's right hand, gripping the far bar just like the hand in image 2. The black taped bar goes visibly THROUGH the grip, BETWEEN ONE near thumb and FOUR hidden fingers. Put the wrist higher so it rests over the top of the bend, keeping the existing bent forearm connected naturally.
+Crucial layering, from viewer to back: one ivory SKELETAL THUMB, then black tape, then fingers. Draw just ONE clearly visible short jointed ivory thumb on the near side of the bar. The thumb flows from the wrist, slanting down and left, bending slightly at the knuckle and hooking under the black bar, as in reference 2. On the far side of the bar, the fingers wrap from the front around the far side and back underneath. The black bar completely hides the lengths of all four fingers. Only a few compact, separated, curled ivory fingertip ends peek out from underneath the bar to the right of the thumb. The fingers must NOT cover the facing side of the black tape. No exposed row of long fingers or bony fist on the near surface. Keep lots of black tape visible left and right of the thumb. The thumb and the brake lever are separate shapes.
+Exactly match image 1's thick distressed black ink outlines, creamy ivory bones and sparse flecks of stipple. Keep the black brake hood and long lever on the left, elbow and turquoise sleeve at the upper right, bar wrapping and black curved drop below, tiny tire corner, all object positions, proportions and square framing unchanged. No skin or green handlebar, no second arm, no background or text. Real transparent alpha throughout the empty space.
+```
+
+### Drivetrain correction
+
+The built-in OpenAI image tool edited a 666 × 666 crop of [the rider](grim-rider.webp) starting at (468, 570). The raised right pedal sits on the far side of the frame. The visible chainring drives the rear wheel on the rider’s left. The composite keeps the original raised pedal, hands and upper body. The poster draws the torn edge across the front tire and lets the low pedal overlap the paper.
+
+```text
+Use case: precise-object-edit of my original punk woodcut. The attached square transparent PNG is the ONLY edit target. It is a register-sensitive patch for the bottom of a much bigger illustration. Keep the exact 1:1 crop, scale, all four edges, frame joints, pedals and shoe positions, tires and limbs, and identical gritty ink style. Transparent alpha cutout as source including between spokes. This is a single speed LEFT HAND DRIVE bicycle for my game. Fix just the DRIVETRAIN in the lower central part of the crop. The current diagram is wrong. This needs two specific changes:
+1. The BIG CHAINRING is in front of the hot pink tubes, toward the viewer. Put an imposing black and aged ivory punk etched steel toothed oval bicycle chainring, with four or five strong cut-out spokes, bolts, shiny teeth, and the single chain wrapping around its top left and bottom, dead centered on the existing silver spindle bolt at (34% image width,65% height). Diameter about 34% of image height. It is photographed at three-quarter angle so slightly foreshortened left to right. It visibly COVERS the pink frame's lower V joint. The upper run of chain runs across the FRONT of the pink seat tube at left and in front of the pink rear stay by the cog. The chain continues behind the long foreground pink sock to a small rear sprocket in front of the right rear hub. Keep the entire low yellow sneaker and shin perfectly unchanged IN FRONT of the chain and ring.
+2. The raised yellow sneaker on the left is the FAR FOOT, on the other side of the bike. Its existing upright silver crank ARM needs to be moved leftward and recessed BEHIND both the chainring and pink frame. Show ONLY A SHORT SLIVER of the top of that little far crank descending from the raised shoe, disappearing behind the top of the new chainring and far side of pink frame. No upward silver arm in front of the gear. There must be ONLY ONE visible full silver crank arm, the one pointing DOWN from the middle spindle to the low foreground yellow sneaker, which stays intact as is. Keep the same 2 shoes, pink socks, same wheel and bike and flat hand inked punk halftone aesthetic. No text or annotations, no new elements, NO background. Do not reframe, do not complete partial objects at edges.
 ```
 
 ## Earlier masthead
@@ -109,3 +130,20 @@ Input image 1 is the exact reference for the three original MonsterCross bike co
 In each third show a different rider in RIGHT-FACING PROFILE with head thrown BACK about 48 degrees, chin high, eyes shut, mouth OPEN facing the upper RIGHT corner, about to catch a drink poured from the sky after a huge sprint. The dark opening of each mouth needs to be obvious, framing it with teeth and a tongue, with clear empty space above and to the right of the lips. We will animate the drink separately. Only heads, necks and shoulders. No liquid, no splashes, no arms, no hands, no cans or bottles, no props.
 Left third only: wiry brown-skinned adult with black curls, stubble, nose ring, yellow cycling cap with black lightning bolt, black plaid and yellow bag strap. Center third only: athletic Black adult woman with red bandanna, flying black locs and hoop earring, chunky black square eyeglasses, black denim. Right third only: stocky older white mechanic with huge wild ginger beard, round wire glasses, orange cap and black T shirt.
 Use the same gritty 1970s underground cycling comic pen and ink, vibrant worn screenprinted colors, chunky black shadows, crosshatching, flecked paper texture WITHIN the artwork, anatomical faces, realistic adult proportions. Transparent outside cutouts. No added words, stickers, borders, backgrounds or watermark.
+
+## Podiums and pendants
+
+All eight courses share the original sunburst backdrop. [Rostrum](../view/rostrum.ts) builds each step in 3D, including the planks, stonework, trim and raised MonsterCross Cut numbers. [The model builder](../view/rostrumGeometry.ts) combines those parts into one vertex-coloured mesh per step. The riders and stands share the same cel lighting and ink pass. The podium materials use no images.
+
+| Course | Step | Winner’s pendant |
+|---|---|---|
+| Cowbell County | Oak barrel with iron hoops | Skull and crossed spanners |
+| Citadel Grind | Stone battlements with red banners | Crowned skull and sprocket |
+| Costa Blanca | Glazed mosaic plinth | Sun skull |
+| Dune Patrol | Rope and jetty timbers | Winged bird skull |
+| Blackwater | Mossy stump with sawn end grain | Tentacled skull |
+| Frostbite Pass | Fractured ice | Ram skull |
+| Montrose Cross | Riveted steel with Chicago stars | Chain-link diamond |
+| Vegas Inferno | Stacks of casino chips | Burning spade |
+
+Only the winner wears a pendant. OpenAI image generation produced the [eight pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows in course order. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain.

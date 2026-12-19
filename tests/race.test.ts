@@ -98,7 +98,7 @@ test('The finish is invalid without every ordered checkpoint, including both fly
 })
 
 test('Each handup is shared, moves to the opposite side and cannot be stolen twice in one lap', () => {
-  for (const kind of ['cash', 'drink', 'waffle', 'sauce', 'donut', 'bell'] as const) {
+  for (const kind of ['cash', 'drink', 'waffle', 'donut', 'bell'] as const) {
     const race = start()
     const item = race.items.find((v) => v.kind === kind)!
     const r = race.player
@@ -112,13 +112,15 @@ test('Each handup is shared, moves to the opposite side and cannot be stolen twi
     assert.ok(race.events.some((e) => e.kind === kind && e.rider === 0))
     if (kind === 'cash') assert.equal(r.cash, 75)
     if (kind === 'drink') assert.equal(r.cans, 2)
-    if (kind === 'waffle') assert.equal(r.stamina, 1)
-    if (kind === 'sauce') {
-      assert.ok(r.spicy > 0 && r.boost === r.spicy)
-      assert.equal(r.cans, 1)
-    }
+    if (kind === 'waffle') {
+      assert.equal(r.stamina, 1)
+      assert.ok(r.staminaPickup && r.staminaPickup.from < 0.19 && !r.staminaPickup.age)
+    } else assert.equal(r.staminaPickup, undefined)
     if (kind === 'donut') assert.ok(r.speed >= 4)
-    if (kind === 'bell') assert.ok(r.bell > 3)
+    if (kind === 'bell') {
+      assert.equal(r.bell, 3.5)
+      assert.equal(r.boost, 0)
+    }
     item.cooldown = 0
     assert.ok(!available(item, r))
     r.lap++
@@ -139,7 +141,7 @@ test('A full rack leaves the Crossed Heart for a rival until a boost frees a slo
   assert.equal(drink.cooldown, 0)
   assert.ok(available(drink, race.riders[1]))
   race.tick({ ...pedal, boost: true })
-  assert.ok(r.boost > 0 && !r.spicy)
+  assert.ok(r.boost > 0)
   assert.equal(r.cans, 5)
   assert.ok(drink.cooldown > 0)
 })
@@ -171,7 +173,7 @@ test('Chase handups are on the opposite rail, refuse leaders, refill and work fo
     const chasers = race.items.filter((v) => v.chase)
     assert.deepEqual(
       chasers.map((v) => v.kind),
-      ['drink', 'donut', 'sauce'],
+      ['drink', 'donut', 'waffle'],
     )
     for (const chase of chasers) {
       const before = race.items.filter((v) => !v.chase && v.s < chase.s).at(-1)!
@@ -188,10 +190,12 @@ test('Chase handups are on the opposite rail, refuse leaders, refill and work fo
     assert.equal(lead.cans, 1)
     assert.equal(can.taken, 0)
     lead.position += 18
-    Object.assign(first, { position: can.s, side: can.side, launched: true })
+    Object.assign(first, { position: can.s, side: can.side, launched: true, stamina: 0.22 })
     race.tick(pedal)
     assert.equal(first.cans, 2)
     assert.equal(first.heldItem, can)
+    assert.ok(first.staminaPickup)
+    assert.equal(first.stamina, first.staminaPickup.from + 0.34)
     assert.ok(!available(can, second))
     for (let i = 0; i < 70; i++) race.tick(pedal)
     assert.ok(available(can, second))
@@ -314,7 +318,8 @@ test('A late starter can recover time and places by taking the chase line', () =
       const s = county.local(player.position)
       keys.pedal = race.time > 13
       // Both take the reliable route through the bog and remount at its exit.
-      keys.carry = county.inBog(s) || county.stairs(s, player.side)
+      // Allow a full stock lift on the approach to either staircase.
+      keys.carry = county.inBog(s) || (player.side < 0 && !!county.runUpAt(s, 7))
       keys.sprint = player.speed > 6
       keys.boost = s > 84 && s < 94 && !player.boost && player.cans > 0
       keys.steer = steer(race)
@@ -334,7 +339,9 @@ test('A late starter can recover time and places by taking the chase line', () =
   let seconds = 0,
     places = 0,
     grabs = 0
-  const races = 16
+  // A crash now empties the rider's sprint reserve. Average across more
+  // grids so one collision in traffic doesn't decide the places check.
+  const races = 64
   for (let i = 0; i < races; i++) {
     const seed = 413 + i * 5900
     const middle = rideLine(seed, false),

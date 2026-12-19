@@ -9,6 +9,7 @@ export type Preview = {
   gates: number[][]
   profile: number[]
   peak: number
+  lapMetres: number
   centerX: number
   centerZ: number
   scale: number
@@ -68,7 +69,18 @@ export function preview(stage: number) {
     const scale = Math.min(1, 103 / (Math.max(...xs) - Math.min(...xs)), 53 / (Math.max(...zs) - Math.min(...zs)))
     for (const line of [path, ...highlights, ...gates])
       for (let i = 0; i < line.length; i++) line[i] = (line[i] - (i % 2 ? centerZ : centerX)) * scale
-    track = { stage, path, highlights, gates, profile, peak: Math.round(peak * 10) / 10, centerX, centerZ, scale }
+    track = {
+      stage,
+      path,
+      highlights,
+      gates,
+      profile,
+      peak: Math.round(peak * 10) / 10,
+      lapMetres: Math.round(course.length),
+      centerX,
+      centerZ,
+      scale,
+    }
     previews.set(stage, track)
   }
   return track

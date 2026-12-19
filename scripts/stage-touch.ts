@@ -6,9 +6,9 @@ import { boardGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
 import { Race } from '../src/game/race.ts'
 import { freshProfile } from '../src/game/profile.ts'
-import { neutral, STEP, hopNow, sandContact } from '../src/game/rider.ts'
+import { neutral, STEP, hopNow, packedSandGrip, sandContact, barContact } from '../src/game/rider.ts'
 import { TouchControls } from '../src/touch.ts'
-import { steer, brakeForBoards } from '../tests/steering.ts'
+import { steer, brakeForBoards, brakeForDescent } from '../tests/steering.ts'
 import { stages } from '../src/game/stages.ts'
 
 const seeds = [2147, 5891, 99]
@@ -21,7 +21,8 @@ function simulate(course: Course, seed: number) {
   const race = new Race(course, profile, seed)
   const touch = new TouchControls()
   const r = race.player
-  let lastBoard = 0,
+  let sprinting = false,
+    lastBoard = 0,
     release = -1,
     brakeUntil = -1,
     near = 0,
@@ -30,7 +31,7 @@ function simulate(course: Course, seed: number) {
     maxPin = 0
   let hitTick = -1,
     soundTick = -1,
-    delayed = false
+    contactDelay = 0
   for (let k = 0; k < 150 / STEP && !r.finish; k++) {
     if (k === release) touch.releaseHop()
     if (race.time > 0.35 && k % reaction === 0) {
@@ -40,11 +41,24 @@ function simulate(course: Course, seed: number) {
       const dx = (Math.sign(turn) * Math.round(Math.sqrt(Math.abs(turn)) * 8)) / 8
       touch.drag(dx, -1)
       // Dab the separate Brake button on approach. The thumb stays up.
-      if ((lastBoard || r.lap) && brakeForBoards(race)) brakeUntil = k + Math.round(0.067 / STEP)
+      if ((lastBoard || r.lap) && (brakeForBoards(race) || brakeForDescent(race)))
+        brakeUntil = k + Math.round(0.067 / STEP)
       const bog = course.bogAt(s, 2)
       touch.carry = course.stairs(s, r.side) || (!!bog && s < bog.end - 1)
       const board = course.nextBoard(s, r.passedBoard)
       const serial = course.boards.length * r.lap + course.boards.indexOf(board)
+      // Hold the sprint button through loose sand, letting go in time
+      // to tap for the planks. Deliberately hit the first at speed.
+      const sprint =
+        !touch.carry &&
+        course.surface(s) === 'sand' &&
+        r.sandGrip < packedSandGrip &&
+        (serial === 0 || board - s > 12)
+      if (sprint !== sprinting) {
+        if (sprint) touch.pressHop(false)
+        else touch.releaseHop()
+        sprinting = sprint
+      }
       if (serial > lastBoard && hopNow(r, boardGap(course, r, board))) {
         touch.pressHop(false)
         release = k + tap
@@ -60,14 +74,14 @@ function simulate(course: Course, seed: number) {
     touch.apply(input, STEP)
     const start = race.events.length
     race.tick(input)
-    // The sand fall has a timed ground contact. Pack and handup events
+    // Falls have a timed ground contact. Pack and handup events
     // can arrive between a board strike and the sound of the landing.
     for (let i = start; i < race.events.length; i++) {
       const event = race.events[i]
       if (event.rider) continue
       if (event.kind === 'plank' && hitTick === -1) {
         hitTick = k
-        delayed = !!r.sandFallTime
+        contactDelay = r.overBars ? barContact(r.overBars) : r.sandFallTime ? sandContact : 0
       }
       if (event.kind === 'crash' && hitTick >= 0 && soundTick < 0) soundTick = k
     }
@@ -80,9 +94,9 @@ function simulate(course: Course, seed: number) {
   const first = events.findIndex((e) => e.kind === 'plank')
   assert.ok(first >= 0, `Missed plank had no impact on stage ${course.stage}, seed ${seed}`)
   const collision = events[first].value > 11 ? 'crash' : 'bump'
-  if (delayed) {
+  if (contactDelay) {
     assert.equal(collision, 'crash')
-    assert.ok(Math.abs(soundTick - hitTick - sandContact / STEP) <= 1, 'Expected the thud at ground contact')
+    assert.ok(Math.abs(soundTick - hitTick - contactDelay / STEP) <= 1, 'Expected the thud at ground contact')
   } else assert.equal(events[first + 1]?.kind, collision)
   return {
     collision,

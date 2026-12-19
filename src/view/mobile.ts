@@ -1,47 +1,51 @@
-import { steeringModes } from '../game/profile.ts'
 import { options, type Session } from '../game/session.ts'
 import { mesh } from './flyer.ts'
-import { dark, paper, teal, pink, gold, aqua, shade, titleFont, bodyFont, type Ink } from './ink.ts'
+import { dark, gold, paper, teal, pink, aqua, shade, titleFont, bodyFont, type Ink } from './ink.ts'
+import { controls } from './art.ts'
 
 export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   const top = h / 2 - 359
   const x = w / 2 - 666
   g.rect(0, 0, w, h, paper)
   mesh(g, false)
-  g.headline('HOW TO RACE', x, top + 54, 85, 490)
+  g.headline('HOW TO RACE', x, top + 54, 85, 670)
   g.button('back', 'Back', w - x - 254, top + 5, 254, 94)
-  const pointing = game.profile.steering === 'screen'
-  const left = x + 527
-  g.plate(left, top + 5, 516, 94, dark, teal, 13, 7, 4)
-  g.label('Steering', left + 94, top + 52, 34, paper, 'center', 149)
-  for (const [i, mode] of steeringModes.entries()) {
-    const sx = left + 172 + i * 166
-    g.hit('steering', sx, top - 4, 166, 112, i)
-    const selected = game.profile.steering === mode
-    if (selected) g.panel(sx, top + 13, 166, 78, gold, 11)
-    g.text(mode, sx + 83, top + 52, 43, selected ? dark : paper, 'center', titleFont, 137)
-  }
   const tips = [
-    ['Pedal', pointing ? 'Hold the circle to ride. Lift to coast.' : 'Push up to ride. Center to coast.'],
-    ['Steer', pointing ? 'Point Pedal where you want to go.' : 'Drag left or right to turn.'],
-    ['Carry', 'Hold to run. Lift to remount.'],
-    ['Hop + Run', 'Tap to hop. Hold to sprint.'],
-    ['Brake', 'Hold Brake to slow down.'],
-    ['Boost', 'Swipe up from Hop to use a can.'],
-    ['Steps', 'Hold Carry. Release on yellow.'],
-  ]
-  const gap = 67
-  const start = top + 149
-  for (const [i, [key, tip]] of tips.entries()) {
+    ['Pedal', 'Hold the circle to ride. Lift to coast.'],
+    ['Steer', 'Point Pedal where you want to go.'],
+    ['Carry', 'Hold the top button to run. Lift to remount.', controls.carry, dark],
+    ['Hop', 'Tap the middle button to jump.', controls.hop, gold],
+    ['Sprint', 'Hold the middle button to sprint.', controls.sprint, pink],
+    ['Boost', 'Swipe up on the middle button to use a can.', controls.boost, gold],
+    ['Brake', 'Hold the bottom button to slow down.', controls.brake, pink],
+    ['Steps', 'Carry the bike up. Release on yellow.'],
+    ['Pause', 'Tap the timer or swipe from the left edge.'],
+  ] as const
+  const gap = 52
+  const start = top + 142
+  for (const [i, [key, tip, icon, face]] of tips.entries()) {
     const y = start + gap * i
     const keyW = 216
-    g.panel(x, y - gap * 0.38, keyW, gap * 0.76, i % 2 ? teal : pink, 11)
-    g.text(key, x + keyW / 2, y, 43, dark, 'center', titleFont, keyW - 28)
+    g.panel(x, y - gap * 0.4, keyW, gap * 0.8, face ?? (i % 2 ? teal : pink), 11)
+    if (icon) {
+      const width = (37 * icon.width) / icon.height
+      g.c.drawImage(icon, x + 46 - width / 2, y - 18, width, 37)
+    }
+    g.text(
+      key,
+      x + keyW / 2 + (icon ? 30 : 0),
+      y,
+      38,
+      face === dark ? paper : dark,
+      'center',
+      titleFont,
+      icon ? 111 : keyW - 28,
+    )
     g.text(tip, x + keyW + 25, y, 28, dark, 'left', bodyFont, 539)
   }
   g.button('resetAll', 'Reset All', x, top + 596, 640, 94)
   const items = ['toggleMute', ...options, ...(game.haptics.available ? ['haptics' as const] : [])] as const
-  const names = ['Sound', 'Extra motion', 'Sound effects', 'Music', 'Camera', 'Haptics']
+  const names = { toggleMute: 'Sound', sfx: 'Sound effects', music: 'Music', haptics: 'Haptics' }
   const ox = w / 2 + 152,
     oy = top + 130
   const ow = 521,
@@ -51,15 +55,8 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
     const y = oy + i * oh
     const hit = g.hit(item, ox, y, ow, oh)
     g.panel(ox, y, ow, oh - 11, hit ? shade : dark)
-    g.label(names[i], ox + 32, y + oh * 0.45, 35, paper)
-    g.label(
-      item === 'autoCamera' ? (on ? 'Auto' : 'Fixed') : on ? 'On' : 'Off',
-      ox + ow - 34,
-      y + oh * 0.45,
-      35,
-      on ? aqua : paper,
-      'right',
-    )
+    g.label(names[item], ox + 32, y + oh * 0.45, 35, paper)
+    g.label(on ? 'On' : 'Off', ox + ow - 34, y + oh * 0.45, 35, on ? aqua : paper, 'right')
   }
   if (game.notice) g.label(game.notice, w / 2, h - 58, 29, dark, 'center')
 }

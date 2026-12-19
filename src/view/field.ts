@@ -1,18 +1,105 @@
 import * as T from 'three'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
-import { aidStation, cones, fence, planks, sideline, sandEdge, sandPit } from '../game/field.ts'
+import { aidStation, cones, fence, planks, practiceHill, sideline, sandEdge, sandPit } from '../game/field.ts'
 import { turnTape, turnLine, turnsStart } from '../game/turns.ts'
 import { drills } from '../game/training.ts'
 import { aqua, dark, gold, paper, pink, teal } from '../palette.ts'
 import { canvasTexture, type Batch } from './batch.ts'
 import { plank, type Signs, tent } from './venue.ts'
 import type { CourseTape } from './tape.ts'
+import { mudPrint } from './mud.ts'
 import { provision } from './handups.ts'
 
+// Share the same half-metre grid between the solid grass and chalk overlay.
+// Stretch the outer edges to cover the rest of each flat sheet in one span.
+export function fieldPlane(course: Course, w = 1020, h = w) {
+  const hill = practiceHill
+  const cols = 4 * hill.half + 2
+  const rows = 4 * hill.run + 2
+  const plane = new T.PlaneGeometry(w, h, cols, rows)
+  const { position, uv } = plane.attributes
+  for (let j = 0; j <= rows; j++) {
+    const z = j === 0 ? -h / 2 : j === rows ? h / 2 : (j - rows / 2) / 2
+    for (let i = 0; i <= cols; i++) {
+      const x = i === 0 ? -w / 2 : i === cols ? w / 2 : hill.x + (i - cols / 2) / 2
+      const index = j * (cols + 1) + i
+      position.setXYZ(index, x, -z, course.height(x, z))
+      uv.setXY(index, x / w + 0.5, 0.5 - z / h)
+    }
+  }
+  plane.computeVertexNormals()
+  return plane
+}
+
+function printHill(c: CanvasRenderingContext2D) {
+  const { x, run, half } = practiceHill
+  const rand = randomSource(739)
+  c.save()
+  c.translate(x, 0)
+  // Worn twin ruts, a ragged shoulder and tufts catching the light.
+  // The cross-hatching tightens towards the high ground.
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 170; i++) {
+      const centre = sign * (0.15 + rand() ** 1.4 * 3.4)
+      const offset = rand() * 5
+      c.lineWidth = 0.03 + rand() * 0.33
+      c.strokeStyle = i % 5 ? '#daa44532' : '#5e392232'
+      c.beginPath()
+      for (let z = -run + rand() * 4; z < run - 2; z += 0.5)
+        c.lineTo(centre + 0.16 * Math.sin(z * 0.58 + offset) + rand() * 0.08, z)
+      c.stroke()
+    }
+    for (let i = 0; i < 1100; i++) {
+      const across = 3.4 + rand() * (half - 3.4)
+      const z = (rand() - 0.5) * 2 * run * (1 - (across / half) ** 3)
+      c.strokeStyle = i % 4 ? '#2548314d' : '#fff58984'
+      c.lineWidth = 0.04 + rand() * 0.1
+      c.beginPath()
+      c.moveTo(sign * across, z)
+      c.lineTo(sign * (across + 0.27 + rand() * 0.66), z + 0.12 + rand() * 0.31)
+      c.stroke()
+    }
+    for (let z = -run; z < run; z += 0.8) {
+      c.fillStyle = '#fff4beac'
+      c.fillRect(sign * 3.55 + rand() * 0.16, z, 0.13, rand() * 0.48 + 0.38)
+    }
+  }
+  c.restore()
+}
+
+function summit(b: Batch, course: Course) {
+  for (const sign of [-1, 1]) {
+    const x = practiceHill.x + sign * 4.1
+    for (let z = -18; z <= 18; z += 6) {
+      const y = course.height(x, z)
+      const h = z === 0 ? 4.7 : 1.17
+      b.box(dark, x, y + h / 2 - 0.1, z, 0.15, h + 0.2, 0.15)
+      b.box(z === 0 ? gold : pink, x, y + h - 0.18, z, 0.19, 0.34, 0.19)
+      if (z) continue
+      // Checker pennants sit clear of the riding line and frame the drop.
+      for (let i = 0; i < 7; i++) {
+        const wave = 0.25 * Math.sin(i * 0.88)
+        for (let j = 0; j < 4; j++)
+          b.box(
+            (i + j) % 2 ? dark : gold,
+            x + sign * (0.21 + i * 0.38),
+            y + h - 0.39 - j * 0.38 - i * 0.04,
+            wave,
+            0.41,
+            0.4,
+            0.09,
+            0,
+            -sign * Math.cos(i * 0.88) * 0.5,
+          )
+      }
+    }
+  }
+}
+
 // Print the chalk, torn-up turf and sand on one transparent sheet over the
-// actual grass. The edge and the compacted strip follow the grip samples.
-function fieldPrint(c: CanvasRenderingContext2D, course: Course) {
+// actual grass. Only actual wheel traffic leaves a groove.
+function fieldPrint(c: CanvasRenderingContext2D) {
   const rng = randomSource(2731)
   c.scale(24, 24)
   c.translate(fence.x, fence.z)
@@ -98,6 +185,8 @@ function fieldPrint(c: CanvasRenderingContext2D, course: Course) {
     c.restore()
   }
   stencil('PRACTICE', drills[0].x, drills[0].z - 6.75)
+  printHill(c)
+  for (const side of [-1, 1]) stencil('HILL', practiceHill.x, side * (practiceHill.run + 2.4), '#fff1be', 2.4)
   stencil('SINGLE', 8, 7.5)
   stencil('DOUBLES', (planks[1].x + planks[2].x) * 0.5, -23.8)
   stencil('HANDUPS', -19, -26.9, '#ffdf65')
@@ -137,13 +226,12 @@ function fieldPrint(c: CanvasRenderingContext2D, course: Course) {
   c.lineCap = 'round'
   for (let i = 0; i < 260; i++) {
     c.beginPath()
-    const loose = i > 90
-    const lane = (rng() + rng() - 1) * (loose ? 9 : 1.93)
+    const lane = (rng() * 2 - 1) * 7
     const a = rng() * TAU
-    c.lineWidth = 0.04 + rng() ** 2 * (loose ? 0.31 : 0.82)
-    c.strokeStyle = loose ? (i % 2 ? '#e9a56269' : '#fff2b68a') : i % 3 ? '#9b503741' : '#ffdc9460'
+    c.lineWidth = 0.04 + rng() ** 2 * 0.31
+    c.strokeStyle = i % 2 ? '#e9a56269' : '#fff2b68a'
     for (let x = start - 1; x <= end + 1; x += 0.38) {
-      c.lineTo(x, (loose ? z : course.sandLine(x)) + lane + 0.23 * Math.sin(x * 0.65 + a))
+      c.lineTo(x, z + lane + 0.23 * Math.sin(x * 0.65 + a))
     }
     c.stroke()
   }
@@ -154,14 +242,15 @@ function fieldPrint(c: CanvasRenderingContext2D, course: Course) {
 }
 
 export function trainingGround(b: Batch, signs: Signs, course: Course, tape: CourseTape) {
-  const map = canvasTexture(48 * fence.x, 48 * fence.z, (c) => fieldPrint(c, course))
+  const map = canvasTexture(48 * fence.x, 48 * fence.z, fieldPrint)
   const turf = new T.Mesh(
-    new T.PlaneGeometry(2 * fence.x, 2 * fence.z),
+    fieldPlane(course, 2 * fence.x, 2 * fence.z),
     new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false }),
   )
   turf.rotation.x = -Math.PI / 2
   turf.receiveShadow = true
   turf.renderOrder = -1
+  summit(b, course)
 
   // A painted touchline marks the west edge of the drills.
   for (let z = -fence.z; z < fence.z; z += 4) {
@@ -238,10 +327,10 @@ export function trainingGround(b: Batch, signs: Signs, course: Course, tape: Cou
       provision(b, item.kind)
       b.pop()
     }
-    const text = item.kind === 'drink' ? 'CROSSED HEART' : item.kind === 'waffle' ? 'WAFFLES' : 'HOT SAUCE'
+    const text = item.kind === 'drink' ? 'CROSSED HEART' : item.kind === 'waffle' ? 'WAFFLES' : 'COWBELLS'
     signs.put(text, [x, 3.8, z - 2.4], 0, 6.9, 1.56, dark, color, -0.63)
     b.box(color, x, 0.016, z + 1.73, 3.15, 0.032, 0.15)
     for (const side of [-1, 1]) b.box(color, x + 1.5 * side, 0.016, z + 1, 0.15, 0.032, 1.5)
   }
-  return turf
+  return Object.assign(turf, { mud: mudPrint(turf.material, course) })
 }

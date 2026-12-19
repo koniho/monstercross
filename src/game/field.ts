@@ -7,6 +7,9 @@ import type { Handup, Rider } from './rider.ts'
 export const sideline = 12
 export const fence = { x: 66, z: 32 }
 export const sandPit = { start: 1, end: 32, z: 18, half: 6.5 }
+// A grass ridge along the west touchline. Leave room to get rolling
+// at either end and keep the line over the middle clear in both directions.
+export const practiceHill = { x: -54, half: 10, run: 19, height: 5.6 }
 export const planks = [
   { x: 8, z: 0, half: 5.5, number: 1 },
   { x: -3, z: -16, half: 5, number: 1 },
@@ -21,7 +24,7 @@ export const cones = [
 ] as const
 
 export function aidStation(): Handup[] {
-  return (['drink', 'waffle', 'sauce'] as const).map((kind, i) => ({
+  return (['drink', 'waffle', 'bell'] as const).map((kind, i) => ({
     s: -29 + 10 * i,
     side: -fence.z + 1.65,
     kind,
@@ -58,20 +61,22 @@ export class TrainingField extends Course {
   override width() {
     return fence.z
   }
+  override height(x: number, z = 0) {
+    const hill = practiceHill
+    const edge = hill.half - Math.abs(x - hill.x)
+    if (edge <= 0 || Math.abs(z) >= hill.run) return 0
+    return hill.height * smooth(edge / (hill.half - 3)) * smooth(1 - Math.abs(z) / hill.run)
+  }
   override frame(x: number, z = 0): Frame {
-    return { x, z, y: 0, yaw: 0, camber: 0, slope: 0, bend: 0, width: fence.z }
+    const slope = (this.height(x + 0.4, z) - this.height(x - 0.4, z)) / 0.8
+    const camber = (this.height(x, z + 0.4) - this.height(x, z - 0.4)) / 0.8
+    return { x, z, y: this.height(x, z), yaw: 0, camber, slope, bend: 0, width: fence.z }
   }
   override project(_: number, x: number, z: number) {
     return { position: x, side: z, yaw: 0 }
   }
   override surface(x: number, z = 0): Surface {
     return x >= sandPit.start && x <= sandPit.end && Math.abs(z - sandPit.z) <= sandEdge(x) ? 'sand' : 'grass'
-  }
-  override sandLine(x: number) {
-    return sandPit.z + 1.25 * Math.sin((x - sandPit.start) * 0.21)
-  }
-  override sandShelter(x: number, z: number) {
-    return 1 - smooth((Math.abs(z - this.sandLine(x)) - 0.85) / 1.55)
   }
   override wearIndex(x: number, z: number) {
     return Math.floor((x + fence.x) / 2) * fence.z + Math.floor((z + fence.z) / 2)

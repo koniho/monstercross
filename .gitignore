@@ -1,9 +1,34 @@
 node_modules/
 dist/
+dist-ios/
+dist-native/
 playtest/
 .DS_Store
 *.local
 *.log
+
+# Local store tooling, signing material and build output
+/.bundle/
+/vendor/bundle/
+/fastlane/report.xml
+/fastlane/README.md
+/fastlane/test_output/
+/build/
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.aab
+*.apk
+*.dSYM.zip
+*.xcarchive/
+**/play-service-account*.json
+**/monstercross-play-*.json
+**/app-store-connect*.json
 
 # Keep gameplay recordings out of the race guide.
 docs/**/*.mp4

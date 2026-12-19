@@ -46,16 +46,21 @@ test('Each Skills level quickens both transitions, improves the first pedal stro
     Object.assign(r, { position: 0, side: 0, speed: 10.5 })
     let off = 0,
       on = 0,
+      speed = 0,
       peak = 0
-    for (let i = 1; i <= 40; i++) {
+    // Let all riders settle at running pace before comparing the first stroke.
+    for (let i = 1; i <= 2 / STEP; i++) {
       ride(race, r, { ...pedal, carry: true })
       if (r.onFoot === 1 && !off) off = i
     }
-    for (let i = 1; i <= 24; i++) {
+    for (let i = 1; i <= 48; i++) {
       ride(race, r, pedal)
       if (!r.onFoot && !on) on = i
+      if (i === 24) speed = r.speed
     }
-    const speed = r.speed
+    // Stock takes a third of a second each way. Each upgrade saves
+    // 1/30 second, reaching the former stock timing at level five.
+    assert.deepEqual([off, on], [40 - 4 * level, 40 - 4 * level])
     assert.equal(r.perfectMounts, 0)
     for (let i = 0; i < 100; i++) {
       ride(race, r, { ...pedal, jump: i === 0 })
@@ -77,7 +82,7 @@ test('Skills give a rider more time to remount after a real run, never a free re
     ride(race, r, pedal)
     assert.equal(r.perfectMounts, level ? 1 : 0)
     assert.equal(!!r.remount, !!level)
-    Object.assign(r, { position: bog.bogs[0].end + 2, carry: true, bogRun: 8 })
+    Object.assign(r, { position: bog.bogs[0].end + 2, carry: true, onFoot: 1, bogRun: 8 })
     assert.equal(bogReleaseWindow(bog, r), !!level)
     r.bogRun = 0
     assert.ok(!bogReleaseWindow(bog, r))
@@ -98,7 +103,7 @@ test('On both Montrose lines, skill rewards pedalling but deep sand and coasting
     assert.ok(timeBeach(c, 4, 'run', p).total < timeBeach(c, 4, 'ride', p).total)
     const race = new Race(c, p, 42)
     const position = c.beach!.start + 6
-    Object.assign(race.player, { position, side: c.sandLine(position), speed: 13 })
+    Object.assign(race.player, { position, side: 1.8, speed: 13 })
     ride(race, race.player, neutral())
     assert.ok(race.player.sandFallTime > 0)
   }

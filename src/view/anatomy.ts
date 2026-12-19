@@ -137,7 +137,23 @@ const body = (build: typeof contour) => ({
   ),
 })
 
-export const human = body(contour)
+// A single strip from corner to corner. Its depth follows the cheeks
+// and its height tapers to a point at each end.
+function mouthStrip() {
+  const strip = new T.PlaneGeometry(2, 2, 12, 1)
+  const p = strip.getAttribute('position')
+  const normal = strip.getAttribute('normal')
+  for (let i = 0; i < p.count; i++) {
+    const z = -p.getX(i)
+    const t = z * z
+    p.setXYZ(i, -t, 0.76 * t + p.getY(i) * (1 - t) * (1 + 0.26 * t), z)
+    const nx = 1 / Math.sqrt(1 + 4 * t)
+    normal.setXYZ(i, nx, 0, 2 * z * nx)
+  }
+  return strip
+}
+
+export const human = { ...body(contour), mouth: mouthStrip() }
 // Sample the same silhouettes at wider intervals when the whole head
 // is only a few pixels tall. Preserve both ends of every limb.
 export const distant = body((sections, sides = 14, fabric, face) =>

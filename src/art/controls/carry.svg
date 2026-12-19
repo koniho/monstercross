@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 64" width="112" height="64">
+  <defs>
+    <g id="tyre" fill="none" stroke="#fff2d8">
+      <circle r="13" stroke="#02bbba" stroke-width="5" cx="-1" cy="1.5"/>
+      <circle r="13" stroke-width="4.5"/>
+      <circle r="15.2" stroke-width="1.5" stroke-dasharray="2 2.4"/>
+      <path d="M0-11V11M-10-6L10 6M-10 6L10-6" stroke-width=".9"/>
+    </g>
+  </defs>
+  <!-- Broken speed marks, rear and front wheels -->
+  <path fill="#02bbba" d="M1 15l13-1-2 3zM0 28l11-2 2 4zM5 37l21-1-7 3zM68 58l32-2-20 4zM33 61l17-2 2 2z"/>
+  <use href="#tyre" x="27" y="24"/>
+  <use href="#tyre" x="87" y="18"/>
+  <path fill="none" stroke="#fff2d8" stroke-width="3.5" stroke-linejoin="round" d="M27 24L46 12 73 9 54 25 27 24ZM54 25L43 7M87 18L73 9 70 5 76 4Q82 6 77 9"/>
+  <path fill="#fff2d8" d="M36 5l15-2 1 4-15 2zM29 50l-6-8-2 4-6-3 7-6 5 1 10 9-2 6z"/>
+  <!-- Sprinting courier with the top tube across the shoulder -->
+  <path fill="#02bbba" d="M43 33l13-8 5 4-6 8 12 4-4 17-5 1 1-13-10-1-13 10-12-6 4-6 8 3z"/>
+  <path fill="#fff2d8" stroke="#171316" stroke-width="1.6" stroke-linejoin="round" d="M28 43l8 3 9-9 2-4-9-2-1-11 4-3 3 3 1 5 10-2 7 2-6 11 11 4-4 15 6 2-1 4-14-1 3-14-8-2-12 10-14-8z"/>
+  <path fill="#fff2d8" stroke="#171316" stroke-width="2" d="M56 26l6 6 10-8 3 4-10 13-13-7zM57 18q-1-8 7-8l6 5-2 5 1 2-5 4q-5 1-7-8z"/>
+  <path fill="#ffcf21" stroke="#171316" stroke-width="1.3" d="M55 18q-2-11 8-10l6 3 6-2-4 5z"/>
+  <path fill="#171316" d="M61 18l8-2-3 4zM43 38l9-4-3 5z"/>
+  <path fill="#ff316b" d="M47 28l7-3-5 6 4-1-8 7 2-5-4 1z"/>
+  <path fill="#ffcf21" d="M95 39l5-8 6 2-6 4 6 1-13 7 5-6zM9 8l8-6-2 6z"/>
+</svg>

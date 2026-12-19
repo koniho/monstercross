@@ -218,12 +218,22 @@ test('The post-ride music lasts from the podium through an automatic shop visit 
   game.update(9)
   assert.equal(game.screen, 'shop')
   assert.ok(game.postRide)
+  const next = game.stageIndex
+  for (const key of ['KeyT', 'PadX']) {
+    game.input.command(key)
+    assert.equal(game.screen, 'shop')
+  }
   game.act('stages')
+  game.act('selectStage', 0)
+  game.act('confirmStage')
+  assert.equal(game.screen, 'shop')
   game.input.command('KeyH')
   assert.ok(game.postRide)
   game.input.command('Escape')
-  game.act('confirmStage')
+  assert.equal(game.screen, 'shop')
+  game.input.command('Enter')
   assert.equal(game.screen, 'grid')
+  assert.equal(game.race.course.stage, next)
   assert.ok(!game.postRide)
 })
 
@@ -246,7 +256,7 @@ test('Reloading an unsettled shop stop keeps the award and visits the shop once'
   assert.equal(visited.profile.cash, cash)
 })
 
-test('Only the rider picker and shop offer stages. Returning keeps the chosen courier', (t) => {
+test('Only the rider picker offers stages. Returning keeps the chosen courier', (t) => {
   environment(t)
   const game = new Session()
   game.profile.motion = true
@@ -435,6 +445,37 @@ test('Help, a background finish and tuning runs leave the next race under player
   assert.equal(game.profile.races, 2)
 })
 
+test('A cash shortfall buzzes once and flashes only the attempted shop item', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('shop')
+  const sounds: string[] = []
+  game.onMenu = (name) => sounds.push(name)
+  game.profile.cash = 0
+  game.input.command('KeyK')
+  assert.deepEqual(sounds, ['shortfall'])
+  assert.equal(game.notice, '')
+  assert.equal(game.profile.levels[0], 0)
+  game.input.command('ArrowDown')
+  game.update(0.06)
+  assert.equal(game.selection, 1)
+  assert.equal(game.shortfall?.slot, 0)
+  game.update(0.15)
+  assert.ok(!game.shortfall)
+  game.act('buy', 2)
+  assert.equal(sounds.at(-1), 'shortfall')
+  assert.equal(game.profile.cash, 0)
+  game.profile.cash = 400
+  game.input.command('KeyJ')
+  assert.equal(sounds.at(-1), 'spend')
+  assert.ok(!game.shortfall)
+  assert.equal(game.profile.levels[2], 1)
+  game.profile.levels[2] = 5
+  game.act('buy', 2)
+  assert.equal(sounds.at(-1), 'deny')
+  assert.equal(game.notice, 'Maxed out')
+})
+
 for (const code of ['KeyJ', 'KeyK']) {
   test(code + ' starts cleanly, buys once per press, and can confirm Next race', (t) => {
     const window = environment(t)
@@ -496,13 +537,10 @@ test('Reset All defaults to Cancel, waits for Palmarès, and resets only the car
   profile.shopDue = true
   const settings = {
     bindings: { ...profile.bindings, carry: 'KeyB' },
-    steering: 'screen' as const,
     music: false,
     sfx: false,
     muted: true,
     haptics: false,
-    motion: false,
-    autoCamera: false,
   }
   Object.assign(profile, settings)
   environment(t, profile)

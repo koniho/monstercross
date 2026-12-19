@@ -2,10 +2,13 @@ import type { Session } from '../game/session.ts'
 import { clamp } from '../game/math.ts'
 import { dark, gold, paper, pink, teal } from '../palette.ts'
 import { steeringProjection } from './camera.ts'
+import { controls } from './art.ts'
 import './touch.css'
 
 type Control = 'stick' | 'hop' | 'carry' | 'brake'
 type Finger = { id: number; x: number; y: number; travel: number; lastX: number; lastY: number }
+
+const hopLabel = 'Tap to hop. Hold to sprint.'
 
 // Capture each finger on first contact. A long drag can leave the artwork
 // without releasing the pedal or brushing another control.
@@ -15,13 +18,13 @@ export class TouchPad {
   private game: Session
   private lens = steeringProjection({ height: 1 })
   private retry?: number
-  private pointing = false
   private brake = this.button('brake', 'Brake. Hold to slow down.')
-  private stick = this.button('stick', 'Push up to pedal. Drag sideways to turn. Center to coast.')
+  private stick = this.button('stick', 'Pedal. Drag in the direction you want to ride.')
   private carry = this.button('carry', 'Carry. Hold to run, release to remount.')
-  private hop = this.button('hop', 'Hop + Run. Tap to hop, hold to sprint, swipe up to boost.')
+  private hop = this.button('hop', hopLabel)
   private knob = document.createElement('span')
   private rack = document.createElement('span')
+  private cans = document.createElement('span')
 
   constructor(game: Session) {
     this.game = game
@@ -35,10 +38,11 @@ export class TouchPad {
     const gauge = document.createElement('span')
     gauge.className = 'steering'
     this.stick.append(gauge, this.knob)
-    this.brake.textContent = 'Brake'
-    this.carry.textContent = 'Carry'
+    this.brake.append(controls.brake)
+    this.carry.append(controls.carry)
     this.rack.className = 'rack'
-    this.hop.append('Hop + Run', this.rack)
+    this.rack.append(controls.boost, this.cans)
+    this.hop.append(controls.hop, controls.sprint, this.rack)
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(this.carry, this.hop, this.brake)
@@ -50,6 +54,12 @@ export class TouchPad {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clear()
     })
+  }
+
+  ownsStick(x: number, y: number) {
+    if (this.root.hidden) return false
+    const box = this.stick.getBoundingClientRect()
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
   }
 
   private button(key: Control, label: string) {
@@ -81,8 +91,7 @@ export class TouchPad {
         b.style.removeProperty('--angle')
         b.style.removeProperty('--x')
         b.style.removeProperty('--y')
-        if (this.pointing) touch.point(0, 0, this.lens)
-        else touch.drag(0, 0)
+        touch.point(0, 0, this.lens)
       }
       if (key === 'brake') touch.brakeHeld = true
       if (key === 'carry') touch.carry = true
@@ -97,18 +106,13 @@ export class TouchPad {
       if (key === 'stick') {
         f.lastX = e.clientX
         f.lastY = e.clientY
-        const dx = this.pointing ? x : touch.drag(x, y)
-        const dy = this.pointing ? y : touch.pedaling ? Math.max(-1, y) : 0
-        if (this.pointing) touch.point(x, y, this.lens)
-        const scale = f.travel / Math.max(1, Math.hypot(dx, dy))
-        const angle = this.pointing
-          ? Math.hypot(x, y) > 0.2
-            ? (Math.atan2(x, -y) * 180) / Math.PI
-            : 0
-          : touch.steer * 62
+        touch.point(x, y, this.lens)
+        const distance = Math.hypot(x, y)
+        const scale = f.travel / Math.max(1, distance)
+        const angle = distance > 0.2 ? (Math.atan2(x, -y) * 180) / Math.PI : 0
         b.style.setProperty('--angle', angle + 'deg')
-        b.style.setProperty('--x', dx * scale + 'px')
-        b.style.setProperty('--y', dy * scale + 'px')
+        b.style.setProperty('--x', x * scale + 'px')
+        b.style.setProperty('--y', y * scale + 'px')
       }
       if (key === 'hop' && y <= -1 && -y > 0.9 * Math.abs(x)) {
         touch.swipeUp()
@@ -150,19 +154,7 @@ export class TouchPad {
     ) {
       this.lens = lens
       const f = this.fingers.get('stick')
-      if (f && this.pointing) g.input.touch.point((f.lastX - f.x) / f.travel, (f.lastY - f.y) / f.travel, lens)
-    }
-    const pointing = g.profile.steering === 'screen'
-    if (pointing !== this.pointing) {
-      this.clear()
-      this.pointing = pointing
-      this.root.classList.toggle('pointing', pointing)
-      this.stick.setAttribute(
-        'aria-label',
-        pointing
-          ? 'Pedal. Drag in the direction you want to ride.'
-          : 'Push up to pedal. Drag sideways to turn. Center to coast.',
-      )
+      if (f) g.input.touch.point((f.lastX - f.x) / f.travel, (f.lastY - f.y) / f.travel, lens)
     }
     const retry = g.race.training?.retry
     if (retry !== this.retry) {
@@ -175,22 +167,12 @@ export class TouchPad {
       if (!show) this.clear()
     }
     if (!show) return
-    const touch = g.input.touch
-    const action = !pointing && touch.driving && !touch.pedaling ? 'Coast' : 'Pedal'
-    if (this.knob.textContent !== action) {
-      this.knob.textContent = action
-      this.stick.classList.toggle('coasting', action === 'Coast')
-    }
     const p = g.race.player
-    const label = 'Boost ×' + p.cans
-    if (this.rack.textContent !== label) {
-      this.rack.textContent = label
-      this.hop.setAttribute(
-        'aria-label',
-        p.cans
-          ? 'Hop + Run. Tap to hop, hold to sprint, swipe up to boost. ' + p.cans + ' left.'
-          : 'Hop + Run. Tap to hop, hold to sprint. No boosts left.',
-      )
+    const count = '×' + p.cans
+    if (this.cans.textContent !== count) {
+      this.cans.textContent = count
+      const boost = p.cans ? 'Swipe up to boost. ' + p.cans + ' left.' : 'No boosts left.'
+      this.hop.setAttribute('aria-label', hopLabel + ' ' + boost)
     }
     this.rack.classList.toggle('empty', !p.cans)
     this.hop.classList.toggle('sprinting', p.sprint)

@@ -1,5 +1,53 @@
 import { dark, gold, paper, pink, teal, aqua, rose, type Ink } from './ink.ts'
 
+// A chainring, a cracked skull and a backwards courier cap, printed as one patch.
+export function trainingBadge(g: Ink, x: number, y: number, size: number, beat: number) {
+  const { c } = g
+  c.save()
+  c.translate(x, y)
+  c.scale(size / 120, size / 120)
+  c.rotate(-0.1 + beat * 0.055)
+  c.save()
+  c.rotate(beat * 0.12)
+  for (let i = 0; i < 16; i++) {
+    c.rotate(Math.PI / 8)
+    g.poly([-7, -47, -5, -55, 5, -55, 7, -47], teal)
+  }
+  g.circle(0, 0, 50, teal)
+  g.circle(0, 0, 42, dark)
+  c.restore()
+  for (const s of [-1, 1]) {
+    c.save()
+    c.scale(s, 1)
+    g.poly([22, 6, 77, -27, 61, -2, 81, -7, 28, 31, 45, 9], gold, dark, 7)
+    g.line([50, -24, 63, -36], paper, 4)
+    g.line([54, 26, 66, 32], pink, 5)
+    c.restore()
+  }
+  g.poly(
+    [-34, -8, -25, -27, 12, -31, 32, -15, 34, 8, 27, 20, 20, 21, 15, 38, -12, 35, -19, 23, -29, 18],
+    paper,
+    dark,
+    8,
+  )
+  g.poly([28, -12, 34, 8, 27, 20, 20, 21, 15, 38, 9, 37, 13, 18, 23, 14], rose)
+  g.poly([-26, -5, -5, 2, -7, 11, -18, 13, -26, 7], dark)
+  g.poly([6, 2, 26, -5, 25, 7, 17, 12, 8, 10], dark)
+  g.poly([1, 9, -5, 20, 6, 20], dark)
+  for (const i of [-1, 0, 1]) g.line([i * 8 - 1, 26, i * 8 - 2, 37], dark, 3)
+  g.line([-27, -13, -17, -10, -11, -16, -4, -11], dark, 3)
+  g.poly(
+    [-34, -19, -29, -34, -12, -44, 12, -43, 30, -32, 35, -15, 9, -20, -39, -14, -59, -17, -49, -23],
+    pink,
+    dark,
+    7,
+  )
+  g.poly([-15, -42, 9, -43, 20, -39, 1, -35, -7, -24, -28, -20], rose)
+  g.poly([-3, -21, 3, -31, 13, -31, 19, -20], dark)
+  g.line([-35, -18, -11, -22, 15, -22, 33, -16], aqua, 5)
+  c.restore()
+}
+
 export function lapBell(g: Ink, x: number, y: number, size: number, swing: number) {
   const c = g.c
   c.save()

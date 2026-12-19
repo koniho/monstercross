@@ -68,11 +68,8 @@ function grass(stage: number) {
   return texture
 }
 
-export function lawn(stage: number) {
-  const plane = new T.Mesh(
-    new T.PlaneGeometry(1020, 1020),
-    new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : grass(stage) }),
-  )
+export function lawn(stage: number, geometry = new T.PlaneGeometry(1020, 1020)) {
+  const plane = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : grass(stage) }))
   const ripple = stage === 4 ? waterLight(plane.material) : stage === 6 ? lakeLight(plane.material) : undefined
   plane.rotation.x = -Math.PI / 2
   plane.position.y = -0.09
@@ -231,26 +228,24 @@ export function paintRoad(c: Paint, course: Course) {
         path(c, '#fff0abbd', 2.5, [x, y + 2, x + 14, y + 5, x + 39, y - 2])
       }
     }
-    if (field === 'ice' || (field === 'sand' && course.event.weather === 'Wind')) {
+    if (field === 'ice') {
       const start = segment.start
       const end = course.segments[i + 1]?.start ?? course.length
-      const ice = field === 'ice'
-      const at = (s: number) => (ice ? course.snowLine(s) : course.sandLine(s))
-      // Loose snow blown over hard ice, or a dark groove in damp sand.
+      const at = (s: number) => course.snowLine(s)
       // Scatter the broken edges, leaving the tyre marks in the actual grip zone.
-      ribbon(start, end, at, 2.86, ice ? '#cce8fa7f' : '#bd692c88')
-      ribbon(start, end, at, 2.28, ice ? '#effaff' : '#ad592c')
+      ribbon(start, end, at, 2.86, '#cce8fa7f')
+      ribbon(start, end, at, 2.28, '#effaff')
       for (const side of [-1, 1]) {
         const lip = (s: number) => at(s) + side * (1.1 + 0.08 * Math.sin(s * 2.3 + side))
-        ribbon(start, end, lip, 0.19, ice ? '#ffffff' : '#f9c374')
+        ribbon(start, end, lip, 0.19, '#ffffff')
         for (const offset of [0.27, 0.76]) {
           const rut = (s: number) => at(s) + side * (offset + 0.08 * Math.sin(s * 0.9 + offset * 5))
-          ribbon(start, end, rut, 0.16, ice ? '#8bb6d5' : '#71301d')
-          ribbon(start, end, (s) => rut(s) + 0.072, 0.064, ice ? '#ffffff' : '#f6b66c')
+          ribbon(start, end, rut, 0.16, '#8bb6d5')
+          ribbon(start, end, (s) => rut(s) + 0.072, 0.064, '#ffffff')
         }
         for (let s = start; s < end; s += 0.084) {
           const x = xAt(s, lip(s) + (random() - 0.5) * 0.73)
-          grit(x, yAt(s), 7 + random() * 19, 1 + random() * 4, ice ? '#e0f4ffdf' : '#f2bc6cbe')
+          grit(x, yAt(s), 7 + random() * 19, 1 + random() * 4, '#e0f4ffdf')
         }
       }
     }
@@ -285,30 +280,11 @@ export function paintRoad(c: Paint, course: Course) {
       }
     }
 
-    // Dark moist sand and a slight ridge of churned sand on either side.
-    // Follow the same curve used by the tyres. No floating line or arrows.
-    const { start, end } = course.beach
+    const { end } = course.beach
     // Remove the ragged grass spill at the exit, right up to the stripe.
     c.fillStyle = surfaces.sand.color
     c.fillRect(0, yAt(end) - 36, W, 36)
-    const line = (s: number) => course.sandLine(s)
-    ribbon(start, end, line, 3.45, '#bc753c9c')
-    ribbon(start, end, line, 2.64, '#a85a32')
-    for (const side of [-1, 1]) {
-      const ridge = (s: number) => line(s) + side * (1.38 + 0.074 * Math.sin(s * 3.6))
-      ribbon(start, end, ridge, 0.14, '#ffe5a0')
-      for (const offset of [0.36, 0.78]) {
-        const rut = (s: number) => line(s) + side * (offset + 0.045 * Math.sin(1.31 * s + offset * 5))
-        ribbon(start, end, rut, 0.16, '#633427')
-        ribbon(start, end, (s) => rut(s) + 0.084, 0.071, '#ebaf6a')
-      }
-    }
-    for (let i = 0; i < 15 * (end - start); i++) {
-      const s = start + random() * (end - start)
-      const side = line(s) + (random() - 0.5) * 3.6
-      grit(xAt(s, side), yAt(s), 2 + random() * 11, random() * 3, i % 3 ? '#ffe59b60' : '#522f228a')
-    }
-    // The two options share one yellow threshold back onto firm ground.
+    // Keep the exit threshold visible as tyres pack the sand.
     const y = yAt(end)
     c.fillStyle = '#282532'
     c.fillRect(0, y - 5, W, 22)
@@ -445,7 +421,8 @@ export function paintRoad(c: Paint, course: Course) {
     const phi = random() * 7
     const w = 0.6 + random() * 3.4
     for (let y = 0; y < H; y += 28) {
-      if (random() < 0.1 || course.surface((y * course.length) / H) === 'mud') continue
+      const surface = course.surface((y * course.length) / H)
+      if (random() < 0.1 || surface === 'mud' || surface === 'sand') continue
       const line = (t: number) => center + 14 * Math.sin(t / 159 + phi) + 9 * Math.cos(t / 78 + phi)
       path(c, n % 4 ? '#50221e21' : '#ffeaa42b', w, [line(y), y, line(y + 14), y + 14, line(y + 28), y + 28])
     }

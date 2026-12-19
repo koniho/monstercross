@@ -143,7 +143,7 @@ export class Film {
     // Catch the approach, the apex and the exit on different laps.
     const mark = site.mark + [0, -1, 1][player.lap] * site.spread
     const down =
-      player.sandFallTime || player.stairFallTime ? fallPose(player) > 0.9 : player.crash > 0 && player.crash < 0.5
+      player.sandFallTime || player.overBars ? fallPose(player) > 0.9 : player.crash > 0 && player.crash < 0.5
     const fall = down && Math.abs(s - site.mark) < 3.5
     if (!fall && (s + 1e-6 < mark || s > mark + 8)) return
     this.taken |= bit

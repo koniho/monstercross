@@ -1,6 +1,6 @@
 import { upcomingGap } from './game/barriers.ts'
 import type { Race } from './game/race.ts'
-import { bindingKeys, retiredKey, type Binding, type Bindings, type Profile } from './game/profile.ts'
+import { bindingKeys, type Binding, type Bindings, type Profile } from './game/profile.ts'
 import { clamp } from './game/math.ts'
 import { hopCue, type Controls } from './game/rider.ts'
 import { tapLimit, TouchControls } from './touch.ts'
@@ -23,11 +23,12 @@ function elapsed(key: KeyPress, dt: number, frameMs?: number) {
   return age
 }
 
-export const fixed: Record<string, Binding> = {
+export const fixed: Record<string, Binding | 'jump'> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
   ArrowUp: 'pedal',
   ArrowDown: 'brake',
+  Space: 'jump',
 }
 const shortcuts = [
   'Enter',
@@ -96,6 +97,7 @@ export class Input {
   private up = new Set<Control>()
   private press?: Press
   private carryPress?: CarryPress
+  private spaceHop = false
   private heldTime = 0
   private hopOnRelease = false
   private ignoreUntilRelease = false
@@ -105,18 +107,19 @@ export class Input {
   remapping = false
   tabSelects = false
   racing = false
-  private readonly profile: Pick<Profile, 'bindings' | 'steering'>
+  private readonly profile: Pick<Profile, 'bindings'>
   get bindings() {
     return this.profile.bindings
   }
   command: (key: string, binding?: Binding) => void = () => {}
   unlock: () => void = () => {}
 
-  constructor(profile: Pick<Profile, 'bindings' | 'steering'>) {
+  constructor(profile: Pick<Profile, 'bindings'>) {
     this.profile = profile
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
-      if ((!this.remapping && retiredKey(e.code)) || (this.racing && e.code === 'KeyL')) return
+      if (!this.remapping && (e.code === 'KeyC' || (e.code === 'Space' && !this.racing))) return
+      if (this.racing && e.code === 'KeyL') return
       if (!e.repeat) this.unlock()
       const binding = this.getBinding(e.code)
       if (!this.remapping && !binding && !shortcuts.includes(e.code) && !(e.code === 'Tab' && this.tabSelects)) return
@@ -129,6 +132,11 @@ export class Input {
       }
       this.held.add(e.code)
       if (binding) this.down.add(binding)
+      // Space is a one-shot hop, independent of the sprint key's tap/hold and boost chord.
+      if (binding === 'jump') {
+        this.spaceHop = true
+        return
+      }
       if (binding === 'sprint') {
         // Don't drop a completed tap if another arrives between simulation ticks.
         if (this.press?.released && this.press.kind === 'tap') this.down.add('jump')
@@ -166,7 +174,15 @@ export class Input {
     if (this.usingPad) return padNames[k]
     if (this.usingTouch) return touchNames[k]
     if (k === 'boost') return boostChord(this.bindings)
+    if (k === 'jump' && this.useSpace) return 'Space'
     return keyName(this.bindings[k === 'jump' ? 'sprint' : k])
+  }
+  // Follow the last hop key. A held sprint key can't also be tapped.
+  private get useSpace() {
+    return this.spaceHop || this.press?.kind === 'hold'
+  }
+  get hopLead() {
+    return this.usingTouch || this.usingPad || this.useSpace ? 0 : keyTapLead
   }
   get usingPad() {
     return this.lastDevice === 'pad'
@@ -326,7 +342,10 @@ export class Input {
       if (key.kind === 'tap' && (!r.launched || r.crash || r.carry || carry || (!key.released && age >= holdMs)))
         key.kind = 'hold'
       if (key.released) {
-        if (key.kind === 'tap') this.down.add('jump')
+        if (key.kind === 'tap') {
+          this.spaceHop = false
+          this.down.add('jump')
+        }
         this.press = undefined
       }
     }
@@ -348,7 +367,7 @@ export class Input {
     if (this.usingTouch) {
       // Rider yaw is relative to the local track tangent. The thumb targets
       // a world heading, including on reversed courses and through bends.
-      const heading = this.profile.steering === 'screen' ? route.yaw(r.position) + r.yaw : undefined
+      const heading = route.yaw(r.position) + r.yaw
       this.touch.apply(input, dt, heading)
     }
     return input

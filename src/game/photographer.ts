@@ -147,15 +147,14 @@ export class Photographer {
       const focus = course.frame(this.site.mark)
       this.heading = Math.atan2(focus.z - this.position.z, focus.x - this.position.x)
       if (this.phase === 'pack' && this.time >= 0.34) {
-        // On long transfers, let the last lap come to the second
-        // station instead of trying to outrun the field back to the first.
+        // A slower pack can give us both shots on lap one. Once we've
+        // crossed, stay put if the trip back would cost the next lap.
         const pace = Math.max(18, course.length / (race.player.splits[0] || Infinity))
         const toNext = course.length + this.sites[0].mark - this.sites[1].mark
         const journey = route.at(-1)!.distance + other.at(-1)!.distance + 2 * (course.width(this.gate) + verge)
-        this.phase =
-          this.i === 1 && race.player.lap > 0 && (race.player.lap === 2 || journey / dash + 3 > toNext / pace)
-            ? 'aim'
-            : 'approach'
+        const visitedBoth = this.distance > 0 || race.player.lap > 0
+        const stay = this.i === 1 && visitedBoth && (race.player.lap === 2 || journey / dash + 3 > toNext / pace)
+        this.phase = stay ? 'aim' : 'approach'
         this.segment = 0
         this.time = 0
       }

@@ -5,8 +5,8 @@ import { photoSpots } from './photos.ts'
 import { Course, type Weather } from './course.ts'
 import { MudTracks } from './mud.ts'
 import { mix, randomSource, smooth } from './math.ts'
-import { contact, crossBoard, ride, startBoost } from './physics.ts'
-import { rideAI, rivals } from './ai.ts'
+import { contact, crossBoard, ride } from './physics.ts'
+import { racePressure, rideAI, rivals } from './ai.ts'
 import { part, roster, weatherCycle, type Profile } from './profile.ts'
 import {
   available,
@@ -17,6 +17,7 @@ import {
   neutral,
   newRider,
   REFILL,
+  spinWheels,
   STEP,
   type Controls,
   type Cue,
@@ -66,7 +67,7 @@ function supplies(course: Course, lap: number): Handup[] {
   }
   extra(row[0].s + 13, 'drink')
   extra(donut, 'donut')
-  extra(course.length - 21, 'sauce')
+  extra(course.length - 21, 'waffle')
   return row
 }
 
@@ -80,6 +81,7 @@ export class Race {
   readonly mud: MudTracks
   readonly wear: Float32Array
   readonly difficulty: number
+  private readonly adaptive: boolean
   private readonly decisions: (() => number)[]
   readonly events: Cue[] = []
   readonly whistle: number
@@ -96,7 +98,8 @@ export class Race {
 
   constructor(course: Course, profile: Profile, seed = Date.now(), view: 'race' | 'title' = 'race') {
     this.course = course
-    if (!course.practice && view === 'race') this.photographer = new Photographer(course, photoSpots(course))
+    this.adaptive = !course.practice && view === 'race'
+    if (this.adaptive) this.photographer = new Photographer(course, photoSpots(course))
     const random = randomSource(seed)
     this.whistle = 1.35 + random() * 1.18
     // A rider taking an extra decision after a mistake should not change
@@ -109,7 +112,10 @@ export class Race {
     // Monster Wheels counts once. Learning a technique doesn't buy the
     // whole field a faster bike.
     const fitted = this.levels[part.wheels] + this.levels[part.drivetrain] + this.levels[part.fitness]
-    this.difficulty = Math.min(5, profile.races * 0.28, 0.9 + fitted / 4)
+    const experience = Math.min(profile.races * 0.28, 0.9 + fitted / 4)
+    const winRate = profile.wins / Math.max(1, profile.races)
+    const form = smooth((profile.wins - 1) / 2) * smooth((winRate - 0.25) / 0.6)
+    this.difficulty = Math.min(5, experience + 0.65 * form)
     this.mud = new MudTracks(course)
     this.wear = new Float32Array(Math.ceil(course.length / 2) * (course.field ? fence.z : 9))
     // Start one lane in from the right. Both ramp and run-up are
@@ -175,6 +181,9 @@ export class Race {
   // lets the rider rehearse the same whistle and first stroke as a race.
   lineUp(drill?: Drill) {
     if (!this.training) return
+    // Free riding keeps the lines from earlier passes. Lining up for
+    // a fresh drill resets both the visible ruts and their grip.
+    this.mud.clear()
     this.training.reset(this.player, this.items, drill)
     this.phase = drill === 'pedal' ? 'ready' : 'running'
     this.player.launched = this.phase === 'running'
@@ -233,8 +242,8 @@ export class Race {
         r.passedBoard = 0
         r.boardHit = false
       }
-      ride(this, r, keys)
-      crossBoard(this, r, position, side, yaw, steer)
+      const sprintPace = ride(this, r, keys)
+      crossBoard(this, r, position, side, yaw, steer, sprintPace)
       this.collect(r)
       this.training.tick(r, keys, speed, this.events, start)
       return
@@ -243,8 +252,12 @@ export class Race {
     let front = this.player.position
     for (const r of this.riders) front = Math.max(front, r.position)
     front = Math.min(front, LAPS * this.course.length)
+    const remaining = LAPS * this.course.length - front
+    const deficit = front - this.player.position
     for (const r of this.riders) {
       r.behind = Math.max(0, front - r.position)
+      if (this.adaptive && r.id && this.player.launched && !r.finish)
+        r.ai.pressure = racePressure(r.ai.pressure, this.player.position - r.position, deficit, remaining, this.time)
       // Don't pull an offer back repeatedly as the gap fluctuates on a bend.
       r.chasing = r.behind >= (r.chasing ? CHASE_GAP - 4 : CHASE_GAP)
     }
@@ -280,8 +293,8 @@ export class Race {
         : keys
       r.draft = Math.max(0, r.draft - STEP)
       const { position: before, side, yaw, steer } = r
-      ride(this, r, input)
-      crossBoard(this, r, before, side, yaw, steer)
+      const sprintPace = ride(this, r, input)
+      crossBoard(this, r, before, side, yaw, steer, sprintPace)
       // Resolve a photo finish at the first gate by time within the tick,
       // independently of the order the riders are updated in.
       if (
@@ -345,7 +358,7 @@ export class Race {
     r.speed = mix(r.speed, 7 + 0.6 * lane, STEP * 2.5)
     r.groundSpeed = r.speed
     r.position += r.speed * STEP
-    r.spin += (r.speed * STEP) / 0.62
+    spinWheels(r, (r.speed * STEP) / 0.62, false, false)
     // Hold the finishing line through the photo instead of cutting across
     // other riders to reach a new lane as the road bends and narrows.
     if (this.time - r.finish <= coastTime) r.side *= Math.exp(-0.49 * STEP)
@@ -358,6 +371,9 @@ export class Race {
     r.jump = Math.max(0, r.jump - STEP * 6)
     r.scrub = r.skid = r.jumpVelocity = r.boost = r.wobble = r.reach = r.wheelie = r.landing = r.onFoot = r.crash = 0
     r.stride = r.hurdle = undefined
+    r.overBars = r.barImpact = r.barThrow = r.sandFallTime = 0
+    r.staminaAtFall = undefined
+    r.staminaPickup = undefined
     r.stairCarry = r.carry = r.sprint = false
   }
 
@@ -401,6 +417,10 @@ export class Race {
       if (gap > 0.85) continue
       r.reach = 0.43
       r.heldItem = item
+      if (item.kind === 'waffle' || (item.kind === 'drink' && item.chase)) {
+        r.staminaPickup = { from: r.stamina, age: 0 }
+        r.stamina = item.kind === 'waffle' ? 1 : Math.min(1, r.stamina + 0.34)
+      }
       let value = 0
       switch (item.kind) {
         case 'cash':
@@ -408,15 +428,7 @@ export class Race {
           r.cash += value
           break
         case 'drink':
-          if (item.chase) r.stamina = Math.min(1, r.stamina + 0.34)
           r.cans = Math.min(5, r.cans + 1)
-          break
-        case 'waffle':
-          r.stamina = 1
-          break
-        case 'sauce':
-          r.spicy = item.chase ? 1.53 : 0.91
-          startBoost(r, r.spicy)
           break
         case 'donut':
           r.launch = item.chase ? 2.18 : 1.3

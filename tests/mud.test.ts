@@ -77,16 +77,22 @@ test('Riding the same world path backwards puts the rut under the opposite wheel
 })
 
 test('Only rolling tyres mark the mud. Walking, airborne wheels and crashes leave it untouched', () => {
-  for (const mode of ['carry', 'jump', 'crash', 'player', 'rival']) {
+  for (const mode of ['carry', 'lifting', 'jump', 'crash', 'player', 'rival']) {
     const field = race()
     const r = newRider(mode === 'rival' ? 3 : 0, at, 1.8, 0)
     r.speed = 13
     if (mode === 'crash') r.crash = 0.6
+    if (mode === 'carry') Object.assign(r, { carry: true, onFoot: 1 })
     for (let i = 0; i < 0.24 / STEP; i++) {
-      ride(field, r, { ...neutral(), pedal: true, carry: mode === 'carry', jump: mode === 'jump' && i === 0 })
+      ride(field, r, {
+        ...neutral(),
+        pedal: true,
+        carry: mode === 'carry' || mode === 'lifting',
+        jump: mode === 'jump' && i === 0,
+      })
     }
     assert.ok(r.position > at + 0.8)
-    const rolling = mode === 'player' || mode === 'rival'
+    const rolling = mode === 'player' || mode === 'rival' || mode === 'lifting'
     assert.equal(field.mud.revision > 0, rolling, mode)
     assert.equal(field.mud.strength(at + 1, 1.8) > 0.3, rolling, mode)
     assert.equal(field.mud.strength(at + 1, 0), 0)

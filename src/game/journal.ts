@@ -3,7 +3,7 @@
 const anyFinish = [
   'I owe the pit crew beer.',
   'My socks used to be white.',
-  'Next time, less hot sauce.',
+  'I missed the waffle.',
   'I think I swallowed a bug.',
 ]
 

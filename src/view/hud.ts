@@ -1,3 +1,4 @@
+import { backSwipe, goBack } from './navigation.ts'
 import { notebook } from './notebook.ts'
 import { boardGap, plankPace } from '../game/barriers.ts'
 import * as T from 'three'
@@ -11,14 +12,15 @@ import { effortMeter } from './meters.ts'
 import { drinkInset, rackSlide } from './charge.ts'
 import { bogReleaseWindow, releaseGrace, releaseLead, releaseMargin, releaseWindow } from '../game/physics.ts'
 import { available, hopNow, LAPS, type HandupKind } from '../game/rider.ts'
-import { boostChord, keyTapLead, keyName, padNames } from '../input.ts'
+import { boostChord, keyName, padNames } from '../input.ts'
 import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
 import { mascot, wear } from './art.ts'
-import { sauceMark, stamp } from './handups.ts'
+import { stamp } from './handups.ts'
 import { handupPanel, racePanel, shoulderPanel } from './showcase.ts'
 import { helperScale, offering, railOffset } from './volunteer.ts'
 import {
   Ink,
+  type Hit,
   dark,
   paper,
   pink,
@@ -50,7 +52,7 @@ function token(g: Ink, kind: HandupKind, x: number, y: number, r: number) {
   c.save()
   c.translate(x, y)
   c.scale(r / 18, r / 18)
-  const face = { cash: teal, drink: dark, waffle: gold, sauce: pink, donut: rose, bell: gold }[kind]
+  const face = { cash: teal, drink: dark, waffle: gold, donut: rose, bell: gold }[kind]
   g.circle(0, 1, 19, dark, paper, 3.6)
   g.circle(0, 0, 16, face)
   if (kind === 'drink') stamp(g, 0, 0, 28)
@@ -66,7 +68,6 @@ function token(g: Ink, kind: HandupKind, x: number, y: number, r: number) {
     for (let i = 0; i < 9; ++i)
       g.circle(Math.cos((i * TAU) / 9) * 11, Math.sin((i * TAU) / 9) * 11, 1.6, i % 2 ? aqua : paper)
   }
-  if (kind === 'sauce') sauceMark(g)
   if (kind === 'bell') {
     g.poly([-11, 7, -8, 4, -6, -6, -2, -9, 2, -9, 6, -6, 8, 4, 11, 7], dark)
     g.circle(0, 9, 3, dark)
@@ -130,6 +131,7 @@ function hudTexture(canvas: HTMLCanvasElement) {
 
 export class Hud extends Ink {
   readonly surface: HTMLCanvasElement
+  readonly cancelEdgeSwipe: () => void
   private readonly texture: T.CanvasTexture
   private readonly material: T.MeshBasicMaterial
   private readonly inset = new Ink(document.createElement('canvas').getContext('2d')!)
@@ -176,42 +178,60 @@ export class Hud extends Ink {
     canvas.addEventListener('pointerleave', () => {
       this.pointer = [-1, -1]
     })
-    // Wait for release only on a print. The other controls still fire on press.
-    let drag: { id: number; x: number; y: number; screen: Session['screen']; step: number } | undefined
+    // Defer taps on the clock and at the screen edge until the finger lifts.
+    // The touch pad captures its own pointers, so steering never starts a swipe.
+    let drag:
+      | { id: number; x: number; y: number; screen: Session['screen']; edge: boolean; hit?: Hit; step: number }
+      | undefined
+    // UIKit can take over a touch already delivered to the WebView.
+    this.cancelEdgeSwipe = () => {
+      if (drag?.edge) drag = undefined
+    }
     canvas.addEventListener('pointerup', (e) => {
       if (e.pointerId !== drag?.id) return
-      const { x, y, screen, step } = drag
+      const { x, y, screen, edge, hit, step } = drag
       drag = undefined
-      if (screen !== game.screen) return
+      if (screen !== game.screen || game.input.blocked) return
       const dx = e.clientX - x,
         dy = e.clientY - y
-      if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) game.act('flip', dx < 0 ? 1 : -1)
-      else if (Math.hypot(dx, dy) <= 24) game.act('flip', step)
+      if (edge && Math.hypot(dx, dy) > 12) {
+        if (backSwipe(dx, dy, window.innerWidth)) goBack(game)
+      } else if (hit?.action === 'holdPrint') {
+        if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) game.act('flip', dx < 0 ? 1 : -1)
+        else if (Math.hypot(dx, dy) <= 24) game.act('flip', step)
+      } else if (hit && Math.hypot(dx, dy) <= 12) {
+        if (hit.action === 'pause') goBack(game)
+        else game.act(hit.action, hit.index)
+      }
     })
-    canvas.addEventListener('lostpointercapture', (e) => {
+    const cancel = (e: PointerEvent) => {
       if (drag?.id === e.pointerId) drag = undefined
-    })
+    }
+    canvas.addEventListener('pointercancel', cancel)
+    canvas.addEventListener('lostpointercapture', cancel)
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return
+      if (e.button !== 0 || drag) return
       game.input.unlock()
       if (e.pointerType === 'touch') game.input.enableTouch()
       this.pointer = [e.clientX / this.unit, e.clientY / this.unit]
       const hit = this.hits.findLast((h) => this.hot(h.x, h.y, h.w, h.h))
-      // A click on the autoplay prompt is the user's sound-enabling
-      // gesture. The keyboard mute shortcut always toggles the preference.
+      // The first tap on a blocked speaker unlocks playback. M always toggles the preference.
       const enable = hit?.action === 'toggleMute' && game.soundBlocked && !game.profile.muted
-      if (hit?.action === 'holdPrint') {
-        game.act('holdPrint')
+      const edge = e.pointerType === 'touch' && e.clientX <= 24 && game.screen !== 'title'
+      if (edge || hit?.action === 'pause' || hit?.action === 'holdPrint') {
+        if (hit?.action === 'holdPrint') game.act('holdPrint')
         drag = {
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
           screen: game.screen,
-          step: game.screen === 'podium' && this.pointer[0] < hit.x + hit.w / 2 ? -1 : 1,
+          edge,
+          hit: enable ? undefined : hit,
+          step: hit && game.screen === 'podium' && this.pointer[0] < hit.x + hit.w / 2 ? -1 : 1,
         }
         canvas.setPointerCapture(e.pointerId)
       } else if (hit && !enable) game.act(hit.action, hit.index)
-      canvas.focus()
+      if (e.pointerType !== 'touch') canvas.focus({ preventScroll: true })
     })
   }
   resize() {
@@ -333,14 +353,11 @@ export class Hud extends Ink {
     // gets the full square even in a short landscape viewport.
     const scale = touch ? Math.max(1.48, 44 / (this.unit * 68)) : 1
     const top = touch ? scale * 15 : 24
-    if (blocked && !touch) {
-      const x = w - 414
-      this.panel(x, 8, 178, 36, gold, 8, dark, 3)
-      this.label('Click for sound', x + 88, 25, 21, dark, 'center')
-      this.hit('toggleMute', x, 8, 178, 44)
-    }
     const items = ['help', 'toggleMute', 'fullscreen'] as const
-    const available = touch && !document.fullscreenEnabled && !this.game.fullscreenHelp ? items.slice(0, 2) : items
+    const available =
+      import.meta.env.MODE === 'native' || (touch && !document.fullscreenEnabled && !this.game.fullscreenHelp)
+        ? items.slice(0, 2)
+        : items
     available.forEach((action, i) => {
       const x = w - (touch ? 14 * scale : 26) - (available.length - i) * 68 * scale
       const over = this.hit(
@@ -527,7 +544,7 @@ export class Hud extends Ink {
       c.scale(scale, scale)
       // On the whole-field phone view the tents sit immediately below
       // the speech bubble. Hang the tokens just inside the fence there.
-      const below = race.training && !game.profile.autoCamera && game.input.usingTouch && w > h
+      const below = race.training && !game.profile.motion && game.input.usingTouch && w > h
       const sign = below ? 1 : -1
       const y = sign * (29 - 3 * Math.sin(t * 4.6 + i))
       const edge = y - sign * 13
@@ -575,9 +592,8 @@ export class Hud extends Ink {
     const ready = race.phase === 'ready'
     const here = race.course.local(p.position)
     const nextBoard = race.course.nextBoard(p.position, p.passedBoard)
-    const boardNumber = race.course.boards.indexOf(nextBoard) + 1
     const distance = boardGap(race.course, p, nextBoard)
-    const takeoff = hopNow(p, distance, touch || input.usingPad ? 0 : keyTapLead)
+    const takeoff = hopNow(p, distance, input.hopLead)
     const approach =
       distance > 0 &&
       distance < Math.max(19, 1.65 * p.speed) &&
@@ -602,7 +618,6 @@ export class Hud extends Ink {
       )
       return { x: point.x / this.unit, y: point.y / this.unit }
     }
-    const charge = p.spicy ? pink : aqua
     if (p.boost || p.sprint || p.remount) {
       const max = p.boost || p.remount ? 6 : 3
       for (let i = 0; i < max; i++) {
@@ -610,7 +625,7 @@ export class Hud extends Ink {
           tail = 1.21 + Math.sin(i * 22 + t * 33)
         const a = bikePoint(-1.66, offset, 0.92)
         const b = bikePoint(-2 - tail * (p.boost || p.remount ? 1.8 : 0.62), offset, 0.82)
-        this.line([a.x, a.y, b.x, b.y], p.boost ? (i % 3 === 1 ? (p.spicy ? gold : pink) : charge) : gold, 2.6)
+        this.line([a.x, a.y, b.x, b.y], p.boost ? (i % 3 === 1 ? pink : aqua) : gold, 2.6)
       }
     }
     if (motion && (p.boost || game.feedback.impact)) {
@@ -660,6 +675,17 @@ export class Hud extends Ink {
     this.label('LAP', 257, 36, 18, dark, 'center')
     this.text(practice ? String(p.lap + 1) : race.lap + ' / 3', 257, 69, 34, dark, 'center')
     this.plate(305, 18, 155, 54, dark, teal, 11, 4, 2)
+    if (touch && !p.finish && race.phase !== 'coast') {
+      // The existing lap counter and clock share one finger-sized target.
+      const height = Math.max(81 * statusScale, 44 / this.unit)
+      this.hit(
+        'pause',
+        this.safeLeft + 209 * statusScale,
+        Math.max(0, 58 * statusScale - height / 2),
+        251 * statusScale,
+        height,
+      )
+    }
     this.label(duration(p.finish || race.time), 379, 43, 32, paper, 'center')
     const bellBanner = game.feedback.header?.text === 'BELL LAP!'
     if (!practice && race.lap === LAPS && !p.finish && !bellBanner) {
@@ -670,12 +696,19 @@ export class Hud extends Ink {
     }
     c.restore()
 
-    if (game.profile.autoCamera && !practice) {
+    if (game.profile.motion && !practice) {
       const scale = touch ? 1.86 : 2.06
       radioMap(this, game, w - this.safeRight - 18 - 63 * scale, 18 * statusScale + 33 * scale, scale)
     }
 
-    const effortHeight = effortMeter(this, p, touch ? w / 2 : 155, bottom - 20 * telemetryScale, telemetryScale)
+    const effortHeight = effortMeter(
+      this,
+      p,
+      touch ? w / 2 : 155,
+      bottom - 20 * telemetryScale,
+      telemetryScale,
+      motion,
+    )
 
     const course = race.course
     const climb = course.runUpAt(here, 5, releaseGrace(p) + 0.1)
@@ -782,27 +815,17 @@ export class Hud extends Ink {
       }
       c.restore()
     }
-    if (approach && !p.queuedHop && !input.hopPending) {
+    const slow = approach && nextBoard === course.boards[0] && p.speed > plankPace(course, p.skills) + 0.7
+    if (approach && (slow || takeoff) && !p.queuedHop && !input.hopPending) {
       const key = input.usingPad && !input.actionHeld ? 'A' : jumpKey
-      const slow = boardNumber === 1 && p.speed > plankPace(course, p.skills) + 0.7
-      const lift = takeoff && !slow
       const point = this.project(nextBoard, 0, 0.75)
       const cx = touch ? clamp(point.x - 88, 84, w - 84) : point.x - 88,
         cy = touch ? clamp(point.y + 55, 152, bottom - 98 * telemetryScale) : point.y + 55
-      const bg = lift ? gold : slow ? pink : dark
-      const fg = lift || slow ? dark : paper
+      const bg = slow ? pink : gold
       if (!touch || (Math.abs(cx - point.x) < 95 && Math.abs(cy - point.y) < 70))
-        this.poly([cx + 35, cy - 14, cx + 53, cy - 14, point.x - 19, point.y + 9], bg, fg, 4)
-      this.panel(cx - 75, cy - 18, 150, 36, bg, 9, fg, 4)
-      this.label(
-        slow ? 'Brake!' : lift ? 'Tap ' + key + '!' : 'Plank ' + boardNumber + '/' + course.boards.length,
-        cx,
-        cy - 1,
-        24,
-        fg,
-        'center',
-        134,
-      )
+        this.poly([cx + 35, cy - 14, cx + 53, cy - 14, point.x - 19, point.y + 9], bg, dark, 4)
+      this.panel(cx - 75, cy - 18, 150, 36, bg, 9, dark, 4)
+      this.label(slow ? 'Brake!' : 'Tap ' + key + '!', cx, cy - 1, 24, dark, 'center', 134)
     }
     c.save()
     // Leave the clock clear even at the peak of the 1.21× title pop.
@@ -856,44 +879,30 @@ export class Hud extends Ink {
   private pause() {
     const { W: w, H: h, game } = this
     this.rect(0, 0, w, h, dark + 'be')
-    const mode = game.profile.autoCamera ? 'Auto' : 'Fixed'
     const labels = [
       'Resume',
-      'Camera  /  ' + mode,
       game.race.training ? 'Try again' : 'Restart',
       'Controls',
       game.race.training ? 'Title' : 'Quit to grid',
     ]
     if (game.input.usingTouch) {
-      const k = h > w ? Math.min(2.3, h / 760) : 1
-      this.plate(w / 2 - 259 * k, h / 2 - 315 * k, 518 * k, 119 * k, paper, pink, 18 * k, 7 * k)
-      this.headline('PAUSED', w / 2, h / 2 - 256 * k, 98 * k, 469 * k, 'center')
-      for (let i = 0; i < pauseRows.length; i++)
-        this.button(
-          pauseRows[i],
-          labels[i],
-          w / 2 - 241 * k,
-          h / 2 + (-181 + i * 107) * k,
-          482 * k,
-          92 * k,
-          '',
-          i === game.cursor,
-        )
+      this.plate(w / 2 - 259, h / 2 - 297, 518, 119, paper, pink, 18, 7)
+      this.headline('PAUSED', w / 2, h / 2 - 238, 98, 469, 'center')
+      pauseRows.forEach((act, i) =>
+        this.button(act, labels[i], w / 2 - 241, h / 2 - 150 + i * 115, 482, 99, '', i === game.cursor),
+      )
       return
     }
-    const y = h / 2 - 169
+    const y = h / 2 - 114
     this.plate(w / 2 - 215, y - 139, 430, 113, paper, pink, 20)
     this.headline('PAUSED', w / 2, y - 83, 94, 385, 'center')
-    for (let i = 0; i < pauseRows.length; i++)
-      this.button(pauseRows[i], labels[i], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor)
+    pauseRows.forEach((act, i) =>
+      this.button(act, labels[i], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor),
+    )
     this.label(
-      game.input.usingTouch
-        ? 'Tap a button to choose'
-        : game.input.usingPad
-          ? 'D-pad   Select       A   Confirm'
-          : '↑  ↓   Select       J / K   Confirm',
+      game.input.usingPad ? 'D-pad   Select       A   Confirm' : '↑  ↓   Select       J / K   Confirm',
       w / 2,
-      y + 424,
+      y + 339,
       20,
       paper,
       'center',
@@ -1012,7 +1021,7 @@ export class Hud extends Ink {
       'Twist in the air to skid on landing.',
       'Press ' + game.input.label('boost').toUpperCase() + ' to boost on foot or on the bike.',
       'Brake, then tap ' +
-        (pad ? 'A or Y' : game.input.label('jump').toUpperCase()) +
+        (pad ? 'A or Y' : game.input.label('sprint').toUpperCase() + ' or Space') +
         ' per plank. Or hold ' +
         game.input.label('carry').toUpperCase() +
         ' to run.',
@@ -1024,22 +1033,13 @@ export class Hud extends Ink {
       this.text(text, x + 571, y + 156 + i * 29, 20, dark, 'left', bodyFont, 476)
     })
     this.label(p.muted ? 'Options   /   M to unmute' : 'Options', x + 550, y + 368, 24, dark)
-    const shortcut = !pad && !Object.values(p.bindings).includes('KeyV')
-    const names = ['Extra motion', 'Sound effects', 'Music', shortcut ? 'Camera   /   V' : 'Camera']
+    const names = { sfx: 'Sound effects', music: 'Music' }
     options.forEach((act, i) => {
-      const row = y + 391 + i * 59,
-        selected = this.hit(act, x + 537, row, 521, 52) || game.cursor === bindingKeys.length + i
-      this.panel(x + 537, row, 521, 52, selected ? gold : dark, 7)
-      this.label(names[i], x + 555, row + 26, 22, selected ? dark : paper)
-      const on = p[act]
-      this.label(
-        act === 'autoCamera' ? (on ? 'Auto' : 'Fixed') : on ? 'ON' : 'OFF',
-        x + 1033,
-        row + 26,
-        22,
-        selected ? dark : on ? aqua : muted,
-        'right',
-      )
+      const row = y + 398 + i * 109
+      const selected = this.hit(act, x + 537, row, 521, 100) || game.cursor === bindingKeys.length + i
+      this.panel(x + 537, row, 521, 97, selected ? gold : dark, 10)
+      this.label(names[act], x + 564, row + 47, 31, selected ? dark : paper)
+      this.label(p[act] ? 'ON' : 'OFF', x + 1033, row + 47, 31, selected ? dark : p[act] ? aqua : muted, 'right')
     })
     const swap =
       conflict && assigned
@@ -1058,7 +1058,7 @@ export class Hud extends Ink {
           ? 'Press a new key  /  Esc to cancel'
           : pad
             ? 'D-pad   Select     /     A   Confirm     /     B   Back'
-            : 'Esc   Pause or back     /     R   Restart     /     M   Sound     /     F   Full screen'),
+            : 'Space   Hop     /     Esc   Pause or back     /     R   Restart     /     M   Sound     /     F   Full screen'),
       w / 2,
       y + 661,
       21,
@@ -1095,6 +1095,12 @@ export class Hud extends Ink {
       const hot = this.hit('buy', x, y, 656, 84, i) || selected === i
       if (hot) this.plate(x, y, 655, 84, gold, pink, 11, 5)
       else this.panel(x, y, 655, 84, dark, 11)
+      if (game.shortfall?.slot === i) {
+        this.c.save()
+        this.c.globalAlpha *= Math.min(1, game.shortfall.remaining / 0.14)
+        this.panel(x, y, 655, 84, '#ff313a', 11)
+        this.c.restore()
+      }
       const currency = price(profile, i)
       const amount = profile.levels[i] ?? profile.cans
       this.text(item.name, x + 23, y + 41, 36, hot ? dark : paper, 'left', titleFont, 208)
@@ -1111,8 +1117,7 @@ export class Hud extends Ink {
         'right',
       )
     })
-    const desc = equipment[selected]?.effect ?? ''
-    this.text(game.notice || desc, x + 324, top + 602, 21, dark, 'center', bodyFont, 647)
+    if (game.notice) this.text(game.notice, x + 324, top + 602, 24, dark, 'center', bodyFont, 647)
     if (game.input.usingTouch) {
       // The rows already buy on tap. Keep a way back to the title in landscape.
       this.button('title', 'Title', x + 2, top + 650, 245, 92)
@@ -1142,9 +1147,8 @@ export class Hud extends Ink {
       muted,
       'center',
     )
-    this.label(game.reverse ? 'Next  /  Reverse' : 'Next', center - 119, top + 635, 24, aqua, 'center')
-    this.text(game.event.name, center - 120, top + 681, 46, paper, 'center', titleFont, 297)
-    this.button('stages', 'Stages', center + 43, top + 626, 210, 76, pad ? 'X' : 'T')
+    this.label(game.reverse ? 'Next  /  Reverse' : 'Next', center, top + 650, 25, aqua, 'center')
+    this.text(game.event.name, center, top + 696, 54, paper, 'center', titleFont, 530)
   }
 
   private debug() {

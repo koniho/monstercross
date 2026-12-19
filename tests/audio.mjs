@@ -24,6 +24,21 @@ try {
     if (m.type() === 'error' || m.text().includes('Could not load MonsterCross audio')) errors.push(m.text())
   })
   await page.addInitScript(() => {
+    // Keep decoding blocked until the title is interactive. Slow phones
+    // should be able to get here without waiting for the last soundtrack.
+    if (!sessionStorage.getItem('testedDelayedDecode')) {
+      sessionStorage.setItem('testedDelayedDecode', 'true')
+      let release
+      const ready = new Promise((resolve) => {
+        release = resolve
+      })
+      window.allowDecoding = release
+      const decode = OfflineAudioContext.prototype.decodeAudioData
+      OfflineAudioContext.prototype.decodeAudioData = async function (...args) {
+        await ready
+        return decode.apply(this, args)
+      }
+    }
     const old = AudioContext.prototype.createDynamicsCompressor
     AudioContext.prototype.createDynamicsCompressor = function () {
       const compressor = old.call(this)
@@ -65,6 +80,10 @@ try {
   const press = (k) => page.keyboard.press(k)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.game?.screen === 'title')
+  await page.waitForFunction(() => hud.hits.some((h) => h.action === 'help'))
+  assert.equal(await page.evaluate(() => Object.keys(mixer.sounds).length), 0)
+  await page.evaluate(() => allowDecoding())
+  await page.waitForFunction(() => Object.keys(mixer.sounds).length === 14, undefined, { timeout: 8000 })
   assert.deepEqual(await page.evaluate(() => Object.keys(mixer.sounds).sort()), [
     'banter',
     'cheer',
@@ -402,9 +421,9 @@ try {
     const beach = on(3, 'sand')
     const s = beach.player.position
     while (beach.time < 20 && beach.course.gust(s, beach.time) < 0.91) beach.time += 0.05
-    beach.player.side = beach.course.sandLine(s)
+    beach.player.sandGrip = 1
     const sheltered = await settle(beach)
-    beach.player.side += beach.player.side > 0 ? -2.4 : 2.4
+    beach.player.sandGrip = 0
     const exposed = await settle(beach)
     const frost = on(5, 'ice')
     frost.player.side = frost.course.snowLine(frost.player.position)
@@ -422,9 +441,9 @@ try {
     // On Montrose the surf follows distance to the lake. At a constant
     // speed, only the tread changes when leaving the packed line.
     const chicago = on(6, 'sand')
-    chicago.player.side = chicago.course.sandLine(chicago.player.position)
+    chicago.player.sandGrip = 1
     const shore = await settle(chicago)
-    chicago.player.side = 0
+    chicago.player.sandGrip = 0
     const loose = await settle(chicago)
     chicago.player.carry = true
     const run = await settle(chicago)
@@ -527,15 +546,22 @@ try {
     }
   })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  for (const method of ['click', 'j']) {
+  for (const method of ['click', 'speaker', 'j']) {
     await page.reload()
-    await page.waitForFunction(() => window.game?.soundBlocked)
+    await page.waitForFunction(() => window.game?.soundBlocked && mixer.theme.playing)
     assert.ok(await page.evaluate(() => mixer.ctx.state === 'suspended' && mixer.theme.playing))
+    const speakers = await page.evaluate(() =>
+      hud.hits
+        .filter((h) => h.action === 'toggleMute')
+        .map((h) => [(h.x + h.w / 2) * hud.unit, (h.y + h.h / 2) * hud.unit]),
+    )
+    assert.equal(speakers.length, 1, 'Only the speaker icon should have a sound hit area')
     if (method === 'click') await page.mouse.click(995, 43)
+    else if (method === 'speaker') await page.mouse.click(...speakers[0])
     else await press('j')
     await page.waitForFunction(() => !game.soundBlocked && mixer.titlePosition > 0.2 && db() > -38)
     assert.equal(await page.evaluate(() => game.profile.muted), false)
-    assert.equal(await page.evaluate(() => game.screen), method === 'click' ? 'title' : 'opening')
+    assert.equal(await page.evaluate(() => game.screen), method === 'j' ? 'opening' : 'title')
     if (method === 'click') {
       // Open before Bonk speaks and return just as Trackstand would reply.
       await page.evaluate(() => {

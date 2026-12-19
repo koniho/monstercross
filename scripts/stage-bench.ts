@@ -2,10 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { Course } from '../src/game/course.ts'
 import { stages } from '../src/game/stages.ts'
-import { freshProfile } from '../src/game/profile.ts'
+import { buy, cupSize, freshProfile, part, settle, type Profile } from '../src/game/profile.ts'
 import { releaseWindow } from '../src/game/physics.ts'
 import { Race } from '../src/game/race.ts'
-import { LAPS, STEP, neutral } from '../src/game/rider.ts'
+import { carryTime, LAPS, STEP, neutral, packedSandGrip } from '../src/game/rider.ts'
 import { steer, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
 
 const seedList = [335, 2026, 777]
@@ -34,7 +34,12 @@ function target(race: Race, here: number, line: boolean) {
   if (course.runUpAt(s, 9, 2)) return line ? -1.8 : 1.8
   if (!line) return 0
   if (course.surface(s) === 'mud') return race.mud.best(s, race.player.side) ?? 0
-  if (course.surface(s) === 'sand' && (course.beach || course.event.weather === 'Wind')) return course.sandLine(s)
+  // Cut the inside of the bend on fresh sand. On subsequent laps the
+  // riders can aim for any tyre tracks the field has actually left.
+  if (course.surface(s) === 'sand') {
+    const rut = race.mud.best(s, race.player.side)
+    if (rut !== undefined) return rut
+  }
   if (course.vegas && course.surface(s) === 'cobbles') return course.stripLine(s)
   if (course.surface(s) === 'ice') return course.snowLine?.(s) ?? 0
   if (course.launches?.some((at) => Math.abs(s - at) < 10)) return course.launchLine(s)
@@ -67,9 +72,9 @@ function decisions(course: Course) {
   return { corner, marks: distinct }
 }
 
-function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, clear = false) {
-  const profile = freshProfile()
-  profile.round = course.stage
+function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, clear = false, career?: Profile) {
+  const profile = career ?? freshProfile()
+  if (!career) profile.round = course.stage
   const race = new Race(course, profile, seed)
   if (clear) race.weather = 'Clear'
   const alone = mode !== 'race'
@@ -102,18 +107,25 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
       // On fresh mud the fastest choice is to shoulder. A solo rider
       // leaves no tyre marks on foot. In a pack, use firm tracks instead.
       const bog = course.bogAt(s)
+      const sand = course.surface(s) === 'sand'
       const rut = bog ? race.mud.best(s + 2, r.side) : undefined
-      const climb = course.runUpAt(s, 1.2)
+      // Start lifting while crossing to the stairs. Waiting to enter the
+      // left lane can put the front tyre on a riser halfway through the lift.
+      const climb = course.runUpAt(s, Math.max(4.5, r.speed * (carryTime(r) + 0.12)))
       // On the steps release the bike on yellow, just as a player would.
+      const release = r.mountQueued || releaseWindow(course, r)
+      const runSand =
+        sand && (r.carry || (r.sandGrip < packedSandGrip && (course.beach || (r.exhausted && r.sandTime > 1))))
       keys.carry =
-        (!!climb &&
-          r.side < 0 &&
-          (line || course.stairs(s, r.side)) &&
-          !r.mountQueued &&
-          !releaseWindow(course, r)) ||
+        (!!climb && (line || course.stairs(s, r.side)) && !release) ||
+        (line && runSand && !release) ||
         (line && !!bog && s < bog.end - 2 && (r.carry || rut === undefined || race.mud.strength(s + 2, rut) < 0.5))
       keys.jump = !skip && tapForBoard(race)
-      keys.sprint = course.inBog(s) || (r.lap === LAPS - 1 && s > course.length - 35)
+      keys.sprint =
+        (sand && !keys.carry && (board - s > 9 || board < s)) ||
+        course.inBog(s) ||
+        (r.lap === LAPS - 1 && s > course.length - 35)
+      if (career && !keys.brake && !keys.carry && r.stamina > 0.36) keys.sprint = true
       keys.boost = !alone && r.cans > 0 && s > 54 && s < 67
       if (race.time > 2 && !r.finish) speeds.push(r.speed)
     } else keys.jump = false
@@ -142,6 +154,7 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
     }
   }
   if (race.phase !== 'done' || !r.finish) throw Error('Failed to complete ' + course.event.name)
+  if (career) settle(career, race.results, r.cash, r.finish, Math.min(...r.splits))
   speeds.sort((a, b) => a - b)
   return {
     time: r.finish,
@@ -168,6 +181,51 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
     place: race.place,
     times: race.riders.map((a) => a.finish),
   }
+}
+
+// Replay the same seeded Cups with and without purchases. Each result
+// carries into the next round, including unlocks and the actual win rate.
+// This is a balance report, independent of the level design score.
+if (process.argv.includes('--cup')) {
+  const courses = Array.from({ length: cupSize }, (_, stage) => new Course(false, stage))
+  const upgrades = [part.fitness, part.wheels, part.drivetrain, part.skills]
+  const attempts = 20
+  for (const shop of [false, true]) {
+    let races = 0,
+      wins = 0,
+      sweeps = 0,
+      cups = 0,
+      completed = 0,
+      margin = 0
+    const stageWins = courses.map(() => 0)
+    for (let i = 0; i < attempts; i++) {
+      const profile = freshProfile()
+      for (const course of courses) {
+        if (course.stage >= profile.unlocked) break
+        const seed = 8351 + i * 271 + course.stage * 57
+        const result = run(course, 'race', seed, false, profile)
+        races++
+        if (result.place === 1) stageWins[course.stage]++
+        margin += Math.min(...result.times.slice(1)) - result.time
+        if (shop && profile.round) buy(profile, upgrades[course.stage % upgrades.length])
+      }
+      wins += profile.wins
+      cups += profile.cups
+      if (profile.races === cupSize) completed++
+      if (profile.wins === cupSize) sweeps++
+    }
+    console.log(shop ? 'One purchase per round' : 'Stock bike', {
+      attempts,
+      completed,
+      cups,
+      sweeps,
+      races,
+      wins,
+      stageWins,
+      meanLeadSeconds: +(margin / races).toFixed(2),
+    })
+  }
+  process.exit(0)
 }
 
 function measure(stage: number, reverse: boolean) {

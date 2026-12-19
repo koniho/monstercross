@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { steer } from './steering.ts'
 import { Course } from '../src/game/course.ts'
 import { contact, ride } from '../src/game/physics.ts'
-import { freshProfile } from '../src/game/profile.ts'
+import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { hopWindow, LAPS, neutral, newRider, STEP } from '../src/game/rider.ts'
 
@@ -267,6 +267,31 @@ test('Shoulder contact, pass-through jumps, drafting and lapped riders use wrapp
   assert.equal(a.draft, 0)
 })
 
+test('Cowbells soften contact without giving extra speed or powering a bog crossing', () => {
+  const bump = (bell: number) => {
+    const race = fresh()
+    const rider = Object.assign(newRider(0, 2, 0, 0), { speed: 16, bell })
+    const other = Object.assign(newRider(2, 3, 0, 0), { speed: 11 })
+    contact(race, rider, other)
+    return rider
+  }
+  assert.ok(bump(0).wobble > 0)
+  assert.equal(bump(3.5).wobble, 0)
+  assert.ok(bump(3.5).speed > bump(0).speed)
+  for (const position of [2, course.bog.start + 3]) {
+    for (const sprint of [false, true]) {
+      const pedal = (bell: number) => {
+        const race = fresh()
+        race.mud.depth.fill(255)
+        const r = Object.assign(newRider(0, position, 0, 0), { speed: 14, bell })
+        for (let i = 0; i < 80; i++) ride(race, r, { ...controls, sprint })
+        return [r.position, r.speed, r.powering, r.stamina]
+      }
+      assert.deepEqual(pedal(3.5), pedal(0))
+    }
+  }
+})
+
 test('Tires, ruts and wet grip affect the line, air keeps tires clear and water washes off mud', () => {
   const race = fresh()
   const mud = course.segments.find((v) => v.surface === 'mud')!.start + 8
@@ -307,7 +332,7 @@ test('Tight planks need two timed hops at a controlled speed. A full sprint clip
     const fast = type === 'boost'
     if (fast) race.levels.fill(5)
     Object.assign(r, { launched: true, side: 0, speed: fast ? 32 : 12 })
-    r.position = course.boards[0] - (type === 'early' ? hopWindow(r) + 3.5 : fast ? 11 : 5)
+    r.position = course.boards[0] - (type === 'early' ? hopWindow(r) + 3.5 : fast ? 11 : type === 'carry' ? 8 : 5)
     const [first, second] = course.boards
     let taps = 0,
       landings = 0
@@ -429,6 +454,70 @@ test('A bogged rider can dismount, take a chase donut on foot and remount before
   assert.equal(race.events.filter((e) => !e.rider && e.kind === 'donut').length, 1)
 })
 
+test('A rolling crash takes 30% of the remaining stamina once, even while drafting', () => {
+  for (const id of [0, 1]) {
+    const race = fresh()
+    const attacker = newRider(1 - id, 0, 0.6, 0)
+    const victim = newRider(id, 0, -0.6, 0)
+    attacker.speed = victim.speed = 14
+    attacker.lateral = -16
+    victim.draft = victim.wobble = 0.25
+    victim.stamina = 0.6
+    contact(race, attacker, victim)
+    assert.ok(victim.crash && !victim.overBars && !victim.sandFallTime)
+    assert.equal(attacker.stamina, 1)
+    assert.deepEqual(victim.staminaAtFall, { value: 0.6, duration: victim.crash })
+    for (let i = 0; i < 120 && victim.crash; i++) {
+      assert.equal(victim.stamina, 0.42)
+      contact(race, attacker, victim)
+      ride(race, victim, controls)
+    }
+    assert.equal(victim.crash, 0)
+    assert.equal(victim.staminaAtFall, undefined)
+    assert.ok(victim.stamina > 0.42 && !victim.exhausted)
+  }
+})
+
+test('Getting knocked down after clearing a plank cancels the clean landing bonus', () => {
+  const race = fresh()
+  const at = course.boards[0] + 0.6
+  const attacker = newRider(1, at, 0.6, 0)
+  const rider = newRider(0, at, -0.6, 0)
+  attacker.speed = rider.speed = 14
+  attacker.lateral = -16
+  rider.wobble = 0.25
+  rider.manualHop = rider.hopped = true
+  rider.jump = 0.3
+  rider.jumpVelocity = -5
+  rider.airTime = 0.4
+  rider.travelYaw = course.yaw(at)
+  contact(race, attacker, rider)
+  assert.ok(rider.crash)
+  for (let i = 0; i < 20 && rider.jump; i++) ride(race, rider, controls)
+  assert.equal(rider.jump, 0)
+  assert.equal(rider.cleanHops, 0)
+  assert.equal(rider.stamina, 0.7)
+  assert.ok(!race.events.some((event) => event.kind === 'clean'))
+})
+
+test('A half-lifted bike still stalls on the steps, then the rider recovers fully on foot', () => {
+  for (const wheels of [0, 5]) {
+    const race = fresh()
+    race.levels[part.wheels] = wheels
+    const r = newRider(0, course.stairFoot - 1, -2, 0)
+    r.speed = 15
+    for (let i = 0; i < 40 && !r.crash; i++) ride(race, r, { ...controls, carry: true })
+    assert.equal(r.crash, (0.96 - wheels * 0.045) * 1.3)
+    assert.equal(r.overBars, r.crash)
+    assert.ok(r.stamina === 0 && r.exhausted)
+    assert.ok(!r.speed && !r.carry && !r.onFoot)
+    for (let i = 0; i < 180 && r.crash; i++) ride(race, r, controls)
+    assert.ok(!r.crash && !r.overBars && r.carry && r.stairCarry && r.onFoot === 1)
+    assert.ok(r.stamina > 0 && r.stamina < 0.01 && r.exhausted)
+    assert.equal(race.events.filter((e) => e.kind === 'crash').length, 1)
+  }
+})
+
 test('Riding the steps drains speed in under a quarter second and tips the rider over exactly at zero', () => {
   for (const speed of [0, 6, 15, 21, 32]) {
     const race = fresh()
@@ -443,7 +532,10 @@ test('Riding the steps drains speed in under a quarter second and tips the rider
       assert.equal(!!runner.crash, runner.speed === 0)
       assert.ok(!runner.carry && !runner.sprint && !runner.jump && !runner.queuedHop)
     }
-    assert.ok(runner.crash && runner.stairFallTime && !runner.boost)
+    assert.ok(runner.crash && runner.overBars && !runner.boost)
+    assert.equal(runner.barImpact, 0)
+    assert.equal(runner.barThrow, 0)
+    assert.equal(runner.overBars, 0.96 * 1.3)
     assert.ok(runner.position < s + 2.6 && !runner.carry)
     for (let n = 0; n < 180 && runner.crash; ++n) {
       ride(race, runner, { ...controls, sprint: true })
@@ -485,12 +577,13 @@ test('Cutting across to the ramp ends the stair assist while a clean manual lift
   for (let n = 0; n < 48 && r.side < 0; n++) ride(race, r, controls)
   assert.ok(r.side >= 0 && r.position < course.stairCrest)
   assert.ok(!r.stairCarry && !r.carry && !r.remount)
-  const clean = newRider(0, course.stairFoot + 0.01, -2, 0)
+  const clean = newRider(0, course.stairFoot - 7, -2, 0)
   clean.speed = 16
-  ride(race, clean, controls)
-  assert.ok(clean.speed < 16 && clean.speed > 0 && !clean.crash)
-  ride(race, clean, { ...controls, carry: true })
-  assert.ok(clean.carry && !clean.stairCarry && !clean.crash)
+  for (let n = 0; n < 1.5 / STEP && clean.position < course.stairFoot + 2; n++) {
+    ride(race, clean, { ...controls, carry: true })
+    assert.ok(!clean.crash && !clean.stairCarry)
+  }
+  assert.ok(clean.carry && clean.onFoot === 1 && clean.position >= course.stairFoot + 2)
 })
 
 test('Sprint drains and recovers, boost consumes one can, throw adds distance only at the final line', () => {
@@ -595,13 +688,13 @@ test('Upgrades affect acceleration, steering, and speed in the next race only', 
   assert.ok(b.speed > a.speed + 1)
 })
 
-// Hold the same line, start 4.5 metres before the first step and time the
+// Hold the same line, leave a full lift before the first step and time the
 // full flyover section. No artificial pose, timer or speed changes during it.
 function crossBridge(entry: number, route: 'steps' | 'ramp' | 'manual' | 'ride', releaseAt = -100, boostAt = -100) {
   const race = fresh()
   const direction = route === 'ramp' ? 1 : -1
-  const r = newRider(0, course.stairFoot - 4.5, 2 * direction, 0)
-  r.speed = entry
+  const r = race.player
+  Object.assign(r, { position: course.stairFoot - 10.5, side: 2 * direction, speed: entry })
   let boosted = false,
     min = entry,
     time = 0
@@ -609,10 +702,9 @@ function crossBridge(entry: number, route: 'steps' | 'ramp' | 'manual' | 'ride',
     const toCrest = course.stairCrest - course.local(r.position)
     const up = toCrest < releaseAt,
       boost = toCrest < boostAt
-    const steer = Math.max(-1, Math.min(1, (2 * direction - r.side) * 0.45 - 0.04 * r.lateral))
     ride(race, r, {
       ...controls,
-      steer,
+      steer: steer(race, 2 * direction),
       carry: route === 'manual' && !up,
       sprint: !up && (route === 'ramp' || route === 'steps'),
       boost: boost && !boosted,
@@ -627,7 +719,8 @@ function crossBridge(entry: number, route: 'steps' | 'ramp' | 'manual' | 'ride',
 test('Approach speed never turns climbing into a sprint. Release on yellow rewards the remount', () => {
   for (const speed of [16, 22, 26, 30]) {
     const ramp = crossBridge(speed, 'ramp')
-    assert.ok(!ramp.events.includes('carry') && ramp.time < 4 && ramp.min > 10)
+    assert.ok(!ramp.events.includes('carry') && ramp.time < 4)
+    assert.ok(ramp.min > 9 && ramp.min < 10, 'The uphill ramp should check a sprint but beat a stair carry')
     for (const route of ['steps', 'ride'] as const) {
       const stopped = crossBridge(speed, route)
       assert.equal(stopped.min, 0)

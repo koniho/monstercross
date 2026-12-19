@@ -7,11 +7,14 @@ import { plankRail } from './venue.ts'
 import { available, newRider } from '../game/rider.ts'
 import { smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
-import { finishPose } from './finish.ts'
+import { ceremony } from './ceremony.ts'
+import { Rostrum } from './rostrum.ts'
 import { crankPerWheel, cyclist } from './bike.ts'
-import { Ink, dark, flyerFont, gold, pink, teal, shade, empty } from './ink.ts'
+import { Ink, dark, pink, teal, shade } from './ink.ts'
 import { podiumLayout } from './podium.ts'
 import { mesh as cornerMesh, spotlight } from './flyer.ts'
+import { pendantSheet } from './podiumArt.ts'
+import { WinnerPendant } from './pendant.ts'
 import { PrintPass } from './print.ts'
 import { helperScale, offering, volunteer } from './volunteer.ts'
 
@@ -72,10 +75,10 @@ export class Showcase {
   private readonly scene = new T.Scene()
   private readonly camera = new T.OrthographicCamera(-7, 7, 5, -5, 0.1, 120)
   private readonly batch = new Batch(false)
-  private readonly places: T.Mesh[] = []
   private readonly backdrop = new T.Scene()
   private backSize = ''
-  private readonly stand = new T.Group()
+  private readonly stand = new Rostrum()
+  private readonly pendant = new WinnerPendant()
   constructor() {
     this.sprinter.sprint = true
     this.sprinter.drops = 1
@@ -83,45 +86,7 @@ export class Showcase {
     sun.position.set(1, 6, 3)
     const rim = new T.DirectionalLight(0x79baff, 1.87)
     rim.position.set(-3, 3, -6)
-    this.scene.add(this.batch, sun, rim, new T.HemisphereLight(0xfffff1, 0xb5bada, 1.91), this.stand)
-    for (let i = 0; i < 3; i++) {
-      const map = canvasTexture(400, 440, (c) => {
-        // Screen-printed slats extend below the number as the blocks rise.
-        c.fillStyle = dark
-        c.fillRect(0, 0, 400, 440)
-        c.strokeStyle = shade
-        c.lineWidth = 19
-        for (let x = -400; x < 450; x += 43) {
-          c.beginPath()
-          c.moveTo(x, 440)
-          c.lineTo(x + 328, 112)
-          c.stroke()
-        }
-        c.fillStyle = i === 0 ? gold : i === 1 ? teal : pink
-        c.fillRect(0, 0, 400, 116)
-        c.fillStyle = dark
-        for (const x of [0, 313])
-          for (let row = 0; row < 4; row++)
-            for (let col = row % 2; col < 3; col += 2) c.fillRect(x + 29 * col, 29 * row, 29, 29)
-        c.fillStyle = dark
-        c.font = '400 99px Bangers'
-        c.textAlign = 'center'
-        c.textBaseline = 'middle'
-        c.fillText(String(i + 1), 200, 65)
-        if (i === 0) {
-          c.fillStyle = empty
-          c.font = '400 83px ' + flyerFont
-          c.fillText('MCX', 200, 250, 186)
-          for (let j = 0; j < 3; j++) {
-            c.fillRect(24 + j * 10, 227 + j * 17, 68 - j * 10, 9)
-            c.fillRect(308, 227 + j * 17, 68 - j * 10, 9)
-          }
-        }
-      })
-      const mesh = new T.Mesh(new T.PlaneGeometry(3.92, 4.312), new T.MeshBasicMaterial({ map }))
-      this.places.push(mesh)
-      this.stand.add(mesh)
-    }
+    this.scene.add(this.batch, sun, rim, new T.HemisphereLight(0xfffff1, 0xb5bada, 1.91), this.stand, this.pendant)
   }
   draw(renderer: T.WebGLRenderer, game: Session, unit: number, w: number, h: number) {
     const handup = handupPanel(game)
@@ -143,7 +108,8 @@ export class Showcase {
       const phase = motion ? t * (previewRPM / 60) * TAU : 0.63
       this.sprinter.spin = phase / crankPerWheel
     }
-    this.stand.visible = !shop && !choosing && !running
+    this.stand.visible = !!podium
+    this.pendant.visible = false
     b.begin()
     if (handup) {
       const { player, course } = game.race
@@ -221,9 +187,9 @@ export class Showcase {
       b.pop()
       b.part('disc', dark, 0, -0.07, 0, 4.9, 0.021, 0.76, 0, turn)
     } else if (podium) {
-      // Cache the printed background between frames. Its disc shares the
-      // actual stand's centre.
-      const key = [w, h, podium.x, podium.y].join('/')
+      // Every course uses the same printed sunburst behind the live podium.
+      const stage = game.race.course.stage
+      const key = [w, h, podium.x, podium.y, podium.h].join('/')
       if (key !== this.backSize) {
         this.backSize = key
         const previous = this.backdrop.background
@@ -237,33 +203,18 @@ export class Showcase {
         })
       }
       renderer.render(this.backdrop, this.camera)
-      for (let i = 0; i < 3; i++) {
-        const id = game.result!.displayOrder[i]
-        const pos = [0, -4.14, 4.14][i]
-        const lift = 1.22 + [1.57, 0.75, 0][i]
-        const y = lift * smooth(Math.max(0, t * 2.1 - (2 - i) * 0.24))
-        b.box(shade, pos, y / 2 - 0.8, 0, 4.03, y + 1.6, 2.65)
-        b.box(i === 0 ? gold : i === 1 ? teal : pink, pos, y - 0.06, 0, 4.02, 0.12, 2.66)
-        b.part('disc', dark, pos, y + 0.014, 0, 1.78, 0.026, 0.72)
-        this.places[i].position.set(pos, y - 2.228, 1.34)
-        const r = newRider(id, 0, 0, 0)
-        r.avatar = game.race.riders[id].avatar
-        b.push(pos, y + 0.06, 0, 0, -0.74 - 0.09 * pos, 0, 1.29)
-        cyclist(
-          b,
-          r,
-          t,
-          game.race.levels,
-          true,
-          finishPose(i + 1, 1.75 + 0.72 * Math.sin(t * 1.8 + i), i === 2 ? -1 : 1),
-        )
-        b.pop()
-      }
+      const avatars = game.result!.displayOrder.slice(0, 3).map((id) => game.race.riders[id].avatar)
+      const poses = ceremony(b, avatars, t)
+      this.stand.draw(stage, poses)
+      this.pendant.pin(stage, pendantSheet(), poses[0])
     }
     b.end()
     const camera = this.camera
-    camera.position.set(0, choosing || running ? 7 : shop ? 6.2 : 6.4, 23)
-    camera.lookAt(0, handup ? 5.26 : choosing || running ? 4.41 : shop ? 3.76 : 3.54, 0)
+    // See the sides and decks as the steps rise, then settle square on
+    // the three riders as their hands meet. Keep the printed backdrop still.
+    const reveal = podium && motion ? 1 - smooth((t - 0.14) / 0.95) : 0
+    camera.position.set(7 * reveal, choosing || running ? 7 : shop ? 6.2 : 9.2 + reveal * 2.8, 23)
+    camera.lookAt(0, handup ? 5.26 : choosing || running ? 4.41 : shop ? 3.76 : 4.9, 0)
     camera.right = running ? 7.5 : choosing ? 5.92 : 7
     camera.left = -camera.right
     camera.updateProjectionMatrix()

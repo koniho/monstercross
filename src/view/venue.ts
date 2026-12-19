@@ -1,4 +1,4 @@
-import { sideline } from '../game/field.ts'
+import { fence, sideline } from '../game/field.ts'
 import { crossing } from '../game/photographer.ts'
 import { photoSpots, nearRail } from '../game/photos.ts'
 import { plankDepth } from '../game/barriers.ts'
@@ -371,24 +371,21 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
   const livery = liveries[course.stage]
   const flags = livery ? [livery.tape, livery.accent] : [blue, red, yellow, ink]
   if (!course.stage) {
+    // Leave the full north touchline clear for the three handup tents.
+    const barnX = course.field ? 5 : -11
     for (let i = 0; i < 115; i++) {
       const x = random() * 208 - 104
-      tree(b, random, groundAt, x, -43 - random() * 21, 0.63 + random() * 1.22)
+      const behindBarn = course.field && Math.abs(x - barnX) < 14
+      tree(b, random, groundAt, x, (behindBarn ? -52 : -43) - random() * 21, 0.63 + random() * 1.22)
     }
     for (const s of [-1, 1]) {
+      const edge = course.field ? fence.x + 4 + (s < 0 ? sideline : 0) : 61
       for (let i = 0; i < 55; i++)
-        tree(
-          b,
-          random,
-          groundAt,
-          s * (61 + random() * 20) - (course.field && s < 0 ? sideline : 0),
-          random() * 93 - 48,
-          0.56 + random() * 1.06,
-        )
+        tree(b, random, groundAt, s * (edge + random() * 20), random() * 93 - 48, 0.56 + random() * 1.06)
     }
     const far = randomSource(93245)
     for (let i = 0; i < 66; i++) tree(b, far, groundAt, far() * 150 - 75, 48 + far() * 12, 0.71 + far() * 0.84)
-    barn(b, -11, -40, -0.23)
+    barn(b, barnX, -40, -0.23)
     if (course.practice) return trackside
     for (const [x, z, size] of [
       [-58, -25, 1.38],
@@ -559,7 +556,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     [76, -1, 'CROSSED HEART'],
     [244, 1, 'BUNNY UP!'],
     [234, 1, 'CX CLUB'],
-    [178, 1, 'BONK’S HOT SAUCE'],
+    [178, 1, 'BONK’S WAFFLES'],
   ] as const) {
     if (course.vegas || (course.stage && s > 0)) continue
     const dist = course.reverse && !course.stage ? -s : s

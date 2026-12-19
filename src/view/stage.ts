@@ -15,12 +15,14 @@ import { PrintPass } from './print.ts'
 import { qualitySettings, type Quality } from './frameBudget.ts'
 import { cyclist } from './bike.ts'
 import { descentPose } from './descent.ts'
+import { stopPose } from './stop.ts'
+import { tumblePlane, tumblePose } from './tumble.ts'
 import { stance } from '../game/stride.ts'
 import { riderScale } from './running.ts'
 import { groundDetails, lawn, paintRoad, track } from './terrain.ts'
 import { festival, Signs, tapeAndObstacles } from './venue.ts'
 import { CourseTape } from './tape.ts'
-import { trainingGround } from './field.ts'
+import { fieldPlane, trainingGround } from './field.ts'
 import { Vegas } from './vegas.ts'
 import { flyovers } from './flyover.ts'
 
@@ -165,13 +167,13 @@ export class Stage {
     this.night?.dispose()
     this.night = undefined
     this.field.clear()
-    if (!this.ground || course.stage !== this.course.stage) {
+    if (!this.ground || course.stage !== this.course.stage || course.field !== this.course.field) {
       if (this.ground) {
         this.ground.geometry.dispose()
         this.ground.material.map?.dispose()
         this.ground.material.dispose()
       }
-      this.ground = lawn(course.stage)
+      this.ground = lawn(course.stage, course.field ? fieldPlane(course) : undefined)
     }
     if (this.surface) {
       this.surface.mud.dispose()
@@ -182,6 +184,7 @@ export class Stage {
       this.surface = undefined
     }
     if (this.pitch) {
+      this.pitch.mud.dispose()
       this.pitch.geometry.dispose()
       this.pitch.material.map?.dispose()
       this.pitch.material.dispose()
@@ -288,7 +291,6 @@ export class Stage {
     time: number,
     intro: number,
     motion: boolean,
-    automatic: boolean,
     dt: number,
     rumble: number,
     exchange?: Exchange,
@@ -301,11 +303,14 @@ export class Stage {
     const close = intro > 0.001
     const finish = motion && race.phase === 'coast'
     this.surface?.mud.update(race.mud)
+    this.pitch?.mud.update(race.mud)
     this.lighting(race.weather)
     this.night?.update(motion ? time : 0, race.player.cleanThisLap)
     if (this.ground.ripple) this.ground.ripple.value = motion ? time : 0
     const fog = this.scene.fog as T.Fog
     const t = smooth(1 - intro)
+    // System Reduce Motion also disables automatic zoom and camera shake.
+    const automatic = motion
     const view = this.raceCamera.update(race, this.width / this.height, this.touch, automatic, dt, motion)
     const { x: focusX, z: focusZ, height: viewHeight } = view
     this.frameView(viewHeight)
@@ -418,7 +423,7 @@ export class Stage {
         top.position.set(focusX, eyeY, focusZ + eyeZ)
         top.lookAt(focusX, 0, focusZ)
       }
-      if (automatic && motion && rumble > 0) {
+      if (motion && rumble > 0) {
         top.position.x += Math.sin(time * 101) * rumble * 2.57
         top.position.z += Math.cos(time * 139) * rumble * 2.58
       }
@@ -483,22 +488,24 @@ export class Stage {
         this.riderBounds.radius = 6 + r.jump / 2
         if (!this.frustum.intersectsSphere(this.riderBounds)) continue
       }
-      const tilt = Math.atan(bikeSlope(f, r.yaw))
+      const slope = Math.atan(bikeSlope(f, r.yaw))
+      const spill = tumblePose(r)
+      const support =
+        spill && this.course.flightAt(r.position, r.side) ? tumblePlane(this.course, r, f, spill, slope) : undefined
+      const tilt = support?.tilt ?? slope
       // Weight the uphill side of the bike without rotating its heading.
       const counterLean = r.carry || r.crash || r.jump ? 0 : Math.atan(f.camber) * Math.cos(r.yaw) * 0.38
-      const riding = 1 - smooth(r.onFoot)
+      const riding = 1 - (support && spill ? spill.shoulder : smooth(r.onFoot))
       const steps = descentPose(this.course, r, f, tilt, motion)
-      const surface = f.y + (steps?.height ?? 0)
-      b.push(
-        f.x,
-        surface + r.jump + 0.049 * riding,
-        f.z,
-        counterLean * riding,
-        -f.yaw - r.yaw,
-        tilt * riding + (steps?.pitch ?? 0),
-        riderScale,
-      )
+      const surface = f.y + (steps?.height ?? support?.height ?? 0)
+      const height = surface + r.jump + 0.049 * riding
+      const pitch = tilt * riding + (steps?.pitch ?? 0)
+      const roll = counterLean * riding
       const coaching = race.training?.coach === r
+      // A rider who catches the bike at a board needs one foot down.
+      // A rider on the stairs lands directly into the running pose.
+      const stop = coaching ? undefined : stopPose(this.course, r, f, height, pitch, roll, support ? 0 : spill?.land)
+      b.push(f.x, height, f.z, roll, -f.yaw - r.yaw, pitch, riderScale)
       const glance = coaching
         ? 0.32 + (motion ? 0.12 * Math.sin(time * 0.94) : 0)
         : speaker && listener && exchange && (speaker === r || listener === r)
@@ -522,13 +529,33 @@ export class Stage {
         this.course,
         coaching,
         steps,
+        stop,
       )
       b.pop()
       const flat = clamp(1 - r.jump * 0.16, 0.55, 1)
       contact.push(f.x, surface + 0.046, f.z, bikeRoll(f, r.yaw), -f.yaw - r.yaw, tilt + (steps?.pitch ?? 0))
-      contact.part('disc', '#2a1525', 0, 0, 0, flat * (0.98 + 0.88 * riding), 0.021, flat * 0.63)
+      const up = spill ? -Math.sin(spill.pitch) : 0
+      contact.part('disc', '#2a1525', 0.74 * up, 0, 0, flat * (0.98 + 0.88 * riding - up), 0.021, flat * 0.63)
+      if (spill?.release) {
+        const shadow = spill.release * (1 - 0.29 * spill.arc)
+        contact.part(
+          'disc',
+          '#2a1525',
+          (spill.x - 0.39 - spill.dive * 0.46) * riderScale,
+          0,
+          spill.z * riderScale,
+          (0.94 + spill.ground * 0.59 + spill.dive * 0.79) * shadow,
+          0.021,
+          0.48 * shadow,
+        )
+      }
       contact.pop()
-      if (r.carry && r.stride && r.stride.distance < stance) {
+      if (stop) {
+        const p = stop.plant
+        contact.push(p.x, p.y + 0.028, p.z, p.roll, -p.yaw, p.tilt)
+        contact.part('disc', '#180e18', 0.085, 0, 0, 0.33 * stop.weight, 0.012, 0.15 * stop.weight)
+        contact.pop()
+      } else if (r.carry && r.stride && r.stride.distance < stance) {
         const p = r.stride.plant
         contact.push(p.x, p.y + 0.028, p.z, p.roll, -p.yaw, p.tilt)
         contact.part('disc', '#180e18', -0.11, 0, 0, 0.36, 0.012, 0.15)

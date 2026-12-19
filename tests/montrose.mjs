@@ -65,6 +65,7 @@ try {
       r = race.player,
       course = race.course
     const { start, end } = course.beach
+    if (race.mud.depth.some(Boolean)) throw Error('Sand should start untouched')
     const pressed = new Set()
     const hold = (code, on) => {
       if (pressed.has(code) === on) return
@@ -81,7 +82,8 @@ try {
     const snap = (name) => {
       info.snap = name
     }
-    let pressedFor = 0,
+    let running = false,
+      pressedFor = 0,
       tapTicks = 0
     function drive() {
       if (game.screen !== 'race' || r.finish) {
@@ -93,11 +95,18 @@ try {
         const s = course.local(r.position)
         const ahead = s + 4.4 + 0.33 * r.speed
         const approach = s > start - 10 && s < start - 1
-        const brake = r.lap !== 0 && approach && r.speed > 6.1
-        const carry = course.stairs(s, r.side) || (r.lap === 1 && s >= start && s < end)
+        // Break trail, then practise a full dismount the next lap. On
+        // lap three follow whatever tracks the pack actually carved.
+        const brake = r.lap === 1 && approach && r.speed > 6.1
+        const crossing = s >= start && s < end
+        if (!crossing) running = false
+        else if (r.lap === 1 || (r.exhausted && r.sandTime > 0.7) || r.sandFallTime) running = true
+        const carry = course.stairs(s, r.side) || running
+        const sprint =
+          r.lap !== 1 && !carry && s > start - 5 && s < end && (r.lap === 0 || r.sandGrip < 0.55 || r.stamina > 0.5)
         const aim =
-          ahead > start - 6 && ahead < end + 3
-            ? course.sandLine(ahead)
+          r.lap === 2 && ahead > start - 6 && ahead < end + 3
+            ? (race.mud.best(Math.max(start + 1, Math.min(ahead, end - 1)), r.side) ?? 0)
             : course.camber(ahead)
               ? -course.lowSide * 1.9
               : 0
@@ -106,21 +115,25 @@ try {
         hold('ArrowRight', dx > 0.13)
         hold('ArrowLeft', dx < -0.13)
         hold('KeyS', brake || brakeForBoards(race))
-        hold('KeyK', carry)
         const next = course.nextBoard(s, r.passedBoard)
         if (next !== pressedFor && tapForBoard(race)) {
           pressedFor = next
           tapTicks = 5
         }
-        hold('KeyJ', tapTicks > 0)
+        hold('KeyJ', sprint || tapTicks > 0)
+        hold('KeyK', carry)
         if (tapTicks) tapTicks--
         if (s < course.boards[0] - 30) pressedFor = 0
         if (r.position > 0) {
-          const trial = (info.samples[r.lap] ??= { lap: r.lap + 1 })
+          const trial = (info.samples[r.lap] ??= { lap: r.lap + 1, packed: 0, sprint: false, sank: false })
+          if (crossing) {
+            trial.packed = Math.max(trial.packed, r.sandGrip)
+            trial.sprint ||= r.sprint
+            trial.sank ||= !!r.sandFallTime
+          }
           if (s >= start - 2 && !trial.at) trial.at = race.time
           if (s >= start && !trial.entry) {
             trial.entry = r.speed
-            trial.packed = course.sandShelter(s, r.side)
           }
           if (s > (start + end) / 2 && s < end - 1 && !trial.choice) {
             trial.choice = r.carry ? 'run' : 'ride'
@@ -136,7 +149,7 @@ try {
             if (s > course.hill.crest - 5 && s < course.hill.crest + 4) snap('hill')
             if (s > start - 20 && s < start - 9) snap('approach')
           }
-          if (s >= start + 24 && s < end - 6) snap(['ride', 'run', 'slow'][r.lap])
+          if (s >= start + 24 && s < end - 6) snap(['fresh', 'run', 'rut'][r.lap])
           if (r.lap === 1 && s >= end - 3 && s < end + 3) snap('exit')
         }
       }
@@ -183,16 +196,14 @@ try {
     result.events.filter((e) => ['go', 'lap', 'last', 'finish'].includes(e)),
     ['go', 'lap', 'last', 'finish'],
   )
-  assert.deepEqual(
-    result.samples.map((v) => v.choice),
-    ['ride', 'run', 'ride'],
-  )
-  const [fast, run, slow] = result.samples
-  assert.ok(result.samples.every((v) => v.mounted))
-  assert.ok(fast.packed > 0.55 && fast.entry >= 13 && run.entry < 11 && slow.entry < 11)
-  assert.ok(fast.midSpeed > 10.8 && fast.midSpeed < 13)
-  assert.ok(fast.midSpeed > run.midSpeed && run.midSpeed > slow.midSpeed)
-  assert.ok(fast.through < run.through && run.through < slow.through)
+  const [fresh, run, rut] = result.samples
+  assert.ok(result.samples.every((v) => v.mounted && v.through > 0))
+  assert.ok(fresh.sprint && fresh.entry >= 13)
+  assert.equal(run.choice, 'run')
+  assert.ok(!run.sprint && !run.sank && run.entry < 11)
+  assert.ok(rut.packed >= 0.55 && rut.sprint)
+  assert.ok(run.midSpeed > 9 && run.midSpeed < 11)
+  assert.ok(rut.choice === 'ride' && rut.midSpeed > run.midSpeed && rut.through < run.through)
   assert.ok(result.hops >= 4)
   await page.waitForFunction(() => game.screen === 'shop' && game.elapsed > 0, undefined, { timeout: 12500 })
   await key('Enter')

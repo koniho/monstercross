@@ -19,7 +19,9 @@ export async function turnKeys() {
       return
     }
     const s = course.local(r.position)
-    const carry = course.stairs(s, r.side) && !r.mountQueued && !releaseWindow(course, r)
+    // Start lifting on the approach. Pressing K at the first step is
+    // now a late dismount and cannot earn the clean remount below.
+    const carry = r.side < 0 && !!course.runUpAt(s, 7.5) && !r.mountQueued && !releaseWindow(course, r)
     if (carry !== climbing) {
       climbing = carry
       window.dispatchEvent(new KeyboardEvent(carry ? 'keydown' : 'keyup', { code: 'KeyK' }))

@@ -1,0 +1,12 @@
+{
+  "appId": "com.koniho.monstercross",
+  "appName": "MonsterCross",
+  "webDir": "dist-native",
+  "backgroundColor": "#fff2d8",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile"
+  }
+}

@@ -2,10 +2,12 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { boardGap, boardLift, upcomingGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
+import { planks, TrainingField } from '../src/game/field.ts'
 import { signed, TAU } from '../src/game/math.ts'
 import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
-import { neutral, STEP } from '../src/game/rider.ts'
+import { barContact, barImpact, neutral, STEP } from '../src/game/rider.ts'
+import { tumblePose } from '../src/view/tumble.ts'
 import { stages } from '../src/game/stages.ts'
 import { brakeForBoards, steer, tapForBoard } from './steering.ts'
 
@@ -20,6 +22,147 @@ function solo(course: Course, position: number, speed: number, skills = 0) {
   Object.assign(race.player, { launched: true, position, speed, side: 0, boost: speed > 30 ? 1 : 0 })
   return race
 }
+
+test('A late lift hits the plank like riding. Completing it before contact clears the plank', () => {
+  const course = new Course()
+  const at = course.boards[0]
+  for (const skills of [0, 5]) {
+    for (const lead of [2.55, 5.75, 10]) {
+      const race = solo(course, at - lead, 15, skills)
+      const r = race.player
+      for (let i = 0; i < 120 && !r.hurdle && !r.boardHit; i++) race.tick({ ...pedal, carry: true })
+      const late = lead < 3 || (!skills && lead < 6)
+      assert.equal(!!r.crash, late, `lead ${lead}, Skills ${skills}`)
+      assert.equal(!!r.hurdle, !late)
+      if (late) {
+        assert.ok(r.boardHit && !r.carry && !r.jump && !r.onFoot)
+        assert.ok(Math.abs(boardGap(course, r, at)) < 0.001)
+      } else assert.equal(r.onFoot, 1)
+    }
+  }
+})
+
+test('Impact speed scales throw and recovery through sprint speed. A slow bump stays upright.', () => {
+  const c = new Course()
+  for (const wheels of [0, 5]) {
+    let previous = 0
+    let lastReach = 0
+    for (const speed of [7, 11.5, 15, 17, 20, 32]) {
+      const race = solo(c, c.boards[0] - 2.3, speed)
+      race.levels[part.wheels] = wheels
+      const r = race.player
+      for (let i = 0; i < 10 && !r.boardHit; i++) race.tick(pedal)
+      assert.ok(r.boardHit)
+      const impact = race.events.find((e) => e.kind === 'plank')!.value
+      const severity = barImpact(impact)
+      const baseline = (0.76 - wheels * 0.057) * 1.3
+      const duration = speed > 11 ? baseline * (1 + 1.5 * severity) : 0
+      assert.equal(r.crash, duration)
+      assert.equal(r.overBars, duration)
+      assert.equal(r.stamina, duration ? 0 : 1)
+      assert.equal(r.exhausted, !!duration)
+      assert.equal(race.events.filter((e) => e.kind === 'crash').length, 0)
+      if (!duration) continue
+      if (speed < 12) assert.equal(duration, baseline)
+      if (speed >= 20) assert.equal(duration, baseline * 2.5)
+      if (speed <= 20) assert.ok(duration > previous)
+      previous = duration
+      let reach = 0
+      let ticks = 0
+      while (r.crash && ticks < 360) {
+        reach = Math.max(reach, tumblePose(r)!.x)
+        assert.equal(r.stamina, 0)
+        assert.deepEqual(r.staminaAtFall, { value: 1, duration })
+        race.tick({ ...pedal, sprint: true })
+        assert.ok(!r.sprint)
+        ++ticks
+        const impacts = race.events.filter((e) => e.kind === 'crash').length
+        assert.equal(impacts, ticks * STEP < barContact(duration) ? 0 : 1)
+      }
+      assert.equal(ticks, Math.ceil(duration / STEP))
+      assert.ok(reach >= lastReach && reach <= 9.241)
+      if (speed < 12) assert.ok(reach < 4.2)
+      if (speed === 32) assert.ok(Math.abs(reach - 9.24) < 0.001)
+      lastReach = reach
+      assert.equal(r.barThrow, 0)
+      assert.equal(r.barImpact, 0)
+      assert.equal(r.overBars, 0)
+      assert.equal(r.staminaAtFall, undefined)
+      assert.ok(r.stamina > 0 && r.stamina < 0.01 && r.exhausted)
+    }
+  }
+})
+
+test('Braking, pedalling and sprinting into the same plank produce distinct throws even with full upgrades', () => {
+  for (const course of [new TrainingField(), new Course(false, 2)]) {
+    const board = course.field ? planks[0].x : course.boards[0]
+    for (const level of [0, 5]) {
+      const throws = ['brake', 'pedal', 'sprint'].map((mode) => {
+        const race = solo(course, board - 32, 13, level)
+        race.levels.fill(level)
+        const r = race.player
+        for (let tick = 0; tick < 480 && !r.boardHit; tick++) {
+          race.tick({
+            ...pedal,
+            steer: course.field ? 0 : steer(race),
+            sprint: mode === 'sprint',
+            brake: mode === 'brake' && r.position > board - 4 && r.speed > 11.9,
+          })
+        }
+        assert.ok(r.overBars)
+        let peak = 0
+        for (let tick = 0; tick < 360 && r.crash; tick++) {
+          peak = Math.max(peak, tumblePose(r)!.x)
+          race.tick(neutral())
+        }
+        assert.equal(r.crash, 0)
+        return peak
+      })
+      const [braked, normal, sprint] = throws
+      assert.ok(braked < normal - 0.25 && normal < 5 && sprint > 1.7 * normal, throws.join(', '))
+    }
+  }
+})
+
+test('Rivals shoulder before a congested set, stay on foot if the line opens and remount after the last plank', () => {
+  for (const stage of [0, 7]) {
+    for (const reverse of [false, true]) {
+      const course = new Course(false, stage, reverse)
+      const [first] = course.boards
+      for (const traffic of ['open', 'behind', 'crowded', 'fallen']) {
+        const race = new Race(course, freshProfile(), 987)
+        race.phase = 'running'
+        race.riders.length = 4
+        const r = race.riders[1]
+        const run = traffic === 'crowded' || traffic === 'fallen'
+        for (const other of race.riders) {
+          const lead = other === r ? 0 : traffic === 'behind' ? -2.5 : 2
+          Object.assign(other, {
+            launched: true,
+            position: first - 10 + lead,
+            speed: 14,
+            side: (other.id - 1) * 2,
+          })
+        }
+        if (traffic === 'fallen') Object.assign(race.player, { crash: 1, speed: 0, side: 0 })
+        if (traffic === 'open' || traffic === 'fallen') race.riders.length = 2
+        race.tick(pedal)
+        assert.equal(r.carry, run, traffic)
+        if (!run) continue
+        // Open the lane immediately after the decision. No mid-set remount.
+        for (const other of race.riders) if (other !== r) other.position = first - 45
+        const cleared = new Set<number>()
+        for (let tick = 0; tick < 720 && r.position < course.boards.at(-1)! + 8; tick++) {
+          race.tick(pedal)
+          if (r.hurdle) cleared.add(r.passedBoard)
+          assert.ok(!r.boardHit && !r.crash)
+        }
+        assert.deepEqual([...cleared], course.boards)
+        assert.ok(!r.carry && !r.hurdle)
+      }
+    }
+  }
+})
 
 test('The tread stops at the near edge, including at sprint speed, then rolls over the plank once', () => {
   const c = new Course()
@@ -37,7 +180,8 @@ test('The tread stops at the near edge, including at sprint speed, then rolls ov
     const at = r.position
     let liftedFront = false,
       liftedRear = false
-    for (let i = 0; i < 270 && r.position < board + 3; i++) {
+    const recoveryTicks = Math.ceil(r.crash / STEP)
+    for (let i = 0; i < recoveryTicks + 150 && r.position < board + 3; i++) {
       race.tick(pedal)
       const lift = boardLift(c, r)
       if (r.crash) {
@@ -135,11 +279,20 @@ function attempt(c: Course, mode: 'sprint' | 'brake' | 'carry', lead: number, sk
   }
   let presses = 0
   for (let step = 0; step < 600 && r.position < last + 12 && !r.crash && !r.boardHit; step++) {
-    const carry = mode === 'carry' && r.position > first - 7.5 && r.position < last + 1.6
+    const carry = mode === 'carry' && r.position > first - 10 && r.position < last + 1.6
     const jump =
       mode !== 'carry' && tapForBoard(race) && (!!r.passedBoard || sprint || first - r.position < r.speed * lead)
     if (jump) presses++
-    race.tick({ ...pedal, steer: steer(race), sprint, brake: mode === 'brake' && brakeForBoards(race), jump, carry })
+    // Keep the wheels afloat on a fresh dune. Ease off to set up the two hops.
+    const dig = mode === 'brake' && c.surface(r.position) === 'sand' && (r.position < first - 9 || r.position > last)
+    race.tick({
+      ...pedal,
+      steer: steer(race),
+      sprint: sprint || dig,
+      brake: mode === 'brake' && brakeForBoards(race),
+      jump,
+      carry,
+    })
   }
   return { r, presses, events: race.events, clear: r.position >= last + 11 && !r.boardHit && !r.crash }
 }

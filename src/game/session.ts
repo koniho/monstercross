@@ -24,7 +24,6 @@ import {
   roster,
   saveProfile,
   settle,
-  steeringModes,
   trainingStage,
   validBinding,
   weatherCycle as weatherOrder,
@@ -79,9 +78,6 @@ export type Action =
   | 'confirmReset'
   | 'sfx'
   | 'haptics'
-  | 'steering'
-  | 'motion'
-  | 'autoCamera'
   | 'music'
   | 'riders'
   | 'stages'
@@ -93,9 +89,9 @@ export interface UICommand {
   action: Action
   index?: number
 }
-export type Sound = 'navigate' | 'confirm' | 'deny' | 'spend' | 'start' | 'pause' | 'paper' | 'shutter'
-export const pauseRows: Action[] = ['resume', 'autoCamera', 'restart', 'help', 'title']
-export const options = ['motion', 'sfx', 'music', 'autoCamera'] as const
+export type Sound = 'navigate' | 'confirm' | 'deny' | 'shortfall' | 'spend' | 'start' | 'pause' | 'paper' | 'shutter'
+export const pauseRows: Action[] = ['resume', 'restart', 'help', 'title']
+export const options = ['sfx', 'music'] as const
 const settings = [...options, 'defaults', 'resetAll'] as const
 export const resetWarning = [
   'This permanently erases upgrades, cash, cans,',
@@ -124,7 +120,7 @@ export class Session {
   albumPageAt = 0
   albumDirection = 0
   photoAt = 0
-  flipDirection = 0
+  photoSlide?: { from: number; step: number; at: number; age: number }
   onDownload: (photo: Photograph) => void = () => {}
   fullscreenHelp?: () => void
   clock = 0
@@ -136,13 +132,13 @@ export class Session {
   private openingBeat = 0
   cursor = 0
   selection = 0
+  shortfall?: { slot: number; remaining: number }
   linkedStage?: number
   single?: number
   private singleReverse?: boolean
   private autoShop = false
   pickedStage = 0
   reversed = false
-  private stageReturn: 'riders' | 'shop' = 'riders'
   riderIndex = this.profile.avatar
   notice = ''
   noticeTime = 0
@@ -237,7 +233,7 @@ export class Session {
   }
   get postRide() {
     const base = this.screen === 'controls' ? this.previous : this.screen
-    return base === 'podium' || base === 'shop' || (base === 'stages' && this.stageReturn === 'shop')
+    return base === 'podium' || base === 'shop'
   }
   get frozen() {
     return this.screen === 'pause' || this.screen === 'controls' || this.screen === 'drills'
@@ -280,6 +276,7 @@ export class Session {
     // since we returned so it skips exchanges that began inside the book.
     if (screen !== 'album') this.elapsed = 0
     this.screen = screen
+    this.shortfall = undefined
     this.input.racing = screen === 'race' || screen === 'grid'
     this.input.tabSelects =
       (screen === 'race' && !!this.race.training) ||
@@ -301,7 +298,7 @@ export class Session {
       this.announce('Choose a rider with the arrows. ' + roster[this.riderIndex].name)
     } else if (screen === 'podium') {
       this.photoAt = this.clock
-      this.flipDirection = 0
+      this.photoSlide = undefined
       this.announce(
         'Place ' +
           this.race.place +
@@ -365,7 +362,6 @@ export class Session {
     // Returning to the old screen could settle that race against the fresh save.
     this.previous = 'title'
     this.pausedFrom = 'race'
-    this.stageReturn = 'riders'
     this.single = this.singleReverse = undefined
     this.selection = this.pickedStage = 0
     this.riderIndex = this.profile.avatar
@@ -419,14 +415,6 @@ export class Session {
       }
       return
     }
-    // V is a shortcut only when the player hasn't mapped it to riding.
-    if (
-      key === 'KeyV' &&
-      !binding &&
-      ['grid', 'race', 'pause', 'controls'].includes(this.screen) &&
-      this.race.phase !== 'coast'
-    )
-      return this.act('autoCamera')
     if (key === 'KeyM') return this.act('toggleMute')
     if (key === 'KeyF') return this.act('fullscreen')
     if (key === 'KeyH' && this.screen !== 'album' && this.screen !== 'drills')
@@ -475,8 +463,7 @@ export class Session {
       return
     }
     const start = accept || key === 'PadA' || (key === 'Enter' && this.input.usingPad)
-    if ((this.screen === 'riders' || this.screen === 'shop') && ((key === 'KeyT' && !binding) || key === 'PadX'))
-      return this.act('stages')
+    if (this.screen === 'riders' && ((key === 'KeyT' && !binding) || key === 'PadX')) return this.act('stages')
     if (step && !accept && this.screen !== 'title') this.onMenu('navigate')
     switch (this.screen) {
       case 'title':
@@ -592,7 +579,6 @@ export class Session {
         this.autoShop = false
         if (film.saved === print) return
         this.onMenu('paper')
-        this.flipDirection = 0
         this.photoAt = this.clock
         void this.album
           .keep(film, print, this.result!.rank + 1)
@@ -614,8 +600,7 @@ export class Session {
         this.begin()
         return
       case 'stages':
-        if (this.screen !== 'riders' && this.screen !== 'shop') return
-        this.stageReturn = this.screen
+        if (this.screen !== 'riders') return
         this.show('stages')
         this.act('selectStage', this.linkedStage ?? this.stageIndex)
         break
@@ -624,14 +609,12 @@ export class Session {
         this.pickedStage = index
         if (index === trainingStage) {
           this.reversed = false
-          this.announce('Training. Practice with Coach Mika.')
+          this.announce('Get trained. Practice in the open field.')
           return
         }
         if (this.locked) {
           this.reversed = false
-          this.announce(
-            stages[index].name + ' locked. Finish in the top three on a new course to unlock the next one.',
-          )
+          this.announce(stages[index].name + ' locked.')
           return
         }
         this.reversed = index === this.stageIndex ? this.reverse : p.reverse[index]
@@ -640,13 +623,15 @@ export class Session {
             (this.reversed ? ' reverse' : ' forward') +
             ', ' +
             (this.pickedMode === 'Cup stage' ? this.pickedMode : this.pickedMode.toLowerCase()) +
-            '. Peak ' +
+            '. ' +
+            preview(index).lapMetres +
+            ' metres per lap. Peak ' +
             preview(index).peak +
             ' metres above the start.',
         )
         return
       case 'direction':
-        if (this.locked || this.pickedStage === trainingStage) return
+        if (this.screen !== 'stages' || this.locked || this.pickedStage === trainingStage) return
         this.reversed = !this.reversed
         this.announce(this.reversed ? 'Reverse' : 'Forward')
         break
@@ -656,7 +641,7 @@ export class Session {
           this.onMenu('deny')
           return
         }
-        if (this.stageReturn === 'riders') p.avatar = this.riderIndex
+        p.avatar = this.riderIndex
         if (this.pickedStage === trainingStage) {
           this.save()
           this.begin('training')
@@ -760,7 +745,7 @@ export class Session {
         if (this.input.usingPad) this.cursor = bindingKeys.length
         break
       case 'back':
-        this.show(this.screen === 'stages' ? this.stageReturn : this.previous)
+        this.show(this.screen === 'stages' ? 'riders' : this.previous)
         break
       case 'shop':
         this.autoShop = false
@@ -773,15 +758,21 @@ export class Session {
         break
       case 'buy':
         if (index !== undefined) this.selection = index
+        this.shortfall = undefined
         if (buy(p, this.selection)) {
           this.save()
           this.onMenu('spend')
           this.note(
             this.selection === part.drink ? 'Crossed Heart packed!' : equipment[this.selection].name + ' upgraded!',
           )
-        } else {
+        } else if (price(p, this.selection) === Infinity) {
           this.onMenu('deny')
-          this.note(price(p, this.selection) === Infinity ? 'Maxed out' : 'Need more cash')
+          this.note('Maxed out')
+        } else {
+          this.notice = ''
+          this.shortfall = { slot: this.selection, remaining: 0.2 }
+          this.onMenu('shortfall')
+          this.announce('Insufficient funds for ' + equipment[this.selection].name)
         }
         return
       case 'remap':
@@ -815,13 +806,8 @@ export class Session {
       case 'toggleMute':
         p.muted = !p.muted
         this.save()
-        this.note(p.muted ? 'Sound off' : 'Sound on')
-        break
-      case 'autoCamera':
-        p.autoCamera = !p.autoCamera
-        this.save()
-        this.announce(p.autoCamera ? 'Automatic race camera' : 'Fixed course view')
-        if (this.screen === 'race') this.note(p.autoCamera ? 'Camera  /  Auto' : 'Camera  /  Fixed')
+        if (this.screen === 'title') this.announce(p.muted ? 'Sound off' : 'Sound on')
+        else this.note(p.muted ? 'Sound off' : 'Sound on')
         break
       case 'haptics':
         if (!this.haptics.available) return
@@ -829,18 +815,6 @@ export class Session {
         this.save()
         this.announce(p.haptics ? 'Haptics on' : 'Haptics off')
         break
-      case 'steering': {
-        if (this.screen !== 'controls' || !this.input.usingTouch || index === undefined) return
-        const mode = steeringModes[index]
-        if (!mode || mode === p.steering) return
-        p.steering = mode
-        this.save()
-        this.announce(
-          mode === 'screen' ? 'Screen steering. Hold Brake to slow down.' : 'Rider steering. Push up to pedal.',
-        )
-        break
-      }
-      case 'motion':
       case 'sfx':
       case 'music':
         p[action] = !p[action]
@@ -865,14 +839,19 @@ export class Session {
 
   private turnPrint(step: number) {
     this.autoShop = false
-    if (this.screen === 'album' && this.album.count < 2) return
+    if ((this.screen === 'album' ? this.album.count : this.film.prints.length) < 2) return
     this.onMenu('paper')
     if (this.screen === 'album') {
       void this.album.flip(step).then((active) => {
         if (active && this.screen === 'album' && !this.albumClosing) this.describePrint(step)
       })
     } else if (this.film.current) {
-      this.film.selected = wrap(this.film.selected + step, this.film.prints.length)
+      // Select immediately, so even a quick save picks the incoming print.
+      const from = this.film.selected
+      this.photoSlide = this.profile.motion
+        ? { from, step, at: this.clock, age: this.clock - this.photoAt }
+        : undefined
+      this.film.selected = wrap(from + step, this.film.prints.length)
       this.describePrint(step)
     }
   }
@@ -882,10 +861,7 @@ export class Session {
     if (gallery) {
       this.albumPageAt = this.clock
       this.albumDirection = step
-    } else {
-      this.photoAt = this.clock
-      this.flipDirection = step
-    }
+    } else this.photoAt = this.clock
     const photo = gallery ? this.album.current : this.film.current
     const i = gallery ? this.album.index : this.film.selected
     const n = gallery ? this.album.count : this.film.prints.length
@@ -947,6 +923,10 @@ export class Session {
 
   update(dt: number, frameMs?: number) {
     this.elapsed += dt
+    if (this.shortfall) {
+      this.shortfall.remaining -= dt
+      if (this.shortfall.remaining <= 0) this.shortfall = undefined
+    }
     this.noticeTime = Math.max(0, this.noticeTime - dt)
     if (!this.noticeTime) this.notice = ''
     if (this.frozen) return

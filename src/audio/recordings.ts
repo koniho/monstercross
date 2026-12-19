@@ -25,15 +25,14 @@ const loops = { theme: [0.054, 68.054], race: [0.054, 64.054], results: [0, 84.1
 export type LoopName = keyof typeof loops | 'rail' | 'field' | 'cheer' | 'jeer'
 const musical = (name: Recording): name is keyof typeof loops => Object.hasOwn(loops, name)
 
-export async function loadRecordings(): Promise<Recordings> {
-  const sounds: Recordings = {}
-  if (!window.OfflineAudioContext || !window.AudioContext) return sounds
+export async function loadRecordings(sounds: Recordings) {
+  if (!window.OfflineAudioContext || !window.AudioContext) return
   let decoder: OfflineAudioContext
   try {
     decoder = new OfflineAudioContext(2, 1, 44100)
   } catch (error) {
     console.warn('Could not load MonsterCross audio', error)
-    return sounds
+    return
   }
   await Promise.all(
     (Object.keys(urls) as Recording[]).map(async (name) => {
@@ -56,7 +55,6 @@ export async function loadRecordings(): Promise<Recordings> {
       }
     }),
   )
-  return sounds
 }
 
 /** One continuously mixed voice per recording. Stop stores the playhead
@@ -69,7 +67,7 @@ export class Loop {
   private target = 0
   private readonly output: AudioNode
   private readonly ac: AudioContext
-  private readonly sound?: AudioBuffer
+  private readonly sounds: Recordings
   private readonly pan: number
   readonly name: LoopName
 
@@ -77,7 +75,7 @@ export class Loop {
     this.ac = ac
     this.output = output
     this.name = name
-    this.sound = sounds[name]
+    this.sounds = sounds
     this.pan = pan
   }
 
@@ -98,13 +96,15 @@ export class Loop {
   }
 
   start(offset = this.offset) {
-    if (!this.sound || this.source) return
+    if (this.source) return
+    const sound = this.sounds[this.name]
+    if (!sound) return
     const ac = this.ac
     const node = (this.source = ac.createBufferSource())
-    node.buffer = this.sound
+    node.buffer = sound
     node.loop = true
     node.loopStart = musical(this.name) ? loops[this.name][0] : 0
-    node.loopEnd = musical(this.name) ? Math.min(loops[this.name][1], this.sound.duration) : this.sound.duration
+    node.loopEnd = musical(this.name) ? Math.min(loops[this.name][1], sound.duration) : sound.duration
     const volume = (this.volume = ac.createGain())
     volume.gain.value = this.target = 0
     node.connect(volume)

@@ -42,34 +42,18 @@ function withBrowser(data: string | null, check: () => void) {
   }
 }
 
-test('Mobile steering defaults to Screen, validates old saves and remembers either choice', () => {
-  assert.equal(freshProfile().steering, 'screen')
-  withBrowser(null, () => assert.equal(loadProfile().steering, 'screen'))
-  for (const steering of [undefined, null, false, 'invalid', ['screen']]) {
-    withBrowser(JSON.stringify({ cash: 125, steering }), () => {
+test('Retired options cannot override screen steering or the system motion preference', () => {
+  for (const steering of [undefined, 'rider', 'screen']) {
+    withBrowser(JSON.stringify({ cash: 125, steering, autoCamera: true, motion: true }), () => {
       const p = loadProfile()
-      assert.equal(p.steering, 'screen')
-      p.steering = 'rider'
-      assert.ok(saveProfile(p))
-      assert.deepEqual(loadProfile(), p)
-      p.steering = 'screen'
-      assert.ok(saveProfile(p))
-      assert.deepEqual(loadProfile(), p)
+      assert.equal(p.motion, false)
       assert.equal(p.cash, 125)
+      assert.ok(saveProfile(p))
+      const saved = JSON.parse(localStorage.getItem(saveKey)!)
+      for (const key of ['autoCamera', 'motion', 'steering']) assert.ok(!(key in saved))
+      assert.deepEqual(loadProfile(), p)
     })
   }
-})
-
-test('Reduced motion defaults to Fixed, and an explicit camera choice survives reloading', () => {
-  assert.equal(freshProfile().autoCamera, true)
-  for (const data of [null, JSON.stringify({ motion: false })])
-    withBrowser(data, () => {
-      const p = loadProfile()
-      assert.equal(p.autoCamera, false)
-      p.autoCamera = true
-      saveProfile(p)
-      assert.equal(loadProfile().autoCamera, true)
-    })
   assert.ok(validBinding('KeyV'))
 })
 
@@ -87,7 +71,6 @@ test('Round-trip keeps the rider, remap, audio channels, records, purchases and 
   withBrowser(null, () => {
     const p = loadProfile()
     assert.equal(p.motion, false)
-    p.motion = true
     p.muted = true
     p.music = false
     p.haptics = false
@@ -103,7 +86,7 @@ test('Round-trip keeps the rider, remap, audio channels, records, purchases and 
   })
 })
 
-test('Old C/J and J/K/L saves retire L, C and Space without resetting progress or custom controls', () => {
+test('Old saves free up L, C and the fixed Space jump without resetting progress or custom controls', () => {
   const { sprint, ...rest } = defaults
   const old = { ...rest, jump: 'KeyJ', carry: 'KeyC' }
   for (const keys of [old, { ...defaults, jump: 'KeyL' }, { ...defaults, carry: 'KeyC' }]) {
@@ -122,7 +105,7 @@ test('Old C/J and J/K/L saves retire L, C and Space without resetting progress o
   })
 })
 
-test('Unassign retired keys even after swaps, preserving other valid remaps and avoiding conflicts', () => {
+test('Unassign reserved keys even after swaps, preserving other valid remaps and avoiding conflicts', () => {
   const keys = defaults
   for (const action of ['Space', 'KeyL']) {
     const bindings = { ...keys, action, pedal: 'KeyI' }
@@ -188,7 +171,7 @@ test('Old Training becomes Fitness and the highest bike upgrade carries over to 
   const old = { ...freshProfile(), levels: [1, 2, 3, 4, 5], cans: 2, cash: 120, races: 8 }
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
-    assert.deepEqual(p, { ...old, levels: [5, 2, 3, 0] })
+    assert.deepEqual(p, { ...old, motion: false, levels: [5, 2, 3, 0] })
     assert.equal(equipment[part.fitness].name, 'Fitness')
     assert.equal(equipment[part.skills].name, 'Skills')
     assert.equal(equipment[part.wheels].name, 'Monster Wheels')
@@ -237,7 +220,7 @@ test('Monster Wheels keeps the best old rank without folding Skills or cans into
     const old = { ...freshProfile(), levels, cash: 370, cans: 3 }
     withBrowser(JSON.stringify(old), () => {
       const p = loadProfile()
-      assert.deepEqual(p, { ...old, levels: expected })
+      assert.deepEqual(p, { ...old, motion: false, levels: expected })
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile(), p)
     })
@@ -287,6 +270,7 @@ test('The original 465 m Chicago times survive separately when the longer beach 
     const p = loadProfile()
     assert.deepEqual(p, {
       ...old,
+      motion: false,
       records: [...old.records.slice(0, 12), ...freshProfile().records.slice(12)],
       shortBeachRecords: old.records.slice(12),
     })

@@ -81,6 +81,51 @@ async function iphone(standalone) {
     for (const b of controls)
       assert.ok(b.left >= 47 && b.right <= 844 - 47 && b.bottom <= 390 - 21, JSON.stringify(b))
     await page.screenshot({ path: 'playtest/iphone-standalone-training.png', scale: 'css' })
+    // Deliver Capacitor's start/cancel/commit sequence to the same touch pad
+    // as a browser swipe. An edge recognized by UIKit must be handled once.
+    const client = await page.context().newCDPSession(page)
+    const edge = (type, x) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: [{ id: 3, x, y: 118 }],
+      })
+    await page.evaluate(async () => {
+      const { iosEdgeGesture } = await import('/src/view/navigation.ts')
+      const emit = iosEdgeGesture(game, touchPad, hud.cancelEdgeSwipe)
+      window.edgeEvent = (phase, dx, x = 3, y = 118, swipeEdge = 'left') =>
+        emit({ swipeEdge, phase, touchX: x + dx, touchY: y, progress: dx / innerWidth })
+    })
+    const stick = controls[0]
+    await page.evaluate(({ x, y, width, height }) => {
+      // The first location reported by the OS can already be outside the stick.
+      edgeEvent('start', 24, x + width - 8, y + height / 2)
+      edgeEvent('commit', 160)
+      edgeEvent('start', 6, 836, 118, 'right')
+      edgeEvent('commit', 170, 836, 118, 'right')
+      edgeEvent('start', 4)
+      edgeEvent('commit', 29)
+      edgeEvent('start', 4)
+      edgeEvent('commit', 91, 3, 259)
+    }, stick)
+    assert.equal(await page.evaluate(() => game.screen), 'race')
+    for (const phase of ['cancel', 'commit']) {
+      await edge('touchStart', 3)
+      await edge('touchMove', 130)
+      await page.evaluate((phase) => {
+        edgeEvent('start', 8)
+        edgeEvent('progress', 83)
+        edgeEvent(phase, 127)
+      }, phase)
+      await edge('touchEnd', 130)
+      assert.equal(await page.evaluate(() => game.screen), phase === 'cancel' ? 'race' : 'pause')
+    }
+    await page.evaluate(() => {
+      edgeEvent('commit', 150)
+      if (game.screen !== 'pause') throw new Error('Duplicate edge commit')
+      edgeEvent('start', 6)
+      edgeEvent('commit', 119)
+    })
+    await page.waitForFunction(() => game.screen === 'race')
     await page.setViewportSize(upright)
     await page.waitForFunction(() => game.input.blocked && game.screen === 'pause')
     await page.setViewportSize(viewport)
@@ -128,7 +173,12 @@ async function quality() {
   await check(1, high)
   await check(29, balanced)
   await check(30, fast)
-  await page.evaluate(() => game.act('pause'))
+  // The clock moves with the notch inset and remains tappable at low resolution.
+  await page.addStyleTag({ content: ':root { --safe-left: 47px }' })
+  await page.evaluate(() => hud.resize())
+  await check(1, fast)
+  await page.touchscreen.tap(47 + 216, 24)
+  assert.equal(await page.evaluate(() => game.screen), 'pause')
   await check(1, high)
   await page.evaluate(() => game.act('resume'))
   await check(1, fast)

@@ -7,6 +7,7 @@ const black = '#161523',
   leather = '#292631',
   denim = '#36415b',
   chalk = '#fff1cd',
+  enamel = '#e7cea4',
   steel = '#b7cbd7'
 const sides = [-1, 1]
 const brown = '#3b2329',
@@ -109,23 +110,13 @@ function cap(b: Batch, color: string, detail: boolean) {
   b.pop()
 }
 
-// Wrap the bite around the jaw. Bonk's moustache sits forward of his
-// face, so the lip has to break through the beard at the same depth.
-function grimace(b: Batch, beard: boolean, detail: boolean) {
-  const x = beard ? 0.408 : 0.294
-  const y = beard ? -0.222 : -0.195
-  b.ball(black, x, y, 0, 0.038, 0.066, 0.144)
-  b.ball(chalk, x + 0.025, y + 0.004, 0, 0.026, 0.042, 0.12)
-  if (!detail) return
-  for (const sign of sides) {
-    const edge = sign * 0.119
-    b.beam(black, [x + 0.052, y, 0], [x + 0.031, y - 0.011, edge], 0.005)
-    b.beam(black, [x + 0.031, y - 0.006, edge], [x - 0.046, y - 0.049, sign * 0.162], 0.014, 'taper')
-    b.beam(brown, [0.312, -0.113, sign * 0.076], [0.233, -0.184, sign * 0.158], 0.009)
-    b.ball(brown, 0.316, -0.108, sign * 0.046, 0.021, 0.012, 0.019)
-    for (let i = 0; i < 2; i++)
-      b.box('#976151', x + 0.049 - i * 0.004, y + 0.012, sign * (0.032 + i * 0.037), 0.009, 0.031, 0.005)
-  }
+// Printed strokes follow the sloping jaw. A positive height lifts the
+// corners. Flipping the strip about X gives a clenched expression.
+function mouth(b: Batch, beard: boolean, y: number, width: number, height: number, color = black) {
+  const pitch = beard ? 0.14 : 0.265
+  const x = (beard ? 0.392 : 0.293) + Math.tan(pitch) * (y + 0.2) + (color === black ? 0 : 0.002)
+  const depth = (beard ? 2.35 : 3.65) * width * width * Math.cos(pitch)
+  b.part('mouth', color, x, y, 0, depth, Math.abs(height), width, height < 0 ? Math.PI : 0, 0, -pitch)
 }
 
 export function face(
@@ -145,33 +136,22 @@ export function face(
   b.part('face', skin, 0, 0, 0, 1, 1, 1)
   const reaction = finish && finish.amount > 0.28 ? finish : undefined
   const celebrate = reaction?.happy
-  const parted = celebrate || style === 'sprout' || shout > 0.1
-  const smile = style === 'jett' || style === 'trackstand'
-  const lip =
-    shout > 0 ? 0.024 + shout * (0.058 + 0.033 * Math.sin(time * 32)) : parted ? 0.049 : smile ? 0.025 : 0.012
+  const y = beard ? -0.238 : -0.202
   if (reaction && (!reaction.angry || reaction.jaw > 0.24)) {
-    const x = beard ? 0.403 : 0.295
-    const y = beard ? -0.231 : -0.201
-    const wide = reaction.tired ? 0.084 : 0.158
-    const open = 0.035 + 0.068 * reaction.amount * reaction.jaw
-    b.ball(black, x, y, 0, 0.039, open, wide)
-    if (!reaction.tired) {
-      b.ball(chalk, x + 0.028, y + open * 0.45, 0, 0.019, 0.022, wide * 0.8)
-      for (const s of sides) {
-        b.beam(
-          black,
-          [x + 0.028, y, s * 0.082],
-          [x - 0.058, y + (celebrate ? 0.056 : -0.044), s * 0.167],
-          0.016,
-          'taper',
-        )
-      }
-    }
-    b.ball('#cf5146', x + 0.028, y - open * 0.49, 0, 0.015, open * 0.27, wide * 0.52)
-  } else if (sprint || reaction?.angry) grimace(b, beard, detail)
-  else {
-    b.ball('#331d26', 0.281, -0.186, 0, 0.025, lip, 0.103)
-    if (parted || smile) b.ball(chalk, 0.302, -0.179, 0, 0.012, 0.012, 0.077)
+    const open = 0.031 + 0.024 * reaction.amount * reaction.jaw
+    const wide = reaction.tired ? 0.06 : celebrate ? 0.13 : 0.106
+    const h = celebrate ? open : -open
+    mouth(b, beard, y, wide, h)
+    if (celebrate) mouth(b, beard, y + open * 0.42, wide * 0.82, h * 0.22, enamel)
+    else if (reaction.angry) mouth(b, beard, y + open * 0.18, wide * 0.68, h * 0.22, enamel)
+    mouth(b, beard, y - open * 0.53, wide * 0.48, h * 0.18, '#b94149')
+  } else if (sprint || reaction?.angry) {
+    mouth(b, beard, y, 0.119, -0.033)
+    mouth(b, beard, y - 0.001, 0.096, -0.013, enamel)
+  } else {
+    const smile = style === 'jett' || style === 'trackstand'
+    const open = shout > 0 ? 0.017 + shout * (0.034 + 0.018 * Math.sin(time * 32)) : style === 'sprout' ? 0.022 : 0.01
+    mouth(b, beard, y, 0.093, smile ? open : -open)
   }
   if (style === 'trackstand' || style === 'diesel') {
     b.ball('#74452c', 0.231, -0.307, 0, 0.034, 0.038, 0.083)
@@ -258,14 +238,14 @@ export function face(
     b.ball('#69291c', 0.12, -0.267, 0, 0.24, 0.246, 0.26)
     for (const sign of sides) {
       b.ball(hair, 0.127, -0.18, sign * 0.173, 0.17, 0.237, 0.095, 0, 0, 0.44)
-      b.ball(hair, 0.313, sprint || reaction ? -0.143 : -0.176, sign * 0.085, 0.112, 0.069, 0.136, sign * 0.37)
+      b.ball(hair, 0.287, sprint || reaction ? -0.143 : -0.176, sign * 0.085, 0.112, 0.069, 0.136, sign * 0.37)
     }
     for (let i = -3; i < 4; i++) {
       const j = Math.abs(i)
       b.part(
         'rock',
         j % 2 ? hair : '#933419',
-        0.253,
+        0.229,
         -0.322 + 0.022 * j,
         i * 0.055,
         0.133,

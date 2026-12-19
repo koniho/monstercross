@@ -149,8 +149,6 @@ export function advanceHurdle(course: Course, r: Rider) {
   if (!h) return false
   r.airTime += STEP
   const t = Math.min(1, r.airTime / h.duration)
-  // Finish lifting the bike even if the player dismounts at the plank.
-  r.onFoot = Math.max(r.onFoot, Math.min(1, 3.2 * t))
   const height = 1.05
   r.jump = 4 * height * t * (1 - t)
   r.jumpVelocity = (4 * height * (1 - 2 * t)) / h.duration

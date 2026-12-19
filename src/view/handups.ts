@@ -38,26 +38,6 @@ export function stamp(g: Ink, x: number, y: number, size: number, filled = true)
   c.restore()
 }
 
-export function sauceMark(g: Ink) {
-  const c = g.c
-  c.save()
-  c.rotate(0.42)
-  g.poly([-5, 12, -5, -3, -2, -6, -2, -11, 2, -11, 2, -6, 5, -3, 5, 12], red, black, 3.2)
-  g.rect(-3, -14, 6, 4, teal)
-  g.rect(-5, 0, 10, 8, cream)
-  g.poly([-2, 6, 1, 1, 3, 3, 2, 5], red)
-  c.restore()
-}
-
-export function sauceBottle(b: Batch) {
-  b.part('tube', '#c02813', 0, 0, 0, 0.123, 0.398, 0.123)
-  b.part('tube', cream, 0, -0.025, 0, 0.129, 0.208, 0.129)
-  b.part('tube', red, 0, -0.021, 0, 0.132, 0.092, 0.132)
-  b.part('taper', '#961a12', 0, 0.197, 0, 0.124, 0.142, 0.124)
-  b.part('tube', '#9e2215', 0, 0.287, 0, 0.065, 0.163, 0.065)
-  b.part('tube', teal, 0, 0.385, 0, 0.076, 0.091, 0.076)
-}
-
 export function crossedHeart(b: Batch) {
   b.part('tube', '#102635', 0, 0, 0, 0.102, 0.408, 0.102)
   for (const sign of [-1, 1]) {
@@ -80,8 +60,6 @@ export function provision(b: Batch, kind: HandupKind) {
   switch (kind) {
     case 'drink':
       return crossedHeart(b)
-    case 'sauce':
-      return sauceBottle(b)
     case 'bell':
       b.part('taper', amber, 0, 0.045, 0, 0.16, 0.26, 0.132)
       b.part('tube', black, 0, -0.09, 0, 0.166, 0.03, 0.142)

@@ -195,6 +195,27 @@ export class Mixer {
       case 'deny':
         this.sound('grab', 0.23, 0.87)
         break
+      case 'shortfall': {
+        // A short, raspy counter buzzer. Keep the attack and cut-off click-free.
+        const ac = this.ctx
+        const at = ac.currentTime
+        const buzz = ac.createOscillator()
+        const filter = ac.createBiquadFilter()
+        const level = ac.createGain()
+        buzz.type = 'sawtooth'
+        buzz.frequency.value = 119
+        filter.type = 'bandpass'
+        filter.frequency.value = 720
+        filter.Q.value = 1.1
+        level.gain.setValueAtTime(0, at)
+        level.gain.linearRampToValueAtTime(0.55, at + 0.005)
+        level.gain.setValueAtTime(0.5, at + 0.12)
+        level.gain.linearRampToValueAtTime(0, at + 0.16)
+        buzz.connect(filter).connect(level).connect(this.effects)
+        buzz.start(at)
+        buzz.stop(at + 0.16)
+        break
+      }
       case 'paper':
         this.sound('paper', 0.23)
         break
@@ -213,9 +234,9 @@ export class Mixer {
     if (rider && kind !== 'holeshot') return
     if (!p.sfx || !this.ctx) return
     const { player, course } = this.game.race
-    if (kind === 'crash' && (player.sandFallTime || player.stairFallTime)) {
+    if (kind === 'crash' && (player.sandFallTime || player.overBars)) {
       this.sound('thud', 0.94)
-      if (player.stairFallTime) this.sound('deck', 0.37, 0.84)
+      if (player.overBars && course.stairs(player.position, player.side)) this.sound('deck', 0.37, 0.84)
       return
     }
     this.stands.cue(kind)
@@ -306,7 +327,6 @@ export class Mixer {
         if (!value) this.sound('tab', 0.395, 1, p.motion ? tabSnap - 0.065 : 0)
         this.sound('gust', value ? 0.2 : 0.087, 0.96, value ? 0 : 0.174)
         break
-      case 'sauce':
       case 'drink':
         this.sound('grab', 0.25)
         this.sound('shift', 0.21, 0.91, 0.075)
@@ -389,7 +409,7 @@ export class Mixer {
       this.stands.stop(screen === 'podium' ? 1.4 : 0.1)
     }
     if (!this.activeRace && riding) this.menu('start')
-    // Keep one continuous loop for the prints, shop and its stage picker.
+    // Keep one continuous loop for the prints and the shop.
     const postRide = this.game.postRide
     if (postRide) {
       if (this.theme.playing) this.theme.stop(true, 0.42)

@@ -1,6 +1,6 @@
 import { turnsStart, TurnPractice } from './turns.ts'
-import { fence, planks, sandPit } from './field.ts'
-import { newRider, STEP, type Controls, type Cue, type Handup, type Rider } from './rider.ts'
+import { fence, planks, practiceHill, sandPit } from './field.ts'
+import { isRunning, newRider, STEP, type Controls, type Cue, type Handup, type Rider } from './rider.ts'
 
 export const drills = [
   { id: 'pedal', label: 'Pedal & start', x: -22, z: 8 },
@@ -16,6 +16,7 @@ export const drills = [
   { id: 'handup', label: 'Handups', x: -45, z: -30 },
   { id: 'boost', label: 'Crossed Heart', x: -36, z: 8 },
   { id: 'turns', label: 'Taped turns', x: turnsStart.x - 7, z: turnsStart.z },
+  { id: 'hill', label: 'Hill & descent', x: practiceHill.x, z: fence.z - 3 },
 ] as const
 
 export type Drill = (typeof drills)[number]['id']
@@ -32,6 +33,8 @@ export class Training {
   private dirty = false
   private first?: number
   private run = 0
+  private hillEntry = 0
+  private overCrest = false
   get readyToMount() {
     return this.run > 1.6
   }
@@ -44,6 +47,8 @@ export class Training {
     const spot = drills.find((d) => d.id === focus) ?? drills[0]
     this.station = this.focus = focus
     this.turns.reset()
+    this.hillEntry = 0
+    this.overCrest = false
     // Mika parks once per setup. She can watch the approach without
     // following the rider through it, even when they double back.
     const north = Math.max(-fence.z + 2, spot.z - 9)
@@ -59,7 +64,10 @@ export class Training {
     this.sandEntry = this.first = this.last = undefined
     this.celebrate = this.run = this.turning = this.slowing = this.refill = 0
     this.retry++
+    const yaw = focus === 'hill' ? -Math.PI / 2 : 0
     Object.assign(r, newRider(0, spot.x, spot.z, 0), {
+      yaw,
+      travelYaw: yaw,
       avatar: r.avatar,
       skills: r.skills,
       freeRide: true,
@@ -89,6 +97,22 @@ export class Training {
     else if ((this.refill += STEP) > 1.25) r.cans = 1
     if (r.carry || r.crash) this.turns.reset()
     else if (this.turns.ride(r.position, r.side, r.yaw)) this.mark('turns')
+    // Start at either foot, cross the crown and ride down the far side.
+    // Cutting across the top or turning back doesn't finish the drill.
+    if (r.carry || r.onFoot || r.crash || Math.abs(r.position - practiceHill.x) > 5) {
+      this.hillEntry = 0
+      this.overCrest = false
+    } else {
+      if (this.hillEntry && Math.abs(r.side) < 1) this.overCrest = true
+      if (this.overCrest && r.side * this.hillEntry <= -practiceHill.run + 2 && !r.jump) {
+        this.mark('hill')
+        this.overCrest = false
+      }
+      if (Math.abs(r.side) >= practiceHill.run - 1 && !r.jump) {
+        this.hillEntry = Math.sign(r.side)
+        this.overCrest = false
+      }
+    }
     if (!r.crash) {
       if (r.speed > 4 && input.pedal && !r.carry && !r.sprint) this.mark('pedal')
       if (r.speed > 3 && Math.abs(input.steer) > 0.12 && !r.jump) {
@@ -100,7 +124,7 @@ export class Training {
         if (this.slowing >= 2) this.mark('brake')
       } else this.slowing = 0
       if (r.sprint && r.drops > 0.96) this.mark('sprint')
-      if (r.carry) this.run += r.groundSpeed * STEP
+      if (isRunning(r)) this.run += r.groundSpeed * STEP
     }
     if (r.surface === 'sand' && !r.jump) {
       if (this.sandEntry === undefined) {
@@ -130,7 +154,7 @@ export class Training {
           break
         case 'drink':
         case 'waffle':
-        case 'sauce':
+        case 'bell':
           this.mark('handup')
           break
         case 'plank':

@@ -79,6 +79,9 @@ try {
   await tap(0) // A confirms the rider
   await wait('stages')
   assert.equal(await page.evaluate(() => game.profile.unlocked), 2)
+  await tap(2) // X chooses reverse here, before the first start.
+  assert.ok(await page.evaluate(() => game.reversed))
+  await snap('routes')
   await tap(0) // A starts the selected course
   let cash = 0
   for (let i = 0; i < 6; i++) {
@@ -86,15 +89,21 @@ try {
     assert.equal(await page.evaluate(() => game.race.kit(0).name), 'Bonk')
     assert.equal(await page.evaluate(() => game.race.weather), ['Clear', 'Rain', 'Sunset', 'Wind', 'Mist', 'Snow'][i])
     assert.equal(await page.evaluate(() => game.race.course.stage), i)
-    assert.equal(await page.evaluate(() => game.race.course.reverse), i % 2 === 1)
+    assert.equal(await page.evaluate(() => game.race.course.reverse), true)
     if (i === 0) {
       await tap(9)
       await wait('pause')
-      await tap(13) // D-pad down to Camera
-      await tap(0)
-      await page.waitForFunction(() => !game.profile.autoCamera && stage.camera.top * 2 > 74)
-      await tap(0)
-      await page.waitForFunction(() => game.profile.autoCamera && stage.camera.top * 2 < 54)
+      await tap(13) // Down now selects Restart.
+      assert.equal(await page.evaluate(() => game.cursor), 1)
+      // The pad handler can change screens before the next canvas draw.
+      await page.waitForFunction(() => hud.hits.some((h) => h.action === 'resume'))
+      assert.deepEqual(await page.evaluate(() => hud.hits.map((h) => h.action)), [
+        'resume',
+        'restart',
+        'help',
+        'title',
+      ])
+      await tap(12)
       await tap(1)
       await wait('race')
     }
@@ -225,12 +234,10 @@ try {
       }
       await snap('purchase')
     }
-    await tap(2)
-    await wait('stages')
-    assert.equal(await page.evaluate(() => game.pickedStage), i + 1)
-    if ((await page.evaluate(() => game.reversed)) !== (i % 2 === 0)) await tap(2)
-    if (i === 0) await snap('routes')
-    await tap(0)
+    await tap(2) // X no longer leaves the shop or changes the course.
+    assert.equal(await page.evaluate(() => game.screen), 'shop')
+    assert.equal(await page.evaluate(() => game.stageIndex), i + 1)
+    await tap(3) // Y advances to the scheduled course.
     await wait('race')
   }
   await page.reload()
@@ -239,7 +246,7 @@ try {
   assert.equal(saved.races, 6)
   assert.equal(saved.round, 0)
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
-  assert.deepEqual(saved.reverse, [false, true, false, true, false, true, false, false])
+  assert.deepEqual(saved.reverse, [true, false, false, false, false, false, false, false])
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
   assert.equal(saved.cash, cash)
   assert.equal(saved.avatar, 3)
@@ -273,9 +280,7 @@ try {
   assert.equal(await page.evaluate(() => game.race.course.surface(0)), 'cobbles')
   assert.equal(await page.evaluate(() => game.unranked), false)
   assert.deepEqual(errors, [])
-  console.log(
-    'Simulated gamepad, six consecutive stages and mixed directions, points, persistence and unranked reset passed.',
-  )
+  console.log('Simulated gamepad, six consecutive reverse stages, points, persistence and unranked reset passed.')
 } finally {
   await browser?.close()
   await server.close()

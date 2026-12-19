@@ -15,7 +15,9 @@ import { Batch, type XYZ } from './batch.ts'
 import type { Course } from '../game/course.ts'
 import { bunnyPose } from './hop.ts'
 import { runningPose } from './running.ts'
+import { braceHand, kickFoot, tumbleHeight, tumblePose } from './tumble.ts'
 import type { DescentPose } from './descent.ts'
+import type { StopPose } from './stop.ts'
 import type { FinishPose } from './finish.ts'
 import { face, jacket, sleeve, trousers } from './courier.ts'
 import { crossedHeart, provision } from './handups.ts'
@@ -122,14 +124,25 @@ function cockpit(b: Batch, color: string, trim: string, wheels: number, detail: 
       b.beam(tape, path[i - 1], path[i], 0.057)
       if (!b.compact) b.ball(tape, ...path[i], 0.057)
     }
-    b.beam(ink, path[3], [1.105, 1.95, side * 0.46], 0.064, 'taper')
+    // Project the hood past the bend before dropping the blade. Its
+    // forward bow leaves room for fingers between the lever and tape.
+    const pivot: XYZ = [1.236, 1.85, side * 0.485]
+    const bow: XYZ = [1.359, 1.685, side * 0.52]
+    const tip: XYZ = [1.327, 1.504, side * 0.556]
+    b.beam(ink, path[3], pivot, 0.065)
+    b.beam(ink, pivot, [1.219, 1.957, side * 0.477], 0.063, 'taper')
+    b.beam(metallic, pivot, bow, 0.029)
+    b.beam(metallic, bow, tip, 0.027)
     if (b.compact) {
       b.ball(trim, ...path[8], 0.074)
       continue
     }
-    b.beam(metallic, [1.12, 1.835, side * 0.49], [1.255, 1.636, side * 0.54], 0.026)
+    b.ball(ink, ...pivot, 0.066)
+    b.ball(metallic, ...bow, 0.029)
+    b.ball(metallic, ...tip, 0.031)
     b.ball(trim, ...path[8], 0.05)
     if (detail) {
+      b.ball(metallic, pivot[0], pivot[1], pivot[2] + side * 0.058, 0.021)
       b.beam(color, path[0], [0.82, 1.81, side * 0.25], 0.059)
       b.beam(ink, [0.94, 1.8, side * 0.42], [0.82, 1.42, side * 0.29], 0.012)
       b.beam(ink, [0.82, 1.42, side * 0.29], [0.6, 1.36, 0], 0.012)
@@ -239,13 +252,14 @@ function pedal(crank: number, sign: number): XYZ {
 
 // Solve a hinged knee by intersecting two equal-length leg segments in
 // the sagittal plane. This keeps each foot locked to its pedal under load.
-function kneePoint(hip: XYZ, foot: XYZ, thigh: number): XYZ {
+export function kneePoint(hip: XYZ, foot: XYZ, thigh: number, planted = 0): XYZ {
   const length = Math.max(0.01, Math.hypot(foot[0] - hip[0], foot[1] - hip[1]))
-  const offset = Math.sqrt(Math.max(0.009, thigh ** 2 - (length / 2) ** 2)) / length
+  const across = planted * (foot[2] - hip[2]) * 0.5
+  const offset = Math.sqrt(Math.max(0.009, thigh ** 2 - across ** 2 - (length / 2) ** 2)) / length
   return [
     mix(hip[0], foot[0], 0.5) + (hip[1] - foot[1]) * offset,
     mix(hip[1], foot[1], 0.5) + (foot[0] - hip[0]) * offset,
-    foot[2],
+    foot[2] - across,
   ]
 }
 
@@ -274,9 +288,11 @@ export function cyclist(
   course?: Course,
   resting = false,
   steps?: DescentPose,
+  stop?: StopPose,
 ) {
-  const kit = roster[r.avatar],
-    foot = smooth(r.onFoot)
+  const kit = roster[r.avatar]
+  const spill = tumblePose(r)
+  const foot = spill && course?.flightAt(r.position, r.side) ? spill.shoulder : smooth(r.onFoot)
   const { seat, leg, arm, reach: forward, rise, width, head: headSize } = builds[r.avatar]
   const brace = steps?.brace ?? 0
   const sprint = smooth(r.drops) * (1 - foot) * (1 - brace)
@@ -299,7 +315,7 @@ export function cyclist(
   // On the eastbound practice runs the left shoulder keeps the legs
   // visible from the field camera. Stay on it through the remount.
   const carrySide = r.freeRide ? -1 : 1
-  const vault = r.carry ? 0 : Math.sin(Math.PI * foot)
+  const vault = r.carry || spill ? 0 : Math.sin(Math.PI * foot)
   const tuck = clamp(r.jump * 0.155, 0, 0.21)
   const hip: XYZ = [
     mix(-0.485 - seat * 0.26 + standing * 0.232 + sprint * 0.089, run?.hip[0] ?? 0, foot),
@@ -344,6 +360,21 @@ export function cyclist(
     shoulders[1] = 2.61 + idle * 0.45
     shoulders[2] = 0.12
   }
+  if (stop) {
+    // Slide forward off the saddle and put weight over the supporting
+    // leg. Fit the stance to the rider instead of stretching a short leg.
+    const { side, weight, ankle } = stop
+    const x = -0.11,
+      z = side * 0.17
+    const reach = (leg * 1.94) ** 2 - (ankle[0] - x) ** 2 - (ankle[2] - z - side * 0.155) ** 2
+    const y = ankle[1] + Math.sqrt(Math.max(0, reach))
+    hip[0] = mix(hip[0], x, weight)
+    hip[1] = mix(hip[1], y, weight)
+    hip[2] = mix(hip[2], z, weight)
+    shoulders[0] = mix(shoulders[0], forward + 0.15, weight)
+    shoulders[1] = mix(shoulders[1], y + rise + 0.24 + idle, weight)
+    shoulders[2] = mix(shoulders[2], side * 0.13, weight)
+  }
   if (finish) {
     const { amount, win, happy, tired, breath, recoil, fist } = finish
     const x = win ? -0.185 : happy ? 0.19 : tired ? 0.37 : 0.265 + recoil * 0.12
@@ -360,11 +391,11 @@ export function cyclist(
 
   // When the front wheel stops dead, the rider goes past the
   // saddle and braces on the near side, clear of the frame in either direction.
-  const down = fallPose(r)
+  const down = r.sandFallTime ? fallPose(r) : 0
   const side = down && Math.cos(r.travelYaw) < 0 ? -1 : 1
   hip[0] += 0.49 * down
   shoulders[0] += 0.61 * down
-  const crash = r.sandFallTime || r.stairFallTime ? 0 : Math.sin(Math.min(1, r.crash / 0.71) * Math.PI)
+  const crash = r.sandFallTime || r.overBars ? 0 : Math.sin(Math.min(1, r.crash / 0.71) * Math.PI)
   const shake = r.wobble ? Math.sin(r.wobble * 47) * 0.24 : 0
   // On a late dismount pull the front wheel back and up while the
   // frame is still leaving the ground, before it reaches the shoulder.
@@ -373,13 +404,18 @@ export function cyclist(
   const pitch = hop?.pitch ?? (mix(riseAngle, 0.39, pull) + r.wheelie * 0.59) * (1 - foot)
   const roll = mix(r.lean * 0.43 + rock + shake + crash * 1.28, side * 1.49, down) * (1 - foot)
   const plank = course && boardLift(course, r)
+  if (spill) {
+    // Leave the tyre resting on its sidewall as the frame falls away.
+    const fall = Math.sin(spill.roll)
+    b.push(0, 0.16 * Math.abs(fall), -axle * fall, spill.roll)
+  }
   b.push(
-    (hop?.x ?? 0) + ((plank?.x ?? 0) - 0.42 * pull) * (1 - foot),
-    (hop?.y ?? Math.abs(pitch) * 0.86) + down * 0.4 + (plank?.height ?? 0) * (1 - foot),
+    spill?.bikeX ?? (hop?.x ?? 0) + ((plank?.x ?? 0) - 0.42 * pull) * (1 - foot),
+    spill?.bikeY ?? (hop?.y ?? Math.abs(pitch) * 0.86) + down * 0.4 + (plank?.height ?? 0) * (1 - foot),
     0,
-    roll,
+    spill ? 0 : roll,
     side * down * 0.31,
-    pitch + (plank?.angle ?? 0) * (1 - foot),
+    spill?.pitch ?? pitch + (plank?.angle ?? 0) * (1 - foot),
   )
   // Tip the front tyre up clear of the next riser as the stairs steepen.
   // The top tube rests on the shoulder. Lead with the front wheel
@@ -396,8 +432,6 @@ export function cyclist(
   bike(b, kit, r.spin, pedalPhase, r.steer, r.mud, r.id ? stock : levels, detail, seat, r.cans > 0, hop?.shoe)
   b.pop()
 
-  b.ball(ink, ...hip, 0.252 * width, 0.211, 0.29 * width)
-  jacket(b, r.avatar, hip, shoulders, detail, time, width)
   const head: XYZ = [
     shoulders[0] + 0.238 + sprint * 0.075,
     shoulders[1] + 0.289 - sprint * 0.067,
@@ -412,18 +446,31 @@ export function cyclist(
     head[0] = mix(head[0], shoulders[0] + (happy ? 0.088 : tired ? 0.31 : 0.24), amount)
     head[1] = mix(head[1], shoulders[1] + (happy ? 0.349 : tired ? 0.142 + 0.045 * breath : 0.294), amount)
   }
+  let hipHeight = hip[1]
+  if (spill) {
+    b.pop()
+    b.pop()
+    head[0] += 0.095 * spill.tuck
+    head[1] -= 0.22 * spill.tuck
+    hipHeight = tumbleHeight(spill, hip, shoulders, head, headSize)
+    b.push(hip[0] + spill.x, hipHeight, hip[2] + spill.z, spill.bank, spill.yaw, spill.bodyPitch)
+    b.push(-hip[0], -hip[1], -hip[2])
+  }
+  b.ball(ink, ...hip, 0.252 * width, 0.211, 0.29 * width)
+  jacket(b, r.avatar, hip, shoulders, detail, time, width)
   b.beam(kit.skin, shoulders, [head[0] - 0.065, head[1] - 0.015, head[2]], 0.122 * width)
   let gaze = -glance * 1.03 - r.steer * 0.36 - (detail ? 0.12 + sprint * 0.09 : 0)
   let chin = mix(mix(-0.163 - standing * 0.08, -0.062, sprint), -0.08 + 0.11 * climb - 0.059 * load, foot)
   if (hop) chin = mix(chin, hop.chin, hop.weight)
   else chin += brace * 0.25
+  if (spill) chin -= 0.65 * spill.tuck
   if (finish) {
     gaze = mix(gaze, -finish.side * finish.turn, finish.amount)
     chin = mix(chin, finish.chin, finish.amount)
   }
   const shout = calling ? Math.abs(glance) : 0
   b.push(...head, -rock, gaze, chin + shout * (0.25 + 0.069 * Math.sin(time * 15)), headSize)
-  face(b, r.avatar, detail, time, finish, sprint > 0.5 || foot > 0.5 || brace > 0.5, shout)
+  face(b, r.avatar, detail, time, finish, !!spill || sprint > 0.5 || foot > 0.5 || brace > 0.5, shout)
   b.pop()
   for (const sign of sides) {
     const shoe = pedal(pedalPhase, sign)
@@ -442,23 +489,31 @@ export function cyclist(
       ankle[0] = mix(ankle[0], -0.85, down)
       ankle[1] = mix(ankle[1], 0.85, down)
     }
-    const dab = Math.max(0, r.footDab * sign) * (1 - foot)
+    const dab = Math.max(0, r.footDab * sign) * (1 - foot) * (1 - (stop?.weight ?? 0))
     ankle[0] = mix(ankle[0], 0.23, dab)
     ankle[1] = mix(ankle[1], 0.12, dab)
     ankle[2] += sign * 0.5 * dab
+    const planted = stop?.side === sign ? stop.weight : 0
+    if (stop && planted) {
+      // Swing the boot out around the pedal as the rider pushes away.
+      ankle[0] = mix(ankle[0], stop.ankle[0], planted)
+      ankle[1] = mix(ankle[1], stop.ankle[1], planted)
+      ankle[2] = mix(ankle[2], stop.ankle[2], planted) + sign * 0.12 * Math.sin(planted * Math.PI)
+    }
+    if (spill) kickFoot(spill, ankle, hip, sign, leg, hipHeight)
     const thigh: XYZ = [hip[0], hip[1], 0.155 * sign + hip[2]]
     trousers(
       b,
       r.avatar,
       thigh,
-      kneePoint(thigh, ankle, leg),
+      kneePoint(thigh, ankle, leg, planted),
       ankle,
       detail,
       r.mud,
       width,
-      (boot?.pitch ?? 0) * foot + tilt,
-      (boot?.yaw ?? 0) * foot,
-      (boot?.roll ?? 0) * foot,
+      (boot?.pitch ?? 0) * foot + tilt + (stop?.pitch ?? 0) * planted,
+      (boot?.yaw ?? 0) * foot + (stop?.yaw ?? 0) * planted,
+      (boot?.roll ?? 0) * foot + (stop?.roll ?? 0) * planted,
     )
     const shoulder: XYZ = [shoulders[0] - sign * 0.086 * pump * foot, shoulders[1], shoulders[2] + sign * 0.3 * width]
     const hood: XYZ = [1.053 - r.steer * sign * 0.133, 1.893, sign * 0.455 + r.steer * 0.12]
@@ -484,6 +539,7 @@ export function cyclist(
       hand[1] = mix(hand[1], shoulder[1] + 0.34, down)
       hand[2] = mix(hand[2], side * 0.57, down)
     }
+    if (spill) braceHand(spill, hand, shoulder, sign, arm, hip, hipHeight)
     const reach = sign === r.reachSide ? Math.max(r.reaching, smooth(r.reach / 0.365)) : 0
     hand[2] += reach * sign * 0.77
     hand[0] -= reach * 0.43
@@ -534,5 +590,6 @@ export function cyclist(
     elbow[2] += sign * (0.109 + 0.22 * Math.sin(Math.PI * salute) + (finish?.tired ? 0.15 * finish.amount : 0))
     sleeve(b, r.avatar, sign, shoulder, elbow, hand, detail)
   }
+  if (spill) b.pop()
   b.pop()
 }

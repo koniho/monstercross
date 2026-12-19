@@ -39,7 +39,6 @@ export class Stands {
     this.rail = new Loop(ac, sounds, 'rail', bus)
     this.cheer = new Loop(ac, sounds, 'cheer', bus, -0.38)
     this.jeer = new Loop(ac, sounds, 'jeer', bus, 0.41)
-    for (const bed of [this.field, this.rail, this.cheer, this.jeer]) bed.start(this.random() * 6)
   }
 
   start() {
@@ -119,6 +118,11 @@ export class Stands {
   }
 
   update(race: Race | undefined, paused: boolean, canCall: boolean, time: number, dt: number) {
+    // The crowd tracks can finish decoding after the title is already live.
+    if (!this.field.playing) this.field.start(this.random() * 6)
+    if (!this.rail.playing) this.rail.start(this.random() * 6)
+    if (!this.cheer.playing) this.cheer.start(this.random() * 6)
+    if (!this.jeer.playing) this.jeer.start(this.random() * 6)
     if (!race || paused || race.course.practice) {
       const idle = paused ? 0 : 1
       const fade = paused ? 0.012 : this.pressure > 0 ? 1.6 : 0.42
