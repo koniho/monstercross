@@ -397,6 +397,35 @@ try {
   assert.notEqual(await journal(page, 8), last)
   await press('Escape')
   await screen(page, 'title')
+  // Exercise real IndexedDB isolation. A reset in a test profile must
+  // leave the player's film intact, including after a cold start.
+  if (await page.evaluate(() => game.devBuild)) {
+    const switchSave = async (direction) => {
+      for (const key of ['h', 'ArrowUp', 'j', direction, direction, 'j']) await press(key)
+      await screen(page, 'title')
+    }
+    await switchSave('ArrowRight')
+    assert.equal(await page.evaluate(() => game.access), 'unlocked')
+    await press('l')
+    await screen(page, 'album')
+    await page.waitForFunction(() => !game.album.loading)
+    assert.equal(await page.evaluate(() => game.album.count), 0)
+    await press('Escape')
+    await screen(page, 'title')
+    for (const key of ['h', 'ArrowUp', 'ArrowUp', 'j', 'ArrowRight', 'k']) await press(key)
+    await screen(page, 'title')
+    assert.equal(await page.evaluate(() => game.notice), 'Progress reset')
+    await page.reload()
+    await screen(page, 'title')
+    assert.equal(await page.evaluate(() => game.access), 'unlocked')
+    await switchSave('ArrowLeft')
+    assert.equal(await page.evaluate(() => game.access), 'saved')
+    await press('l')
+    await waitForPrint(page, 2)
+    assert.equal(await page.evaluate(() => game.album.current.course), second)
+    await press('Escape')
+    await screen(page, 'title')
+  }
   // Emulate a print saved before finishes were recorded in IndexedDB.
   await page.evaluate(
     () =>
@@ -463,6 +492,8 @@ try {
   await page.waitForFunction(() => game.film.saving && window.finishPrint)
   await press('h')
   await screen(page, 'controls')
+  // In the development build, wrapping up lands on Dev panel first.
+  if (await page.evaluate(() => game.devBuild)) await press('ArrowUp')
   await press('ArrowUp')
   await press('j')
   await page.waitForFunction(() => game.resetChoice === 'cancelReset')

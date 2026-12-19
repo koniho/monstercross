@@ -2,7 +2,7 @@ import { clamp } from './math.ts'
 import { stages, type Weather } from './stages.ts'
 
 import { equipment, part, playable, points, prizes, roster } from './lineup.ts'
-import { freshSeasons, loadSeasons, type Bike } from './season.ts'
+import { categories, freshSeasons, loadSeasons, type Bike } from './season.ts'
 export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
 
 // Bonus races have their own records and prize money. Keep existing
@@ -74,13 +74,30 @@ export function freshProfile() {
 export type Profile = ReturnType<typeof freshProfile>
 export const saveKey = 'monstercross.cowbell.v1'
 
-export function loadProfile(): Profile {
+export const accessModes = ['saved', 'locked', 'unlocked'] as const
+export type Access = (typeof accessModes)[number]
+const profileKey = (access: Access) => (access === 'saved' ? saveKey : saveKey + '.dev.' + access)
+
+// Each test profile has its own checkpoint, results and album. The
+// ordinary loader always enforces earned access, even on debug devices.
+export function applyAccess(p: Profile, access: Access) {
+  if (access === 'saved') return
+  p.unlocked = access === 'locked' ? startingCourses : stages.length
+  p.seasons.categoryLimit = access === 'locked' ? 0 : categories.length - 1
+}
+
+export function loadProfile(access: Access = 'saved', preferences?: Profile): Profile {
   const p = freshProfile()
+  if (preferences) {
+    // A new test save should not turn the music back on or remap keys.
+    for (const option of ['muted', 'music', 'sfx', 'haptics'] as const) p[option] = preferences[option]
+    p.bindings = { ...preferences.bindings }
+  }
   try {
     p.motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const v = JSON.parse(localStorage.getItem(saveKey) || '{}')
+    const v = JSON.parse(localStorage.getItem(profileKey(access)) || '{}')
     if (!v || typeof v !== 'object') return p
-    p.seasons = loadSeasons(v.seasons)
+    p.seasons = loadSeasons(v.seasons, access === 'unlocked' ? categories.length - 1 : undefined)
     if (playable.includes(v.avatar)) p.avatar = v.avatar
     for (const k of ['races', 'cash', 'wins', 'cups', 'cans'] as const) {
       if (Number.isSafeInteger(v[k]) && v[k] >= 0) p[k] = Math.min(v[k], k === 'cans' ? 3 : 1e8)
@@ -169,6 +186,8 @@ export function loadProfile(): Profile {
     }
   } catch {
     /* Storage may be blocked. The same profile still works in memory. */
+  } finally {
+    applyAccess(p, access)
   }
   return p
 }
@@ -185,11 +204,11 @@ export function validBinding(code: string) {
   )
 }
 
-export function saveProfile(p: Profile) {
+export function saveProfile(p: Profile, access: Access = 'saved') {
   try {
     // The system's reduced-motion preference is read on each device.
     const { motion: _motion, ...saved } = p
-    localStorage.setItem(saveKey, JSON.stringify(saved))
+    localStorage.setItem(profileKey(access), JSON.stringify(saved))
     return true
   } catch {
     return false
@@ -226,7 +245,7 @@ export function settle(
   // Each distinct venue earns one unlock, in either direction. Use the
   // finish order here, before a Cup finale switches to the standings.
   let unlockedStage: number | undefined
-  if (rank >= 0 && rank < 3 && stage < p.unlocked && !p.cleared[stage]) {
+  if (p.seasons.categoryLimit === undefined && rank >= 0 && rank < 3 && stage < p.unlocked && !p.cleared[stage]) {
     p.cleared[stage] = true
     if (p.unlocked < stages.length) unlockedStage = p.unlocked++
   }

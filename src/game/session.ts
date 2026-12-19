@@ -11,6 +11,10 @@ import { FINISH_RATE, Race } from './race.ts'
 import { STEP, type Cue } from './rider.ts'
 import {
   bindingKeys,
+  accessModes,
+  applyAccess,
+  type Access,
+  type Profile,
   buy,
   cupSize,
   defaults,
@@ -106,6 +110,8 @@ export type Action =
   | 'remap'
   | 'defaults'
   | 'resetAll'
+  | 'devPanel'
+  | 'devChoose'
   | 'cancelReset'
   | 'confirmReset'
   | 'sfx'
@@ -125,6 +131,18 @@ export type Sound = 'navigate' | 'confirm' | 'deny' | 'shortfall' | 'spend' | 's
 export const pauseRows: Action[] = ['resume', 'restart', 'help', 'title']
 export const options = ['sfx', 'music'] as const
 const settings = [...options, 'defaults', 'resetAll'] as const
+const devKey = 'monstercross.dev.access'
+export const devLabels = ['My save', 'Lock extras', 'Unlock all', 'Alley Cat forward', 'Alley Cat reverse'] as const
+const albumFor = (access: Access) => new Album(access === 'saved' ? undefined : 'monstercross-photos-dev-' + access)
+
+function savedAccess(): Access {
+  try {
+    const mode = localStorage.getItem(devKey)
+    return accessModes.find((key) => key === mode) ?? 'saved'
+  } catch {
+    return 'saved'
+  }
+}
 export const resetWarning = [
   'This permanently erases upgrades, cash, cans,',
   'seasons, stage progress and every Palmarès photo.',
@@ -134,19 +152,23 @@ export const resetWarning = [
 const resultsSeconds = 8
 
 export class Session {
-  readonly profile = loadProfile()
-  readonly input = new Input(this.profile)
+  readonly profile: Profile
+  readonly input: Input
+  readonly devBuild: boolean
+  access: Access
+  devPanel = false
+  private readonly profiles = new Map<Access, { profile: Profile; album: Album }>()
   readonly haptics = new TouchHaptics()
   county = new Course()
   readonly arena = new Course(true)
   private field?: TrainingField
-  race = new Race(this.county, this.profile, undefined, 'title')
+  race: Race
   screen: Screen = 'title'
   previous: Screen = 'title'
   feedback = new Feedback()
   result?: Result
   film = new Film()
-  readonly album = new Album()
+  album: Album
   albumProgress = 0
   albumClosing = false
   albumPageAt = 0
@@ -181,7 +203,7 @@ export class Session {
   private autoShop = false
   pickedStage = 0
   reversed = false
-  riderIndex = this.profile.avatar
+  riderIndex: number
   notice = ''
   noticeTime = 0
   storage = true
@@ -204,7 +226,14 @@ export class Session {
   private pausedFrom: Screen = 'race'
   waitingForPedal = false
 
-  constructor() {
+  constructor(devBuild = false) {
+    this.devBuild = devBuild
+    this.access = devBuild ? savedAccess() : 'saved'
+    this.profile = loadProfile(this.access)
+    this.album = albumFor(this.access)
+    this.riderIndex = this.profile.avatar
+    this.race = new Race(this.county, this.profile, undefined, 'title')
+    this.input = new Input(this.profile)
     this.input.tabSelects = true
     this.input.command = (key, binding) => this.command(key, binding)
     window.addEventListener('blur', () => this.blur())
@@ -318,7 +347,31 @@ export class Session {
   }
 
   save() {
-    this.storage = saveProfile(this.profile)
+    this.storage = saveProfile(this.profile, this.access)
+  }
+
+  // Keep the current profile object for the keyboard and audio listeners.
+  // Even with storage disabled, switching back restores the entire old run.
+  private changeAccess(access: Access) {
+    if (!this.devBuild || access === this.access) return
+    const p = this.profile
+    this.profiles.set(this.access, { profile: { ...p }, album: this.album })
+    const cached = this.profiles.get(access)
+    const next = cached?.profile ?? loadProfile(access, p)
+    this.album = cached?.album ?? albumFor(access)
+    if (!cached) void this.album.loadCover()
+    this.access = access
+    Object.assign(p, next)
+    this.single = this.singleReverse = this.linkedStage = undefined
+    this.riderIndex = p.avatar
+    this.selection = this.pickedStage = this.category = 0
+    this.waitingForPedal = this.reversed = this.autoShop = false
+    try {
+      localStorage.setItem(devKey, access)
+      this.storage = access === 'saved' || saveProfile(p, access)
+    } catch {
+      this.storage = false
+    }
   }
 
   private blur() {
@@ -345,6 +398,7 @@ export class Session {
     // since we returned so it skips exchanges that began inside the book.
     if (screen !== 'album') this.elapsed = 0
     this.screen = screen
+    this.devPanel = false
     this.shortfall = undefined
     this.input.racing = screen === 'race' || screen === 'grid'
     this.input.tabSelects =
@@ -473,6 +527,7 @@ export class Session {
     this.announce('Resetting progress and Palmarès.')
     const photosCleared = await this.album.clear()
     Object.assign(this.profile, freshProgress())
+    applyAccess(this.profile, this.access)
     this.save()
 
     // Discard any paused race, pending shop visit and single-race route.
@@ -521,6 +576,16 @@ export class Session {
     const up = key === 'ArrowUp' || key === 'PadLeft' || binding === 'pedal' || binding === 'left'
     const down = key === 'ArrowDown' || key === 'PadRight' || binding === 'brake' || binding === 'right'
     const step = Number(down) - Number(up)
+    if (this.devPanel) {
+      if (back || key === 'KeyH') return this.act('back')
+      if (select || accept) return this.act('devChoose', this.cursor)
+      if (step) {
+        this.cursor = wrap(this.cursor + step, devLabels.length)
+        this.announce(devLabels[this.cursor])
+        this.onMenu('navigate')
+      }
+      return
+    }
     if (this.resetChoice) {
       if (this.resetChoice === 'resetting') return
       if (back || key === 'KeyH') return this.act('cancelReset')
@@ -655,8 +720,8 @@ export class Session {
         if (back) this.act('back')
         else if (select || accept) {
           if (this.cursor < bindingKeys.length) this.act('remap', this.cursor)
-          else this.act(settings[this.cursor - bindingKeys.length])
-        } else this.cursor = wrap(this.cursor + step, bindingKeys.length + settings.length)
+          else this.act(settings[this.cursor - bindingKeys.length] ?? 'devPanel')
+        } else this.cursor = wrap(this.cursor + step, bindingKeys.length + settings.length + Number(this.devBuild))
         break
       case 'shop':
         if (this.season && (key === 'Tab' || key === 'PadRB')) return this.act('records')
@@ -706,6 +771,7 @@ export class Session {
     const p = this.profile
     if (this.resetChoice === 'resetting') return
     if (this.resetChoice && action !== 'cancelReset' && action !== 'confirmReset') return
+    if (this.devPanel && action !== 'devChoose' && action !== 'back') return
     // A queued pointer press from the previous screen can't act through
     // the moving cover. Back can reverse it before it has landed.
     if (this.screen === 'album' && action !== 'toggleMute' && action !== 'fullscreen') {
@@ -1016,7 +1082,39 @@ export class Session {
         this.show('controls')
         if (this.input.usingPad) this.cursor = bindingKeys.length
         break
+      case 'devPanel':
+        if (!this.devBuild || this.screen !== 'controls' || this.rebind) return
+        this.devPanel = true
+        this.cursor = accessModes.indexOf(this.access)
+        this.announce('Dev panel. ' + devLabels[this.cursor] + ' active.')
+        break
+      case 'devChoose': {
+        if (
+          !this.devBuild ||
+          this.screen !== 'controls' ||
+          !this.devPanel ||
+          index === undefined ||
+          !devLabels[index]
+        )
+          return
+        const access = accessModes[index]
+        this.devPanel = false
+        if (access) this.changeAccess(access)
+        this.act('title')
+        if (!access) this.practiceAlley(index === 4)
+        else {
+          this.note(access === 'saved' ? 'My save' : 'Dev  /  ' + access)
+          this.announce(this.notice)
+        }
+        return
+      }
       case 'back':
+        if (this.devPanel) {
+          this.devPanel = false
+          this.cursor = bindingKeys.length + settings.length
+          this.announce('Settings. Dev panel.')
+          break
+        }
         if (this.screen === 'stages' && this.seasonPicker) this.reversed = this.seasonReverse
         this.show(this.screen === 'stages' ? 'riders' : this.previous)
         break

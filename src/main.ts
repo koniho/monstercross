@@ -3,6 +3,7 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow/latin-700.css'
 import './view/lettering.css'
 import { Session } from './game/session.ts'
+import type { CapacitorGlobal } from '@capacitor/core'
 import { stages } from './game/stages.ts'
 import { Stage } from './view/stage.ts'
 import { FrameBudget } from './view/frameBudget.ts'
@@ -33,7 +34,15 @@ async function start() {
       '700 18px Barlow',
     ].map((style) => document.fonts.load(style)),
   ])
-  const game = new Session()
+  // Capacitor injects DEBUG from the signed app's native build flags before
+  // this module runs. A shared link or a stored preference cannot enable it.
+  const host = window as Window & { Capacitor?: CapacitorGlobal; monsterCrossMacDebug?: boolean }
+  const game = new Session(
+    import.meta.env.DEV ||
+      import.meta.env.MODE === 'debug' ||
+      (native && host.Capacitor?.DEBUG === true) ||
+      (location.protocol === 'file:' && host.monsterCrossMacDebug === true),
+  )
   const guide = !native && fullscreenGuide()
   if (guide)
     game.fullscreenHelp = () => {

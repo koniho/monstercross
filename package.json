@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/credits.mjs dist && node scripts/portable.mjs",
+    "build:debug": "tsc --noEmit && vite build --mode debug --outDir dist-debug && node scripts/credits.mjs dist-debug",
     "build:native": "tsc --noEmit && vite build --mode native --outDir dist-native && node scripts/credits.mjs dist-native",
     "mac:sync": "npm run build && sh macos/prepare.sh",
     "mac:build": "npm run mac:sync && xcodebuild -project macos/MonsterCross.xcodeproj -scheme MonsterCross -configuration Debug -destination platform=macOS -derivedDataPath macos/build build",
@@ -28,6 +29,7 @@
     "test:montrose": "node tests/montrose.mjs",
     "test:vegas": "node tests/vegas.mjs",
     "test:season": "node tests/season.mjs",
+    "test:dev-panel": "node tests/dev-panel.mjs",
     "bench:season": "node scripts/season-bench.ts",
     "test:cup": "node tests/cup.mjs",
     "test:camera": "node scripts/camera-bench.ts",

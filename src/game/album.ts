@@ -9,9 +9,9 @@ type Entry = PrintInfo & { place?: number }
 type Negative = Entry & { data: Blob }
 export type Photograph = Entry & { image: HTMLCanvasElement | HTMLImageElement }
 
-function openAlbum() {
+function openAlbum(name: string) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('monstercross-photos', 1)
+    const request = indexedDB.open(name, 1)
     request.onupgradeneeded = () => request.result.createObjectStore('prints')
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -21,8 +21,8 @@ function openAlbum() {
 
 // A key per start lets a rider change the pick on the results screen
 // without ever saving two frames from one race.
-async function transaction<T>(write: boolean, operation: (store: IDBObjectStore) => IDBRequest<T>) {
-  const db = await openAlbum()
+async function transaction<T>(name: string, write: boolean, operation: (store: IDBObjectStore) => IDBRequest<T>) {
+  const db = await openAlbum(name)
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction('prints', write ? 'readwrite' : 'readonly')
@@ -57,6 +57,11 @@ async function develop(negative: Negative): Promise<Photograph> {
 }
 
 export class Album {
+  private readonly database: string
+  constructor(database = 'monstercross-photos') {
+    this.database = database
+  }
+
   cover?: HTMLCanvasElement
   private readonly journal = new Journal()
   note = ''
@@ -65,7 +70,7 @@ export class Album {
   async loadCover() {
     const rev = this.revision
     try {
-      const latest = await transaction(false, (store) => store.openCursor(null, 'prev'))
+      const latest = await transaction(this.database, false, (store) => store.openCursor(null, 'prev'))
       if (!latest) return
       const photo = await develop(latest.value)
       if (rev === this.revision && !this.cover) this.setCover(photo.image)
@@ -92,7 +97,8 @@ export class Album {
   }
 
   private async read(key: string) {
-    const negative: Negative = this.memory.get(key) ?? (await transaction(false, (store) => store.get(key)))
+    const negative: Negative =
+      this.memory.get(key) ?? (await transaction(this.database, false, (store) => store.get(key)))
     return develop(negative)
   }
 
@@ -144,7 +150,7 @@ export class Album {
   private async savePrint(film: Film, print: RacePrint, place: number) {
     const negative = await encode(print, place)
     try {
-      await transaction(true, (store) => store.put(negative, film.id))
+      await transaction(this.database, true, (store) => store.put(negative, film.id))
       this.memory.delete(film.id)
     } catch {
       // Private or storage-restricted tabs still get a working session album.
@@ -166,7 +172,7 @@ export class Album {
     this.index = 0
     this.error = ''
     try {
-      await transaction(true, (store) => store.clear())
+      await transaction(this.database, true, (store) => store.clear())
       return true
     } catch {
       return false
@@ -184,7 +190,7 @@ export class Album {
     this.thumbnails.clear()
     let stored: string[] = []
     try {
-      stored = (await transaction(false, (store) => store.getAllKeys())).map(String)
+      stored = (await transaction(this.database, false, (store) => store.getAllKeys())).map(String)
     } catch {
       if (rev === this.revision && !this.memory.size) this.error = 'Album storage unavailable'
     }

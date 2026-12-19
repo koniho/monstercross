@@ -37,6 +37,20 @@ Only a completed season goes into **Records**. The sheet tracks each finish, rac
 | Records | Left/right browses seasons, Tab switches to head-to-head | D-pad, X |
 | Results | J starts a rematch, K moves up if unlocked | A, RB |
 
+### Dev panel
+
+On a debug phone, tap **?** on the title screen, then **Dev panel**. On a keyboard, press **H**, **Up**, **J**. The same controls are available in the pause menu. Press Back to return without changing anything.
+
+| Mode | Stages | Rider categories |
+| --- | --- | --- |
+| My save | Earned | Earned by each rider |
+| Lock extras | First two | Cat 4-5 |
+| Unlock all | All eight | All four, including World Cup |
+
+Each mode has its own progress, season records and Palmarès. A debug build remembers the selected mode. Switching saves returns to the title. **Ride forward** and **Ride reverse** start an unranked Alley Cat lap with a stock bike, leaving the season checkpoint intact.
+
+The panel is available in native Debug builds, `npm run dev` and `npm run build:debug` (preview with `npm run preview -- --outDir dist-debug`). Release builds always load **My save**. To check the four web and phone configurations locally, build the regular, debug and native web bundles, then run `npm run test:dev-panel`.
+
 ## Ride with Coach Mika
 
 Open the [training field](https://koniho.github.io/monstercross/?stage=training) or choose **Get Trained** on the stage screen after picking your courier. It’s the top-left tile, one step left of Cowbell County. The three-quarter camera looks diagonally across the field and stays pointed the same way as you turn. Mika parks off to the left at the start of each drill. Her tips stay on screen as you ride away. Ride anywhere. There are no laps, prizes or changes to your Cup.

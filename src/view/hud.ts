@@ -1,6 +1,7 @@
 import { backSwipe, goBack } from './navigation.ts'
 import { categories } from '../game/season.ts'
 import { categoryPicker, replaceSeason, seasonSheet } from './season.ts'
+import { devPanel } from './developer.ts'
 import { notebook } from './notebook.ts'
 import { boardGap, plankPace } from '../game/barriers.ts'
 import * as T from 'three'
@@ -309,7 +310,8 @@ export class Hud extends Ink {
     if (game.screen === 'drills') drillMenu(this, game, w, h)
     if (game.screen === 'pause') this.pause()
     if (game.screen === 'controls') {
-      this.controls()
+      if (game.devPanel) devPanel(this, game, w, h)
+      else this.controls()
       if (game.resetChoice) this.confirmReset()
     }
     if (base === 'podium') results(this, game, w, h)
@@ -417,7 +419,13 @@ export class Hud extends Ink {
   private title() {
     const { W: w, H: h, game } = this
     poster(this, game, w, h, this.unit)
-    if (game.underlay === 'title') this.titleTools()
+    if (game.underlay === 'title') {
+      this.titleTools()
+      if (game.access !== 'saved' && !game.notice) {
+        this.plate(w / 2 - 139, 27, 278, 48, dark, pink)
+        this.label('DEV  /  ' + game.access.toUpperCase(), w / 2, 50, 30, aqua, 'center')
+      }
+    }
   }
 
   private riders() {
@@ -992,7 +1000,18 @@ export class Hud extends Ink {
     this.rect(0, 0, w, h, dark + 'cf')
     this.plate(x - 42, y - 6, 1159, 717, paper, pink, 25, 9, 5)
     this.headline('HOW TO RACE', x + 5, y + 48, 64, 600)
-    this.checkers(x + 466, y + 29, 26, 12, pink)
+    if (game.devBuild)
+      this.button(
+        'devPanel',
+        'Dev panel',
+        x + 555,
+        y + 20,
+        258,
+        49,
+        '',
+        game.cursor === bindingKeys.length + options.length + 2,
+      )
+    else this.checkers(x + 466, y + 29, 26, 12, pink)
     this.button('back', 'BACK', x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
     const controls: Record<Binding, string> = {
       pedal: 'Pedal',

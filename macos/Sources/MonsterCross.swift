@@ -29,6 +29,13 @@ private struct GameView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
+        #if DEBUG
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.monsterCrossMacDebug = true",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
+        #endif
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.underPageBackgroundColor = NSColor(srgbRed: 1, green: 0.949, blue: 0.847, alpha: 1)
         view.allowsMagnification = false

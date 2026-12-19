@@ -44,6 +44,8 @@ export interface Checkpoint extends Season {
 export interface RecordBook {
   active?: Checkpoint
   records: (Season & { completed: number })[]
+  // A developer profile can pin its picker. Never read this value from a save.
+  categoryLimit?: number
 }
 export const freshSeasons = (): RecordBook => ({ records: [] })
 
@@ -71,6 +73,7 @@ export function promoted(run: Season) {
 }
 
 export function highestCategory(book: RecordBook, avatar: number) {
+  if (book.categoryLimit !== undefined) return book.categoryLimit
   let highest = 0
   for (const record of book.records) {
     if (record.avatar === avatar && record.category >= highest && promoted(record)) highest = record.category + 1
@@ -265,8 +268,9 @@ function validResult(row: Finish) {
   )
 }
 
-export function loadSeasons(saved: RecordBook | undefined) {
+export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: number) {
   const book = freshSeasons()
+  if (categoryLimit !== undefined) book.categoryLimit = categoryLimit
   if (Array.isArray(saved?.records)) {
     const unlocked = roster.map(() => 0)
     for (const r of saved.records) {
@@ -278,7 +282,7 @@ export function loadSeasons(saved: RecordBook | undefined) {
         Array.isArray(r.results) &&
         r.results.length === schedule.length &&
         r.results.every(validResult) &&
-        r.category <= unlocked[r.avatar]
+        r.category <= (categoryLimit ?? unlocked[r.avatar])
       ) {
         book.records.push(r)
         if (promoted(r)) unlocked[r.avatar] = Math.max(unlocked[r.avatar], r.category + 1)

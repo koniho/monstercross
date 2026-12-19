@@ -11,12 +11,12 @@ import { schedule, highestCategory, stockBike } from '../src/game/season.ts'
 function environment(t: TestContext, profile = freshProfile()) {
   const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) })
   const document = Object.assign(new EventTarget(), { getElementById: () => ({ textContent: '' }) })
-  let save = JSON.stringify(profile)
+  const saves = new Map([[saveKey, JSON.stringify(profile)]])
   const localStorage = {
-    getItem: (key: string) => (key === saveKey ? save : null),
+    getItem: (key: string) => saves.get(key) ?? null,
     setItem: (key: string, value: string) => {
-      assert.equal(key, saveKey)
-      save = value
+      assert.ok(key === saveKey || key === 'monstercross.dev.access' || key.startsWith(saveKey + '.dev.'))
+      saves.set(key, value)
     },
   }
   for (const [name, value] of Object.entries({ window, document, localStorage })) {
@@ -55,6 +55,142 @@ function finish(game: Session, rank = 0) {
   game.update(0.01)
   assert.equal(game.screen, 'podium')
 }
+
+test('Release ignores developer preferences and does not accept panel commands or a forged category cap', (t) => {
+  const p = freshProfile()
+  p.seasons.categoryLimit = 3
+  environment(t, p)
+  localStorage.setItem('monstercross.dev.access', 'unlocked')
+  const game = new Session()
+  game.act('help')
+  game.act('devPanel')
+  game.act('devChoose', 2)
+  game.act('devChoose', 4)
+  assert.equal(game.screen, 'controls')
+  assert.equal(game.devPanel, false)
+  assert.equal(game.access, 'saved')
+  assert.equal(game.maxCategory, 0)
+  assert.equal(game.profile.unlocked, 2)
+})
+
+test('Dev access switches profiles without forging promotions, replacing a real save or mixing albums', (t) => {
+  const p = freshProfile()
+  p.unlocked = 5
+  p.cash = 572
+  p.muted = true
+  p.bindings.carry = 'KeyX'
+  p.avatar = 1
+  p.levels[0] = 4
+  environment(t, p)
+  let game = new Session(true)
+  const open = () => {
+    game.act('help')
+    game.act('devPanel')
+    assert.equal(game.devPanel, true)
+  }
+  const originalAlbum = game.album
+  game.input.command('KeyH')
+  game.input.command('ArrowUp')
+  game.input.command('KeyJ')
+  assert.equal(game.devPanel, true)
+  game.input.command('Escape')
+  assert.equal(game.devPanel, false)
+  assert.equal(game.screen, 'controls')
+  game.input.command('KeyJ')
+  game.input.command('ArrowDown')
+  game.input.command('ArrowDown')
+  game.input.command('KeyJ')
+  assert.equal(game.screen, 'title')
+  assert.equal(game.access, 'unlocked')
+  assert.notEqual(game.album, originalAlbum)
+  assert.equal(game.profile.muted, true)
+  assert.equal(game.profile.bindings.carry, 'KeyX')
+  assert.equal(game.profile.unlocked, stages.length)
+  assert.equal(game.profile.seasons.records.length, 0)
+  assert.equal(game.maxCategory, 3)
+  game.act('riders')
+  game.act('stages')
+  game.act('selectStage', stages.length - 1)
+  game.act('confirmStage')
+  assert.equal(game.race.course.stage, stages.length - 1)
+  game.act('pause')
+  open()
+  game.act('back')
+  game.act('back')
+  assert.equal(game.screen, 'pause')
+  game.act('title')
+  open()
+  game.act('devChoose', 0)
+  assert.equal(game.album, originalAlbum)
+  assert.equal(game.profile.cash, 572)
+  game.profile.motion = false
+  game.act('play')
+  game.act('startSeason')
+  finish(game)
+  game.act('shop')
+  const normal = localStorage.getItem(saveKey)
+  game.act('title')
+  open()
+  game.act('devChoose', 2)
+  game.profile.motion = false
+  game.act('play')
+  game.act('pick', 3)
+  assert.equal(game.category, 3)
+  game.act('startSeason')
+  assert.equal(game.season?.category, 3)
+  finish(game)
+  game = new Session(true)
+  assert.equal(game.access, 'unlocked')
+  assert.equal(game.profile.seasons.active?.category, 3)
+  game.act('continueSeason')
+  for (let i = 1; i < schedule.length; i++) {
+    game.act('next')
+    finish(game)
+    game.act('shop')
+  }
+  game = new Session(true)
+  assert.equal(game.profile.seasons.records[0].category, 3)
+  open()
+  game.act('devChoose', 1)
+  assert.equal(game.access, 'locked')
+  assert.equal(game.maxCategory, 0)
+  assert.equal(game.profile.unlocked, 2)
+  game.act('riders')
+  game.act('stages')
+  game.act('selectStage', 7)
+  game.act('confirmStage')
+  assert.equal(game.screen, 'stages')
+  assert.ok(game.locked)
+  game.act('title')
+  open()
+  game.act('devChoose', 0)
+  assert.equal(game.profile.seasons.active?.category, 0)
+  assert.equal(game.profile.seasons.active?.results.length, 1)
+  assert.equal(game.profile.seasons.records.length, 0)
+  assert.equal(game.profile.unlocked, 5)
+  assert.equal(game.profile.cash, 572)
+  assert.equal(game.profile.levels[0], 4)
+  assert.equal(localStorage.getItem(saveKey), normal)
+  assert.equal(new Session().profile.seasons.active?.results.length, 1)
+})
+
+test('The developer panel can test either Alley Cat direction and Back returns to settings', (t) => {
+  environment(t)
+  const game = new Session(true)
+  for (const reverse of [false, true]) {
+    game.act('help')
+    game.act('devPanel')
+    game.act('resetAll')
+    assert.equal(game.resetChoice, undefined)
+    game.act('devChoose', 3 + Number(reverse))
+    assert.equal(game.devPanel, false)
+    assert.equal(game.screen, 'grid')
+    assert.ok(game.alleyPractice)
+    assert.equal(game.race.course.reverse, reverse)
+    finish(game)
+    game.act('shop')
+  }
+})
 
 test('A local city practice lap leaves the active season, Cup shop, upgrades and records alone', (t) => {
   const p = freshProfile()

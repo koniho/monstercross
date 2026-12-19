@@ -9,6 +9,7 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   g.rect(0, 0, w, h, paper)
   mesh(g, false)
   g.headline('HOW TO RACE', x, top + 54, 85, 670)
+  if (game.devBuild) g.button('devPanel', 'Dev panel', w - x - 614, top + 5, 334, 94)
   g.button('back', 'Back', w - x - 254, top + 5, 254, 94)
   const tips = [
     ['Pedal', 'Hold the circle to ride. Lift to coast.'],

@@ -224,7 +224,7 @@ function duel(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
         '  /  ' +
         target.time.toFixed(2) +
         's faster for ' +
-        (target.goal ?? '+' + target.gain + ' pts'),
+        (target.goal ?? '+' + target.gain + (target.gain === 1 ? ' pt' : ' pts')),
       x + w / 2,
       y + 125,
       27,
@@ -238,11 +238,19 @@ function duel(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   g.label('Closest rival', x + 146, y + (target ? 38 : 26), 22, aqua)
   g.text(roster[avatar].name, x + 146, y + 71, 46, paper, 'left', titleFont, w * 0.38)
   g.label(wins + ' W   /   ' + losses + ' L', x + 146, y + (target ? 99 : 114), target ? 22 : 26, paper)
-  g.label(gap === 0 ? 'Tied' : Math.abs(gap) + ' pts', x + w - 29, y + 61, 34, gold, 'right', w * 0.24)
+  g.label(
+    gap === 0 ? 'Tied' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' pt' : ' pts'),
+    x + w - 29,
+    y + 61,
+    34,
+    gold,
+    'right',
+    w * 0.24,
+  )
   if (gap) g.label(gap > 0 ? 'Behind you' : 'Ahead of you', x + w - 29, y + 99, 22, paper, 'right', w * 0.25)
 }
 
-function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
+function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number, locked: boolean) {
   const { run, stats } = sheet
   g.panel(x, y, w, 109, dark, 14)
   g.portrait(run.avatar, x + 24, y + 13, 84, 83, 6, true)
@@ -278,16 +286,22 @@ function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
     ? won
       ? 'Leading'
       : gap
-        ? gap + ' pts back'
+        ? gap + (gap === 1 ? ' pt back' : ' pts back')
         : done
           ? 'Lost on tie'
           : 'Tied on points'
     : left > 0
-      ? left + ' pts ' + (done ? 'short' : 'to go')
-      : done
+      ? left + (left === 1 ? ' pt ' : ' pts ') + (done ? 'short' : 'to go')
+      : done && !locked
         ? 'Cat Up!'
         : 'Target hit!'
-  const sub = finalClass ? 'World Cup' : won ? categories[run.category + 1] + ' unlocked' : catUp + ' pts to Cat Up'
+  const sub = locked
+    ? 'Dev  /  Locked'
+    : finalClass
+      ? 'World Cup'
+      : won
+        ? categories[run.category + 1] + ' unlocked'
+        : catUp + ' pts to Cat Up'
   g.c.save()
   g.c.translate(cx, y + 54)
   g.c.rotate(-0.036)
@@ -343,7 +357,7 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
     const stamp = live ? 'In progress' : printDate(new Date(date))
     g.panel(x + width * 0.754, top + 32, width * 0.243, 60, gold, 11, dark, 5)
     g.label(stamp, x + width * 0.875, top + 60, 32, dark, 'center', width * 0.217)
-    summary(g, sheet, x, top + 118, width)
+    summary(g, sheet, x, top + 118, width, game.access === 'locked')
     const tableWidth = width * 0.577
     const gap = width * 0.032
     const a = x + tableWidth + gap
