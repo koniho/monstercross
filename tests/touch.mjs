@@ -489,15 +489,17 @@ try {
       braking = false,
       brakeTurns = 0,
       moves = 0
+    async function setBrake(held) {
+      if (braking === held) return
+      braking = held
+      if (held) await down(3, 'brake')
+      else await lift(3)
+    }
     await down(1, 'stick')
     for (let tick = 0; tick < 1450 && !state.done; tick++) {
       if (state.steer || state.steer !== steering || braking !== state.brake) {
         steering = state.steer
-        if (braking !== state.brake) {
-          braking = state.brake
-          if (braking) await down(3, 'brake')
-          else await lift(3)
-        }
+        await setBrake(state.brake)
         await move(1, state.dx, state.dy)
         if (braking && steering && (await page.evaluate(() => game.input.touch.brakeHeld))) brakeTurns++
         moves++
@@ -512,10 +514,13 @@ try {
         taps++
         await down(2, 'hop')
         if (firstSet) {
-          await page.evaluate(() => stepGame())
+          state = await page.evaluate(() => stepGame())
           await snap('vegas-tap-' + taps)
         }
         await lift(2)
+        // A landing during the tap changes speed. Check the brake at
+        // release so we don't skip a 100 ms decision between planks.
+        if (firstSet) await setBrake(state.brake)
       }
       if (!firstSet && tick === 61) await snap('second-turn')
       if (tick % 63 === 0) {

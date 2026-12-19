@@ -15,13 +15,17 @@ async function driveVegas() {
     last = course.boards.at(-1)
   const update = game.update.bind(game)
   const down = new Set()
+  const result = (window.trial = { events: [], planks: [], carries: [], markers: [], steps: 0 })
   const hold = (code, on) => {
     if (down.has(code) === on) return
     if (on) down.add(code)
     else down.delete(code)
-    window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code }))
+    // Measure the five-frame tap on the same clock as the race, even
+    // when a screenshot stalls rendering between keydown and keyup.
+    const event = new KeyboardEvent(on ? 'keydown' : 'keyup', { code })
+    Object.defineProperty(event, 'timeStamp', { value: (result.steps * 1000) / 60 })
+    window.dispatchEvent(event)
   }
-  const result = (window.trial = { events: [], planks: [], carries: [], markers: [], steps: 0 })
   const previous = game.onCue
   game.onCue = (e) => {
     previous(e)
