@@ -1040,7 +1040,7 @@ export class Hud extends Ink {
       right: 'Steer right',
       sprint: 'Tap to hop / hold to sprint',
       boost: 'Crossed Heart',
-      carry: 'Hold to carry',
+      carry: 'Hold to carry / slow first',
     }
     const conflict = game.swapWith
     const assigned = conflict && keyName(p.bindings[conflict])

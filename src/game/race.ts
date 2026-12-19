@@ -1,4 +1,5 @@
 import { aidStation, fence } from './field.ts'
+import { Traffic } from './traffic.ts'
 import { Training, type Drill } from './training.ts'
 import { Photographer } from './photographer.ts'
 import { photoSpots } from './photos.ts'
@@ -74,6 +75,7 @@ function supplies(course: Course, lap: number): Handup[] {
 export class Race {
   readonly course: Course
   readonly riders: Rider[]
+  readonly traffic?: Traffic
   readonly photographer?: Photographer
   readonly training?: Training
   private readonly supplies: Handup[][]
@@ -103,6 +105,7 @@ export class Race {
     view: 'race' | 'title' | { difficulty: number } = 'race',
   ) {
     this.course = course
+    if (course.city) this.traffic = new Traffic(course.city)
     this.adaptive = !course.practice && view !== 'title'
     if (this.adaptive) this.photographer = new Photographer(course, photoSpots(course))
     const random = randomSource(seed)
@@ -261,6 +264,7 @@ export class Race {
     let front = this.player.position
     for (const r of this.riders) front = Math.max(front, r.position)
     front = Math.min(front, this.course.laps * this.course.length)
+    this.traffic?.update(this.time, front)
     const remaining = this.course.laps * this.course.length - front
     const deficit = front - this.player.position
     for (const r of this.riders) {
@@ -298,6 +302,7 @@ export class Race {
             this.time,
             this.decisions[r.id],
             this.difficulty,
+            this.traffic,
           )
         : keys
       r.draft = Math.max(0, r.draft - STEP)

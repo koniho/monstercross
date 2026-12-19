@@ -241,6 +241,19 @@
   background: var(--ink);
   color: var(--paper);
 }
+.touch-pad [data-control='carry'].unsafe {
+  border-color: var(--pink);
+}
+.touch-pad [data-control='carry'].unsafe::after {
+  content: '';
+  position: absolute;
+  width: 116%;
+  height: 9%;
+  transform: rotate(-27deg);
+  background: var(--pink);
+  box-shadow: 0 0 0 2px var(--ink);
+  pointer-events: none;
+}
 .touch-pad [data-control='hop'].held.swiped .rack {
   transform: translateY(-3px);
 }

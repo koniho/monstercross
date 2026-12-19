@@ -48,25 +48,51 @@ try {
   const title = () => page.waitForFunction(() => window.game?.screen === 'title' && !document.querySelector('#boot'))
   await title()
   await page.evaluate(() => {
+    // Enter World Cup on the same tick as leaving the dev panel. The
+    // panel's pending browser Back must not pause the new grid.
+    game.act('help')
+    game.act('devPanel')
+    game.act('devChoose', 2)
     game.act('toggleMute')
     game.act('play')
-    game.act('riders')
+    if (game.screen === 'opening') game.act('riders')
     game.act('direction')
     game.act('startSeason')
+    if (!game.season) throw new Error('Could not start World Cup from ' + game.screen)
   })
 
   const ready = () => page.waitForFunction(() => game.screen === 'race' && stage.course === game.race.course)
   const warmed = () => page.waitForFunction(() => stage.course && stage.course === game.prepared && !stage.assembling)
   for (const [slot, expected] of [1, 2, 3, 8, 4, 5, 6, 7, null].entries()) {
     await ready()
-    // Only the finish times are synthetic. Let Session settle the race,
-    // update the checkpoint and draw the real podium before doing work.
+    assert.deepEqual(await page.evaluate(() => [game.season.category, stage.course.laps]), [3, slot === 4 ? 1 : 4])
+    if (slot === 0) {
+      // Keep a real fourth-lap print open while dismantling its venue.
+      await page.evaluate(() => {
+        const race = game.race
+        race.phase = 'running'
+        race.time = 60
+        Object.assign(race.player, {
+          lap: 3,
+          position: 3 * race.course.length + race.photographer.site.mark,
+          side: 0,
+          launched: true,
+          speed: 10,
+        })
+      })
+      await page.waitForFunction(() => game.film.current?.lap === 4)
+      await page.evaluate(() => {
+        window.lastShot = game.film.current
+      })
+    }
+    // Synthesize the finish times. Let Session settle the race, update
+    // the checkpoint and draw the real podium before doing work.
     await page.evaluate(() => {
       window.previousRace = game.race
       const r = previousRace
       for (const rider of r.riders) {
         rider.finish = 90 + rider.id
-        rider.splits.push(rider.finish / r.course.laps)
+        for (let lap = 0; lap < r.course.laps; lap++) rider.splits.push(rider.finish / r.course.laps)
         r.results.push(rider.id)
       }
       r.phase = 'done'
@@ -84,6 +110,18 @@ try {
       // same venue rather than starting a second build from scratch.
       await page.waitForFunction(() => stage.assembling && stage.course !== previousRace.course)
     } else await warmed()
+    if (slot === 0) {
+      assert.ok(
+        await page.evaluate(() => {
+          const shot = game.film.current
+          return (
+            shot === lastShot &&
+            new Set(new Uint32Array(shot.image.getContext('2d').getImageData(323, 323, 160, 160).data.buffer)).size >
+              75
+          )
+        }),
+      )
+    }
     assert.deepEqual(
       await page.evaluate(() => [game.screen, game.race === previousRace, stage.course.stage, stage.course.reverse]),
       ['podium', true, expected, true],
@@ -97,9 +135,15 @@ try {
         await page.waitForFunction(() => !history.state?.monsterCrossRide)
       }
       await leave()
-      await page.evaluate(() => game.practiceAlley(false))
+      await page.evaluate(() => {
+        game.act('help')
+        game.act('devPanel')
+        game.act('devChoose', 3)
+      })
       await ready()
       assert.deepEqual(await page.evaluate(() => [stage.course.alley, stage.course.reverse]), [true, false])
+      await page.goBack()
+      await page.waitForFunction(() => game.screen === 'pause')
       await leave()
       await page.evaluate(() => game.act('continueSeason'))
       await warmed()
@@ -130,7 +174,7 @@ try {
     )
   }
   assert.deepEqual(errors, [])
-  console.log('Startup wheel, reverse season, equipment, fast and resumed shops, bonus and final round passed.')
+  console.log('Startup wheel, reverse World Cup, equipment, fast and resumed shops, bonus and final round passed.')
 } finally {
   await browser?.close()
   await server.close()

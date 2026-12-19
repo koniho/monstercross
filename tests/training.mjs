@@ -229,8 +229,15 @@ try {
       await page.waitForFunction((s) => game.race.player[s], from)
       await page.keyboard.down(end)
       await page.waitForFunction(() => game.feedback.drinkAge >= 0.24)
+      // A boosted sprint can be too fast to lift. Brake before releasing
+      // J so this checks the stance change at a safe dismount speed.
+      if (to === 'carry') {
+        await page.keyboard.down('s')
+        await page.waitForFunction(() => game.race.player.speed < 13)
+      }
       await page.keyboard.up(start)
       await page.waitForFunction((s) => game.race.player[s] && game.race.player.boost > 0, to)
+      if (to === 'carry') await page.keyboard.up('s')
       await page.keyboard.up(end)
       await page.waitForFunction(() => !game.race.player.carry && !game.race.player.sprint)
       assert.ok(

@@ -16,9 +16,11 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 ## Start a season
 
-Every season starts on a stock bike with an empty wallet. Ride two laps at each of the eight venues, from Cowbell County through Vegas Inferno. All eight are in the season from day one.
+Every season starts on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 3, or four laps in Cat 2 and World Cup. Alley Cat stays a single bonus lap. All eight are in the season from day one.
 
-After round four, the **Alley Cat** takes you across two Chicago River bridges, through the park and down into Lower Wacker. The 2.89 km street circuit has 42 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit, the camera eases in behind you and lines up with the alley. On touchscreens, push up to ride straight once the view settles. Watch the yellow chevrons for the exit turn as the camera swings back out.
+After round four, the **Alley Cat** takes you over two Chicago River bridges and around the park fountain. Pass three slow buses and look for yellow paw signs along the park paths. Dodge or hop over the dogs. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil.
+
+The 3.07 km street circuit has 38 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit to a shortcut, the camera eases into line with the alley. On touchscreens, push up when you see the rider’s back. In the two alleys where you face the rider, push down to keep going. Watch for yellow chevrons as you turn back onto the street.
 
 Hop the rails and follow the painted arrows around the steel dumpsters. The bins stop even a full hop. Ride through a rainbow oil slick and you keep your speed, but the tyres slide wide on the next turn. The yellow **OIL!** badge stays under the timer until the skid starts. Brake before turning for a shorter slide, or countersteer to catch it.
 
@@ -30,13 +32,13 @@ To practice just the city race, add `?stage=alley-cat` or `?stage=alley-cat&reve
 
 Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 3** and **Cat 2** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
 
-Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. **Resume Season** returns to the shop or the start of the unfinished race. Starting another season asks before replacing that checkpoint.
+Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. On the title screen use **Left** and **Right** to choose **Resume Season** or **Start Season** and **J** or **K** to confirm. **Resume Season** returns to the shop or the start of the unfinished race. Starting another season asks before replacing that checkpoint.
 
 Only a completed season goes into **Records**. The sheet tracks each finish, race time, points, wins, podiums and head-to-head gaps. A dashed line compares each round with your highest-scoring previous season on the same rider, class and route direction. After a loss, the yellow strip shows how much faster you’d have needed to ride on one course to change the outcome or gain points. Press **J** for **Run it back** to restart immediately with the same rider, direction and class. **K** takes you up a class when available. Your bike, cash and extra cans stay behind.
 
 | Screen | Keyboard | Controller |
 | --- | --- | --- |
-| Title | J starts or resumes, T starts fresh when paused, R opens Records | A, LB, RB |
+| Title | Left/right chooses Resume or Start, J or K confirms, R opens Records | D-pad left/right, A, RB |
 | Rider | Left/right picks a rider, up/down changes class, Tab reverses the routes | D-pad, RB to reverse |
 | Rider | J races, T opens Stages | A, X |
 | Shop | Tab opens Standings, Enter races | RB, Y |
@@ -115,7 +117,7 @@ At a stop, including on the starting grid, your rider puts one foot down. Drag s
 
 The three buttons on the right run from top to bottom.
 
-- **Carry** shows a rider running with a bike on their shoulder. Hold to run through sand or mud, up steps or over barriers. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
+- **Carry** shows a rider running with a bike on their shoulder. Hold to run through sand or mud, up steps or over barriers. A pink slash means you’re going too fast to lift. Brake first. Trying to dismount above the bike’s normal pedaling speed causes a rolling crash and costs 30% of your remaining stamina. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
 - **Jumping bike** is the middle button. Tap to hop, hold to sprint or swipe up to boost. The lightning bolt appears during a sprint. To hop out of a sprint, release and tap again. Each boost uses one Crossed Heart. The can icon and count disappear when you run out.
 - **Brake** shows a skidding tire. Hold it to slow down. You can keep steering with your left thumb.
 
@@ -311,7 +313,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Sprint | Hold J | Hold A |
 | Hop while sprinting | Hold J and press Space | Press Y |
 | Shoulder the bike on the left steps | Hold K, release on yellow | Hold B, release on yellow |
-| Carry anywhere | Hold K | Hold B |
+| Carry at a safe speed | Hold K | Hold B |
 | Drink Crossed Heart | J + K together or press Shift | X |
 | Pause or resume | Esc or P | Start |
 | Restart | R | Pause, then Restart |

@@ -6,7 +6,7 @@ import { buy, cupSize, freshProfile, part, settle, type Profile } from '../src/g
 import { releaseWindow } from '../src/game/physics.ts'
 import { Race } from '../src/game/race.ts'
 import { carryTime, LAPS, STEP, neutral, packedSandGrip } from '../src/game/rider.ts'
-import { steer, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
+import { steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
 
 const seedList = [335, 2026, 777]
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -127,6 +127,7 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
         (r.lap === LAPS - 1 && s > course.length - 35)
       if (career && !keys.brake && !keys.carry && r.stamina > 0.36) keys.sprint = true
       keys.boost = !alone && r.cans > 0 && s > 54 && s < 67
+      brakeBeforeCarry(race, keys)
       if (race.time > 2 && !r.finish) speeds.push(r.speed)
     } else keys.jump = false
     if (!alone && !r.finish && race.time > 2 && k % Math.round(0.25 / STEP) === 0) {

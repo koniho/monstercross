@@ -49,13 +49,13 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
     stages.map((_, i) => i),
   )
   assert.equal(schedule.length, 9)
-  assert.equal(seasonLaps, 2)
+  assert.deepEqual([0, 1, 2, 3].map(seasonLaps), [3, 3, 4, 4])
   for (const reverse of [true, false]) {
     for (const [slot, event] of schedule.entries()) {
-      const c = new Course(false, event, reverse, seasonLaps)
+      const c = new Course(false, event, reverse, seasonLaps(0))
       assert.equal(c.reverse, reverse)
       assert.equal(c.event, eventAt(slot))
-      assert.equal(c.laps, event === 'alley' ? 1 : 2)
+      assert.equal(c.laps, event === 'alley' ? 1 : 3)
       assert.equal(preview(event).lapMetres, Math.round(c.length))
       if (event !== 'alley') continue
       assert.notDeepEqual(preview(event).path, preview(0).path)

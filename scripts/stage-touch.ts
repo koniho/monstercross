@@ -5,6 +5,7 @@ import { strict as assert } from 'node:assert'
 import { boardGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
 import { Race } from '../src/game/race.ts'
+import { unsafeCarry } from '../src/game/physics.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { neutral, STEP, hopNow, packedSandGrip, sandContact, barContact } from '../src/game/rider.ts'
 import { TouchControls } from '../src/touch.ts'
@@ -44,7 +45,12 @@ function simulate(course: Course, seed: number) {
       if ((lastBoard || r.lap) && (brakeForBoards(race) || brakeForDescent(race)))
         brakeUntil = k + Math.round(0.067 / STEP)
       const bog = course.bogAt(s, 2)
-      touch.carry = course.stairs(s, r.side) || (!!bog && s < bog.end - 1)
+      // Start lifting on the approach so the transition can finish before the first step.
+      touch.carry = course.shoulderZone(s, r.side) || (!!bog && s < bog.end - 1)
+      if (touch.carry && unsafeCarry(race, r)) {
+        touch.carry = false
+        brakeUntil = k + reaction
+      }
       const board = course.nextBoard(s, r.passedBoard)
       const serial = course.boards.length * r.lap + course.boards.indexOf(board)
       // Hold the sprint button through loose sand, letting go in time

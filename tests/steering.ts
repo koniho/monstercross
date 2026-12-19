@@ -1,5 +1,6 @@
 import { boardGap, plankPace } from '../src/game/barriers.ts'
-import { hopNow } from '../src/game/rider.ts'
+import { hopNow, type Controls } from '../src/game/rider.ts'
+import { carryLimit } from '../src/game/physics.ts'
 import { part } from '../src/game/profile.ts'
 import type { Race } from '../src/game/race.ts'
 
@@ -8,7 +9,9 @@ import type { Race } from '../src/game/race.ts'
 export function steer(race: Race, target = 0, direction = 1) {
   const { player: r, course } = race
   const a = course.frame(r.position, r.side)
-  const b = course.frame(r.position + direction * (4.4 + 0.33 * r.speed), target)
+  const look = direction * (4.4 + 0.33 * r.speed)
+  if (race.traffic) target = race.traffic.aim(r, course.local(r.position), look, target, race.time)
+  const b = course.frame(r.position + look, target)
   const dx = b.x - a.x,
     dz = b.z - a.z
   const turn = Math.atan2(dz, dx) - a.yaw - r.yaw
@@ -27,6 +30,14 @@ export function brakeForBoards({ course, player: r }: Race) {
     board - course.local(r.position) < 21 &&
     r.speed > plankPace(course, r.skills) - 1
   )
+}
+// Slow down before lifting the bike, as a player would on a fast approach.
+export function brakeBeforeCarry(race: Race, keys: Controls) {
+  const r = race.player
+  if (keys.carry && !r.carry && r.speed > carryLimit(race, r)) {
+    keys.carry = keys.boost = keys.sprint = false
+    keys.brake = true
+  }
 }
 export function tapForBoard({ course, player: r }: Race, lead = 0) {
   const board = course.nextBoard(r.position, r.passedBoard, r.side)

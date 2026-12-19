@@ -5,7 +5,7 @@ import { alleyCat, stages } from './stages.ts'
 
 export const categories = ['Cat 4-5', 'Cat 3', 'Cat 2', 'World Cup'] as const
 export const catUp = 8 * points[2] // Average third or better across the eight scoring races.
-export const seasonLaps = 2
+export const seasonLaps = (category: number) => (category < 2 ? 3 : 4)
 // Keep this order stable. A saved race is identified by its slot, including the
 // unscored courier sprint after Koksijde. The bonus never displaces a venue.
 export const schedule = [0, 1, 2, 3, 'alley', 4, 5, 6, 7] as const

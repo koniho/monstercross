@@ -18,7 +18,7 @@ import {
 } from '../src/game/season.ts'
 import { carryTime, neutral, STEP } from '../src/game/rider.ts'
 import { releaseWindow } from '../src/game/physics.ts'
-import { steer, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
+import { steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
 
 const seed = Number(process.argv.slice(2).find((s) => !s.startsWith('--')) ?? 719)
 const reverse = process.argv.includes('--reverse')
@@ -33,13 +33,13 @@ for (const [category, name] of categories.entries()) {
     player = 0
   for (const [slot, stage] of schedule.entries()) {
     run.shop = false
-    const course = new Course(false, stage, reverse, seasonLaps)
+    const course = new Course(false, stage, reverse, seasonLaps(category))
     const race = new Race(course, { ...freshProfile(), ...run.bike }, seed + slot, {
       difficulty: seasonDifficulty(run),
     })
     const r = race.player
     const keys = neutral()
-    for (let step = 0; step < 300 / STEP && race.phase !== 'done'; step++) {
+    for (let step = 0; step < 460 / STEP && race.phase !== 'done'; step++) {
       if (step % (attack ? 6 : 12) === 0) {
         const s = course.local(r.position)
         const ahead = s + 4.4 + r.speed * 0.33
@@ -94,6 +94,7 @@ for (const [category, name] of categories.entries()) {
           (expert
             ? !keys.brake && (keys.carry || (s > 30 && Math.abs(keys.steer) < 0.3 && s < course.length - 20))
             : !keys.carry && s > 50 && s < 63)
+        brakeBeforeCarry(race, keys)
       } else keys.jump = false
       race.tick(keys)
       race.events.length = 0

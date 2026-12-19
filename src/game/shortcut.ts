@@ -1,4 +1,5 @@
 import type { Course } from './course.ts'
+import { lowerWacker, park } from './riverfront.ts'
 import { smooth } from './math.ts'
 import { alleyLayout, cityBlocks } from './stages.ts'
 
@@ -37,6 +38,7 @@ export function streetPlan(markers: number[], reverse: boolean) {
   const corners = []
   const cuts: Shortcut[] = []
   for (let i = 1; i < nodes.length - 1; i++) {
+    if ((i >= park.walk && i <= park.ring + 1) || (i >= lowerWacker.node + 1 && i <= lowerWacker.node + 3)) continue
     const [x, z] = nodes[i]
     const [ax, az] = nodes[i - step]
     const [bx, bz] = nodes[i + step]
@@ -67,6 +69,7 @@ export class Shortcut {
   readonly end: number
   readonly sign: number
   readonly enter: number
+  readonly frontView: boolean
   readonly leave: number
   readonly offset: number
   readonly halfLane: number
@@ -98,6 +101,8 @@ export class Shortcut {
     this.dx = direction * Math.sign(bx - x)
     this.dz = direction * Math.sign(bz - z)
     this.yaw = Math.atan2(this.dz, this.dx)
+    // Southbound alleys run down-left in the city view.
+    this.frontView = this.dz > 0
     this.length = last - first
     this.startX = (reverse ? bx : x) - this.dz * sign * offset
     this.startZ = (reverse ? bz : z) + this.dx * sign * offset
@@ -160,9 +165,9 @@ export class Shortcut {
       const prev = this.local(from.x, from.z)
       if (Math.abs(prev.along - bin.along) >= front - 0.001) {
         const face = bin.along + Math.sign(prev.along - bin.along) * front
-        return { ...this.world(face, across), side, headOn: true }
+        return { ...this.world(face, across), side, yaw: this.yaw, headOn: true }
       }
-      return { ...this.world(along, side * edge), side, headOn: false }
+      return { ...this.world(along, side * edge), side, yaw: this.yaw, headOn: false }
     }
   }
 

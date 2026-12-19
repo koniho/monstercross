@@ -143,7 +143,7 @@ export class Feedback {
         pop('MONSTER AIR!', gold)
         break
       case 'lap':
-        head('LAP 2!', value.toFixed(2) + ' SEC', paper)
+        head('LAP ' + race.lap + '!', value.toFixed(2) + ' SEC', paper)
         break
       case 'last':
         head('BELL LAP!', '', gold, 5, 1.68)

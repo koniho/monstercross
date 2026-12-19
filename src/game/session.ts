@@ -419,7 +419,9 @@ export class Session {
     this.cursor = 0
     this.resetChoice = undefined
     this.remap()
-    if (screen === 'race' && this.race.training) {
+    if (screen === 'title' && this.profile.seasons.active)
+      this.announce('Resume season. Left or right to change. J or K to select.')
+    else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
       this.coachSaid = ''
       this.announce('Training field with Coach Mika. T for drills. R to retry.')
@@ -486,7 +488,12 @@ export class Session {
   // rider has spent this round's prize money and leaves the shop.
   seasonCourse() {
     if (!this.season || this.seasonOver) return
-    return (this.prepared ??= new Course(false, schedule[this.seasonSlot], this.season.reverse, seasonLaps))
+    return (this.prepared ??= new Course(
+      false,
+      schedule[this.seasonSlot],
+      this.season.reverse,
+      seasonLaps(this.season.category),
+    ))
   }
   private begin(practice: boolean | 'training' | 'alley' = false, reverse = false) {
     // A reload, a direct stage link or a stale Next action must still
@@ -688,10 +695,21 @@ export class Session {
     if (step && !accept && this.screen !== 'title') this.onMenu('navigate')
     switch (this.screen) {
       case 'title':
-        if (start) this.act(this.profile.seasons.active ? 'continueSeason' : 'play')
+        if (start) this.act(this.profile.seasons.active && this.cursor === 0 ? 'continueSeason' : 'play')
         else if (key === 'KeyR' || key === 'PadRB') this.act('records')
-        else if (this.profile.seasons.active && (key === 'KeyT' || key === 'PadLB')) this.act('play')
-        else if (key === 'Tab' || key === 'PadX') this.act('riders')
+        else if (
+          this.profile.seasons.active &&
+          (key === 'ArrowLeft' ||
+            key === 'ArrowRight' ||
+            binding === 'left' ||
+            binding === 'right' ||
+            key === 'PadLeft' ||
+            key === 'PadRight')
+        ) {
+          this.cursor = 1 - this.cursor
+          this.onMenu('navigate')
+          this.announce(this.cursor ? 'Start season' : 'Resume season')
+        } else if (key === 'Tab' || key === 'PadX') this.act('riders')
         break
       case 'opening':
         if (back) return this.act('title')

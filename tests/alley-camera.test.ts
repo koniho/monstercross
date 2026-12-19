@@ -59,7 +59,8 @@ test('The lens stays on the alley axis even when the rider swerves, hops or spin
           r.jump = Math.abs(across)
           const here = course.frame(r.position, r.side)
           const view = follow.update(race, aspect, touch, true, 1 / 60, true)
-          near(view.laneOffset!, across)
+          const direction = cut.frontView ? -1 : 1
+          near(view.laneOffset!, across * direction)
           frameHill(camera, view, here)
           camera.updateMatrixWorld(true)
           if (reference) near(camera.position.distanceTo(reference), 0)
@@ -67,12 +68,12 @@ test('The lens stays on the alley axis even when the rider swerves, hops or spin
           const forward = camera.getWorldDirection(new Vector3())
           forward.y = 0
           forward.normalize()
-          near(forward.x, Math.cos(cut.yaw))
-          near(forward.z, Math.sin(cut.yaw))
+          near(forward.x, direction * Math.cos(cut.yaw))
+          near(forward.z, direction * Math.sin(cut.yaw))
           for (const p of [
             here,
             centre,
-            { x: centre.x + 9 * forward.x, y: centre.y + 1, z: centre.z + 9 * forward.z },
+            { x: centre.x + 9 * forward.x * direction, y: centre.y + 1, z: centre.z + 9 * forward.z * direction },
           ]) {
             const ndc = new Vector3(p.x, p.y, p.z).project(camera)
             const offset = screenOffset(view, here, p)
@@ -80,10 +81,9 @@ test('The lens stays on the alley axis even when the rider swerves, hops or spin
             near(offset.y, -0.5 * ndc.y * view.height)
             assert.ok(Math.abs(ndc.x) < 0.8 && Math.abs(ndc.y) < 0.9)
           }
-          // The same stick projection as the hill camera. Straight up
-          // always follows the alley, independent of the handlebar angle.
+          // Southbound lanes run towards the bottom of the screen.
           const stick = new TouchControls()
-          stick.point(0, -1, steeringProjection(view, here))
+          stick.point(0, -direction, steeringProjection(view, here))
           for (const error of [0, -0.2, 0.2]) {
             const keys = neutral()
             stick.apply(keys, STEP, cut.yaw + error)
@@ -95,9 +95,13 @@ test('The lens stays on the alley axis even when the rider swerves, hops or spin
   }
 })
 
-test('Each shortcut gets one rear view, with the junction back in street view before the turn', () => {
+test('Each shortcut gets one fixed view, with the junction back in street view before the turn', () => {
   for (const reverse of [false, true]) {
     const course = new Course(false, 'alley', reverse)
+    assert.deepEqual(
+      course.cuts.flatMap((cut, i) => (cut.frontView ? [i + 1] : [])),
+      reverse ? [4, 5] : [5, 6],
+    )
     const race = new Race(course, freshProfile(), 719)
     const r = race.player
     Object.assign(r, { launched: true, speed: 20 })
@@ -180,7 +184,7 @@ test('The street view eases both ways on the short arc and settles for the hop',
         r.side = 0
         const update = () => follow.update(race, aspect, touch, true, 1 / 60, true)
         const street = update()
-        const turn = signed(-Math.PI / 2 - cut.yaw - street.bearing!, TAU)
+        const turn = signed(((cut.frontView ? 1 : -1) * Math.PI) / 2 - cut.yaw - street.bearing!, TAU)
         let prev = street
         let previousFoot = screenOffset(prev, p)
         // Travel in physical metres, including the rotating spokes at

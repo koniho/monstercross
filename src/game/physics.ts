@@ -1,3 +1,4 @@
+import type { Traffic } from './traffic.ts'
 import { brushTape, onTape } from './turns.ts'
 import { streetGap, tapeClearance } from './shortcut.ts'
 import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle, wheelReach } from './barriers.ts'
@@ -27,6 +28,7 @@ import {
 } from './rider.ts'
 
 export interface Physics {
+  traffic?: Traffic
   time: number
   course: Course
   weather: Weather
@@ -66,7 +68,7 @@ function startBoost(r: Rider, seconds: number) {
   r.wheelie = 0.28
 }
 
-function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank') {
+function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank' | 'dog') {
   const wheels = r.id ? p.difficulty : p.levels[part.wheels]
   const base = obstacle === 'stairs' ? 0.96 - wheels * 0.045 : 0.76 - wheels * 0.057
   // Read impact speed before stopping the bike. On stairs the risers
@@ -216,8 +218,43 @@ function mount(p: Physics, r: Rider, flying: boolean) {
   p.emit('mount', r.id, flying ? 1 : 0)
 }
 
+const cruiseSpeed = 16.2
+function bikePace(fitness: number, wheels: number, gears: number) {
+  return 1 + fitness * 0.041 + wheels * 0.026 + gears * 0.008
+}
+function bankLine(course: Course, side: number, camber: number) {
+  return course.highBank && camber
+    ? smooth((-side * course.lowSide - 0.52) / 1.21) * smooth(Math.abs(camber) / 0.22)
+    : 0
+}
+function fastLine(asphalt: number | undefined, packedIce: number, high: number) {
+  return (asphalt === undefined ? 0 : 0.44 * asphalt - 0.15) + 0.19 * packedIce + 0.39 * high
+}
+
+// Flat, unassisted top speed. A slower patch under the front wheel
+// shouldn't turn an ordinary dismount into a crash. Descending, drafting
+// and consuming a can can all carry the rider over this limit.
+export function carryLimit({ course, levels, wear }: Physics, r: Rider) {
+  const wheels = levels[part.wheels]
+  const { surface, position, side } = r
+  const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(position, side) : undefined
+  const packedIce = surface === 'ice' ? course.snowGrip(position, side) : 0
+  const high = course.highBank ? bankLine(course, side, course.camber(position)) : 0
+  const snow = surface === 'snow' ? wheels * 0.027 + wear[course.wearIndex(position, side)] * 0.09 : 0
+  const roll = Math.max(1, surfaces[surface].roll + snow + fastLine(asphalt, packedIce, high))
+  return cruiseSpeed * roll * bikePace(levels[part.fitness], wheels, levels[part.drivetrain])
+}
+
+export function unsafeCarry(p: Physics, r: Rider) {
+  return !r.id && !r.carry && !r.jump && !r.crash && !r.stairCarry && r.speed > carryLimit(p, r)
+}
+
 function controls(p: Physics, r: Rider, input: Controls) {
   const course = p.course
+  if (input.carry && unsafeCarry(p, r)) {
+    crash(p, r)
+    return
+  }
   shoulder(p, r, input)
   // Resolve the shoulder before checking hazards on this tick. A press
   // starts moving the bike, but the wheels are vulnerable until it's up.
@@ -474,7 +511,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const beach = sand && !!course.beach
   const gust = dunes ? course.gust(r.position, p.time) : 0
   const alley = course.alley ? course.shortcut(street) : undefined
-  if (alley && rolling && !r.jump && !r.crash && !r.oil && alley.onOil(frame.x, frame.z)) r.oil = true
+  const tunnelOil =
+    course.lower && street > course.lower.entry && street < course.lower.exit && course.city!.onOil(street, r.side)
+  if (rolling && !r.jump && !r.crash && !r.oil && (tunnelOil || alley?.onOil(frame.x, frame.z))) r.oil = true
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
   // Keep pedalling with a quiet front wheel to carry momentum. Tires
@@ -500,11 +539,10 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       p.wear[wearIndex] = Math.min(1, wear + dt * r.speed * 0.086)
       roll += wear * (soft ? 0.09 : wet ? -0.08 : -0.02)
     }
-    if (course.vegas && surface === 'cobbles') {
-      const asphalt = course.asphalt(r.position, r.side)
-      roll += 0.44 * asphalt - 0.15
-      grip += 0.23 * asphalt
-    }
+    const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(r.position, r.side) : undefined
+    const high = bankLine(course, r.side, frame.camber)
+    roll += fastLine(asphalt, snow, high)
+    if (asphalt) grip += 0.23 * asphalt
     if (dunes) {
       // Tyre ruts help the wheels track straight in a crosswind.
       const tail = Math.sin(frame.yaw) * gust
@@ -520,14 +558,10 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     if (ice) {
       // The packed snow stripe lets the tread bite. Bare ice glides quickly
       // on a straight, but a loaded front tyre scrubs speed in a turn.
-      roll += 0.19 * snow - 0.35 * (1 - snow) * Math.min(1, Math.abs(r.steer) * 1.8)
+      roll -= 0.35 * (1 - snow) * Math.min(1, Math.abs(r.steer) * 1.8)
       grip += 0.74 * snow
     }
-    if (course.highBank && frame.camber) {
-      const high = smooth((-r.side * course.lowSide - 0.52) / 1.21) * smooth(Math.abs(frame.camber) / 0.22)
-      roll += high * 0.39
-      grip += high * 0.42
-    }
+    grip += high * 0.42
     r.mud = clamp(r.mud + dt * (surface === 'mud' ? 1.5 : surface === 'water' ? -2.6 : -0.1), 0, 1)
   }
 
@@ -586,6 +620,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Reuse landing skids so countersteering can catch the back wheel.
   if (
     r.oil &&
+    !tunnelOil &&
     rolling &&
     !r.jump &&
     !r.crash &&
@@ -626,7 +661,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Change the pace a rival pedals towards. Acceleration, grip, momentum
   // and the speed of a rider on foot still come from the ordinary physics.
   const effort = 1 + pressure * (pressure > 0 ? 0.16 : 0.05)
-  const pace = (1 + fitness * 0.041 + wheels * 0.026 + gears * 0.008) * effort
+  const pace = bikePace(fitness, wheels, gears) * effort
   // The field is mixed. The front group is quick, the back row gives
   // itself room to react, especially in a first race on stock equipment.
   // Cautious riders hold back at speed. On a mountain the gradient
@@ -634,7 +669,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const caution = (0.92 - spec.nerve) * (0.807 - p.difficulty * 0.122)
   const ease = course.mountain && uphill ? smooth(grade / 0.125) : 0
   const power = spec.pace * (r.id ? 0.938 + p.difficulty * 0.017 - caution * (1 - ease) : 1)
-  const cruise = 16.2 * power
+  const cruise = cruiseSpeed * power
   const sprintBonus = spec.specialty === 'sprint' ? 4 : 3.45
   let target =
     (cruise +
@@ -766,12 +801,15 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const nextStreet = course.alley ? course.local(next.position) : 0
   const cut = course.alley ? course.shortcut(nextStreet) : undefined
   const hit =
-    cut && cut.sign * next.side > limit && cut.collide(frame, course.frame(next.position, next.side), wheelReach)
-  if (cut && hit) {
+    cut && cut.sign * next.side > limit
+      ? cut.collide(frame, course.frame(next.position, next.side), wheelReach)
+      : p.traffic?.contact(course, nextStreet, frame, next.side, wheelReach)
+  if (hit) {
     // A steel dumpster is taller than a hop. The first square strike
     // kills forward drive. A glancing hit slides along the steel.
     Object.assign(next, course.project(r.position, hit.x, hit.z, true))
-    const square = Math.abs(Math.cos(r.travelYaw - cut.yaw))
+    const tangent = hit.yaw
+    const square = Math.abs(Math.cos(r.travelYaw - tangent))
     if (hit.headOn) {
       if (r.blocked !== hit.side && !r.rail && speed > 2.5) {
         p.emit('rail', r.id, Math.max(0.5, square))
@@ -781,7 +819,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       } else r.speed = Math.min(r.speed, 4 + 9 * (1 - square))
       r.blocked = hit.side
     } else {
-      rubTape(p, r, speed, Math.abs(Math.sin(r.travelYaw - cut.yaw)), hit.side, wheels, load)
+      rubTape(p, r, speed, Math.abs(Math.sin(r.travelYaw - tangent)), hit.side, wheels, load)
       if (r.slip * hit.side > 0) r.slip = 0
       if (r.slide * hit.side > 0) r.slide = 0
     }
@@ -810,7 +848,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     const side = next.side < left ? -1 : 1
     const boundary = side < 0 ? left : right
     let tangent = frame.yaw
-    if (course.alley) {
+    if (course.alley && !course.onPath(next.position)) {
       // Progress spokes rotate through the junction, but the wall is
       // straight. Keep only the distance rolled parallel to that kerb.
       tangent =
@@ -970,8 +1008,22 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       r.hopped = false
     }
   }
-  // Reference pace for plank impacts, independent of sprint input and transient boosts.
-  return (cruise + sprintBonus) * roll * pace
+  // Reference pace is independent of the sprint input and temporary boosts.
+  const sprintPace = (cruise + sprintBonus) * roll * pace
+  if (p.traffic?.hitsDog(course, r)) overTheBars(p, r, sprintPace, 'dog')
+  return sprintPace
+}
+
+function overTheBars(p: Physics, r: Rider, sprintPace: number, cause: 'dog' | 'plank') {
+  // Keep a floor on the reference so deep sand cannot turn a jog into a launch.
+  const ratio = r.speed / Math.max(16.5, sprintPace)
+  const short = 1 - smooth((ratio - 0.6) / 0.23)
+  const long = smooth((ratio - 0.81) / 0.165)
+  r.barThrow = long - short
+  crash(p, r, cause)
+  r.speed = r.groundSpeed = r.lateral = r.slip = r.slide = r.wheelie = 0
+  r.jump = r.jumpVelocity = r.airTime = r.queuedHop = 0
+  r.manualHop = r.deckAir = r.hopped = false
 }
 
 // Resolve the first contact between ticks, even during a boosted sprint.
@@ -1019,16 +1071,7 @@ export function crossBoard(
   r.queuedHop = 0
   p.emit('plank', r.id, r.speed)
   if (r.speed > 11 && !r.recovery) {
-    // Cruising is about 82% of sprint pace, even with upgrades. Keep a
-    // floor on the reference so deep sand cannot turn a jog into a launch.
-    const ratio = r.speed / Math.max(16.5, sprintPace)
-    const short = 1 - smooth((ratio - 0.6) / 0.23)
-    const long = smooth((ratio - 0.81) / 0.165)
-    r.barThrow = long - short
-    crash(p, r, 'plank')
-    r.speed = r.groundSpeed = r.lateral = r.slip = r.slide = r.wheelie = 0
-    r.jump = r.jumpVelocity = r.airTime = 0
-    r.manualHop = r.deckAir = r.hopped = false
+    overTheBars(p, r, sprintPace, 'plank')
   } else {
     r.speed *= 0.45
     r.wobble = 0.34

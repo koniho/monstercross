@@ -1,3 +1,4 @@
+import type { Traffic } from './traffic.ts'
 import { boardGap, plankPace } from './barriers.ts'
 import { streetGap, tapeClearance } from './shortcut.ts'
 import type { Course } from './course.ts'
@@ -41,6 +42,7 @@ export function rideAI(
   time: number,
   random: () => number,
   difficulty: number,
+  vehicles?: Traffic,
 ) {
   const mind = r.ai,
     keys = mind.controls,
@@ -183,6 +185,7 @@ export function rideAI(
       if (junction < 17 && !late && !r.blocked) mind.target *= crowded ? 0.92 : 0.48
     }
   }
+  if (vehicles && !inAlley) mind.target = vehicles.aim(r, local, look, mind.target, time)
   // Aim down the track in world space. Nobody gets a free rotation from
   // the spline. At low speed the rider can pivot back off the tape.
   const here = course.frame(s, r.side)

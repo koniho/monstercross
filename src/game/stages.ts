@@ -1,3 +1,4 @@
+import { lowerWacker, park } from './riverfront.ts'
 import { aqua, rose } from '../palette.ts'
 import type { Surface } from './course.ts'
 
@@ -529,18 +530,10 @@ export const alleyCat = {
 
 // Chicago streets use actual corners. Intermediate points only set elevation,
 // opening width or a landmark on the same straight block.
-export const lowerWacker = {
-  z: 28,
-  start: -78,
-  entry: -48,
-  middle: -18,
-  exit: 12,
-  end: 42,
-  width: 5.5,
-}
+export { lowerWacker }
 export const riverStreets = [172, -170] as const
 const [state, wells] = riverStreets
-const lower = (x: number, y: number): Layout['nodes'][number] => [x, lowerWacker.z, y, lowerWacker.width]
+const lower = (x: number, y: number, z = lowerWacker.z): Layout['nodes'][number] => [x, z, y, lowerWacker.width]
 const bridge = (x: number, direction: number): Layout['nodes'] => [
   [x, -direction * 27, 0, 4.55],
   [x, -direction * 13, 1.98, 4.55],
@@ -572,26 +565,26 @@ export const alleyLayout: Layout = {
     [28, -62, 0, 4.6],
     [28, -144, 0, 4.6],
     [-14, -144, 0, 4.4],
-    [-14, -112, 0, 4.4],
-    [-74, -112, 0, 4.4],
-    [-74, -80, 0, 4.4], // 28  Park hurdles
-    [-152, -80, 0, 4.4],
-    [-152, -144, 0, 4.4],
+    [-14, -104, 0, 4.4], // 26  Park gate
+    [-34, -104, 0, 4.1],
+    [-82, -144, 0, 4.1], // 28  Fountain walk
+    [-142, -144, 0, 4.1],
+    [-160, -144, 0, 4.4],
     [-178, -144, 0, 4.6],
     [-240, -144, 0, 4.6], // 32  Warehouse district
     [-240, -50, 0, 4.6],
     [wells, -50, 0, 4.55],
     ...bridge(wells, 1),
     [wells, 60, 0, 4.55],
-    [-92, 60, 0, 4.6],
-    [-92, lowerWacker.z, 0, 4.6],
+    [lowerWacker.start - 14, 60, 0, 4.6],
+    [lowerWacker.start - 14, lowerWacker.z, 0, 4.6],
     lower(lowerWacker.start, 0),
     lower(lowerWacker.entry, -8.4),
-    lower(lowerWacker.middle, -11.6),
+    lower(lowerWacker.middle, -11.6, 20),
     lower(lowerWacker.exit, -7.8),
     lower(lowerWacker.end, 0),
-    [56, lowerWacker.z, 0, 4.6],
-    [56, 78, 0, 4.6], // 49  Loop
+    [lowerWacker.end + 14, lowerWacker.z, 0, 4.6],
+    [lowerWacker.end + 14, 78, 0, 4.6], // 49  Loop
     [-30, 78, 0, 4.6],
     [-30, 128, 0, 4.6],
     [-112, 128, 0, 4.6],
@@ -606,13 +599,11 @@ export const alleyLayout: Layout = {
   ],
   sectors: [
     [0, 'cobbles'],
-    [25, 'grass'],
-    [27, 'dirt'],
-    [29, 'grass'],
-    [31, 'cobbles'],
+    [park.entry, 'dirt'],
+    [park.exit, 'cobbles'],
   ],
-  boards: 28,
-  boardOffset: 39,
+  boards: park.walk,
+  boardOffset: 32,
   boardGaps: [],
 }
 
@@ -620,7 +611,7 @@ export const alleyLayout: Layout = {
 // with the street survey. Drops are offsets along the following block.
 export const alleyLandmarks = {
   bridges: [13, 37],
-  descent: 43,
+  descent: lowerWacker.node,
   drops: [
     [1, 9],
     [8, 52],

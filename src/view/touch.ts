@@ -1,5 +1,6 @@
 import type { Session } from '../game/session.ts'
 import { clamp } from '../game/math.ts'
+import { unsafeCarry } from '../game/physics.ts'
 import { dark, gold, paper, pink, teal } from '../palette.ts'
 import { steeringProjection } from './camera.ts'
 import { controls } from './art.ts'
@@ -168,6 +169,14 @@ export class TouchPad {
     }
     if (!show) return
     const p = g.race.player
+    const risky = unsafeCarry(g.race, p)
+    if (risky !== this.carry.classList.contains('unsafe')) {
+      this.carry.classList.toggle('unsafe', risky)
+      this.carry.setAttribute(
+        'aria-label',
+        risky ? 'Too fast to carry. Brake first.' : 'Carry. Hold to run, release to remount.',
+      )
+    }
     const count = '×' + p.cans
     if (this.cans.textContent !== count) {
       this.cans.textContent = count

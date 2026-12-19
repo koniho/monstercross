@@ -161,63 +161,52 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
   const depth = h - floor
   const height = Math.max(minTap, depth * 0.64)
   const active = game.profile.seasons.active
-  const width = Math.min(w * (tall ? 0.74 : 0.51), height * 5.9)
+  const width = Math.min(w * (active ? 0.41 : tall ? 0.74 : 0.51), height * (active ? 5.25 : 5.9))
   const cy = Math.min(floor + depth * 0.53, h - g.safeBottom - height * 0.55)
-  const second = active ? Math.min(width * 0.69, w * 0.32) : 0
-  const cx = w / 2 - (active ? second * 0.5 + 14 : 0)
-  if (active && game.screen === 'title')
-    g.button(
-      'play',
-      'Start Season',
-      cx + width / 2 + 28,
-      cy - height * 0.415,
-      second,
-      height * 0.83,
-      game.input.usingPad ? 'LB' : 'T',
-    )
-  const hover =
-    game.screen === 'title' &&
-    g.hit(active ? 'continueSeason' : 'play', cx - width / 2, cy - height / 2, width, height) &&
-    !game.input.usingTouch
   const { c } = g
-  c.save()
-  c.translate(cx, cy - (hover ? 4 : 0) + Math.sin(t * 3.5) * 2)
-  c.rotate(-0.023)
-  const pulse = 1 + 0.017 * beat
-  c.scale(pulse, pulse)
-  const face = hover ? stock : yellow
-  const left = -width * 0.5
-  g.panel(left + height * 0.08, -height * 0.42, width, height, pink, height * 0.16)
-  g.panel(left, -height * 0.5, width, height, face, height * 0.16)
-  const key = g.showButtonKeys ? (game.input.usingPad ? 'A' : 'J') : ''
-  const keyH = height * 0.445
-  const keyW = key ? Math.max(keyH, keyH * (0.375 * key.length + 0.52)) : 0
-  if (key) {
-    g.rect(left + height * 0.27, -keyH * 0.5, keyW, keyH, dark)
-    g.label(key, left + height * 0.27 + keyW * 0.5, -2, keyH * 0.76, face, 'center', keyW * 0.84)
-  }
-  const title = active ? 'RESUME SEASON' : 'START SEASON'
-  g.text(
-    title,
-    keyW / 2,
-    active ? -height * 0.138 : 0,
-    height * (active ? 0.492 : 0.61),
-    dark,
-    'center',
-    flyerFont,
-    width * 0.84 - keyW,
-  )
-  if (active)
-    g.label(
-      roster[active.avatar].name + '  /  ' + categories[active.category] + '  /  ' + roundAt(active.results.length),
-      keyW / 2,
-      height * 0.228,
-      height * 0.241,
+  for (let i = 0; i < (active ? 2 : 1); i++) {
+    const resume = active && i === 0
+    const selected = !active || (game.screen === 'opening' ? 1 : game.cursor) === i
+    const cx = w / 2 + (active ? (i - 0.5) * (width + height * 0.39) : 0)
+    const hover =
+      game.screen === 'title' &&
+      g.hit(resume ? 'continueSeason' : 'play', cx - width / 2, cy - height / 2, width, height) &&
+      !game.input.usingTouch
+    c.save()
+    c.translate(cx, cy - (hover ? 4 : 0) + (selected ? Math.sin(t * 3.5) * 2 : 0))
+    c.rotate(i ? 0.016 : -0.023)
+    const pulse = selected ? 1 + 0.017 * beat : 0.96
+    c.scale(pulse, pulse)
+    const face = hover ? stock : selected ? yellow : aqua
+    const left = -width * 0.5
+    g.panel(left + height * 0.08, -height * 0.42, width, height, selected ? pink : cyan, height * 0.16)
+    g.panel(left, -height * 0.5, width, height, face, height * 0.16)
+    if (active && selected) {
+      for (const side of [-1, 1])
+        g.chevron(side * width * 0.382, -height * 0.17, side * height * 0.14, height * 0.34, dark)
+    }
+    g.text(
+      resume ? 'RESUME SEASON' : 'START SEASON',
+      0,
+      resume ? -height * 0.138 : 0,
+      height * (active ? 0.492 : 0.61),
       dark,
       'center',
-      width * 0.77 - keyW,
+      flyerFont,
+      width * (active ? 0.69 : 0.84),
     )
-  c.restore()
+    if (resume)
+      g.label(
+        roster[active.avatar].name + '  /  ' + categories[active.category] + '  /  ' + roundAt(active.results.length),
+        0,
+        height * 0.228,
+        height * 0.241,
+        dark,
+        'center',
+        width * 0.7,
+      )
+    c.restore()
+  }
 }
 
 export function poster(g: Ink, game: Session, w: number, h: number, unit: number) {

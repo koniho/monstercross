@@ -91,7 +91,9 @@ test('Backtracking a whole city lap through all six alleys neither earns gates n
         : Math.max(-1, Math.min(1, 3 * signed(Math.PI - r.yaw, TAU)))
       keys.brake = !!lane && s < lane.enter + 19 && s > lane.enter + 8 && r.speed > 15.5
       keys.sprint = go && !keys.brake
-      keys.jump = hopNow(r, upcomingGap(course, r))
+      // A backwards lap meets each dog at a different phase.
+      const dog = course.city!.crossings.some(({ s: at }) => s >= at && s - at < r.speed * 0.33)
+      keys.jump = hopNow(r, upcomingGap(course, r)) || (dog && !r.jump && !r.hopDelay)
       const here = course.frame(r.position, r.side),
         previous = r.passedBoard
       race.tick(keys)
@@ -99,7 +101,7 @@ test('Backtracking a whole city lap through all six alleys neither earns gates n
       if (lane && r.side * lane.sign > lane.offset - lane.halfLane) used.add(lane)
       const after = course.frame(r.position, r.side)
       assert.ok(Math.hypot(after.x - here.x, after.z - here.z) < 0.31)
-      assert.ok(!r.crash && !r.finish)
+      assert.ok(!r.crash && !r.finish, [s, r.speed, r.side, r.passedBoard, r.overBars, reverse, race.time].join(' '))
     }
     assert.equal(r.nextGate, 0)
     assert.equal(r.lap, 0)

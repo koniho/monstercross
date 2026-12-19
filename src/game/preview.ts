@@ -63,16 +63,21 @@ export function preview(stage: number | 'alley') {
     profile.push(50, 0)
     // Fit long mountain circuits without stretching their turns. Track art,
     // hand-painted landmarks and the live dots share one projection.
-    if (course.alley) {
-      for (const s of [0, ...course.bends]) {
+    if (course.park && course.lower) {
+      // Keep every city corner sharp, sampling just the two winding
+      // stretches between them. The overlay follows the underground road.
+      const stops = [0, ...course.bends]
+      for (const { start, end } of [course.park, course.lower]) {
+        for (let s = start + 3; s < end; s += 3) stops.push(s)
+        stops.push(end)
+      }
+      const bore: number[] = []
+      for (const s of stops.sort((a, b) => a - b)) {
         const { x, z } = course.frame(s)
         path.push(x, z)
+        if (s >= course.lower.entry && s <= course.lower.exit) bore.push(x, z)
       }
-      if (course.lower) {
-        const a = course.frame(course.lower.entry)
-        const b = course.frame(course.lower.exit)
-        highlights.push([a.x, a.z, b.x, b.z])
-      }
+      highlights.push(bore)
     }
     const cuts = course.cuts.map((cut) => {
       const a = course.frame(cut.enter),

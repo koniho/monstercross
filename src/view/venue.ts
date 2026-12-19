@@ -106,6 +106,8 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   const gate = crossing(course, press)
   const height = course.beach ? 0.29 : livery ? 0.22 : 0.169
   const opening = (s: number, sign: number) => {
+    if (course.lower && s >= course.lower.start && s <= course.lower.end) return true
+    if (course.city?.crossings.some((site) => Math.abs(site.s - s) < 2.68)) return true
     const cut = course.shortcut(s)
     if (!cut || cut.sign !== sign) return false
     const { near, far } = cut.band(s)

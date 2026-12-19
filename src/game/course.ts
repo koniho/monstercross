@@ -1,6 +1,8 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
 import { alleyCat, alleyLandmarks, alleyLayout, layouts, stages, type Span } from './stages.ts'
+import { Riverfront } from './traffic.ts'
+import { park, riverfrontLeg } from './riverfront.ts'
 import { type Shortcut, streetPlan } from './shortcut.ts'
 export type { Weather } from './stages.ts'
 export const LAPS = 3
@@ -190,6 +192,8 @@ export class Course {
   readonly alley: boolean
   readonly cuts: Shortcut[] = []
   readonly river: number[] = []
+  readonly city?: Riverfront
+  readonly park?: { start: number; end: number; loop: number; centre: number; out: number }
   readonly lower?: { start: number; entry: number; middle: number; exit: number; end: number }
   readonly laps: number
   readonly reverse: boolean
@@ -238,8 +242,10 @@ export class Course {
       const coord = (k: number) => spline(at(-1)[k], at(0)[k], at(1)[k], at(2)[k], t)
       const x = coord(0),
         z = coord(1)
-      const last = raw[i - 1]
-      if (last) length += Math.hypot(x - last.x, z - last.z)
+      const last = raw.at(-1)
+      if (last)
+        length =
+          (this.alley ? riverfrontLeg(i - 1, raw, x, z) : undefined) ?? length + Math.hypot(x - last.x, z - last.z)
       raw.push({ x, z, s: length, yaw: 0 })
       if (i % samples === 0) markers.push(length)
     }
@@ -303,6 +309,13 @@ export class Course {
     const inactive = { start: Infinity, end: Infinity }
     if (this.alley) {
       const { bridges, descent } = alleyLandmarks
+      const loop = section(markers[park.ring], markers[park.ring + 1])
+      this.park = {
+        ...section(markers[park.entry], markers[park.exit]),
+        loop: loop.start,
+        centre: (loop.start + loop.end) / 2,
+        out: loop.end,
+      }
       this.river.push(...bridges.map((i) => distance(markers[i])))
       const bore = section(markers[descent + 1], markers[descent + 3])
       this.lower = {
@@ -314,6 +327,7 @@ export class Course {
       const { corners, cuts } = streetPlan(markers, this.reverse)
       this.cuts = cuts
       this.bends = corners.map((c) => c.s)
+      this.city = new Riverfront(this, markers)
       // Only rotate the coordinate axes. Both the road and the kerbs
       // stay on their surveyed block all the way to the intersection.
       for (const { s, reach, sign, yaw } of corners) {
@@ -583,6 +597,16 @@ export class Course {
     return mix(a.width, b.width, t)
   }
 
+  // Street corners use square kerbs. The walkway and Lower Wacker
+  // instead measure both sides normal to the curve.
+  onPath(s: number) {
+    if (!this.alley) return false
+    const at = this.local(s)
+    return (
+      (at >= this.park!.start + 15 && at <= this.park!.end - 15) || (at >= this.lower!.start && at <= this.lower!.end)
+    )
+  }
+
   shortcut(s: number) {
     if (s < 0) s = this.local(s)
     return this.cuts.find((cut) => s >= cut.start && s <= cut.end)
@@ -603,7 +627,11 @@ export class Course {
       const along = dx * cos + dz * sin
       const side = dz * cos - dx * sin
       if (i === 5 || Math.abs(along) < 1e-8) {
-        return { position: s, side: this.alley ? side * Math.max(Math.abs(sin), Math.abs(cos)) : side, yaw }
+        return {
+          position: s,
+          side: this.alley && !this.onPath(s) ? side * Math.max(Math.abs(sin), Math.abs(cos)) : side,
+          yaw,
+        }
       }
       const stride = (b.x - a.x) * cos + (b.z - a.z) * sin - side * bend
       const projected = s + (along * this.stride) / Math.max(stride, this.stride * 0.15)
@@ -617,7 +645,7 @@ export class Course {
       cos = Math.cos(yaw)
     // On city streets measure width perpendicular to the kerb, including
     // when the spoke is diagonal at a 90-degree corner.
-    const offset = this.alley ? side / Math.max(Math.abs(sin), Math.abs(cos)) : side
+    const offset = this.alley && !this.onPath(s) ? side / Math.max(Math.abs(sin), Math.abs(cos)) : side
     return {
       x: mix(a.x, b.x, t) - sin * offset,
       z: mix(a.z, b.z, t) + cos * offset,

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { steer } from './steering.ts'
 import { Course } from '../src/game/course.ts'
-import { contact, ride } from '../src/game/physics.ts'
+import { carryLimit, contact, ride, unsafeCarry } from '../src/game/physics.ts'
 import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { hopWindow, LAPS, neutral, newRider, STEP } from '../src/game/rider.ts'
@@ -26,6 +26,56 @@ test('Spline closes smoothly and riders on the two crossing decks have vertical 
   contact(race, upper, lower)
   assert.deepEqual([upper, lower], before)
   assert.equal(race.events.length, 0)
+})
+
+test('A normal dismount is safe at the bike limit, including upgrades. Only a faster lift costs stamina', () => {
+  const city = new Course(false, 'alley')
+  for (const upgraded of [false, true])
+    for (const extra of [0, 0.001]) {
+      const race = new Race(city, freshProfile(), 719)
+      if (upgraded) for (const slot of [part.wheels, part.fitness, part.drivetrain]) race.levels[slot] = 2
+      const r = newRider(0, 14, 0, 0)
+      r.surface = city.surface(r.position, r.side)
+      const limit = carryLimit(race, r)
+      assert.ok(Math.abs(limit - 16.2 * 1.16 * (upgraded ? 1.15 : 1)) < 1e-9)
+      r.speed = limit + extra
+      r.cans = 1
+      assert.equal(unsafeCarry(race, r), !!extra)
+      ride(race, r, { ...controls, carry: true })
+      assert.equal(!!r.crash, !!extra)
+      assert.equal(r.carry, !extra)
+      assert.equal(r.cans, 1)
+      if (!extra) {
+        r.speed = limit + 4
+        ride(race, r, { ...controls, carry: true })
+        assert.ok(!r.crash && r.carry)
+      }
+    }
+})
+
+test('The fast lane in Vegas and packed ice raise the safe dismount to their normal riding speeds', () => {
+  for (const index of [5, 7]) {
+    const c = new Course(false, index)
+    const race = new Race(c, freshProfile(), 719)
+    let tested = false
+    for (let s = 0; s < c.length && !tested; s += 1) {
+      for (const side of [-2, -1, 0, 1, 2]) {
+        const r = newRider(0, s, side, 0)
+        r.surface = c.surface(s, side)
+        const ice = r.surface === 'ice'
+        if (ice ? c.snowGrip(s, side) < 0.8 : !c.vegas || r.surface !== 'cobbles' || c.asphalt(s, side) < 0.8)
+          continue
+        const roll = ice ? 1.06 + 0.19 * c.snowGrip(s, side) : 1.16 + (0.44 * c.asphalt(s, side) - 0.15)
+        r.speed = 16.2 * roll
+        assert.equal(unsafeCarry(race, r), false)
+        ride(race, r, { ...controls, carry: true })
+        assert.ok(r.carry && !r.crash)
+        tested = true
+        break
+      }
+    }
+    assert.ok(tested)
+  }
 })
 
 test('Stopped turns need a foot down. Rolling turns, hops and pedal starts stay on the bike.', () => {
@@ -694,18 +744,23 @@ function crossBridge(entry: number, route: 'steps' | 'ramp' | 'manual' | 'ride',
   const race = fresh()
   const direction = route === 'ramp' ? 1 : -1
   const r = race.player
-  Object.assign(r, { position: course.stairFoot - 10.5, side: 2 * direction, speed: entry })
+  Object.assign(r, {
+    position: course.stairFoot - (route === 'manual' ? 16.9 : 10.5),
+    side: 2 * direction,
+    speed: entry,
+  })
   let boosted = false,
     min = entry,
     time = 0
-  while (time < 4 && r.position < course.stairCrest + 16) {
+  while (time < 5.5 && r.position < course.stairCrest + 16) {
     const toCrest = course.stairCrest - course.local(r.position)
     const up = toCrest < releaseAt,
       boost = toCrest < boostAt
     ride(race, r, {
       ...controls,
       steer: steer(race, 2 * direction),
-      carry: route === 'manual' && !up,
+      brake: route === 'manual' && r.speed > 16 && !r.carry && !up,
+      carry: route === 'manual' && (r.carry || r.speed <= 16) && !up,
       sprint: !up && (route === 'ramp' || route === 'steps'),
       boost: boost && !boosted,
     })

@@ -14,20 +14,27 @@ test('The map, both bridge decks and every shortcut line up in either direction'
   const fwd = new Course(false, 'alley')
   const back = new Course(false, 'alley', true)
   const map = preview('alley')
-  assert.ok(Math.abs(fwd.length / 718 - 4) < 0.05)
+  assert.equal(fwd.length, 3071)
   assert.equal(map.lapMetres, fwd.length)
   assert.equal(fwd.cuts.length, 6)
   assert.equal(map.cuts.length, fwd.cuts.length)
   for (const [x, z, u, v] of map.cuts) assert.ok(x === u || z === v)
-  assert.equal(fwd.bends.length, 42)
+  assert.equal(fwd.bends.length, 38)
   // Include the uninterrupted run through the finish line.
   const lengths = fwd.bends.map((s, i) => s - (fwd.bends[i - 1] ?? fwd.bends.at(-1)! - fwd.length))
-  assert.ok(Math.min(...lengths) >= 30 && Math.max(...lengths) <= 150)
-  assert.equal(map.path.length, (fwd.bends.length + 1) * 2)
+  assert.ok(Math.min(...lengths) >= 30)
+  // Only the park walk and Lower Wacker have curves between junctions.
+  assert.equal(lengths.filter((v) => v > 150).length, 2)
+  let bends = 0
   for (let i = 0; i < map.path.length; i += 2) {
     const j = (i + 2) % map.path.length
-    assert.ok(map.path[i] === map.path[j] || map.path[i + 1] === map.path[j + 1])
+    if (map.path[i] === map.path[j] || map.path[i + 1] === map.path[j + 1]) continue
+    const x = map.path[i] / map.scale + map.centerX,
+      z = map.path[i + 1] / map.scale + map.centerZ
+    assert.ok((x >= -145 && x <= -32 && z >= -145 && z <= -90) || (x >= -94 && x <= 74 && z >= 19 && z <= 49))
+    bends++
   }
+  assert.ok(bends > 96)
   assert.equal(fwd.river.length, 2)
   for (const course of [fwd, back]) {
     for (const corner of course.bends) {
@@ -44,9 +51,9 @@ test('The map, both bridge decks and every shortcut line up in either direction'
     }
     const { start, entry, middle, exit, end } = course.lower!
     assert.ok(start < entry && entry < middle && middle < exit && exit < end)
-    assert.equal(end - start, lowerWacker.end - lowerWacker.start)
-    assert.equal(exit - entry, lowerWacker.exit - lowerWacker.entry)
-    assert.equal(course.frame(middle).z, lowerWacker.z)
+    assert.ok(end - start > lowerWacker.end - lowerWacker.start + 25)
+    assert.equal(exit - entry, 192)
+    assert.equal(course.frame(middle).z, 20)
     assert.equal(course.height(start), 0)
     assert.equal(course.height(end), 0)
     assert.ok(course.height(entry) < -7 && course.height(middle) < -11 && course.height(exit) < -7)

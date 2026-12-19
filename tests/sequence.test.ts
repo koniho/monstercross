@@ -138,6 +138,7 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   assert.equal(game.category, 3)
   game.act('startSeason')
   assert.equal(game.season?.category, 3)
+  assert.equal(game.race.course.laps, 4)
   finish(game)
   game = new Session(true)
   assert.equal(game.access, 'unlocked')
@@ -145,6 +146,7 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   game.act('continueSeason')
   for (let i = 1; i < schedule.length; i++) {
     game.act('next')
+    assert.equal(game.race.course.laps, schedule[i] === 'alley' ? 1 : 4)
     finish(game)
     game.act('shop')
   }
@@ -253,7 +255,7 @@ test('A season can stop at a shop or a start grid. Resume never pays twice or bo
   assert.equal(game.race.player.cans, 1)
   assert.equal(game.race.course.stage, 0)
   assert.equal(game.race.course.reverse, true)
-  assert.equal(game.race.course.laps, 2)
+  assert.equal(game.race.course.laps, 3)
   assert.equal(game.race.difficulty, 0.35)
   finish(game)
   assert.equal(game.bike.cash, 350)
@@ -341,6 +343,13 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
   game.input.command('PadB')
   for (const replace of [false, true]) {
     game.input.command('KeyT')
+    assert.equal(game.screen, 'title')
+    game.input.command('ArrowRight')
+    assert.equal(game.cursor, 1)
+    game.input.command('ArrowLeft')
+    assert.equal(game.cursor, 0)
+    game.input.command('ArrowRight')
+    game.input.command(replace ? 'KeyK' : 'KeyJ')
     game.input.command('KeyJ')
     assert.equal(game.category, 1)
     game.input.command('ArrowUp')

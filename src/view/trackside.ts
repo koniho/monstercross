@@ -57,11 +57,12 @@ export class TracksideCamera {
     // the front tyre loom, but leaves room for the rear wheel and the sky.
     const distance = T.MathUtils.clamp(range * 0.59, 4.42, 5.42)
     near.position.copy(center).addScaledVector(direction, distance)
-    near.position.y = f.y + (perch.y - f.y) * Math.min(1, distance / range) + [0.92, 2.18, 0.69][lap] + p.jump * 0.16
+    near.position.y =
+      f.y + (perch.y - f.y) * Math.min(1, distance / range) + [0.92, 2.18, 0.69, 1.56][lap] + p.jump * 0.16
     // Look over the inside of a high bank when the rider hugs that tape.
     const bank = course.mountain ? T.MathUtils.smoothstep(p.side * site.side, f.width - 2, f.width - 0.25) : 0
     near.position.y += bank * T.MathUtils.smoothstep(Math.abs(f.bend), 0.072, 0.188) * 3.66
-    const height = [5.93, 6.91, 5.57][lap] + p.jump * 0.58 + p.onFoot * 0.84
+    const height = [5.93, 6.91, 5.57, 6.15][lap] + p.jump * 0.58 + p.onFoot * 0.84
     near.fov = (2 * Math.atan(height / (2 * near.position.distanceTo(center))) * 180) / Math.PI
     // Keep the road under the tyres all the way to the bottom edge.
     // A fixed distance in front of the rider clips low, wide frames.
@@ -72,7 +73,7 @@ export class TracksideCamera {
           ? distance - 2.73
           : distance * 0.354
     near.lookAt(center)
-    near.rotateZ(site.side * [0.074, -0.039, 0.116][lap])
+    near.rotateZ(site.side * [0.074, -0.039, 0.116, -0.087][lap])
     near.updateProjectionMatrix()
     const fog = scene.fog as T.Fog
     // Sponsor boards face the grandstand. Omit nearby backs and

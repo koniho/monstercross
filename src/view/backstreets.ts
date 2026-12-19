@@ -200,11 +200,18 @@ function fireEscape(b: Batch, x: number, z: number) {
 
 // The loading crew left these broadside in the lane. Paint the open
 // side on both steel faces so it reads on a return trip, too.
-function roadBin(b: Batch, cut: Shortcut, bin: Shortcut['dumpsters'][number], paint: string) {
+export function roadBin(
+  b: Batch,
+  bin: { x: number; z: number; side: number },
+  paint: string,
+  yaw: number,
+  y = 0,
+  pitch = 0,
+) {
   const { halfLength: l, halfWidth: w, height: h } = dumpster
   const open = -Math.sign(bin.side)
   const yellow = '#ffc425'
-  b.push(bin.x, 0, bin.z, 0, -cut.yaw)
+  b.push(bin.x, y, bin.z, 0, -yaw, pitch)
   b.box('#25212c', 0.08, 0.015, 0.04, 2 * l + 0.25, 0.025, 2 * w + 0.16)
   b.box(iron, 0, 0.34, 0, 1.47, 0.25, 2.28)
   b.box(paint, 0, 1.04, 0, 2 * l - 0.22, 1.37, 2 * w - 0.18)
@@ -308,7 +315,7 @@ export class Backstreets extends T.Group {
       const a = course.frame(cut.enter),
         d = course.frame(cut.leave)
       exitSign(b, d.x, d.z, d.width, cut.yaw, cut.sign)
-      for (const bin of cut.dumpsters) roadBin(b, cut, bin, n % 2 ? '#ae4e2c' : '#087460')
+      for (const bin of cut.dumpsters) roadBin(b, bin, n % 2 ? '#ae4e2c' : '#087460', cut.yaw)
       // Build in street coordinates, always looking at the same facade
       // even when this season runs the course backwards.
       const group = new T.Group()

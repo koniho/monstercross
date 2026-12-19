@@ -289,7 +289,7 @@ function attempt(c: Course, mode: 'sprint' | 'brake' | 'carry', lead: number, sk
       ...pedal,
       steer: steer(race),
       sprint: sprint || dig,
-      brake: mode === 'brake' && brakeForBoards(race),
+      brake: mode === 'carry' ? r.speed > 15 && !r.carry : mode === 'brake' && brakeForBoards(race),
       jump,
       carry,
     })

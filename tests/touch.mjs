@@ -176,7 +176,12 @@ try {
   await wait('title')
   const wasMuted = await page.evaluate(() => game.profile.muted)
   await tap('toggleMute')
-  if ((await page.evaluate(() => game.profile.muted)) === wasMuted) await tap('toggleMute') // Unblock playback first.
+  if ((await page.evaluate(() => game.profile.muted)) === wasMuted) {
+    // An autoplay block consumes the first tap. Wait for the audio
+    // context to resume before trying to change the saved preference.
+    await page.waitForFunction(() => !game.soundBlocked)
+    await tap('toggleMute')
+  }
   assert.equal(await page.evaluate(() => game.profile.muted), !wasMuted)
   await tap('toggleMute')
   assert.equal(await page.evaluate(() => game.profile.muted), wasMuted)
@@ -284,12 +289,35 @@ try {
   assert.ok(await action.locator('img').first().isVisible())
   assert.equal(await action.getAttribute('aria-label'), 'Tap to hop. Hold to sprint. Swipe up to boost. 1 left.')
   await until(() => !game.race.player.jump)
+  // Check the warning on the same piece of road, independently of
+  // where an unsteered boost would run into the tape on this device.
+  const warning = await page.evaluate(() => {
+    const rider = game.race.player
+    const speed = rider.speed
+    const control = document.querySelector('[data-control=carry]')
+    const read = (v) => {
+      rider.speed = v
+      touchPad.update(stage.steeringLens)
+      return [control.classList.contains('unsafe'), control.getAttribute('aria-label')]
+    }
+    const states = [read(30), read(8)]
+    read(speed)
+    return states
+  })
+  assert.deepEqual(warning, [
+    [true, 'Too fast to carry. Brake first.'],
+    [false, 'Carry. Hold to run, release to remount.'],
+  ])
   await down(2, 'hop')
   await until(() => game.race.player.sprint)
   assert.ok(await action.locator('img').nth(1).isVisible())
   await lift(2)
   await until(() => !game.race.player.sprint)
   assert.equal(await page.evaluate(() => game.race.player.manualHop), false)
+  await down(2, 'brake')
+  await until(() => game.race.player.speed < 12)
+  await lift(2)
+  assert.ok(!(await button('carry').evaluate((b) => b.classList.contains('unsafe'))))
   await down(2, 'carry')
   await until(() => game.race.player.carry && game.race.player.stride)
   await lift(2)

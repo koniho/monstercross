@@ -61,10 +61,9 @@ function blocks() {
   // double-deck avenue, with stations and warehouses further west.
   fill(-274, 18, -248, 196)
   fill(-237, 18, -180, 68)
-  fill(-162, 18, -101, 52)
-  fill(-83, 52, 48, 70)
-  fill(64, 18, 108, 69)
-  fill(116, 17, 162, 66)
+  fill(-162, 18, -144, 52)
+  fill(-126, 58, 105, 70)
+  fill(124, 17, 162, 66)
   fill(183, 17, 239, 28, true)
   fill(253, 24, 277, 201)
   fill(-237, 86, -212, 163)
@@ -381,7 +380,7 @@ export class Downtown extends T.Group {
     this.add(mesh)
     return { mesh, bounds: mesh.geometry.boundingBox!.clone().translate(mesh.position) }
   })
-  private readonly spills: ReturnType<typeof oilSlicks>
+  readonly spills: ReturnType<typeof oilSlicks>
   constructor(course: Course) {
     super()
     this.spills = oilSlicks(course)
@@ -392,7 +391,9 @@ export class Downtown extends T.Group {
   private box = new T.Box3()
   private hit = new T.Vector3()
 
-  update(camera: T.OrthographicCamera | T.PerspectiveCamera, race: Race) {
+  update(camera: T.OrthographicCamera | T.PerspectiveCamera, race: Race, street = 1) {
+    this.visible = street > 0.006
+    if (!this.visible) return
     const { player, course } = race
     const here = course.frame(player.position, player.side)
     const { origin, direction } = this.ray
@@ -422,6 +423,7 @@ export class Downtown extends T.Group {
         }
         opacity = 0.012 + 0.988 * smooth(low)
       }
+      opacity *= street
       const m = mesh.material
       m.opacity = opacity
       if (m.transparent !== opacity < 1) {

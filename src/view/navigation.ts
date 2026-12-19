@@ -51,9 +51,16 @@ export function pauseOnBack(game: Session) {
   // to the game. Leave normal browser navigation available from the title
   // and after Back has paused a race.
   let armed = Boolean(history.state?.monsterCrossRide)
+  let returning = false
   function sync() {
+    // A visit to the title can be brief (e.g. Dev panel → practice).
+    // Finish removing the old entry before arming Back for the new ride.
+    if (returning) return
     if (game.screen === 'title') {
-      if (armed && history.state?.monsterCrossRide) history.back()
+      if (armed && history.state?.monsterCrossRide) {
+        returning = true
+        history.back()
+      }
       armed = false
     } else if (!armed && game.input.usingTouch && game.screen !== 'pause') {
       try {
@@ -67,6 +74,11 @@ export function pauseOnBack(game: Session) {
   window.addEventListener('popstate', () => {
     const wasArmed = armed
     armed = Boolean(history.state?.monsterCrossRide)
+    if (returning) {
+      returning = false
+      if (game.screen !== 'title') sync()
+      return
+    }
     if (wasArmed && !armed) {
       goBack(game)
       sync() // A confirmation can close without changing screens.

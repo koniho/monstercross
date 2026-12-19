@@ -1,4 +1,5 @@
 import type * as T from 'three'
+import { park, fountain, lowerWacker } from '../game/riverfront.ts'
 import { alleyLayout, riverStreets } from '../game/stages.ts'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
@@ -15,7 +16,6 @@ const red = '#bc3636',
   yellow = '#ffbe25'
 const texels = 2048,
   span = 640
-const park = [-166, -164, 152, 114]
 
 // A single street plan stays locked to the scenery and both directions
 // of travel. The river shader only animates the strip between the quays.
@@ -56,6 +56,8 @@ export function cityFloor() {
     // decks sit above the animated river and supply their own surface.
     const { nodes } = alleyLayout
     for (let i = 0; i < nodes.length; i++) {
+      // The street overhead continues straight across the cutaway.
+      if (i === lowerWacker.node + 1 || i === lowerWacker.node + 2) continue
       const [x, z] = nodes[i]
       const [u, v] = nodes[(i + 1) % nodes.length]
       if (Math.min(Math.abs(z), Math.abs(v)) >= 14) street(x, z, Math.hypot(u - x, v - z), Math.atan2(x - u, v - z))
@@ -68,7 +70,7 @@ export function cityFloor() {
       for (let i = 0; i < 9; i++) c.fillRect(dir * 14 - 12 + i * 3, 182, 0.13, 5)
     }
     // The park's perimeter paths tie into an open gravel entrance.
-    const [x, z, w, d] = park
+    const { west: x, north: z, width: w, depth: d } = park
     c.fillStyle = '#dfcda4'
     c.fillRect(x - 1, z - 1, w + 2, d + 2)
     c.fillStyle = '#81aa55'
@@ -87,14 +89,27 @@ export function cityFloor() {
       [-150, -51],
     ]) {
       c.beginPath()
-      c.moveTo(-112, -114)
+      c.moveTo(fountain.x, fountain.z)
       c.lineTo(a, b)
       c.stroke()
     }
     c.fillStyle = '#e7d4aa'
     c.beginPath()
-    c.arc(-112, -114, 8.4, 0, TAU)
+    c.arc(fountain.x, fountain.z, 9, 0, TAU)
     c.fill()
+    // Continue the ring walk across the small island between the paths.
+    for (const [radius, width, tone] of [
+      [8.82, 0.62, '#ae7045'],
+      [7.42, 0.32, '#957263'],
+      [fountain.radius, 8.2, '#b26e42'],
+      [fountain.radius, 7.1, '#ddc297'],
+    ] as const) {
+      c.strokeStyle = tone
+      c.lineWidth = width
+      c.beginPath()
+      c.arc(fountain.x, fountain.z, radius, 0, TAU)
+      c.stroke()
+    }
     // Loading alleys, concrete door aprons and contact shadows.
     for (const [x, z, w, d, h] of lots) {
       c.fillStyle = '#4b485855'
@@ -265,10 +280,35 @@ function curbside(b: Batch, signs: Signs) {
   }
 }
 
-function parkland(b: Batch, offRoad: (x: number, z: number, radius: number) => boolean) {
+function picnic(b: Batch, x: number, z: number, angle: number, cooler: string) {
+  b.push(x, 0, z, 0, angle)
+  const wood = '#aa542d'
+  b.box('#516835', 0, -0.066, 0, 4.35, 0.019, 2.97)
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      b.beam(ink, [end * 1.45, 0, side * 1.18], [end * 1.45, 1.38, -side * 0.16], 0.17, 'box')
+      b.box(steel, end * 1.45, 0.56, 0, 0.17, 0.2, 2.86)
+    }
+    b.box(wood, 0, 0.76, side * 1.24, 4.38, 0.18, 0.55)
+    b.box('#f9ad50', 0, 0.856, side * 1.24, 4.38, 0.034, 0.5)
+  }
+  for (let i = -2; i <= 2; i++) {
+    b.box(wood, 0, 1.42, 0.298 * i, 4.36, 0.16, 0.284)
+    b.box(i % 2 ? '#cc7131' : '#f39239', 0, 1.509, 0.298 * i, 4.34, 0.04, 0.275)
+  }
+  b.box(cooler, -1.02, 1.85, 0, 1.08, 0.65, 0.78)
+  b.box(cream, -1.02, 2.19, 0, 1.12, 0.14, 0.84)
+  b.part('disc', cream, 0.59, 1.55, 0.22, 0.34, 0.052, 0.34)
+  b.part('tube', red, 1.43, 1.76, -0.31, 0.144, 0.46, 0.144)
+  b.part('tube', cream, 1.43, 2, -0.31, 0.157, 0.067, 0.157)
+  b.pop()
+}
+
+function parkland(b: Batch, course: Course, offRoad: (x: number, z: number, radius: number) => boolean) {
   const rand = randomSource(79125)
   const props: { x: number; z: number; radius: number }[] = []
-  b.push(-112, 0, -114)
+  const { x: cx, z: cz } = fountain
+  b.push(cx, 0, cz)
   b.part('disc', steel, 0, 0.1, 0, 6.32, 0.48, 6.32)
   b.part('disc', stone, 0, 0.52, 0, 6.12, 0.46, 6.12)
   b.part('disc', '#30bcbe', 0, 0.76, 0, 5.7, 0.08, 5.7)
@@ -284,10 +324,45 @@ function parkland(b: Batch, offRoad: (x: number, z: number, radius: number) => b
   }
   b.part('taper', '#acf2eb', 0, 3.87, 0, 0.31, 2, 0.31)
   b.pop()
-  props.push({ x: -112, z: -114, radius: 7.5 })
+  props.push({ x: cx, z: cz, radius: 8.6 })
+  // Reserve both grass verges for each dog's turnaround.
+  for (const site of course.city!.crossings) {
+    for (const side of [-1, 1]) {
+      const { x, z } = course.frame(site.s, side * site.radius)
+      props.push({ x, z, radius: 2.9 })
+    }
+    // Keep the paw sign on the far verge, clear of both the dog and
+    // the rider, a few bike lengths before the gap in the rail.
+    const warning = course.frame(site.s - 5.6, course.reverse ? -5.3 : 5.3)
+    props.push({ ...warning, radius: 1.2 })
+    b.box(steel, warning.x, warning.y + 1.12, warning.z, 0.17, 2.4, 0.18)
+    b.push(warning.x, warning.y + 2.39, warning.z, -0.56, -0.22)
+    b.box(ink, 0, 0, 0, 1.93, 1.93, 0.16, 0, 0, Math.PI / 4)
+    b.box(yellow, 0, 0, 0.09, 1.71, 1.71, 0.08, 0, 0, Math.PI / 4)
+    b.ball(ink, 0, -0.24, 0.15, 0.42, 0.34, 0.06)
+    for (const toe of [-1.5, -0.5, 0.5, 1.5]) {
+      b.ball(ink, toe * 0.32, 0.66 - Math.abs(toe) * 0.25, 0.15, 0.14, 0.2, 0.06)
+    }
+    b.pop()
+  }
+  for (const [x, z, angle] of [
+    [-40, -95, -0.23],
+    [-47, -126, 0.58],
+    [-80, -128, -0.15],
+    [-88, -99, 1.2],
+    [-94, -88, -0.61],
+    [-130, -87, 0.61],
+    [-140, -116, 1.19],
+    [-148, -133, -0.25],
+    [-147, -154, 0.57],
+  ]) {
+    if (!offRoad(x, z, 2.75)) continue
+    picnic(b, x, z, angle, x % 2 === 0 ? '#e92950' : aqua)
+    props.push({ x, z, radius: 2.77 })
+  }
   for (let i = 0; i < 212; i++) {
-    const x = park[0] + 3 + rand() * (park[2] - 6),
-      z = park[1] + 3 + rand() * (park[3] - 6)
+    const x = park.west + 3 + rand() * (park.width - 6),
+      z = park.north + 3 + rand() * (park.depth - 6)
     if (!offRoad(x, z, 5.1) || props.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2.3)) continue
     const scale = 0.68 + rand() * 0.44
     b.push(x, 0, z, 0, rand() * TAU, 0, scale)
@@ -308,7 +383,7 @@ export function riverwalk(
   signs: Signs,
 ) {
   const props = lots.map(([x, z, w, d]) => ({ x, z, radius: Math.hypot(w, d) / 2 }))
-  props.push(...parkland(b, offRoad))
+  props.push(...parkland(b, course, offRoad))
   curbside(b, signs)
   riverBridge(b, course, course.river[0], red)
   riverBridge(b, course, course.river[1], '#39788b')

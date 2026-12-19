@@ -1,5 +1,14 @@
 import { points, prizes, roster } from '../game/profile.ts'
-import { categories, catUp, eventAt, highestCategory, roundAt, schedule, promoted } from '../game/season.ts'
+import {
+  categories,
+  catUp,
+  eventAt,
+  highestCategory,
+  roundAt,
+  schedule,
+  promoted,
+  seasonLaps,
+} from '../game/season.ts'
 import { printDate } from '../game/photos.ts'
 import type { Session } from '../game/session.ts'
 import { mesh, tear } from './flyer.ts'
@@ -25,7 +34,15 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
   const max = game.maxCategory
   g.label('Category' + (pad || touch ? '' : '   ↑ ↓'), x + 6, y + 415, 26, dark)
   const goal = game.category === categories.length - 1 ? 'Win the World Cup' : catUp + ' pts to Cat Up'
-  g.label('8 races  +  Alley Cat     /     ' + goal, x + 651, y + 415, 25, dark, 'right', 482)
+  g.label(
+    '8 × ' + seasonLaps(game.category) + ' laps  +  Alley Cat   /   ' + goal,
+    x + 651,
+    y + 415,
+    25,
+    dark,
+    'right',
+    482,
+  )
   categories.forEach((name, i) => {
     const a = x + 164 * i
     const selected = game.category === i

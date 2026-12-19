@@ -11,6 +11,7 @@ import { Batch } from './batch.ts'
 import { Backstreets } from './backstreets.ts'
 import muralURL from '../art/alley-murals.webp'
 import { LowerWacker } from './wacker.ts'
+import { drawTraffic } from './traffic.ts'
 import { Downtown } from './downtown.ts'
 import { Effects } from './effects.ts'
 import { Showcase } from './showcase.ts'
@@ -202,6 +203,7 @@ export class Stage {
     this.renderer.setRenderTarget(null)
   }
   private *buildCourse(course: Course) {
+    if (this.wacker) this.streetVisibility(1)
     this.alleys?.dispose()
     this.alleys = undefined
     this.wacker?.dispose()
@@ -260,7 +262,7 @@ export class Stage {
     if (course.alley) {
       this.downtown = new Downtown(course)
       yield
-      this.wacker = new LowerWacker(course, b, signs)
+      this.wacker = new LowerWacker(course, this.downtown.spills.material)
       this.alleys = new Backstreets(course, b, muralURL)
       this.field.add(this.downtown, this.wacker, this.alleys)
       yield
@@ -496,9 +498,13 @@ export class Stage {
       this.active = top
     }
     this.active.updateMatrixWorld(true)
-    this.alleys?.update(this.active, alleyBlend ? this.course.shortcut(race.player.position) : undefined)
-    this.downtown?.update(this.active, race)
-    this.wacker?.update(race.course, race.player.position)
+    if (this.wacker) {
+      const street = this.wacker.update(race.player.position)
+      this.streetVisibility(street)
+      this.downtown!.update(this.active, race, street)
+      if (this.alleys!.visible)
+        this.alleys!.update(this.active, alleyBlend ? this.course.shortcut(race.player.position) : undefined)
+    }
     // A mobile viewport usually sees only a small piece of the track.
     // Cull before posing the animated models in each instanced batch.
     if (this.touch)
@@ -532,6 +538,25 @@ export class Stage {
     return false
   }
 
+  private streetVisibility(street: number) {
+    const visible = street > 0.006
+    // Keep the moving riders and road below the cutaway. The surface
+    // crowd, banners and towers all disappear as the rider descends.
+    this.ground.visible = visible
+    const m = this.ground.material
+    m.opacity = street
+    if (m.transparent !== street < 1) {
+      m.transparent = street < 1
+      m.depthWrite = !m.transparent
+      m.needsUpdate = true
+    }
+    this.venue.fade(street)
+    this.effects.people.fade(street)
+    this.effects.press.fade(street)
+    this.signs.visible = this.alleys!.visible = visible
+    this.surface!.underground(!visible)
+  }
+
   private drawRiders(
     race: Race,
     time: number,
@@ -546,6 +571,7 @@ export class Stage {
     b.quality = detail || race.training ? 'high' : this.quality
     b.begin()
     contact.begin()
+    if (race.traffic) drawTraffic(b, contact, race, motion)
     if (!site) for (const bridge of this.bridges) bridge.update(race.player.position)
     const speaker = motion && exchange ? race.riders.find((r) => r.avatar === exchange.line[0]) : undefined
     const listener = motion && exchange ? race.riders.find((r) => r.avatar === exchange.other) : undefined
@@ -553,14 +579,16 @@ export class Stage {
     const lane = !site && this.inAlley && this.course.shortcut(race.player.position)
     for (const r of race.riders) {
       const f = this.course.frame(r.position, r.side)
+      if (r.id && this.wacker && !this.ground.visible && f.y >= 0) continue
       if (r.id && inFrame && !inFrame(f)) continue
-      if (r.id && lane && r.position < race.player.position) {
-        // A drafting rival is between the camera and the player. Keep
-        // shoulder-to-shoulder battles visible without filling the lens.
+      if (r.id && lane) {
+        // A rider between the lens and the player can fill the screen.
+        // Cull on the camera side only, preserving side-by-side battles.
         const p = this.course.frame(race.player.position, race.player.side)
         const dx = p.x - f.x,
           dz = p.z - f.z
-        if (dx * Math.cos(lane.yaw) + dz * Math.sin(lane.yaw) > 1.6) continue
+        const behind = dx * Math.cos(lane.yaw) + dz * Math.sin(lane.yaw)
+        if (lane.frontView ? behind < -6 : behind > 1.6) continue
       }
       if (r.id && this.touch && !site) {
         // Include the raised bike, the shadow beneath a jump and the

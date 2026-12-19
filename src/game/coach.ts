@@ -5,6 +5,7 @@ import { drills, type Drill } from './training.ts'
 import { hopNow, isRunning, packedSandGrip } from './rider.ts'
 import { upcomingGap } from './barriers.ts'
 import { itemText } from './feedback.ts'
+import { unsafeCarry } from './physics.ts'
 
 const cheers: Record<Drill, string> = {
   pedal: 'There you go!',
@@ -64,6 +65,8 @@ export function coachLine(game: Session) {
       ? say('You sank!', 'Sprint or shoulder the bike early.', 'now')
       : say('Ouch. One more go?', again + ' to line up again.', 'now')
   if (r.pivoting) return say('Turn on foot!', ride + ' to ride or ' + carry + ' to run.')
+  if (next === 'carry' && unsafeCarry(race, r))
+    return say('Too fast to lift!', brake + ' before you shoulder the bike.', 'now')
   if (r.blocked === onTape) return say('Ease off the tape!', turn + ' to ride away.', 'now')
   if (r.blocked) return say('Turn back into the field!', turn + '.')
   if (Math.abs(r.position - practiceHill.x) < 6 && !(t.last === 'hill' && t.celebrate)) {

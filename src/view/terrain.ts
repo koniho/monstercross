@@ -132,7 +132,15 @@ function* paintRoad(c: Paint, course: Course) {
     const a = yAt(segment.start),
       b = yAt(course.segments[i + 1]?.start ?? course.length)
     const paved = (course.beach || course.vegas || course.alley) && field === 'cobbles'
-    const base = paved ? (course.alley ? '#465571' : '#535b66') : field === 'ice' ? '#4cb6df' : surfaces[field].color
+    const base = paved
+      ? course.alley
+        ? '#465571'
+        : '#535b66'
+      : course.alley && field === 'dirt'
+        ? '#dcc093'
+        : field === 'ice'
+          ? '#4cb6df'
+          : surfaces[field].color
     c.fillStyle = base
     c.fillRect(0, a, W, b - a + 2)
     if (field === 'wood') {
@@ -479,6 +487,22 @@ function* paintRoad(c: Paint, course: Course) {
     grit(i % 2 ? x : W - x, random() * H, 1 + random() * 10, 1 + random() * 6, i % 3 ? '#53362783' : '#fff59c8f')
   }
   if (course.alley) {
+    if (course.park) {
+      const from = yAt(course.park.start),
+        to = yAt(course.park.end)
+      for (const left of [0, W - 26]) {
+        c.fillStyle = '#875039'
+        c.fillRect(left, from, 26, to - from)
+        for (let y = from; y < to - 2; y += 3.7) {
+          c.fillStyle = '#da8951'
+          c.fillRect(left + 1, y, 24, 2.7)
+        }
+      }
+      for (let y = from + 5; y < to - 2; y += 14.6) {
+        c.fillStyle = '#88543164'
+        c.fillRect(26, y, W - 52, 0.72)
+      }
+    }
     // Ladder crosswalks continue the grid of side streets on the plaza.
     for (const mark of [
       25,
@@ -540,7 +564,7 @@ export function* track(course: Course, b: Batch) {
         )
         const cool = 1 - smooth(light - 0.35)
         if (course.lower && f.y < 0) {
-          const { dark, lamp } = tunnelLight(f.x)
+          const { dark, lamp } = tunnelLight(course, s)
           colors.push(
             mix(light, 0.21 + 2.66 * lamp, dark),
             mix(light, 0.23 + 0.94 * lamp, dark),
@@ -699,7 +723,18 @@ export function* track(course: Course, b: Batch) {
   const m = new T.Mesh(g, [main, banks, ...decks])
   m.receiveShadow = true
   m.castShadow = true
-  return Object.assign(m, { paint, mud: mudPrint(main, course), decks, banks, groundAt: land?.at ?? (() => 0) })
+  // A fully opened cutaway only needs the lower road's triangles.
+  const start = course.lower ? Math.round((course.lower.start * n) / course.length) * 6 : 0
+  const end = course.lower ? Math.round((course.lower.end * n) / course.length) * 6 : 0
+  const underground = (below: boolean) => g.setDrawRange(below ? start : 0, below ? end - start : Infinity)
+  return Object.assign(m, {
+    paint,
+    mud: mudPrint(main, course),
+    decks,
+    banks,
+    groundAt: land?.at ?? (() => 0),
+    underground,
+  })
 }
 
 export function groundDetails(b: Batch, course: Course) {

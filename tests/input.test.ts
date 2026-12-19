@@ -57,6 +57,49 @@ function setup(start = 201, speed = 14, track = course) {
   return { r, race, key, tap, frames, hops, keys, profile }
 }
 
+test('Carry is never a free downhill brake. A keyboard or touch lift at speed causes one fall', () => {
+  const city = new Course(false, 'alley')
+  for (const touch of [false, true])
+    for (const slow of [false, true]) {
+      const { race, r, keys, key, frames } = setup(city.lower!.start + 3, 18, city)
+      frames(65)
+      assert.ok(!r.sprint && r.speed > 19.5)
+      if (slow) {
+        key('KeyS', true)
+        frames(25)
+        key('KeyS', false)
+        assert.ok(r.speed < 16)
+      }
+      if (touch) {
+        keys.enableTouch()
+        keys.touch.carry = true
+      } else key('KeyK', true)
+      frames(24)
+      assert.equal(r.carry, slow)
+      assert.equal(!!r.crash, !slow)
+      if (!slow) {
+        assert.equal(r.overBars, 0)
+        assert.equal(r.stamina, 0.7)
+        frames(105)
+        assert.ok(r.carry && !r.crash)
+        assert.equal(race.events.filter((e) => e.kind === 'crash').length, 1)
+      }
+    }
+})
+
+test('A sprint boost chord spends a can at speed. Releasing J into a fast dismount still crashes', () => {
+  const { race, r, key, frames } = setup(43, 19.6)
+  r.cans = 1
+  key('KeyJ', true)
+  key('KeyK', true)
+  frames(14)
+  assert.ok(!r.carry && r.boost && !r.crash && r.cans === 0)
+  key('KeyJ', false)
+  frames()
+  assert.ok(r.crash && !r.carry && !r.boost)
+  assert.equal(race.events.filter((e) => e.kind === 'crash').length, 1)
+})
+
 test('Screen steering follows the projected bike on hills, banks and reverse courses', () => {
   for (const i of stages.keys())
     for (const reverse of [false, true]) {
@@ -430,8 +473,8 @@ test('J + K hands control to the remaining key in either order, with no hop or s
   }
 })
 
-test('Letting go of J in flight shoulders the bike as soon as the wheels land', () => {
-  const { r, key, frames, tap, hops } = setup(90)
+test('Letting go of J in a low-speed hop shoulders the bike on landing', () => {
+  const { r, key, frames, tap, hops } = setup(90, 7)
   tap('KeyJ')
   frames(8)
   assert.ok(r.jump)
@@ -496,7 +539,7 @@ test('Remapped chords, a direct boost and carry, and an empty rack all respect t
 
 test('Switch straight from a boosted run to a sprint or from a boosted sprint to a run', () => {
   for (const held of ['KeyJ', 'KeyK']) {
-    const { r, key, frames, race, hops } = setup(43)
+    const { r, key, frames, race, hops } = setup(43, 5)
     key('KeyW', false)
     key(held, true)
     frames(40)

@@ -215,7 +215,12 @@ function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
   const race = new Race(course, freshProfile(), 3)
   const r = race.player
   const side = how === 'ramp' ? 2.85 : -2.25
-  Object.assign(r, { position: run.foot - 6, side, speed: how === 'ramp' ? 9.5 : 17, launched: true })
+  Object.assign(r, {
+    position: run.foot - 6,
+    side,
+    speed: how === 'ramp' ? 9.5 : how === 'run' ? 16 : 17,
+    launched: true,
+  })
   let ticks = 0
   // Allow a second for a tumble and recovery on the longest climb.
   const limit = how === 'ride' ? 6 : 5

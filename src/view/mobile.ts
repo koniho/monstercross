@@ -14,7 +14,7 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   const tips = [
     ['Pedal', 'Hold the circle to ride. Lift to coast.'],
     ['Steer', 'Point Pedal where you want to go.'],
-    ['Carry', 'Hold the top button to run. Lift to remount.', controls.carry, dark],
+    ['Carry', 'Hold to run. Pink slash? Brake first.', controls.carry, dark],
     ['Hop', 'Tap the middle button to jump.', controls.hop, gold],
     ['Sprint', 'Hold the middle button to sprint.', controls.sprint, pink],
     ['Boost', 'Swipe up on the middle button to use a can.', controls.boost, gold],

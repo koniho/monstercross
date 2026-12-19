@@ -93,7 +93,7 @@ try {
     await wait('race')
     assert.deepEqual(
       await page.evaluate(() => [game.race.player.avatar, game.race.course.reverse, game.race.course.laps]),
-      [1, mobile, 2],
+      [1, mobile, 3],
     )
     await action('Escape', 'pause')
     await wait('pause')
@@ -104,7 +104,8 @@ try {
     await page.reload()
     await wait('title')
     await snap('resume')
-    await action('t', 'play')
+    if (!mobile) await page.keyboard.press('ArrowRight')
+    await action('k', 'play')
     await wait('opening')
     await action('k', 'riders')
     await wait('riders')
@@ -121,7 +122,8 @@ try {
       if (slot === 4 || slot === 0) await snap('start-' + slot)
       assert.deepEqual(await recordCounts(), [slot, 0, 0])
       const current = await page.evaluate(async (late) => {
-        const { steer, brakeForBoards, brakeForDescent, tapForBoard } = await import('/tests/steering.ts')
+        const { steer, brakeBeforeCarry, brakeForBoards, brakeForDescent, tapForBoard } =
+          await import('/tests/steering.ts')
         const { neutral } = await import('/src/game/rider.ts')
         const { race, input } = game
         const r = race.player,
@@ -137,7 +139,8 @@ try {
             const sand = c.surface(s) === 'sand'
             const climb = c.runUpAt(s, 8)
             const drop = c.alley && race.items.find((i) => i.s > s && i.s < s + 17)
-            keys.pedal = race.phase !== 'ready' && (!late || race.time > 13)
+            // Give the rematch run a clear deficit even with a favourable pack.
+            keys.pedal = race.phase !== 'ready' && (!late || race.time > 18)
             const target = s + 4.4 + 0.33 * r.speed
             const cut = c.shortcut(target)
             keys.steer = steer(race, cut ? cut.aim(c, target) : drop ? drop.side : climb ? -1.8 : 0)
@@ -145,11 +148,12 @@ try {
             keys.sprint = !keys.brake && (r.stamina > 0.32 || sand)
             keys.jump = tapForBoard(race)
             keys.carry = !!climb || c.inBog(s) || (sand && !!c.beach)
+            brakeBeforeCarry(race, keys)
           } else keys.jump = false
           return keys
         }
         function advance(until) {
-          for (let j = 0; j < 2000 && game.screen === 'race' && r.position < until; ++j) game.update(0.1)
+          for (let j = 0; j < 4400 && game.screen === 'race' && r.position < until; ++j) game.update(0.1)
         }
         window.rideOut = () => advance(c.cuts[0].end + 20)
         window.rideUnder = () => advance(c.lower.middle - 5)
@@ -200,13 +204,17 @@ try {
           await page.evaluate(() => rideUnder())
           await page.waitForFunction(
             () => {
-              const bays = stage.wacker.sections
+              const { ribs, works } = stage.wacker
               const { course, player } = game.race
               return (
                 course.height(player.position) < -11 &&
                 !stage.inAlley &&
-                bays.some((b) => b.joist && !b.surface.visible && !b.joist.visible) &&
-                bays.some((b) => b.joist && b.surface.visible && b.joist.visible)
+                !stage.ground.visible &&
+                !stage.venue.visible &&
+                !stage.downtown.visible &&
+                works.visible &&
+                ribs.some(({ batch }) => !batch.visible) &&
+                ribs.some(({ batch }) => batch.visible)
               )
             },
             null,

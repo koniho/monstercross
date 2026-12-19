@@ -432,18 +432,24 @@ export class RaceCamera {
         const entry = (along - start) / Math.min(28, middle - 8 - start)
         const exit = (end - along) / Math.min(27, end - middle - 4)
         const t = smooth(Math.min(entry, exit)) * (1 - returning)
-        const turn = signed(-Math.PI / 2 - cutLane.yaw - bearing, TAU)
-        const rear = Math.max(11.6, 14.2 / aspect)
-        const size = height * (rear / height) ** t
+        // Southbound streets already point down-left. Keep that direction
+        // on screen, with the camera ahead and the road below the rider.
+        const front = cutLane.frontView
+        const direction = front ? -1 : 1
+        const turn = signed((-direction * Math.PI) / 2 - cutLane.yaw - bearing, TAU)
+        // Perspective enlarges a near obstacle. Pull back a little so
+        // approaching bins and planks enter the frame in time to react.
+        const laneHeight = Math.max(front ? 18 : 11.6, 14.2 / aspect)
+        const size = height * (laneHeight / height) ** t
         // Blend the rider's position in screen units. Interpolating
         // world metres directly would shove them off-centre as we zoom.
         const scale = ((1 - t) * size) / height
-        const offset = across * t
+        const offset = across * t * direction
         return {
           x: here.x + (this.follow.x - here.x) * scale - offset,
-          z: z + (this.follow.z - z) * scale - (size * 0.286 * t) / vertical,
+          z: z + (this.follow.z - z) * scale - (size * (front ? -0.193 : 0.286) * t) / vertical,
           height: size,
-          pitch: mix(this.pitch, 1.105, t),
+          pitch: mix(this.pitch, front ? 0.91 : 1.105, t),
           bearing: bearing + turn * t,
           laneOffset: offset,
           alleyBlend: t,
