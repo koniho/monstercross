@@ -85,6 +85,11 @@ try {
     await action('j', 'play')
     await wait('opening')
     await action('k', 'riders')
+    if (!mobile) {
+      await wait('race')
+      assert.ok(await page.evaluate(() => game.introTraining && !game.season))
+      await page.keyboard.press('Enter')
+    }
     await wait('riders')
     await action('ArrowRight', 'pick', 1)
     await snap('riders')

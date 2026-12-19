@@ -8,13 +8,13 @@ const ink = '#171729',
   glass = '#233852',
   cream = '#fff1cf',
   yellow = '#ffbf29'
-const stripes = ['#ee2458', '#0bb5ad', '#ef462b']
+const stripes = ['#ee2458', '#0bb5ad', '#ef462b', '#a362f2', '#ffbf29']
 
 // Street buses and the shadows below them share the peloton batches.
 // The outline, wheels and bumpers stay within the collision footprint.
 function bus(b: Batch, vehicle: Bus) {
   const { halfLength: l, halfWidth: w, height: h } = busBody
-  const red = stripes[vehicle.id]
+  const red = stripes[vehicle.id % stripes.length]
   b.box(ink, 0, 0.54, 0, 2 * l - 0.32, 0.49, 2 * w - 0.16)
   b.box(cream, 0, 1.85, 0, 2 * l - 0.26, 2.89, 2 * w - 0.12)
   b.box('#234994', 0, 0.73, 0, 2 * l - 0.23, 0.61, 2 * w - 0.06)
@@ -64,19 +64,23 @@ function bus(b: Batch, vehicle: Bus) {
 
 const coats = [
   ['#bd6328', '#432637', '#00ddcf'],
+  ['#d9c6b6', '#6e4d48', '#f32c73'],
   ['#272032', '#191521', '#ff335f'],
+  ['#855341', '#362132', '#ffca2b'],
   ['#e99736', '#ac4a22', '#2660cb'],
+  ['#faefd8', '#232333', '#ef2252'],
+  ['#483541', '#1d1524', '#2ef7e3'],
 ]
 
 function dog(b: Batch, index: number, time: number, speed: number) {
-  const [fur, ear, collar] = coats[index]
+  const [fur, ear, collar] = coats[index % coats.length]
   const phase = time * 15.6 + index * 1.7
   const run = Math.min(1, speed / 7)
   const bound = Math.sin(phase)
   const lift = run * Math.max(0, bound) * 0.17
   b.push(0, lift, 0, 0, 0, bound * 0.064)
   b.ball(fur, 0, 0.81, 0, 0.77, 0.37, 0.34)
-  b.ball(index === 0 ? ear : fur, -0.23, 0.99, 0, 0.48, 0.206, 0.32)
+  b.ball(index === 0 || index === 5 ? ear : fur, -0.23, 0.99, 0, 0.48, 0.206, 0.32)
   b.ball(cream, 0.42, 0.86, 0, 0.31, 0.39, 0.31)
   b.beam(collar, [0.45, 0.96, 0], [0.54, 1.12, 0], 0.355)
   b.ball(yellow, 0.73, 0.947, 0, 0.106)
@@ -118,17 +122,22 @@ export function drawTraffic(b: Batch, shadow: Batch, race: Race, motion: boolean
     shadow.box('#211e35', 0, 0, 0, 11.38, 0.02, 3.16)
     shadow.pop()
   }
-  for (const [i, d] of traffic.dogs.entries()) {
-    if (Math.abs(course.gap(d.s, player.position)) > 85) continue
-    const f = course.frame(d.s, d.side)
-    b.push(f.x, f.y, f.z, 0, -f.yaw - d.angle)
-    dog(b, i, time, d.speed)
+  const drawDog = (i: number, x: number, y: number, z: number, yaw: number, speed: number) => {
+    b.push(x, y, z, 0, -yaw)
+    dog(b, i, time, speed)
     b.pop()
-    shadow.push(f.x, Math.max(-0.056, f.y + 0.038), f.z, 0, -f.yaw - d.angle)
+    shadow.push(x, Math.max(-0.056, y + 0.038), z, 0, -yaw)
     shadow.part('disc', '#302139', 0, 0, 0, 1.01, 0.013, 0.34)
     shadow.pop()
   }
-  if (motion && Math.abs(course.gap(course.park!.centre, player.position)) < 105) {
+  for (const [i, d] of traffic.dogs.entries()) {
+    if (Math.abs(course.gap(d.s, player.position)) > 85) continue
+    const f = course.frame(d.s, d.side)
+    drawDog(i, f.x, f.y, f.z, f.yaw + d.angle, d.speed)
+  }
+  if (Math.abs(course.gap(course.park!.centre, player.position)) >= 105) return
+  for (const [i, d] of traffic.chase.entries()) drawDog(traffic.dogs.length + i, d.x, 0, d.z, d.yaw, d.speed)
+  if (motion) {
     for (let i = 0; i < 16; i++) {
       const angle = (i * TAU) / 16,
         t = (time * 1.41 + i * 0.38) % 1

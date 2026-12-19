@@ -2,6 +2,8 @@ import { fence, sideline } from '../game/field.ts'
 import { crossing } from '../game/photographer.ts'
 import { photoSpots, nearRail } from '../game/photos.ts'
 import { plankDepth } from '../game/barriers.ts'
+import { fountain } from '../game/riverfront.ts'
+import { chaseRadius } from '../game/traffic.ts'
 import * as T from 'three'
 import type { Course, Frame } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
@@ -108,6 +110,12 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   const opening = (s: number, sign: number) => {
     if (course.lower && s >= course.lower.start && s <= course.lower.end) return true
     if (course.city?.crossings.some((site) => Math.abs(site.s - s) < 2.68)) return true
+    // Leave two gaps in the inside rail where the dogs complete their
+    // circle across the grass and the riders follow the park paths.
+    if (course.park && s > course.park.loop && s < course.park.out && sign === (course.reverse ? -1 : 1)) {
+      const p = course.frame(s, sign * (course.width(s) + 0.06))
+      if (Math.abs(Math.hypot(p.x - fountain.x, p.z - fountain.z) - chaseRadius) < 1.25) return true
+    }
     const cut = course.shortcut(s)
     if (!cut || cut.sign !== sign) return false
     const { near, far } = cut.band(s)

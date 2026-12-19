@@ -30,7 +30,7 @@ function environment(t: TestContext, profile = freshProfile()) {
   return window
 }
 test('A stalled audio device cannot trap the rider on the opening animation', (t) => {
-  environment(t)
+  environment(t, { ...freshProfile(), trainingSeen: true })
   const game = new Session()
   game.titlePosition = () => 0.005
   game.profile.motion = true
@@ -40,6 +40,57 @@ test('A stalled audio device cannot trap the rider on the opening animation', (t
   assert.ok(game.titleTime > 1.7)
   for (let i = 0; i < 60; i++) game.update(1 / 60)
   assert.equal(game.screen, 'riders')
+})
+
+test('First desktop play enters Training once and Reset All restores it', async (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('play')
+  game.input.command('Escape')
+  assert.ok(game.firstPlay)
+  game.input.command('KeyK')
+  game.update(2.3)
+  assert.equal(game.screen, 'race')
+  assert.ok(game.introTraining)
+  assert.equal(game.profile.seasons.active, undefined)
+  game.input.command('Enter')
+  assert.equal(game.screen, 'riders')
+  assert.ok(game.seasonPicker && !game.race.training)
+  assert.equal(game.profile.seasons.active, undefined)
+  const reloaded = new Session()
+  reloaded.profile.motion = false
+  reloaded.act('play')
+  assert.equal(reloaded.screen, 'riders')
+  reloaded.act('title')
+  t.mock.method(reloaded.album, 'clear', async () => true)
+  reloaded.act('help')
+  reloaded.act('resetAll')
+  reloaded.input.command('ArrowRight', 'right')
+  reloaded.input.command('KeyJ')
+  await Promise.resolve()
+  assert.equal(reloaded.screen, 'title')
+  assert.ok(new Session().firstPlay)
+  reloaded.act('play')
+  assert.ok(reloaded.introTraining)
+  reloaded.act('riders')
+  assert.equal(reloaded.screen, 'riders')
+  reloaded.act('startSeason')
+  assert.equal(reloaded.race.course.stage, 0)
+  assert.ok(reloaded.season)
+})
+
+test('Mobile and returning desktop players keep their existing season entry', (t) => {
+  const window = environment(t)
+  const native = new Session(false, true)
+  const returning = new Session()
+  returning.profile.races = 1
+  window.matchMedia = () => ({ matches: true })
+  for (const game of [native, returning, new Session()]) {
+    game.profile.motion = false
+    game.act('play')
+    assert.equal(game.screen, 'riders')
+    assert.ok(game.seasonPicker)
+  }
 })
 function finish(game: Session, rank = 0) {
   game.update(0.8)
@@ -302,6 +353,8 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
   let game = new Session()
   game.input.command('PadA')
   game.input.command('PadA')
+  assert.ok(game.introTraining)
+  game.input.command('PadRS')
   game.input.command('PadLeft')
   assert.equal(game.riderIndex, 3)
   game.act('category', 2)
@@ -597,7 +650,7 @@ test('Reloading an unsettled shop stop keeps the award and visits the shop once'
 })
 
 test('The season picker can switch to stages. Returning keeps the chosen courier', (t) => {
-  environment(t)
+  environment(t, { ...freshProfile(), trainingSeen: true })
   const game = new Session()
   game.profile.motion = true
   for (const key of ['ArrowRight', 'Enter', 'Space', 'ArrowLeft', 'PadRight']) {

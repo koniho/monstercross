@@ -71,6 +71,8 @@ try {
     [],
   )
   await page.evaluate(() => {
+    // Exercise the returning player's uninterrupted title-to-picker transition.
+    game.profile.trainingSeen = true
     window.titleDraws = { portraits: 0, course: 0 }
     for (const [target, method, label] of [
       [hud, 'portrait', 'portraits'],

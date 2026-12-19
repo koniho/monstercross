@@ -156,6 +156,17 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     titleFont,
     85 * scale,
   )
+  if (game.introTraining)
+    g.button(
+      'riders',
+      'Start season',
+      edge,
+      retryY + keyH + 15 * scale,
+      348 * scale,
+      keyH,
+      pad ? 'RS' : 'Enter',
+      true,
+    )
   const clearance = margin + keyH + margin
   const mapW = tall ? 150 * scale : Math.min(175 * scale, w * 0.14)
   if (game.profile.motion) {

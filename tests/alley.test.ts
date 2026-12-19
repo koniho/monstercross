@@ -217,7 +217,16 @@ function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pac
     crashes = 0,
     oilSkids = 0
   const routes = race.riders.map(() => new Set<number>())
-  // Keep watching trailing rivals during the winner's roll-out.
+  // Traffic can delay the pack until after the winner's roll-out.
+  // Observe the ticks Race runs to finish those riders as well.
+  const tickRace = race.tick.bind(race)
+  race.tick = (input) => {
+    tickRace(input)
+    for (const rider of race.riders) {
+      const branch = course.shortcut(rider.position)
+      if (branch && rider.side * branch.sign > branch.offset - branch.halfLane) routes[rider.id].add(branch.start)
+    }
+  }
   for (let tick = 0; tick < 220 / STEP && (!r.finish || (pack && race.phase === 'coast')); tick++) {
     const next = r.position + 4.4 + r.speed * 0.33
     const cut = course.shortcut(next)
@@ -243,10 +252,6 @@ function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pac
     assert.ok(step < 0.5, 'Shortcut entry and exit must not warp the bike')
     distance += step
     if (!pack && (route === 'street' || route === 'dry')) assert.equal(r.blocked, 0)
-    for (const rider of race.riders) {
-      const branch = course.shortcut(rider.position)
-      if (branch && rider.side * branch.sign > branch.offset - branch.halfLane) routes[rider.id].add(branch.start)
-    }
   }
   assert.ok(r.finish > 0 && r.splits.length === 1)
   if (pack) assert.equal(race.results.length, 8)

@@ -8,7 +8,7 @@ import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { fountain } from '../src/game/riverfront.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
-import { dogAt } from '../src/game/traffic.ts'
+import { chaseRadius, dogAt } from '../src/game/traffic.ts'
 
 const routes = [new Course(false, 'alley'), new Course(false, 'alley', true)]
 const pedal = { ...neutral(), pedal: true }
@@ -46,8 +46,11 @@ test('Riders circle the fountain, then follow the curved drive below street leve
 })
 
 test('Dogs keep running after a collision. Only the rider goes over the bars and a high hop clears them', () => {
-  for (const course of routes)
+  for (const course of routes) {
+    assert.equal(course.city!.crossings.length, 5)
     for (const [i, site] of course.city!.crossings.entries()) {
+      assert.ok(site.s >= course.park!.start && site.s <= course.park!.end)
+      assert.ok(course.boards.every((board) => Math.abs(board - site.s) > 30))
       const time = (TAU * 2 - site.phase) / site.rate
       const s = dogAt(site, time).s
       const race = solo(course, s - 1, 0),
@@ -70,17 +73,61 @@ test('Dogs keep running after a collision. Only the rider goes over the bars and
       ride(clear, clear.player, pedal)
       assert.equal(clear.player.crash, 0)
     }
+  }
+})
+
+test('Two dogs circle the fountain continuously. Riders can pass wide or hop either dog in both directions', () => {
+  for (const course of routes) {
+    const s = course.park!.centre - 20
+    const race = solo(course, s, 0)
+    const t = race.traffic!
+    assert.equal(t.chase.length, 2)
+    const seen = new Set<number>()
+    const initial = structuredClone(t.chase)
+    const lap = (TAU * chaseRadius) / t.chase[0].speed
+    for (let step = 0; step <= 360; ++step) {
+      t.update((step * lap) / 360, s)
+      const [a, b] = t.chase
+      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5)
+      for (const [i, dog] of t.chase.entries()) {
+        assert.ok(Math.abs(Math.hypot(dog.x - fountain.x, dog.z - fountain.z) - chaseRadius) < 1e-6)
+        const start = initial[i]
+        const arc = (TAU * step) / 360
+        assert.ok(Math.abs(dog.yaw - start.yaw - arc) < 1e-6)
+        const inside = (course.reverse ? -1 : 1) * (fountain.radius - chaseRadius)
+        const point = course.frame(s, inside)
+        if (seen.has(i) || Math.hypot(point.x - dog.x, point.z - dog.z) > 0.15) continue
+        seen.add(i)
+        const rider = solo(course, s, inside)
+        rider.traffic!.update((step * lap) / 360, s)
+        const before = { ...rider.traffic!.chase[i] }
+        assert.equal(t.hitsDog(course, race.player), false)
+        rider.player.jump = 1.45
+        assert.equal(t.hitsDog(course, rider.player), false)
+        rider.player.jump = 0
+        ride(rider, rider.player, pedal)
+        assert.ok(rider.player.overBars > 0)
+        assert.deepEqual(rider.traffic!.chase[i], before)
+      }
+    }
+    assert.equal(seen.size, 2)
+  }
 })
 
 test('Buses pull out slowly on approach, allow passing and start at their stop again on a fresh grid', () => {
   for (const course of routes) {
-    assert.equal(course.city!.lines.length, 3)
+    assert.equal(course.city!.lines.length, 5)
     for (const i of course.city!.lines.keys()) {
       const race = solo(course, 0, 0),
         t = race.traffic!,
         bus = t.buses[i]
       const start = bus.start,
         time = 100
+      for (let s = start - bus.halfLength; s <= bus.stop + bus.halfLength; s++) {
+        assert.equal(course.shortcut(s), undefined)
+        assert.ok(course.handups.every((drop) => Math.abs(drop - s) > 6))
+        if (s >= start && s <= bus.stop) assert.ok(Math.abs(course.frame(s).bend) < 1e-6)
+      }
       t.update(time - 1, start - 45)
       assert.equal(bus.depart, undefined)
       t.update(time, start - 30)

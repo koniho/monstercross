@@ -42,6 +42,7 @@ async function start() {
       import.meta.env.MODE === 'debug' ||
       (native && host.Capacitor?.DEBUG === true) ||
       (location.protocol === 'file:' && host.monsterCrossMacDebug === true),
+    native,
   )
   const guide = !native && fullscreenGuide()
   if (guide)

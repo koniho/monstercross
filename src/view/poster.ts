@@ -186,7 +186,7 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
         g.chevron(side * width * 0.382, -height * 0.17, side * height * 0.14, height * 0.34, dark)
     }
     g.text(
-      resume ? 'RESUME SEASON' : 'START SEASON',
+      resume ? 'RESUME SEASON' : game.firstPlay ? 'START GAME' : 'START SEASON',
       0,
       resume ? -height * 0.138 : 0,
       height * (active ? 0.492 : 0.61),

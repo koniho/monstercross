@@ -254,6 +254,7 @@ export class Input {
     button('PadLT', active(6), 'brake')
     button('Escape', active(9))
     button('KeyH', active(8))
+    button('PadRS', active(11))
     button('ArrowLeft', active(14), 'left')
     button('ArrowRight', active(15), 'right')
     button('ArrowUp', active(12) || y < -0.69)

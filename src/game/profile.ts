@@ -10,7 +10,7 @@ export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
 export const cupSize = 6
 // The field lives in the picker, outside race IDs, records and Cup scoring.
 export const trainingStage = -1
-const startingCourses = 2
+export const startingCourses = 2
 
 // The six scored rounds and the two bonus venues make one pass. Keep the
 // order of venues when changing direction, including on the way back.
@@ -36,6 +36,7 @@ export const bindingKeys = Object.keys(defaults) as Binding[]
 export function freshProgress() {
   return {
     seasons: freshSeasons(),
+    trainingSeen: false,
     races: 0,
     unlocked: startingCourses,
     cleared: stages.map(() => false),
@@ -98,6 +99,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     const v = JSON.parse(localStorage.getItem(profileKey(access)) || '{}')
     if (!v || typeof v !== 'object') return p
     p.seasons = loadSeasons(v.seasons, access === 'unlocked' ? categories.length - 1 : undefined)
+    p.trainingSeen = v.trainingSeen === true
     if (playable.includes(v.avatar)) p.avatar = v.avatar
     for (const k of ['races', 'cash', 'wins', 'cups', 'cans'] as const) {
       if (Number.isSafeInteger(v[k]) && v[k] >= 0) p[k] = Math.min(v[k], k === 'cans' ? 3 : 1e8)

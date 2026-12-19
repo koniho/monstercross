@@ -4,7 +4,7 @@
 
 Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
 
-**Play in landscape.** In the local season build, choose **Start Season**, pick a rider and hit **Race!** You can also open **Stages** for Training, the original Monster Cup or a single race. The public links above still point to the released game.
+**Play in landscape.** On desktop, **Start Game** takes you to Training on your first ride and after **Reset All**. Press **Enter** or click **Start Season** when you’re ready. Pick a rider and hit **Race!** To revisit Training, press **T** on rider selection and choose **Get Trained** in the top left of **Stages**.
 
 ![MonsterCross race flyer with a courier in a yellow cap on a pink fatbike](docs/screenshots/title.webp)
 
@@ -18,7 +18,7 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 Every season starts on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 3, or four laps in Cat 2 and World Cup. Alley Cat stays a single bonus lap. All eight are in the season from day one.
 
-After round four, the **Alley Cat** takes you over two Chicago River bridges and around the park fountain. Pass three slow buses and look for yellow paw signs along the park paths. Dodge or hop over the dogs. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil.
+After round four, the **Alley Cat** takes you over two Chicago River bridges and around the park fountain. Pass five slow buses and watch for yellow paw signs at five crossings. Two more dogs chase each other around the fountain. Dodge or hop over them. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil.
 
 The 3.07 km street circuit has 38 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit to a shortcut, the camera eases into line with the alley. On touchscreens, push up when you see the rider’s back. In the two alleys where you face the rider, push down to keep going. Watch for yellow chevrons as you turn back onto the street.
 

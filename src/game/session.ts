@@ -28,6 +28,7 @@ import {
   roster,
   saveProfile,
   settle,
+  startingCourses,
   trainingStage,
   validBinding,
   weatherCycle as weatherOrder,
@@ -233,7 +234,9 @@ export class Session {
   private pausedFrom: Screen = 'race'
   waitingForPedal = false
 
-  constructor(devBuild = false) {
+  private readonly desktop: boolean
+
+  constructor(devBuild = false, nativeMobile = false) {
     this.devBuild = devBuild
     this.access = devBuild ? savedAccess() : 'saved'
     this.profile = loadProfile(this.access)
@@ -241,12 +244,30 @@ export class Session {
     this.riderIndex = this.profile.avatar
     this.race = new Race(this.county, this.profile, undefined, 'title')
     this.input = new Input(this.profile)
+    this.desktop = !nativeMobile && !this.input.usingTouch
     this.input.tabSelects = true
     this.input.command = (key, binding) => this.command(key, binding)
     window.addEventListener('blur', () => this.blur())
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.blur()
     })
+  }
+
+  get firstPlay() {
+    const p = this.profile
+    return (
+      this.desktop &&
+      !p.trainingSeen &&
+      !p.races &&
+      !p.shopDue &&
+      p.unlocked === startingCourses &&
+      !p.seasons.active &&
+      !p.seasons.records.length
+    )
+  }
+
+  get introTraining() {
+    return this.seasonPicker && !!this.race.training
   }
 
   get bike() {
@@ -424,7 +445,10 @@ export class Session {
     else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
       this.coachSaid = ''
-      this.announce('Training field with Coach Mika. T for drills. R to retry.')
+      this.announce(
+        'Training field with Coach Mika. T for drills. R to retry.' +
+          (this.introTraining ? ' Enter to start a season.' : ''),
+      )
     } else if (screen === 'race')
       this.announce(this.race.phase === 'ready' ? 'Wait for the whistle' : 'Racing, lap ' + this.race.lap)
     else if (screen === 'records') {
@@ -642,6 +666,8 @@ export class Session {
       return
     }
     if (this.screen === 'race' || this.screen === 'grid') {
+      if (this.introTraining && (key === 'PadRS' || (key === 'Enter' && !this.input.usingPad)))
+        return this.act('riders')
       if (this.race.training && key === 'PadLB') return this.act('restart')
       if (this.race.training && ((key === 'KeyT' && !binding) || key === 'PadRB' || key === 'Tab'))
         return this.act('drills')
@@ -716,7 +742,7 @@ export class Session {
         if (start || key === 'Tab' || key === 'PadX') return this.act('riders')
         if (!step) return
         this.act('riders')
-        this.cycleRider(step)
+        if (!this.introTraining) this.cycleRider(step)
         break
       case 'stages': {
         if (back) return this.act('back')
@@ -1013,9 +1039,18 @@ export class Session {
         this.save()
         this.begin()
         return
-      case 'riders':
+      case 'riders': {
         if (this.season) return
-        this.seasonPicker = this.screen === 'opening' && this.linkedStage === undefined
+        const fromField = this.screen === 'race' && this.introTraining
+        if (fromField) this.act('title')
+        this.seasonPicker = fromField || (this.screen === 'opening' && this.linkedStage === undefined)
+        if (this.seasonPicker && this.firstPlay) {
+          // Visiting the field is enough. It never creates a season checkpoint.
+          p.trainingSeen = true
+          this.save()
+          this.begin('training')
+          return
+        }
         this.titleTime = this.titlePosition() ?? this.titleTime
         this.riderIndex = p.avatar
         if (this.seasonPicker) {
@@ -1025,6 +1060,7 @@ export class Session {
         this.chosenTime = 0
         this.show('riders')
         return
+      }
       case 'pick':
         if (index !== undefined && playable.includes(index)) {
           if (index !== this.riderIndex) this.chosenTime = 0

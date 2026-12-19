@@ -143,6 +143,7 @@ try {
       )
     }),
   )
+  await page.evaluate(() => (game.profile.trainingSeen = true))
   await press('j')
   await page.waitForFunction(() => game.titleTime > 0.5 && game.screen === 'opening')
   const intro = await page.evaluate(() => [
