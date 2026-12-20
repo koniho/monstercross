@@ -1,5 +1,6 @@
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
+import { brabantPoint, brabantYaw } from '../game/stages.ts'
 import type { Batch } from './batch.ts'
 import type { Signs } from './venue.ts'
 
@@ -15,8 +16,8 @@ type Ground = (x: number, z: number) => number
 
 // A pleated Dutch flag, or North Brabant's red and white checks. Keep
 // the poles outside the tape and let the cloth fold back over the crowd.
-function flag(b: Batch, x: number, y: number, z: number, angle: number, checks: boolean) {
-  b.push(x, y, z, 0, angle)
+function flag(b: Batch, x: number, y: number, z: number, angle: number, checks: boolean, scale = 1) {
+  b.push(x, y, z, 0, angle, 0, scale)
   b.part('tube', ink, 0, 2.15, 0, 0.075, 6.4, 0.075)
   b.part('rock', orange, 0, 5.37, 0, 0.145)
   for (let i = 0; i < 4; i++) {
@@ -153,7 +154,7 @@ export function hoogerheide(
   const tree = course.frame(grove.tree, course.reverse ? -7.92 : 7.92)
   apostelenboom(b, signs, tree.x, groundAt(tree.x, tree.z), tree.z)
   reserve(tree.x, tree.z, 3.58)
-  for (const [x, z, angle] of [
+  for (const [east, south, angle] of [
     [17.75, 25.7, -1.56],
     [9.1, 25.2, 1.6],
     [-8.5, 22.7, 1.3],
@@ -164,29 +165,35 @@ export function hoogerheide(
     [-24.5, 26.4, -1.21],
     [-39.6, 19.7, 2.55],
   ]) {
+    const { x, z } = brabantPoint(east, south)
     if (!space(x, z, 0.95)) continue
-    markedTrunk(b, x, groundAt(x, z), z, angle)
+    markedTrunk(b, x, groundAt(x, z), z, angle + brabantYaw)
     reserve(x, z, 1.18)
   }
-  for (let i = 0; i < 8; i++) gable(b, 49.2 + i * 0.85, -48 + i * 7.15, -1.46, i)
-  for (let i = 0; i < 5; i++) gable(b, -40 + i * 7.18, -49, 0, i)
+  for (let i = 0; i < 8; i++) {
+    const { x, z } = brabantPoint(49.2 + i * 0.85, -48 + i * 7.15)
+    gable(b, x, z, brabantYaw - 1.46, i)
+  }
+  for (let i = 0; i < 5; i++) {
+    const { x, z } = brabantPoint(-40 + i * 7.18, -49)
+    gable(b, x, z, brabantYaw, i)
+  }
   // Pit row occupies the island between the outward and return legs.
   for (let i = 0; i < 3; i++) {
-    const x = 34.62,
-      z = 22.7 + i * 4.61,
-      y = groundAt(x, z)
+    const { x, z } = brabantPoint(34.62, 22.7 + i * 4.61)
+    const y = groundAt(x, z)
     reserve(x, z, 2.23)
-    b.push(x, y, z)
+    b.push(x, y, z, 0, brabantYaw)
     for (const s of [-1, 1]) for (const k of [-1, 1]) b.box(ink, 1.84 * s, 0.98, 1.88 * k, 0.11, 3.92, 0.11)
     b.box(cream, 0, 1, 0, 0.78, 2, 4.1)
     for (const s of [-1, 1]) b.box([blue, cream, orange][i], 1.12 * s, 3.3, 0, 2.76, 0.26, 4.53, 0, 0, -s * 0.37)
     b.box(ink, 0, 2.87, 0, 4.83, 0.47, 4.51)
     for (let j = -1; j <= 1; j++) b.part('ring', ink, 0.82, 1.34, 1.34 * j, 0.61, 0.61, 0.61, 0, Math.PI / 2)
     b.pop()
+    if (i === 1) signs.put('PITS', [x, 4.52 + y, z], brabantYaw - Math.PI / 2, 4.64, 1.44, ink, cream, -1.11)
   }
-  signs.put('PITS', [34.62, 4.52 + groundAt(34.62, 27.31), 27.31], 0, 4.64, 1.44, ink, cream, -1.11)
   // Landmark the two wide hairpins and the low edges of the descent.
-  for (const [x, z, angle, checks] of [
+  for (const [east, south, angle, checks] of [
     [61, 53, -0.35, false],
     [54, 58, 0.29, true],
     [-76, -12, -0.7, true],
@@ -195,6 +202,7 @@ export function hoogerheide(
     [12, -50, -0.55, true],
     [3, -32, 0.4, false],
   ] as const) {
+    const { x, z } = brabantPoint(east, south)
     flag(b, x, groundAt(x, z), z, angle, checks)
     reserve(x, z, 0.8)
   }
@@ -203,39 +211,45 @@ export function hoogerheide(
       const s = course.hill!.crest - 27 + i * 6.4
       const f = course.frame(s, side * (course.width(s) + 3.9))
       if (!space(f.x, f.z, 0.6)) continue
-      flag(b, f.x, f.y, f.z, -f.yaw + side * 0.35, i % 2 === 1)
+      // Keep the flags nearest the camera below the riders on the stairs.
+      const foreground = f.z > course.frame(s).z
+      flag(b, f.x, f.y, f.z, -f.yaw + side * 0.35, i % 2 === 1, foreground ? 0.68 : 1)
       reserve(f.x, f.z, 0.72)
     }
   }
   const apex = course.frame(course.hill!.crest)
-  signs.put('STAIRWAY TO HEAVEN', [apex.x, apex.y + 2.17, apex.z - 7.6], 0, 10.36, 1.42, blue, cream, -0.36)
-  for (const side of [-1, 1]) b.box(ink, apex.x + side * 4.33, apex.y - 0.64, apex.z - 7.67, 0.21, 5.51, 0.24)
+  // The summit is now at the left of the screen. Face the banner toward
+  // the camera from the outside of the hairpin, clear of both flights.
+  const banner = course.frame(course.hill!.crest + (course.reverse ? -6 : 6), course.reverse ? 7.7 : -7.7)
+  const yaw = 0.63
+  signs.put('STAIRWAY TO HEAVEN', [banner.x, apex.y + 2.17, banner.z], yaw, 10.36, 1.42, blue, cream, -0.36)
+  b.push(banner.x, apex.y, banner.z, 0, yaw)
+  for (const side of [-1, 1]) b.box(ink, side * 4.33, -0.64, -0.07, 0.21, 5.51, 0.24)
+  b.pop()
   // Take the tree line behind the ridge so its silhouette frames the summit.
   const skyline = randomSource(1996)
   for (let i = 0; i < 54; i++) {
-    const x = -38 + i * 1.61
-    const z = apex.z - 12 - skyline() * 14
+    const x = apex.x - 13 - skyline() * 14
+    const z = -45 + i * 1.61
     sapling(b, skyline, x, groundAt(x, z), z, 1.04 + skyline() * 0.93)
   }
   // A broken windbreak around the far meadow and behind pit row.
   const border = randomSource(148)
-  for (const [x, z, dx, dz, count] of [
+  for (const [east, south, dx, dz, count] of [
     [-82, -35, 0.28, 2.45, 17],
     [-79, -40, 2.4, -0.12, 14],
     [63, 24, 0.31, 2.56, 16],
     [36, 65, 2.85, -0.19, 11],
   ]) {
     for (let j = 0; j < count; j++) {
-      const px = x + j * dx + border() * 2.5,
-        pz = z + j * dz + border() * 2.5
-      sapling(b, border, px, groundAt(px, pz), pz, 0.8 + border() * 0.58)
+      const { x, z } = brabantPoint(east + j * dx + border() * 2.5, south + j * dz + border() * 2.5)
+      sapling(b, border, x, groundAt(x, z), z, 0.8 + border() * 0.58)
     }
   }
   // Keep the tall trees behind the rider's sightline. A second check
   // reserves the projection of each crown, not just its trunk.
   for (let i = 0; i < 500; i++) {
-    const x = -56 + random() * 78,
-      z = 6.4 + random() * 66
+    const { x, z } = brabantPoint(-56 + random() * 78, 6.4 + random() * 66)
     const k = 0.62 + random() * 0.75
     if (!space(x, z, 1.32 * k) || !clear(x, z - 5.6 * k, 2.2 * k) || !clear(x, z - 2.8 * k, 1.44 * k)) continue
     sapling(b, random, x, groundAt(x, z), z, k)

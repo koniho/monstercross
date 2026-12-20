@@ -115,6 +115,15 @@ export interface Layout {
   traverses?: [number, number, number][]
 }
 
+// Scheldeweg runs at 85° on the survey. Turn the whole venue once so the
+// bunch launches to the right, 13° above horizontal, under a steady camera.
+export const brabantYaw = (98 * Math.PI) / 180
+const cos = Math.cos(brabantYaw)
+const sin = Math.sin(brabantYaw)
+export function brabantPoint(east: number, south: number) {
+  return { x: east * cos + south * sin, z: south * cos - east * sin }
+}
+
 export const layouts: (Layout | undefined)[] = [
   undefined, // County has a grade-separated crossing and a custom deck profile.
   {
@@ -697,7 +706,10 @@ export const layouts: (Layout | undefined)[] = [
       [28, -48.8, 3.27, 4.27],
       [34.4, -45.4, 1.48, 4.62],
       [36.4, -38.8, 0.2, 5.63],
-    ],
+    ].map(([east, south, height, width]) => {
+      const { x, z } = brabantPoint(east, south)
+      return [x, z, height, width]
+    }),
     sectors: [
       [0, 'cobbles'],
       [5, 'grass'],

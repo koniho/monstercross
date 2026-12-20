@@ -343,8 +343,8 @@ export class RaceCamera {
       ? Math.max(22, this.barrierSize.height, (portrait ? 48 : 32) / aspect, this.barrierSize.width / aspect)
       : Math.max(54, 70 / aspect)
     let desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
-    // Krumpit in reverse and the Brabant stairs drop toward the camera.
-    // Make room for the chute before the remount locks the lens.
+    // Show the descent off Krumpit in reverse and the bend over the
+    // Brabant stairs before the remount locks the lens.
     if (touch && ((course.sandBarn && course.reverse) || course.grove) && hill)
       desired += 3.5 * this.pitch * smooth((s - hill.crest + 14) / 10)
     const here = course.frame(r.position, r.side)

@@ -48,7 +48,11 @@ Clear the 8.9-metre [Ski Jump](screenshots/ski-jump.webp) on [Frostbite Pass](sc
 
 The [Grand Prix Adrie van der Poel](https://www.gpadrievanderpoel.nl/het-parcours/) features a turn around the Twelve Apostles tree and a staircase with 36 steps. The [organiser’s 2026 map](https://www.gpadrievanderpoel.nl/media/2026/01/Technical-Guide-WB2026-Hoogerheide-1.pdf#page=5) and [race preview](https://www.alpecincycling.com/radsport-profi-team/vorschau-cyclocross-weltcup-hoogerheide-2026/) guided this 655 m arcade lap.
 
-Cross the De Wal bridge, swing around the far end of pit row and brake before the big tree in Koepelbos. Five gaps in the woods squeeze the trail to less than six metres. Look for orange bands on the tree trunks and pass where the tape opens up again.
+[Start on Scheldeweg](https://koniho.github.io/monstercross/?stage=hoogerheide). The cobbles lead up and to the right toward the De Wal bridge. In reverse, head down and to the left toward the stairs.
+
+![Two rows of riders on the diagonal starting straight with the bridge ahead](screenshots/hoogerheide-start.webp)
+
+After the bridge, swing around the far end of pit row and brake before the big tree in Koepelbos. Five gaps in the woods squeeze the trail to less than six metres. Look for orange bands on the tree trunks and pass where the tape opens up again.
 
 ![The hairpin around the Twelve Apostles tree and the next set of woodland turns](screenshots/hoogerheide.webp)
 

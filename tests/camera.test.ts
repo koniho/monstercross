@@ -165,6 +165,39 @@ test('Phone Auto comes close on climbs while retaining road ahead during a stall
   }
 })
 
+test('Hoogerheide launches on a shallow diagonal with both rows clear of the finish banner', () => {
+  for (const course of courses.filter((c) => c.grove)) {
+    const race = new Race(course, freshProfile(), 335)
+    const direction = course.reverse ? -1 : 1
+    const here = course.frame(race.player.position, race.player.side)
+    for (const { aspect, touch } of screens) {
+      if (aspect < 1) continue
+      const view = new RaceCamera().update(race, aspect, touch, true, 1 / 60, true)
+      const onScreen = (s: number, side: number, lift: number) => {
+        const p = course.frame(s, side)
+        p.y += lift
+        return screenOffset(view, here, p)
+      }
+      const line = onScreen(0, 0, 0)
+      const ahead = onScreen(10, 0, 0)
+      assert.ok((ahead.x - line.x) * direction > 9)
+      const rise = (line.y - ahead.y) * direction
+      assert.ok(rise > 1 && rise < 3)
+      // Project the leading edge of the gantry across each helmet.
+      const post = onScreen(-0.6, -7, 6)
+      const other = onScreen(-0.6, 7, 6)
+      for (const rider of race.riders) {
+        const head = onScreen(rider.position, rider.side, 2.6)
+        const across = (head.y - post.y) / (other.y - post.y)
+        const bannerX = post.x + (other.x - post.x) * across
+        assert.ok((bannerX - head.x) * direction > 1)
+        assert.ok(Math.abs(head.y) < view.height * 0.43)
+        assert.ok(Math.abs(head.x) < view.height * aspect * 0.3)
+      }
+    }
+  }
+})
+
 test('Mobile Auto centres the start and scales the pullback to the actual plank set', () => {
   const aspect = 844 / 390
   for (const course of courses) {

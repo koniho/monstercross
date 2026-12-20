@@ -8,7 +8,7 @@ import { preview } from '../src/game/preview.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { newRider, neutral, STEP } from '../src/game/rider.ts'
-import { stages } from '../src/game/stages.ts'
+import { brabantPoint, stages } from '../src/game/stages.ts'
 import { bridgeOpacity } from '../src/view/flyover.ts'
 import { steer } from './steering.ts'
 
@@ -70,7 +70,8 @@ test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 
     const { grove } = c
     assert.ok(grove)
     const tree = c.frame(grove.tree, reverse ? -7.92 : 7.92)
-    assert.ok(Math.hypot(tree.x - 3.5, tree.z - 31.7) < 0.08)
+    const root = brabantPoint(3.5, 31.7)
+    assert.ok(Math.hypot(tree.x - root.x, tree.z - root.z) < 0.08)
 
     let gaps = 0
     let tight = false
