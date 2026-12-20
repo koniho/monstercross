@@ -4,7 +4,7 @@
 
 Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
 
-**Play in landscape.** On desktop, **Start Game** takes you to Training on your first ride and after **Reset All**. Press **Enter** or click **Start Season** when you’re ready. Pick a rider and hit **Race!** To revisit Training, press **T** on rider selection and choose **Get Trained** in the top left of **Stages**.
+**Play in landscape.** On desktop, **Start Game** takes you to Training on your first ride and after **Reset All**. Ride through the yellow **EXIT** gate, press **Enter** or click **Start Season** when you’re ready. Pick a rider and hit **Race!** To revisit Training, press **T** on rider selection and choose **Get Trained** in the top left of **Stages**.
 
 ![MonsterCross race flyer with a courier in a yellow cap on a pink fatbike](docs/screenshots/title.webp)
 
@@ -66,6 +66,8 @@ The panel is available in native Debug builds, `npm run dev` and `npm run build:
 Open the [training field](https://koniho.github.io/monstercross/?stage=training) or choose **Get Trained** on the stage screen after picking your courier. It’s the top-left tile, one step left of Cowbell County. The three-quarter camera looks diagonally across the field and stays pointed the same way as you turn. Mika parks off to the left at the start of each drill. Her tips stay on screen as you ride away. Ride anywhere. There are no laps, prizes or changes to your Cup.
 
 ![Mika watching from the sideline at the three handup tents in Training](docs/screenshots/training.webp)
+
+You can leave at any time, even in the middle of a drill. Follow the yellow arrows through the [EXIT gate](docs/screenshots/training-exit.webp) on the north fence between the double planks and the taped turns. On your first ride the gate takes you to rider selection. On practice visits it takes you back to the title screen.
 
 Tap the [field map](docs/screenshots/training-screen.webp) to open **Drills**, or press **T** or **RB**. The yellow arrow shows where you are facing. The tent icons match the handups on the field. A checkmark covers an unavailable handup until you can take it again.
 

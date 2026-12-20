@@ -1,4 +1,4 @@
-import { aidStation, cones, fence, planks, practiceHill, sandPit } from '../game/field.ts'
+import { aidStation, cones, fence, fieldExit, planks, practiceHill, sandPit } from '../game/field.ts'
 import { available } from '../game/rider.ts'
 import type { Session } from '../game/session.ts'
 import { drills } from '../game/training.ts'
@@ -73,6 +73,12 @@ function terrain(g: Ink) {
   g.poly([3, 2, 11, -3, 19, 0, 22, -2, length - 2, 1, 20, 1, 18, 2, 11, -0.6], paper)
   g.poly([10, 4, 16, 1, 24, 4, 17, 3], '#aa4b13')
   for (const x of [0, length - 2]) for (let j = 0; j < 4; j++) g.rect(x, j * 3.6 - half, 2, 1.9, dark)
+  c.restore()
+  c.save()
+  c.translate(fieldExit.x, fieldExit.z)
+  g.line([-3.5, 11, 0, 8, 3.5, 11], gold, 2)
+  g.plate(-11, -6, 22, 11, gold, pink, 1.8, 1.2, 1)
+  g.text('EXIT', 0, -0.7, 10.5, dark, 'center', undefined, 17)
   c.restore()
   for (const item of aidStation()) handupToken(g, item.kind, item.s, item.side, 4.05)
 }

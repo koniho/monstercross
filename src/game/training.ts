@@ -1,5 +1,6 @@
 import { turnsStart, TurnPractice } from './turns.ts'
-import { fence, planks, practiceHill, sandPit } from './field.ts'
+import { betweenExitPosts, fence, fieldExit, planks, practiceHill, sandPit } from './field.ts'
+import { wheelReach } from './barriers.ts'
 import { isRunning, newRider, STEP, type Controls, type Cue, type Handup, type Rider } from './rider.ts'
 
 export const drills = [
@@ -20,6 +21,17 @@ export const drills = [
 ] as const
 
 export type Drill = (typeof drills)[number]['id']
+
+// Count the leading wheel crossing outwards, never a ride along the handup fence.
+export function throughExit(r: Rider) {
+  if (r.side > fieldExit.z + wheelReach || r.crash || r.pivoting || r.groundSpeed <= 0) return false
+  const outward = -Math.sin(r.travelYaw)
+  return (
+    outward > 0.001 &&
+    r.side - wheelReach * outward <= fieldExit.z &&
+    betweenExitPosts(r.position + wheelReach * Math.cos(r.travelYaw))
+  )
+}
 
 export class Training {
   readonly turns = new TurnPractice()

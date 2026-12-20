@@ -3,7 +3,7 @@ import { Film } from './photos.ts'
 import { banterAt } from './banter.ts'
 import { coachLine } from './coach.ts'
 import { TrainingField } from './field.ts'
-import { drills } from './training.ts'
+import { drills, throughExit } from './training.ts'
 import { Course, surfaces, type Surface } from './course.ts'
 import { preview } from './preview.ts'
 import { Feedback } from './feedback.ts'
@@ -1455,6 +1455,7 @@ export class Session {
       if (this.waitingForPedal && !controls.pedal && !controls.carry) continue
       this.waitingForPedal = false
       race.tick(controls)
+      if (race.training && throughExit(race.player)) return this.act(this.introTraining ? 'riders' : 'title')
       if (race.phase === 'done') break
     }
     for (const event of race.events) {

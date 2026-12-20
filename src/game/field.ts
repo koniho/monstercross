@@ -6,6 +6,11 @@ import type { Handup, Rider } from './rider.ts'
 // are metres east and south of the centre spot. There is no racing line.
 export const sideline = 12
 export const fence = { x: 66, z: 32 }
+export const fieldExit = { x: 20, z: -fence.z, half: 6 }
+export function betweenExitPosts(x: number) {
+  return Math.abs(x - fieldExit.x) < fieldExit.half - 0.4
+}
+
 export const sandPit = { start: 1, end: 32, z: 18, half: 6.5 }
 // A grass ridge along the west touchline. Leave room to get rolling
 // at either end and keep the line over the middle clear in both directions.

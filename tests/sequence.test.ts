@@ -2,6 +2,8 @@ import { strict as assert } from 'node:assert'
 import { test, type TestContext } from 'node:test'
 import { cupSize, freshProfile, saveKey } from '../src/game/profile.ts'
 import { Session } from '../src/game/session.ts'
+import { fieldExit } from '../src/game/field.ts'
+import { neutral } from '../src/game/rider.ts'
 import { fixed } from '../src/input.ts'
 import { stages } from '../src/game/stages.ts'
 import { schedule, highestCategory, stockBike, freshSeasons } from '../src/game/season.ts'
@@ -40,6 +42,36 @@ test('A stalled audio device cannot trap the rider on the opening animation', (t
   assert.ok(game.titleTime > 1.7)
   for (let i = 0; i < 60; i++) game.update(1 / 60)
   assert.equal(game.screen, 'riders')
+})
+
+function rideThroughExit(game: Session) {
+  const saved = localStorage.getItem(saveKey)
+  Object.assign(game.race.player, { position: fieldExit.x, side: fieldExit.z + 10, yaw: -Math.PI / 2 })
+  game.input.read = () => ({ ...neutral(), pedal: true })
+  for (let i = 0; i < 180 && game.screen === 'race'; i++) game.update(1 / 60)
+  assert.ok(!game.race.training && !game.result)
+  assert.equal(localStorage.getItem(saveKey), saved)
+}
+
+test('The Training gate works on the first ride, then from a chosen drill without completing it', (t) => {
+  environment(t)
+  const intro = new Session()
+  intro.profile.motion = false
+  intro.act('play')
+  assert.ok(intro.introTraining && !intro.race.training!.done.size)
+  rideThroughExit(intro)
+  assert.equal(intro.screen, 'riders')
+  assert.ok(intro.seasonPicker && !intro.profile.seasons.active)
+
+  const practice = new Session()
+  assert.ok(!practice.firstPlay)
+  practice.act('training')
+  practice.act('drills')
+  practice.act('drill', 1)
+  practice.act('pause')
+  practice.act('resume')
+  rideThroughExit(practice)
+  assert.equal(practice.screen, 'title')
 })
 
 test('First desktop play enters Training once and Reset All restores it', async (t) => {
@@ -364,7 +396,8 @@ test('A season can stop at a shop or a start grid. Resume never pays twice or bo
   game.act('title')
   game.act('training')
   assert.ok(game.race.training)
-  game.act('title')
+  rideThroughExit(game)
+  assert.equal(game.screen, 'title')
   game = new Session()
   game.input.command('KeyJ')
   assert.equal(game.race.course.stage, 1)

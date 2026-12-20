@@ -1,7 +1,17 @@
 import * as T from 'three'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
-import { aidStation, cones, fence, planks, practiceHill, sideline, sandEdge, sandPit } from '../game/field.ts'
+import {
+  aidStation,
+  cones,
+  fence,
+  fieldExit,
+  planks,
+  practiceHill,
+  sideline,
+  sandEdge,
+  sandPit,
+} from '../game/field.ts'
 import { turnTape, turnLine, turnsStart } from '../game/turns.ts'
 import { drills } from '../game/training.ts'
 import { aqua, dark, gold, paper, pink, teal } from '../palette.ts'
@@ -193,6 +203,26 @@ function fieldPrint(c: CanvasRenderingContext2D) {
   stencil('SAND PIT', 16.5, 27)
   stencil('FIGURE 8', -20, 25)
   stencil('TAPED TURNS', turnsStart.x + 12, turnsStart.z + 7, '#fff1be', 1.87)
+  c.save()
+  c.translate(fieldExit.x, fieldExit.z)
+  for (const z of [2.1, 8.7]) {
+    c.beginPath()
+    c.moveTo(-3, z + 1.4)
+    c.lineTo(0, z)
+    c.lineTo(3, z + 1.4)
+    c.lineWidth = 1.26
+    c.strokeStyle = dark
+    c.stroke()
+    c.lineWidth = 0.78
+    c.strokeStyle = gold
+    c.stroke()
+  }
+  // The overhead banner can sit behind Mika's callout on a short phone screen.
+  c.rotate(-0.044)
+  c.fillStyle = dark
+  c.fillRect(-3, 4.35, 6, 3.55)
+  c.restore()
+  stencil('EXIT', fieldExit.x + 0.26, fieldExit.z + 6.2, gold, 3.25)
   // Distress the chalk before laying down sand.
   c.globalCompositeOperation = 'destination-out'
   c.fillStyle = '#000000b0'
@@ -241,6 +271,21 @@ function fieldPrint(c: CanvasRenderingContext2D) {
   }
 }
 
+function exitGate(b: Batch, signs: Signs) {
+  const { x, z, half } = fieldExit
+  b.push(x, 0, z)
+  for (const side of [-half, half]) {
+    b.box(dark, side, 2.45, 0, 0.8, 4.9, 0.8)
+    b.box(pink, side, 0.5, 0, 1.1, 1, 1.1)
+    for (const y of [1.4, 2.2, 3]) b.box(gold, side, y, 0.42, 0.78, 0.42, 0.08, 0, 0, 0.35)
+  }
+  const pitch = -0.52
+  b.box(pink, 0.34, 4.72, -0.32, half * 2 + 1.4, 3.3, 0.32, pitch)
+  b.box(dark, 0, 5, 0, half * 2 + 1.4, 3.3, 0.45, pitch)
+  b.pop()
+  signs.put('EXIT', [x, 5.13, z + 0.24], 0, half * 2 + 0.9, 2.86, gold, dark, pitch)
+}
+
 export function trainingGround(b: Batch, signs: Signs, course: Course, tape: CourseTape) {
   const map = canvasTexture(48 * fence.x, 48 * fence.z, fieldPrint)
   const turf = new T.Mesh(
@@ -251,6 +296,7 @@ export function trainingGround(b: Batch, signs: Signs, course: Course, tape: Cou
   turf.receiveShadow = true
   turf.renderOrder = -1
   summit(b, course)
+  exitGate(b, signs)
 
   // A painted touchline marks the west edge of the drills.
   for (let z = -fence.z; z < fence.z; z += 4) {
@@ -263,6 +309,7 @@ export function trainingGround(b: Batch, signs: Signs, course: Course, tape: Cou
       const across = axis ? side * fence.x - (side < 0 ? sideline : 0) : 0
       b.push(across, 0, axis ? 0 : side * fence.z, 0, axis ? Math.PI / 2 : 0)
       for (let x = -span - (axis ? 0 : sideline); x <= span; x += 4) {
+        if (!axis && side < 0 && x >= fieldExit.x - fieldExit.half && x < fieldExit.x + fieldExit.half) continue
         b.box(dark, x, 0.57, 0, 0.18, 1.2, 0.18)
         if (x >= span) continue
         b.box(dark, x + 2, 0.78, 0, 4, 0.36, 0.109)
@@ -272,7 +319,7 @@ export function trainingGround(b: Batch, signs: Signs, course: Course, tape: Cou
       b.pop()
     }
     for (let x = -56; x <= 56; x += 14) {
-      if (side < 0 && x < 0) continue
+      if (side < 0 && (x < 0 || Math.abs(x - fieldExit.x) < fieldExit.half + 4.55)) continue
       const z = (fence.z + 0.42) * side
       b.box(dark, x, 0.84, z, 9.1, 1.76, 0.24)
       signs.put(

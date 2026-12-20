@@ -1,6 +1,6 @@
 import { onTape } from './turns.ts'
 import type { Session } from './session.ts'
-import { fieldPlank, practiceHill, sandPit } from './field.ts'
+import { fieldExit, fieldPlank, practiceHill, sandPit } from './field.ts'
 import { drills, type Drill } from './training.ts'
 import { hopNow, isRunning, packedSandGrip } from './rider.ts'
 import { upcomingGap } from './barriers.ts'
@@ -65,6 +65,15 @@ export function coachLine(game: Session) {
       ? say('You sank!', 'Sprint or shoulder the bike early.', 'now')
       : say('Ouch. One more go?', again + ' to line up again.', 'now')
   if (r.pivoting) return say('Turn on foot!', ride + ' to ride or ' + carry + ' to run.')
+  if (
+    Math.abs(r.position - fieldExit.x) < fieldExit.half + 1 &&
+    r.side < fieldExit.z + 12 &&
+    Math.sin(r.travelYaw) < -0.4
+  )
+    return say(
+      'Heading out?',
+      game.introTraining ? 'Ride through to pick your rider.' : 'Ride through to return to the title.',
+    )
   if (next === 'carry' && unsafeCarry(race, r))
     return say('Too fast to lift!', brake + ' before you shoulder the bike.', 'now')
   if (r.blocked === onTape) return say('Ease off the tape!', turn + ' to ride away.', 'now')

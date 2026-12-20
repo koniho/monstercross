@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { TrainingField, fence, planks, sandPit, practiceHill } from '../src/game/field.ts'
+import { TrainingField, fence, fieldExit, planks, sandPit, practiceHill } from '../src/game/field.ts'
 import { turnLine, turnTape, onTape } from '../src/game/turns.ts'
-import { drills, type Drill } from '../src/game/training.ts'
+import { drills, throughExit, type Drill } from '../src/game/training.ts'
 import { Race } from '../src/game/race.ts'
 import { freshProfile, roster } from '../src/game/profile.ts'
 import { STEP, neutral, type Controls } from '../src/game/rider.ts'
@@ -29,6 +29,39 @@ function field(station?: Drill) {
   }
   return { r, t, c, race, course, ride, start }
 }
+
+test('The Training gate ignores near misses, stationary turns and rides along the handup fence', () => {
+  const { r } = field()
+  const { x, z, half } = fieldExit
+  Object.assign(r, { position: x, side: z + 1.35, travelYaw: -Math.PI / 2 })
+  assert.ok(!throughExit(r))
+  r.groundSpeed = 12
+  for (const yaw of [0, Math.PI, Math.PI / 2]) {
+    r.travelYaw = yaw
+    assert.ok(!throughExit(r))
+  }
+  r.travelYaw = -Math.PI / 2
+  for (const edge of [x - half, x + half]) {
+    r.position = edge
+    assert.ok(!throughExit(r))
+  }
+  r.position = x
+  r.travelYaw = -Math.PI / 3
+  assert.ok(throughExit(r))
+  r.crash = 1
+  assert.ok(!throughExit(r))
+})
+
+test('A shallow diagonal ride through either side of the gate clears the rail', () => {
+  for (const direction of [-1, 1]) {
+    const { r, race } = field()
+    const yaw = direction > 0 ? -Math.PI / 6 : (-5 * Math.PI) / 6
+    Object.assign(r, { position: fieldExit.x - direction * 5, side: fieldExit.z + 3, yaw, speed: 12 })
+    for (let i = 0; i < 120 && !throughExit(r); i++) race.tick({ ...neutral(), pedal: true })
+    assert.ok(throughExit(r) && !r.blocked)
+    assert.ok(r.side < -fence.z + 1.25)
+  }
+})
 
 test('Foot pivots hold position and do not pass the carry drill until the player actually runs', () => {
   const { r, ride, t, race } = field('carry')

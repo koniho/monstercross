@@ -2,7 +2,7 @@ import type { Traffic } from './traffic.ts'
 import { brushTape, onTape } from './turns.ts'
 import { streetGap, tapeClearance } from './shortcut.ts'
 import { boardGap, upcomingGap, hopImpulse, hopGravity, plankCycle, wheelReach } from './barriers.ts'
-import { fence, fieldPlank } from './field.ts'
+import { betweenExitPosts, fence, fieldExit, fieldPlank } from './field.ts'
 import { advanceHurdle, startHurdle, stepRunner } from './stride.ts'
 import { rivals } from './ai.ts'
 import { part } from './profile.ts'
@@ -829,7 +829,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   if (course.field) {
     // Scrub against the outside fence, but retain steering at a standstill.
     const x = clamp(next.position, -fence.x + 1.75, fence.x - 1.75)
-    const z = clamp(next.side, -fence.z + 1.25, fence.z - 1.25)
+    // Leave room for a shallow approach through the gap in the north rail.
+    const north = betweenExitPosts(x) ? fieldExit.z : -fence.z + 1.25
+    const z = clamp(next.side, north, fence.z - 1.25)
     const hit = x !== next.position || z !== next.side
     if (hit && !r.blocked && r.speed > 4 && !r.rail) {
       r.rail = 0.3
