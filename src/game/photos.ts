@@ -32,6 +32,13 @@ export function photoSpots(course: Course) {
         spot('River crossing', course.river[0] - 1, 5, -direction),
       ]
     switch (course.stage) {
+      case 8: {
+        const tree = course.grove!.tree
+        return [
+          spot('Twelve Apostles', tree - 2.2, 4.9, outer(tree), 1.6),
+          spot('Stairway to Heaven', hill!.crest - 6.5, 5.3, outer(hill!.crest), 1.7),
+        ]
+      }
       case 0:
         return [
           spot('Double planks', course.boards[course.reverse ? 1 : 0] - 0.35, 4.4, -direction, 1.48),

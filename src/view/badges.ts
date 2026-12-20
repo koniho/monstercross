@@ -131,6 +131,20 @@ export function stageBadge(g: Ink, stage: number, x: number, y: number, size: nu
         g.poly(points, '#d12b3b')
       }
       break
+    case 8:
+      // Silver antlers around an orange shield echo the forest prize.
+      for (const s of [1, -1]) {
+        c.save()
+        c.scale(s, 1)
+        g.line([8, 0, 20, -8, 30, -21, 30, -31], paper, 5)
+        g.line([21, -11, 15, -19, 15, -29], paper, 5)
+        g.line([11, -4, 4, -18], paper, 4)
+        c.restore()
+      }
+      g.poly([-18, 1, 0, -10, 18, 1, 6, 30, -6, 30], '#ff7924', dark, 5)
+      for (const s of [1, -1]) g.poly([13 * s, 2, 3 * s, 6, 7 * s, 13], dark)
+      g.line([0, 15, 0, 25], dark, 4)
+      break
     case 7:
       // Flaming pair of dice on the night race poster.
       g.poly([-24, 11, -32, -14, -19, -8, -22, -28, -4, -18, 7, -35, 11, -16, 29, -22, 20, 13], pink, dark, 5)

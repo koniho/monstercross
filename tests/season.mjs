@@ -233,7 +233,7 @@ try {
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
         await snap('photographer')
         if (!mobile) await tunnel()
-      } else assert.equal(current.stage, slot)
+      } else assert.equal(current.stage, slot === 6 ? 8 : slot)
       await page.evaluate(() => finishSeasonRace())
       await wait('podium')
       if (slot === 8) assert.equal(await page.evaluate(() => game.film.current.course), 'Alley Cat')
@@ -241,7 +241,7 @@ try {
       assert.equal(result[0], 8)
       console.log(mobile ? 'phone' : 'desktop', current.name, 'place', result[1])
       assert.deepEqual(await recordCounts(), slot === 8 ? [-1, 1, 0] : [slot + 1, 0, 0])
-      if (!slot || slot === 4 || slot === 8) await snap('podium-' + slot)
+      if (!slot || slot === 4 || slot === 6 || slot === 8) await snap('podium-' + slot)
       else await page.evaluate(() => game.update(0.3))
       await action('k', 'shop')
       if (slot === 8) break

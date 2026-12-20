@@ -63,7 +63,7 @@ test('All combinations of short and tall finishers can lift their joined hands w
     }
 })
 
-test('All eight podiums have three solid coloured models with raised details and no image maps', () => {
+test('All nine podiums have three solid coloured models with raised details and no image maps', () => {
   const stand = new Rostrum()
   const silhouettes = new Set<number>()
   for (const stage of stages.keys()) {

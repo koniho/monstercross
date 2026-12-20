@@ -22,8 +22,8 @@ function steps(b: Batch, course: Course, run: RunUp) {
 function flight(b: Batch, course: Course, run: Flight) {
   const { count, step, cap } = treads(run)
   const direction = Math.sign(step)
-  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '', '#c5e6ff', '', '#93f5ff']
-  const face = ['#693927', '#56444c', '#153147', '#80442f', '', '#3e4c76', '', '#452552']
+  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '', '#c5e6ff', '', '#93f5ff', '#ffc368']
+  const face = ['#693927', '#56444c', '#153147', '#80442f', '', '#3e4c76', '', '#452552', '#5d3228']
   for (let i = 0; i < count; i++) {
     const s = run.foot + (i + 0.5) * step
     const go = direction > 0 && run.crest - s <= releaseLead
@@ -62,11 +62,11 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
   const { stage } = c
   const press = photoSpots(c)
   const tone = liveries[stage] ?? { tape: '#e54327', accent: '#ffd256' }
-  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '', '#2c4569', '', '#282541'][stage]
-  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '', '#ffffff', '', '#ff77ac'][stage]
+  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '', '#2c4569', '', '#282541', '#17284c'][stage]
+  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '', '#ffffff', '', '#ff77ac', '#ffa225'][stage]
   const length = d.end - d.foot
   const sections = Math.ceil(length / 1.7)
-  const far = Math.cos(c.yaw(d.top)) > 0 ? -1 : 1
+  const far = d.bank ? Math.sign(d.bank) : Math.cos(c.yaw(d.top)) > 0 ? -1 : 1
   const at = (s: number, side: number, up: number): XYZ => {
     const f = c.frame(s, (c.width(s) + 0.09) * side)
     return [f.x, f.y + up, f.z]
@@ -92,6 +92,12 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
         b.beam(leg, at(s, side, -0.374), at(e, side, -0.374), 0.61, 'box')
         b.beam(i % 4 === 0 ? cream : tone.tape, at(s, side, 0.59), at(e, side, 0.59), 0.166, 'box')
         b.beam(cap, at(s, side, 1.21), at(e, side, 1.21), 0.19, 'box')
+        if (d.bank && side === far) {
+          // The transverse joists rise with the banking. Keep the bright
+          // outside guardrail in this batch so it fades along with the deck.
+          b.beam(leg, at(s, -side, -0.27), at(s, side, -0.27), 0.34, 'box')
+          b.beam(tone.accent, at(s, side, 0.15), at(e, side, 0.15), 0.21, 'box')
+        }
         if (stage === 5 || stage === 2) {
           b.beam(tone.accent, at(s, side, i % 2 ? 0.57 : 1.21), at(e, side, i % 2 ? 1.21 : 0.57), 0.084, 'box')
         }
@@ -148,12 +154,15 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
       )
   }
   b.occluder = undefined
-  const p = at(d.top, far, 1.76)
-  const along = Math.abs(Math.cos(c.yaw(d.top)))
+  // The Velodrome crosses the lower road end-on. Mount its sign farther
+  // round the high rail so no outrigger support stands on the road below.
+  const signAt = d.bank ? (c.reverse ? d.drop + 4 : d.crest - 4) : d.top
+  const p = at(signAt, far, 1.76)
+  const along = Math.abs(Math.cos(c.yaw(signAt)))
   // On crosswise decks the sign is on the railing. When the road
   // runs away from the camera put it on an outrigger past the tape.
   const width = Math.min(8.15, 4.3 + d.name.length * 0.33)
-  if (along < 0.64) {
+  if (!d.bank && along < 0.64) {
     const signSide = Math.sign(p[0] - c.frame(d.top).x)
     b.box(leg, p[0] + signSide * width * 0.49, p[1] - 0.43, p[2], width, 0.21, 0.23)
     p[0] += signSide * (width * 0.5 + 0.34)
@@ -176,7 +185,7 @@ export function flyovers(venue: Batch, course: Course, signs: Signs, roads: Mate
   for (const run of course.runUps) if (!('top' in run)) steps(venue, course, run)
   return course.flyovers.map((deck, i) => {
     const batch = new Batch()
-    steps(batch, course, deck)
+    if (!deck.bank) steps(batch, course, deck)
     const sign = span(batch, course, deck, signs)
     // Stage adds the access walk before closing the batch.
     const parts = [roads[i], batch.material, sign.material]

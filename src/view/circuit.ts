@@ -123,7 +123,7 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   const cols = game.stageColumns
   const span = Math.min(w - 116, 1356)
   const rows = Math.ceil((stages.length + 1) / cols)
-  const rowH = Math.min(209, (h - 289) / rows)
+  const rowH = Math.min(262, (h - 289) / rows)
   const step = span / cols
   const height = rows * rowH
   const x = (w - span) / 2
@@ -160,60 +160,42 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
     if (chosen) g.panel(a + 5, b + 8, width + 3, ht + 1, pink, 14, dark, 4)
     g.panel(a, b, width, ht, locked ? '#d4cbbd' : chosen || over ? shade : dark, 14, pickedColor, chosen ? 12 : 5)
     const beat = chosen && game.profile.motion ? Math.sin(game.clock * 5.4) : 0
+    const center = a + width / 2
     if (field) {
-      const unit = Math.min(ht / 150, 1.3)
-      trainingBadge(g, a + width * 0.27, b + ht / 2, Math.min(ht * 0.94, width * 0.33), beat)
+      trainingBadge(g, center, b + ht * 0.34, ht * 0.56, beat)
       g.c.save()
-      g.c.translate(a + width * 0.705, b + ht * 0.49)
+      g.c.translate(center, b + ht * 0.78)
       g.c.rotate(-0.055)
-      g.text('GET', 0, -ht * 0.18, 47 * unit, teal, 'center', titleFont, width * 0.41)
-      g.text('TRAINED', 0, ht * 0.154, 64 * unit, chosen ? gold : paper, 'center', titleFont, width * 0.45)
+      g.text('GET', 0, -20, 39, teal, 'center')
+      g.text('TRAINED', 0, 20, 52, chosen ? gold : paper, 'center', titleFont, width * 0.82)
       g.c.restore()
       continue
     }
-    const scale = Math.min(1, ht / 191)
-    const heading = Math.min(1, Math.max(0.87, ht / 171))
-    const mapWidth = Math.min((ht - 85 * scale) * 1.8, width * 0.45)
-    g.text('0' + (i + 1), a + 26, b + 34 * heading, 42 * heading, locked ? '#736b67' : stage.color)
-    g.text(
-      stage.name,
-      a + 83 * heading,
-      b + 34 * heading,
-      44 * heading,
-      locked ? '#494240' : chosen ? gold : paper,
-      'left',
-      titleFont,
-      width - 169 * heading,
-    )
-    const textX = a + width * 0.269
-    const cy = b + ht * 0.62
+    const text = locked ? '#494240' : paper
+    g.text('0' + (i + 1), a + 35, b + 30, 32, locked ? '#736b67' : stage.color, 'center', titleFont, 32)
+    g.text(stage.name, a + 61, b + 30, 36, chosen ? gold : text, 'left', titleFont, width - 77)
+    g.label(stage.region + (!locked && flip ? ' / Reverse' : ''), center, b + 63, 25, text, 'center', width - 35)
+    const cy = b + ht * 0.51
     if (locked) {
-      lockedRoute(g, i, textX, cy, mapWidth, Math.min(ht / 178, width / 420))
+      lockedRoute(g, i, center, cy, width * 0.59, 0.89)
     } else {
-      map(g, i, textX, cy, mapWidth, flip, chosen && game.profile.motion ? (game.clock * 0.18) % 1 : 0)
+      map(
+        g,
+        i,
+        a + width * 0.36,
+        cy,
+        width * 0.555,
+        flip,
+        chosen && game.profile.motion ? (game.clock * 0.18) % 1 : 0,
+      )
+      const cx = a + width * 0.8
       if (game.profile.cleared[i]) {
-        const cx = a + width - 43 * heading,
-          cy = b + 36 * heading
-        g.circle(cx, cy, 23 * heading, teal)
-        g.line(
-          [cx - 11 * heading, cy, cx - 3 * heading, cy + 8 * heading, cx + 11 * heading, cy - 9 * heading],
-          dark,
-          6 * heading,
-        )
-      } else stageBadge(g, i, a + width - 41 * heading, b + 37 * heading, 54 * heading, beat)
+        g.circle(cx, cy, 24, teal)
+        g.line([cx - 11, cy, cx - 3, cy + 8, cx + 11, cy - 9], dark, 6)
+      } else stageBadge(g, i, cx, cy, 61, beat)
     }
-    const tx = a + width * 0.738
-    const statsWidth = width * 0.4
-    g.label(
-      stage.region + (!locked && flip ? ' / Reverse' : ''),
-      tx,
-      b + ht * 0.407,
-      28 * scale,
-      locked ? '#494240' : paper,
-      'center',
-      statsWidth,
-    )
-    elevation(g, i, flip, tx - statsWidth / 2, b + ht * 0.735, statsWidth, ht * 0.23, locked)
+    const statsWidth = width * 0.8
+    elevation(g, i, flip, center - statsWidth / 2, b + ht - 48, statsWidth, 39, locked)
   }
   const footer = y + height
   tear(g, w, h, footer + 4, false)

@@ -33,19 +33,20 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await wait('title')
   await page.evaluate(() => {
-    game.profile.unlocked = 8
+    game.profile.unlocked = 9
   })
   await key('Tab')
   await wait('riders')
   await key('t')
   await wait('stages')
   await key('ArrowDown')
-  await key('ArrowDown')
-  assert.equal(await page.evaluate(() => game.pickedStage), 6)
+  assert.equal(await page.evaluate(() => game.pickedStage), 5)
   await key('ArrowDown')
   assert.equal(await page.evaluate(() => game.pickedStage), 0)
   await key('ArrowLeft')
   assert.equal(await page.evaluate(() => game.pickedStage), -1)
+  await key('ArrowLeft')
+  assert.equal(await page.evaluate(() => game.pickedStage), 8)
   await key('ArrowLeft')
   assert.equal(await page.evaluate(() => game.pickedStage), 7)
   await key('ArrowLeft')
@@ -211,7 +212,7 @@ try {
   const restart = await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.profile.round])
   assert.deepEqual(restart, [7, reverse, 0])
   assert.deepEqual(errors, [])
-  console.log('Continued to Vegas Inferno', reverse ? 'in reverse' : 'forward')
+  console.log('Continued to CrossVegas', reverse ? 'in reverse' : 'forward')
 } finally {
   await browser?.close()
   await server.close()

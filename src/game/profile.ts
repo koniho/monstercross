@@ -12,7 +12,7 @@ export const cupSize = 6
 export const trainingStage = -1
 export const startingCourses = 2
 
-// The six scored rounds and the two bonus venues make one pass. Keep the
+// The six scored Cup rounds and the additional venues make one pass. Keep the
 // order of venues when changing direction, including on the way back.
 export function nextCourse(stage: number, reverse: boolean) {
   const next = (stage + 1) % stages.length
@@ -50,6 +50,10 @@ export function freshProgress() {
       { lap: 0, race: 0 },
     ],
     shortBeachRecords: [
+      { lap: 0, race: 0 },
+      { lap: 0, race: 0 },
+    ],
+    vegasInfernoRecords: [
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
     ],
@@ -127,16 +131,21 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // Keep old times in their original direction without setting a PB on
     // a replacement course. Unraced rounds in a checkpoint use today's route.
     const iowa = 2
-    if (!v.costaBlancaRecords) {
-      const slot = schedule.indexOf(iowa)
-      for (const run of [...p.seasons.records, p.seasons.active]) {
-        const finish = run?.results[slot]
-        if (finish) finish.retired = 'Costa Blanca'
+    for (const run of [...p.seasons.records, p.seasons.active]) {
+      if (!run) continue
+      const costa = run.results[schedule.indexOf(iowa)]
+      if (!v.costaBlancaRecords && costa) costa.retired = 'Costa Blanca'
+      // The series changed when CrossVegas gained its banked flyover.
+      // Montrose remains course 6 with its own single-race best times.
+      if (!v.vegasInfernoRecords) {
+        if (run.results[6]) run.results[6].retired = 'Montrose Cross'
+        if (run.results[7]) run.results[7].retired = 'Vegas Inferno'
       }
     }
     const archives = [
       [iowa, 'costaBlancaRecords'],
       [cupSize, 'shortBeachRecords'],
+      [7, 'vegasInfernoRecords'],
     ] as const
     for (const [stage, key] of archives) {
       for (const [direction, saved] of p[key].entries()) {
@@ -167,6 +176,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       })
       if (p.shortBeachRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, cupSize + 1)
       if (p.costaBlancaRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, iowa + 1)
+      if (p.vegasInfernoRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, 8)
     }
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]

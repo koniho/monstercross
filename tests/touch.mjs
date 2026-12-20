@@ -443,7 +443,7 @@ try {
   await wait('title')
   // Exercise a late stage with a returning player's save.
   await page.evaluate(() => {
-    game.profile.unlocked = 8
+    game.profile.unlocked = 9
     game.save()
   })
   await snap('second-title')
@@ -649,8 +649,10 @@ try {
     await tap('selectStage', 6)
     assert.match(await page.locator('#status').textContent(), /Montrose Cross.*single race/)
     await snap('stages-' + width)
+    await tap('selectStage', 8)
+    assert.match(await page.locator('#status').textContent(), /Hoogerheide.*single race/)
     await tap('selectStage', 7)
-    assert.match(await page.locator('#status').textContent(), /Vegas Inferno.*single race/)
+    assert.match(await page.locator('#status').textContent(), /CrossVegas.*single race/)
     await tap('direction')
     await snap('vegas-' + width)
     assert.ok(

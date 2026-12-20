@@ -4,13 +4,15 @@ import type { Result } from './profile.ts'
 import { alleyCat, stages } from './stages.ts'
 
 export const categories = ['Cat 4-5', 'Cat 3', 'Cat 2', 'World Cup'] as const
-export const catUp = 8 * points[2] // Average third or better across the eight scoring races.
+// Course IDs are stable for Courses records. They needn't be in series order.
+const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
+export const catUp = circuit.length * points[2] // Average third or better across the eight scoring races.
 export const seasonLaps = (category: number) => (category < 2 ? 3 : 4)
 // Vegas settles the points. Chicago closes the season with one unscored lap.
-export const schedule = [0, 1, 2, 3, 4, 5, 6, 7, 'alley'] as const
+export const schedule = [...circuit, 'alley'] as const
 export const eventAt = (slot: number) => (schedule[slot] === 'alley' ? alleyCat : stages[schedule[slot]])
 export const roundAt = (slot: number) =>
-  schedule[slot] === 'alley' ? 'Bonus' : 'Round ' + (schedule[slot] + 1) + ' / ' + stages.length
+  schedule[slot] === 'alley' ? 'Bonus' : 'Round ' + (slot + 1) + ' / ' + circuit.length
 
 export interface Bike {
   levels: number[]
@@ -27,7 +29,7 @@ export interface Entry {
   reverse: boolean
 }
 export interface Finish {
-  retired?: 'Costa Blanca'
+  retired?: 'Costa Blanca' | 'Montrose Cross' | 'Vegas Inferno'
   // Rider zero is always the human. Times are indexed by race ID, not place.
   order: number[]
   times: number[]
@@ -107,7 +109,7 @@ export function enterSeason(book: RecordBook, entry: Entry): Checkpoint {
 // Opponents progress at a fixed rate for the class and round. No input from
 // the rider's previous career, this bike's purchases or the archive.
 export function seasonDifficulty(run: Checkpoint) {
-  const progress = Math.min(run.results.length, stages.length - 1)
+  const progress = Math.min(run.results.length, circuit.length - 1)
   return [0.35, 1, 1.65, 2.3][run.category] + progress * 0.1
 }
 
@@ -144,7 +146,7 @@ export function finishRound(book: RecordBook, finish: Finish, completed = Date.n
   run.bike.cash += purse + finish.cash
   run.bike.cans = 0
   run.shop = true
-  if (run.earlyAlley && run.results.length === stages.length) {
+  if (run.earlyAlley && run.results.length === circuit.length) {
     run.results.push(run.earlyAlley)
     delete run.earlyAlley
   }
@@ -313,7 +315,7 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
       (!saved?.alleyLast ||
         !validResult(run.earlyAlley) ||
         run.results.length < 4 ||
-        run.results.length >= stages.length)) ||
+        run.results.length >= circuit.length)) ||
     typeof run.shop !== 'boolean' ||
     (run.shop && !run.results.length)
   )

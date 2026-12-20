@@ -351,7 +351,7 @@ export class Session {
     if (this.practiceLap) return this.race.course.event
     return this.season ? eventAt(this.seasonSlot) : stages[this.stageIndex]
   }
-  readonly stageColumns = 3
+  readonly stageColumns = 5
   get deskOpacity() {
     return smooth(this.albumProgress / 0.34)
   }

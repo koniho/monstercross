@@ -2,7 +2,7 @@
 
 [Race in Chicago](https://koniho.github.io/monstercross/?stage=montrose-cross) · [See the full lap](screenshots/montrose-map.webp)
 
-Choose your rider, open **Stages** and select the Chicago flag. Press **Tab** for reverse and **J** to confirm. At the whistle, hold **W** to pedal. Steer with **A** and **D**. Montrose pays race prizes and saves separate times for each direction. In the normal race order, Montrose follows the six Cup rounds. After the beach, [Vegas Inferno](../README.md#vegas-inferno) closes the tour. Cowbell County starts the next pass in the opposite direction. Times from the original 465-metre lap stay in the save as an archive. The longer course starts a fresh pair of records.
+Choose your rider, open **Stages** and select the Chicago flag. Press **Tab** for reverse and **J** to confirm. At the whistle, hold **W** to pedal. Steer with **A** and **D**. Montrose pays race prizes and saves separate times for each direction. In **Stages**, Montrose follows the six Cup rounds. After the beach, [CrossVegas](../README.md#crossvegas) and [Hoogerheide](world-cup.md#hoogerheide-noord-brabant) close the tour. Cowbell County starts the next pass in the opposite direction. In **Start Season**, Hoogerheide takes the seventh spot and Montrose stays available separately. Times from the original 465-metre lap stay in the save as an archive. The longer course starts a fresh pair of records.
 
 ![Trackstand following tire tracks through the beach beside Lake Michigan on lap three](screenshots/montrose-beach.webp)
 

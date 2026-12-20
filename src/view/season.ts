@@ -127,7 +127,7 @@ function log(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
     const bg = bonus ? aqua : next ? gold : i % 2 ? '#e7d9c6' : paper
     g.rect(x, cy - 20, w, 40, bg)
     const ink = row || next || bonus ? dark : '#796d66'
-    g.label(bonus ? '★' : String(stage + 1), x + w * 0.046, cy, 25, ink, 'center', 36)
+    g.label(bonus ? '★' : String(i + 1), x + w * 0.046, cy, 25, ink, 'center', 36)
     g.text(row?.retired ?? eventAt(i).name, cols[0], cy, 30, ink, 'left', titleFont, bonus ? w * 0.16 : w * 0.381)
     if (bonus)
       g.label(

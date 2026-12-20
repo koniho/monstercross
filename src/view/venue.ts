@@ -448,6 +448,47 @@ export interface Spectator {
   draw: (batch: Batch, time: number, volume: number, raceTime: number) => void
 }
 
+// The two outer blocks watch the flyovers. Fans in the middle cheer the
+// lower straight as the riders emerge and head for the stairs.
+function vegasStand(b: Batch, signs: Signs, course: Course, trackside: Spectator[]) {
+  const bank = course.flyovers.find((deck) => deck.bank)!
+  const stairs = course.flyovers.find((deck) => deck.fullStairs)!
+  const straight = bank.tunnel! + (course.reverse ? -14 : 14)
+  const random = randomSource(702)
+  const light = '#42f6ff'
+  for (let row = 0; row < 3; row++) {
+    const y = 0.76 + row * 0.83
+    const z = -15.82 - row * 1.59
+    b.box(ink, -29, y / 2, z, 13.7, y, 1.59)
+    b.box(row === 1 ? '#ff267c' : light, -29, y - 0.08, z, 13.77, 0.12, 1.63)
+    for (let seat = -4; seat <= 4; seat++) {
+      const x = -29 + seat * 1.46 + (row === 1 ? -0.29 : 0.18)
+      const s = seat < -1 ? bank.top : seat > 1 ? stairs.top : straight
+      const pose = random()
+      const turn = seat * 0.24 + 0.31 * (pose - 0.5)
+      const shirt = rng(random, shirts)
+      const complexion = rng(random, skin)
+      trackside.push({
+        s,
+        origin: { ...course.frame(s), x, y, z },
+        draw(batch, time, volume) {
+          const wave = Math.sin(time * (6 + pose * 4) + pose * 41)
+          const jump = Math.max(0, wave) * volume * 0.48
+          batch.push(x, y + jump, z, 0, turn, wave * volume * 0.12, 0.86 + 0.16 * pose)
+          const raise = 0.49 * pose + volume * 0.62
+          fan(batch, shirt, complexion, pose, raise, pose > 0.4, seat % 2 === 0, wave * volume, false)
+          batch.pop()
+        },
+      })
+    }
+  }
+  for (const x of [-35.7, -22.3]) {
+    b.box(metal, x, 2.14, -17.41, 0.1, 0.11, 5.38, 0.48)
+    for (let i = 0; i < 3; i++) b.box(metal, x, 1.32 + i * 0.83, -15.82 - i * 1.59, 0.11, 1.16, 0.11)
+  }
+  signs.put('CROSSVEGAS', [-29, 0.88, -14.51], 0, 13.52, 1.56, ink, light, -0.59)
+}
+
 export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: number, z: number) => number) {
   const trackside: Spectator[] = []
   const press = photoSpots(course)
@@ -500,7 +541,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
   } else if (course.sandBarn) {
     tent(b, 11.2, 17.6, flags[0], 0)
     tent(b, 16.7, 17.6, flags[1], 0)
-  } else if (!course.alley) {
+  } else if (!course.alley && !course.grove) {
     if (course.beach) {
       for (const [i, x] of [-20, -7, -1, 5, 20].entries())
         tent(b, x, 40.5, i % 2 ? flags[0] : i === 2 ? ink : chalk, 0.045 * (i - 2))
@@ -518,6 +559,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
   const offRoad = (x: number, z: number, radius: number) =>
     !samples.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.width + radius) ** 2)
   const props = course.stage ? scenery(b, course, offRoad, trackside, signs, groundAt) : []
+  if (course.vegas) vegasStand(b, signs, course, trackside)
   const clear = (x: number, z: number, radius: number) =>
     offRoad(x, z, radius) && !props.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.radius + radius) ** 2)
   const groups = course.stage
@@ -527,6 +569,12 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
         [1, 1, 15],
         [2, -1, 10],
         ...(course.vegas ? [[course.boards[0] - 4, course.reverse ? -1 : 1, 28]] : []),
+        ...(course.grove
+          ? [
+              [course.hill!.crest - 26, -1, 26],
+              [course.hill!.crest - 28, 1, 25],
+            ]
+          : []),
         ...Array.from({ length: 12 }, (_, i) => [
           (course.length * (i + 1)) / 13,
           i % 3 === 1 ? -1 : 1,
@@ -556,7 +604,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
       if (course.alley && (course.shortcut(t)?.sign === side || Math.abs(course.height(t)) > 0.05)) continue
       if (gate !== undefined && Math.abs(t - gate) < 3) continue
       if (press.some((p) => p.side === side && Math.abs(p.station - t) < 5.6)) continue
-      if (course.deckAt(t, 1.1) || Math.abs(t - course.tunnel) < 8.7 || duneEdge(course, t, side) > 0.18) continue
+      if (course.deckAt(t, 1.1) || course.underBridge(t, 8.7) || duneEdge(course, t, side) > 0.18) continue
       const f = course.frame(t, side * (course.width(t) + 1.53))
       if (course.stage) {
         const fan = course.frame(t, side * (course.width(t) + 2.65))
@@ -581,7 +629,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
           z = -0.74 - random() * 0.57,
           turn = random() * 0.49 - 0.25,
           scale = 0.82 + random() * 0.29
-        const shirt = rng(random, shirts),
+        const shirt = course.grove && i % 3 ? '#ff6912' : rng(random, shirts),
           complexion = rng(random, skin),
           pose = random(),
           lift = random() * 0.68,

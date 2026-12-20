@@ -3,7 +3,14 @@ import { randomSource } from '../game/math.ts'
 import { paper, type Ink } from './ink.ts'
 
 export function weatherFX(g: Ink, weather: Weather, w: number, h: number, t: number) {
-  if (weather === 'Sunset' || weather === 'Clear' || weather === 'Overcast' || weather === 'Night') return
+  if (
+    weather === 'Winter Sun' ||
+    weather === 'Sunset' ||
+    weather === 'Clear' ||
+    weather === 'Overcast' ||
+    weather === 'Night'
+  )
+    return
   const rng = randomSource(314),
     c = g.c
   c.save()

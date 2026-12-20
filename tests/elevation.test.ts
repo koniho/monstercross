@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { rideAI } from '../src/game/ai.ts'
-import { Course, type Flyover, type RunUp } from '../src/game/course.ts'
+import { Course, treads, type Flyover, type RunUp } from '../src/game/course.ts'
 import { TrainingField } from '../src/game/field.ts'
 import { ride } from '../src/game/physics.ts'
 import { preview } from '../src/game/preview.ts'
@@ -19,7 +19,7 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   for (const c of tracks) {
     const { peak, profile, lapMetres } = preview(c.stage)
     assert.equal(lapMetres, Math.round(c.length))
-    assert.equal(peak, [8, 32, 12.2, 12, 0.5, 23, 10, 14.5][c.stage])
+    assert.equal(peak, [8, 32, 12.2, 12, 0.5, 23, 10, 14.5, 14.4][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
     near(peak, top - c.height(0), 0.051)
@@ -64,17 +64,87 @@ test('Jingle Cross keeps three hill passes, the low mud line and the sand barn i
   }
 })
 
-test('The Wall, Sand Ladder and High Roller span both lanes. Other climbs keep the right ramp', () => {
+test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 36 steps both ways', () => {
+  for (const reverse of [false, true]) {
+    const c = new Course(false, 8, reverse)
+    const { grove } = c
+    assert.ok(grove)
+    const tree = c.frame(grove.tree, reverse ? -7.92 : 7.92)
+    assert.ok(Math.hypot(tree.x - 3.5, tree.z - 31.7) < 0.08)
+
+    let gaps = 0
+    let tight = false
+    let changes = 0
+    let direction = 0
+    const widths = []
+    for (let s = grove.start; s < grove.end; s += 0.25) {
+      const f = c.frame(s)
+      widths.push(f.width * 2)
+      if (f.width < 3 && !tight) gaps++
+      tight = f.width < 3
+      // Keep the inside tape clear of the centre of curvature at every turn.
+      assert.ok(Math.abs(f.bend) * f.width < 0.91)
+      if (Math.abs(f.bend) > 0.04 && Math.sign(f.bend) !== direction) {
+        if (direction) changes++
+        direction = Math.sign(f.bend)
+      }
+    }
+    assert.equal(gaps, 5)
+    assert.ok(changes >= 7)
+    assert.ok(Math.min(...widths) < 5.4 && Math.max(...widths) > 8)
+    const run = c.runUps.find((flight) => flight.name === 'Stairway to Heaven')
+    assert.ok(run)
+    assert.equal(treads(run).count, 36)
+    assert.equal(treads(run.descent).count, 36)
+    for (const side of [-3, 3]) {
+      assert.ok(c.stairs(run.foot + 2, side))
+      assert.ok(!c.stairs(run.descent.foot - 2, side))
+    }
+  }
+})
+
+test('CrossVegas banks the outside rail and keeps the full velodrome rideable both ways', () => {
+  for (const reverse of [false, true]) {
+    const c = new Course(false, 7, reverse)
+    const bank = c.flyovers.find((deck) => deck.bank)!
+    const stairs = c.flyovers.find((deck) => deck.fullStairs)!
+    assert.equal(bank.name, 'Velodrome')
+    assert.equal(stairs.name, 'High Roller')
+    assert.ok(bank.tunnel && stairs.tunnel && Math.abs(bank.tunnel - stairs.tunnel) > 50)
+    const outside = -Math.sign(c.curvature(bank.top)) * c.width(bank.top)
+    const low = c.height(bank.top, -outside)
+    assert.ok(c.height(bank.top, outside) - low > 3.5)
+    assert.ok(low - c.height(bank.tunnel) > 5)
+    near(c.camber(bank.foot), 0)
+    near(c.camber(bank.end), 0)
+    for (let s = bank.foot; s < bank.end; s += 0.5) {
+      assert.ok(!c.flightAt(s, -2) && !c.flightAt(s, 2))
+      near(c.camber(s), c.camber(bank.top) * (c.height(s) / bank.height), 0.001)
+    }
+    const race = new Race(c, freshProfile(), 335)
+    const r = race.player
+    Object.assign(r, { position: bank.foot - 2, side: 0, launched: true, speed: 16 })
+    const keys = { ...neutral(), pedal: true, sprint: true }
+    for (let tick = 0; tick < 8 / STEP && r.position < bank.end + 1; tick++) {
+      keys.steer = steer(race)
+      ride(race, r, keys)
+      assert.ok(!r.carry && !r.crash && !r.jump)
+    }
+    assert.ok(r.position > bank.end)
+  }
+})
+
+test('The Wall, Sand Ladder, High Roller and Stairway to Heaven span both lanes. Other climbs keep the right ramp', () => {
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
-    assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 1][c.stage])
-    assert.equal(c.runUps.length, [2, 2, 3, 2, 0, 2, 0, 1][c.stage])
+    assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 2, 1][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 3, 2, 0, 2, 0, 1, 2][c.stage])
     for (const run of c.runUps) {
       const middle = (run.foot + run.crest) / 2
       assert.ok(run.crest - run.foot >= 10)
       assert.ok(c.height(run.crest) - c.height(run.foot) > 2.4)
       assert.ok(c.shoulderZone(run.foot - 3, -1))
-      const full = ['The Wall', 'Sand Ladder', 'High Roller'].includes(run.name)
+      const full = ['The Wall', 'Sand Ladder', 'High Roller', 'Stairway to Heaven'].includes(run.name)
       for (const side of [-c.width(middle), -1, 0, 1, c.width(middle)]) {
         const stairs = full || side < 0
         assert.equal(c.stairs(middle, side), stairs, run.name)
@@ -244,7 +314,7 @@ test('Each ordinary and catch-up volunteer has room to stand away from the decks
     const items = race.items.slice().sort((a, b) => a.s - b.s)
     assert.equal(items.length, 10)
     for (const [i, item] of items.entries()) {
-      assert.ok(!c.deckAt(item.s, 2) && Math.abs(c.tunnel - item.s) >= 9)
+      assert.ok(!c.deckAt(item.s, 2) && !c.underBridge(item.s, 9))
       assert.ok(c.boards.every((s) => Math.abs(s - item.s) >= 4))
       if (i > 0) assert.ok(item.s - items[i - 1].s >= 11.99)
     }
@@ -368,8 +438,8 @@ function launch(c: Course, deck: Flyover, brake: boolean) {
     to = c.frame(r.position + 9)
   r.yaw = Math.atan2(to.z - from.z, to.x - from.x) - from.yaw
   ride(race, r, { ...neutral(), pedal: true, sprint: true, brake })
-  assert.equal(r.deckAir, !brake, deck.name)
-  if (brake) return
+  assert.equal(r.deckAir, !brake && !deck.bank, deck.name)
+  if (brake || deck.bank) return
   const direction = r.travelYaw
   let ticks = 0
   while (r.jump && ticks++ < 1 / STEP) {

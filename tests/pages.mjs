@@ -10,7 +10,8 @@ const site = 'https://koniho.github.io/monstercross/'
 const training = site + '?stage=training'
 const montrose = site + '?stage=montrose-cross'
 const swamp = site + '?stage=blackwater'
-const vegas = site + '?stage=vegas-inferno'
+const vegas = site + '?stage=crossvegas'
+const brabant = site + '?stage=hoogerheide'
 const citadel = site + '?stage=citadel-grind'
 const iowa = site + '?stage=jingle-cross'
 const files = new Map([
@@ -18,6 +19,7 @@ const files = new Map([
   [training, 'index.html'],
   [swamp, 'index.html'],
   [montrose, 'index.html'],
+  [brabant, 'index.html'],
   [citadel, 'index.html'],
   [iowa, 'index.html'],
   [vegas, 'index.html'],
@@ -219,14 +221,14 @@ try {
     assert.match(menu, /529 M \/ LAP/)
     assert.doesNotMatch(menu, /Coach Mika|Next Cup stage|\b(Clear|Rain|Sunset|Wind|Mist|Night|Overcast)\b/i)
     assert.doesNotMatch(menu, /\b(SPACE|ENTER|J|K)\b/i)
-    await pick(640, 107, 'ArrowRight')
+    await pick(422, 118, 'ArrowRight')
     await status('Citadel Grind forward')
     assert.match(await page.locator('#status').textContent(), /529 metres per lap\. Peak 32 metres/)
     await shot('peaks')
     await pick(471, 345, 'Tab')
     await status('Reverse')
     await shot('reverse')
-    await pick(204, 191, 'ArrowRight')
+    await pick(551, 118, 'ArrowRight')
     await status('Jingle Cross locked')
     await pick(650, 345, 'j')
     await status('Jingle Cross locked')
@@ -328,20 +330,21 @@ try {
     await shot('citadel')
     await page.goto(vegas, { timeout: 45000 })
     await openStages()
-    await status('Vegas Inferno locked')
+    await status('CrossVegas locked')
     await pick(650, 345, 'k')
-    await status('Vegas Inferno locked')
+    await status('CrossVegas locked')
     // This isolated browser context now represents a returning rider.
     await page.evaluate(() => {
       const key = 'monstercross.cowbell.v1'
       const profile = JSON.parse(localStorage.getItem(key))
-      profile.unlocked = 8
+      profile.unlocked = 9
       localStorage.setItem(key, JSON.stringify(profile))
     })
     for (const [url, name, city, peak] of [
       [iowa, 'Jingle Cross', 'iowa-city', 12.2],
       [montrose, 'Montrose Cross', 'montrose', 10],
-      [vegas, 'Vegas Inferno', 'vegas', 14.5],
+      [vegas, 'CrossVegas', 'vegas', 14.5],
+      [brabant, 'Hoogerheide', 'hoogerheide', 14.4],
       [swamp, 'Blackwater', 'blackwater'],
     ]) {
       const entry = await page.goto(url, { timeout: 45000 })
@@ -454,12 +457,12 @@ try {
     await shot('reset-title')
     await page.goto(vegas, { timeout: 45000 })
     await openStages()
-    await status('Vegas Inferno locked')
+    await status('CrossVegas locked')
     const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
     assert.equal(fresh.unlocked, 2)
     for (const option of ['steering', 'autoCamera', 'motion']) assert.ok(!(option in fresh))
-    // The mural atlas is loaded only when the season reaches Alley Cat.
-    // Resume a disposable checkpoint through the public title screen.
+    // The gig flyer and mural atlas load at the last shop and in Alley Cat.
+    // Resume a disposable checkpoint before the invitation so we check both.
     await page.evaluate(() => {
       const key = 'monstercross.cowbell.v1'
       const profile = JSON.parse(localStorage.getItem(key))
@@ -467,7 +470,7 @@ try {
         avatar: 0,
         category: 0,
         reverse: false,
-        shop: false,
+        shop: true,
         bike: { cash: 0, levels: [0, 0, 0, 0], cans: 0 },
         results: Array.from({ length: 8 }, () => ({
           order: [0, 1, 2, 3, 4, 5, 6, 7],
@@ -483,6 +486,11 @@ try {
     await page.locator('#boot').waitFor({ state: 'detached' })
     assert.match(await printed('resume'), /RESUME SEASON/)
     await pick(275, 356, 'j')
+    await status('Bike shop.')
+    await pick(640, 342, 'Enter')
+    await status('Alley Cat. Sprout says')
+    assert.match(await printed('Sprout'), /SPROUT/)
+    await pick(578, 338, 'k')
     await status('Wait for the whistle')
     await status('Go! Pedal now.')
     assert.match(await printed('Alley Cat'), /DROPS/)
@@ -494,7 +502,7 @@ try {
     console.log(
       live ? 'Live' : 'Local',
       device,
-      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Alley Cat resume and the Citadel, Jingle Cross, Montrose, Vegas and Blackwater race links.',
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Sprout’s invitation, Alley Cat and the Citadel, Jingle Cross, Montrose, CrossVegas, Hoogerheide and Blackwater race links.',
       loaded.size,
       'requests.',
     )

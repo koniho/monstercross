@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { stages } from '../game/stages.ts'
 import { Course, surfaces } from '../game/course.ts'
 import { clamp, mix, randomSource, smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
@@ -35,6 +36,7 @@ const grounds = [
   ['#bbd6e8', '#8aa6d2', '#ffffff', '#6a86be', '#ffffff'],
   ['#6b9957', '#3c6239', '#e6bb4b', '#32452f', '#ead27a'],
   ['#5e4e64', '#22172e', '#cd9280', '#352638', '#ffca92'],
+  ['#809454', '#385543', '#dcad5a', '#2e2830', '#fff0a5'],
   ['#646371', '#272539', '#b19a99', '#3a3746', '#dcdddd'],
 ]
 function grass(stage: number) {
@@ -71,17 +73,22 @@ function grass(stage: number) {
   return texture
 }
 
-export function lawn(stage: number, geometry = stage === 8 ? cityPlane() : new T.PlaneGeometry(1020, 1020)) {
+export function lawn(
+  stage: number,
+  geometry = stage === stages.length ? cityPlane() : new T.PlaneGeometry(1020, 1020),
+) {
   const plane = new T.Mesh(
     geometry,
-    new T.MeshLambertMaterial({ map: stage === 4 ? blackwater() : stage === 8 ? cityFloor() : grass(stage) }),
+    new T.MeshLambertMaterial({
+      map: stage === 4 ? blackwater() : stage === stages.length ? cityFloor() : grass(stage),
+    }),
   )
   const ripple =
     stage === 4
       ? waterLight(plane.material)
       : stage === 6
         ? lakeLight(plane.material)
-        : stage === 8
+        : stage === stages.length
           ? riverLight(plane.material)
           : undefined
   plane.rotation.x = -Math.PI / 2
@@ -92,6 +99,43 @@ export function lawn(stage: number, geometry = stage === 8 ? cityPlane() : new T
 
 const atlasWidth = 384,
   atlasLength = 8192
+
+// Lengthwise maple strips, stayer's line, sprinter's lane and blue apron.
+// The apron always follows the lower, inside edge of the wooden turn.
+function velodrome(c: Paint, start: number, end: number, grade: number) {
+  const random = randomSource(715)
+  const w = atlasWidth
+  c.save()
+  if (grade > 0) {
+    c.translate(w, 0)
+    c.scale(-1, 1)
+  }
+  c.beginPath()
+  c.rect(0, start, w, end - start)
+  c.clip()
+  for (let x = 0; x < w; x += 12) {
+    c.fillStyle = '#663532'
+    c.fillRect(x, start, 12, end - start)
+    for (let y = start - random() * 85; y < end; y += 90) {
+      c.fillStyle = ['#f3bb76', '#ce8c4d', '#f0ae65', '#e09e58'][Math.floor(4 * random())]
+      c.fillRect(x + 1, y, 11, 88.5)
+      c.fillStyle = '#85453270'
+      for (let i = 0; i < 7; i++) c.fillRect(x + 1 + random() * 10, y + random() * 56, 1, 8 + random() * 23)
+    }
+  }
+  c.fillStyle = '#0bccddcc'
+  c.fillRect(w * 0.88, start, w * 0.12, end - start)
+  for (const [x, color] of [
+    [0.36, '#073b91'],
+    [0.68, '#f42235'],
+    [0.84, '#24142b'],
+  ] as const) {
+    c.fillStyle = color
+    c.fillRect(w * x, start, 6, end - start)
+  }
+  c.restore()
+}
+
 function* paintRoad(c: Paint, course: Course) {
   const random = randomSource(237)
   const W = atlasWidth,
@@ -144,6 +188,11 @@ function* paintRoad(c: Paint, course: Course) {
     c.fillStyle = base
     c.fillRect(0, a, W, b - a + 2)
     if (field === 'wood') {
+      const bank = course.deckAt(segment.start + 0.1)?.bank
+      if (bank) {
+        velodrome(c, a, b, bank)
+        continue
+      }
       for (let y = a; y < b; y += 14) {
         c.fillStyle = random() > 0.5 ? '#e4aa68' : '#cb894e'
         c.fillRect(0, y, W, 14)
@@ -337,6 +386,7 @@ function* paintRoad(c: Paint, course: Course) {
     for (let x = 0; x < W; x += 32) path(c, '#342532', 8, [x, y - 1, x + 9, y + 12])
   }
   for (const deck of course.flyovers) {
+    if (deck.bank) continue
     // A transverse black seam and two thin highlights mark the launch
     // lip. The yellow stair treads are reserved for timing the remount.
     const y = yAt(deck.lip)

@@ -1,8 +1,8 @@
-# Six races behind the Monster Cup
+# The World Cup races behind MonsterCross
 
 [Choose a stage](screenshots/circuit.webp) to ride it in either direction. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All six profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
 
-The [Montrose Cross race guide](montrose.md) covers Chicago, the first bonus course after the six Cup stages. [Vegas Inferno](../README.md#vegas-inferno) follows Chicago with three flaming planks and a $77 prize.
+The [Montrose Cross race guide](montrose.md) covers Chicago, the first bonus course after the six Cup stages. [CrossVegas](../README.md#crossvegas) and [Hoogerheide](#hoogerheide-noord-brabant) complete the grid. In **Start Season**, Hoogerheide and CrossVegas are the final two scoring rounds.
 
 ## 01 · Cowbell County, Wisconsin
 
@@ -42,4 +42,16 @@ The [Blackwater swamp](screenshots/blackwater.webp) takes the mud of Dendermonde
 
 In December 2022 Puck Pieterse and Michael Vanthourenhout each rode away from their fields on snow and ice. [Val di Sole race report](https://www.ucicyclocrossworldcup.com/en/calendar/2022-2023/val-di-sole)
 
-Clear the 8.9-metre [Ski Jump](screenshots/ski-jump.webp) on [Frostbite Pass](screenshots/val-di-sole.webp), then climb about 124 metres to the 23-metre summit. The last 20 metres of [Blue Run steps](screenshots/blue-run.webp) lead into a 105-metre descent. Brake as you remount. The road bends right over the summit. Set up for the [left on the ice](screenshots/blue-run-turn.webp) halfway down and a tighter pair of turns at the bottom. The first plank sits 24 metres beyond the foot of the hill. Hop the next one separately. Aim between the inner tire tracks through all four ice fields. The snow rolls fast across the stripe, but only the centre 95 cm gives full grip. Bare ice lets you glide past on a straight, but the bike slides sideways if you turn hard. Leave room to settle before the next bend. In reverse you hit the tight lodge switchbacks early. This last stage also breaks ties in the standings.
+Clear the 8.9-metre [Ski Jump](screenshots/ski-jump.webp) on [Frostbite Pass](screenshots/val-di-sole.webp), then climb about 124 metres to the 23-metre summit. The last 20 metres of [Blue Run steps](screenshots/blue-run.webp) lead into a 105-metre descent. Brake as you remount. The road bends right over the summit. Set up for the [left on the ice](screenshots/blue-run-turn.webp) halfway down and a tighter pair of turns at the bottom. The first plank sits 24 metres beyond the foot of the hill. Hop the next one separately. Aim between the inner tire tracks through all four ice fields. The snow rolls fast across the stripe, but only the centre 95 cm gives full grip. Bare ice lets you glide past on a straight, but the bike slides sideways if you turn hard. Leave room to settle before the next bend. In reverse you hit the tight lodge switchbacks early. The Frostbite result breaks ties in the six-round Cup.
+
+## Hoogerheide, Noord-Brabant
+
+The [Grand Prix Adrie van der Poel](https://www.gpadrievanderpoel.nl/het-parcours/) features a turn around the Twelve Apostles tree and a staircase with 36 steps. The [organiser’s 2026 map](https://www.gpadrievanderpoel.nl/media/2026/01/Technical-Guide-WB2026-Hoogerheide-1.pdf#page=5) and [race preview](https://www.alpecincycling.com/radsport-profi-team/vorschau-cyclocross-weltcup-hoogerheide-2026/) guided this 524 m arcade lap.
+
+Cross the De Wal bridge, curl around the pits and brake before the big tree in Koepelbos. Five gaps in the woods squeeze the trail to less than six metres. Look for orange bands on the tree trunks and pass where the tape opens up again.
+
+![The hairpin around the Twelve Apostles tree and the next set of woodland turns](screenshots/hoogerheide.webp)
+
+Brake for two planks at the meadow, then stay high on the bank. Shoulder before the staircase. The steps span the whole road. Remount on yellow and ride the descent back to the finish.
+
+![Riders shouldering their bikes up the 36 steps to the ridge](screenshots/hoogerheide-stairs.webp)

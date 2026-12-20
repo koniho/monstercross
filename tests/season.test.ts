@@ -18,6 +18,7 @@ import {
   previousBest,
   promoted,
   report,
+  roundAt,
   schedule,
   scoreSeason,
   seasonDifficulty,
@@ -38,7 +39,7 @@ function fullRun(book: RecordBook, positions: number[], entry = starter) {
   const run = enterSeason(book, entry)
   for (const [slot, event] of schedule.entries()) {
     run.shop = false
-    finishRound(book, finish(event === 'alley' ? 8 : (positions[event] ?? 3)), 1000 + slot)
+    finishRound(book, finish(event === 'alley' ? 8 : (positions[slot] ?? 3)), 1000 + slot)
   }
   return run
 }
@@ -46,8 +47,13 @@ function fullRun(book: RecordBook, positions: number[], entry = starter) {
 test('Eight distinct scoring races plus an unranked one-lap delivery sprint in both directions', () => {
   assert.deepEqual(
     schedule.filter((x) => x !== 'alley'),
-    stages.map((_, i) => i),
+    [0, 1, 2, 3, 4, 5, 8, 7],
   )
+  assert.equal(stages[6].name, 'Montrose Cross')
+  assert.equal(eventAt(6).name, 'Hoogerheide')
+  assert.equal(roundAt(6), 'Round 7 / 8')
+  assert.equal(eventAt(7).name, 'CrossVegas')
+  assert.equal(roundAt(7), 'Round 8 / 8')
   assert.equal(schedule.length, 9)
   assert.equal(schedule.at(-1), 'alley')
   assert.deepEqual([0, 1, 2, 3].map(seasonLaps), [3, 3, 4, 4])

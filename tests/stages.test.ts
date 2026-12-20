@@ -13,8 +13,8 @@ function near(a: number, b: number, tolerance = 1e-6) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < tolerance, a + ' differs from ' + b)
 }
 
-test('Eight original layouts and weather types. The reverse route retraces the same terrain, rails and obstacles', () => {
-  assert.equal(stages.length, 8)
+test('Nine original layouts and weather types. The reverse route retraces the same terrain, rails and obstacles', () => {
+  assert.equal(stages.length, 9)
   assert.equal(new Set(stages.map((s) => s.weather)).size, stages.length)
   const lengths = new Set<number>()
   for (const i of stages.keys()) {
@@ -39,7 +39,7 @@ test('Eight original layouts and weather types. The reverse route retraces the s
       if (route.hasSteps) {
         assert.ok(route.height(route.stairCrest) > route.height(route.stairFoot))
         assert.ok(route.stairs(route.stairFoot + 1, -1))
-        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7].includes(i))
+        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7, 8].includes(i))
       }
     }
     for (const key of ['boards', 'handups', 'gates'] as const) {
@@ -55,7 +55,8 @@ test('Eight original layouts and weather types. The reverse route retraces the s
       near(a.camber, -b.camber)
       near(a.slope, -b.slope)
       near(a.width, b.width)
-      assert.ok(a.width >= 3.7 && a.y >= -0.001)
+      const wooded = forward.grove && s >= forward.grove.start && s <= forward.grove.end
+      assert.ok(a.width >= (wooded ? 2.6 : 3.7) && a.y >= -0.001)
       near(Math.cos(a.yaw - b.yaw), -1)
       assert.equal(forward.surface(s, 2.6), reverse.surface(t, -2.6))
       assert.equal(forward.inBog(s), reverse.inBog(t))

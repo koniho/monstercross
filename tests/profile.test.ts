@@ -243,7 +243,7 @@ test('Older saves keep points, keys, levels and the original course records', ()
     () => {
       const p = loadProfile()
       assert.equal(p.round, 2)
-      assert.equal(p.records.length, 16)
+      assert.equal(p.records.length, 18)
       assert.deepEqual(p.records[0], { lap: 22, race: 72 })
       assert.deepEqual(p.records[1], { lap: 0, race: 0 })
       assert.equal(p.bindings.pedal, 'KeyI')
@@ -297,6 +297,59 @@ test('Jingle Cross inherits access but keeps its own times and leaves Costa Blan
   })
 })
 
+test('Hoogerheide and CrossVegas preserve old series finishes, open checkpoints and standalone Montrose times', () => {
+  const { vegasInfernoRecords: _, ...old } = freshProfile()
+  old.unlocked = 8
+  old.cleared[6] = true
+  old.records.length = 16
+  old.records[12] = { lap: 33, race: 108 }
+  old.records[13] = { lap: 35, race: 112 }
+  old.records[14] = { lap: 28, race: 95 }
+  old.records[15] = { lap: 29, race: 97 }
+  const rider = { category: 0, avatar: 0, reverse: false }
+  const results = schedule.map((_, i) => ({
+    order: [0, 1, 2, 3, 4, 5, 6, 7],
+    times: [90, 93, 94, 95, 99, 100, 102, 105],
+    bestLap: 20 + i,
+    cash: 12,
+  }))
+  old.seasons.records.push({ ...rider, completed: 1234, results })
+  const active = enterSeason(old.seasons, rider)
+  active.results = results.slice(0, 7)
+  active.bike.cash = 750
+  active.shop = true
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.equal(p.unlocked, 8)
+    assert.ok(p.cleared[6])
+    assert.deepEqual(p.records.slice(12, 14), old.records.slice(12, 14))
+    assert.deepEqual(p.vegasInfernoRecords, old.records.slice(14))
+    assert.ok(p.records.slice(14).every((r) => !r.lap && !r.race))
+    const checkpoint = p.seasons.active!
+    assert.equal(checkpoint.results[6].retired, 'Montrose Cross')
+    assert.equal(checkpoint.bike.cash, 750)
+    assert.ok(checkpoint.shop)
+    assert.equal(schedule[checkpoint.results.length], 7)
+    const archived = p.seasons.records[0].results
+    assert.deepEqual(
+      archived.slice(6).map((r) => r.retired),
+      ['Montrose Cross', 'Vegas Inferno', undefined],
+    )
+    checkpoint.shop = false
+    assert.ok(finishRound(p.seasons, { ...results[7], bestLap: 40 }).personalBest)
+    assert.ok(settle(p, results[0].order, 0, 111, 36, 7, false).personalBest)
+    assert.ok(saveProfile(p))
+    const reloaded = loadProfile()
+    assert.equal(reloaded.seasons.active?.results[7].retired, undefined)
+    assert.deepEqual(reloaded.seasons.records[0].results, archived)
+    assert.deepEqual(reloaded.records[14], { lap: 36, race: 111 })
+    assert.deepEqual(reloaded.vegasInfernoRecords, old.records.slice(14))
+    const next = enterSeason(reloaded.seasons, rider)
+    next.results = results.slice(0, 6)
+    assert.ok(finishRound(reloaded.seasons, { ...results[6], bestLap: 48 }).personalBest)
+  })
+})
+
 test('The original 465 m Chicago times survive separately when the longer beach opens', () => {
   const { shortBeachRecords: _, ...old } = freshProfile()
   old.records.length = 14
@@ -335,7 +388,7 @@ test('A six-stage save gains two Chicago records without moving the Cup or touch
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
     assert.deepEqual(p.records.slice(0, 12), old.records)
-    assert.deepEqual(p.reverse, [...old.reverse, false, false])
+    assert.deepEqual(p.reverse, [...old.reverse, false, false, false])
     for (const reverse of [false, true]) {
       const time = reverse ? 88 : 91
       const result = settle(p, [0, 1, 2, 3, 4, 5, 6, 7], 0, time, 27, 6, reverse)

@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**All 16 routes pass their checks.** The 14 routes after Cowbell County score between 8.22 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
+**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.22 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -65,8 +65,10 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | Frostbite Pass R | ice 51.2% | 121.75 | 103.93 | 14.6% | 11.67 | 14.78 | 12 | 63.8% | 134.03 | 9.93 | 9.90 | pass |
 | Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 51.4% | 136.02 | 9.10 | 8.82 | pass |
 | Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 60.4% | 131.29 | 9.25 | 9.02 | pass |
-| Vegas Inferno F | cobbles 44.8% | 105.52 | 96.59 | 8.5% | 13.48 | 15.53 | 18 | 61.9% | 122.65 | 9.95 | 9.94 | pass |
-| Vegas Inferno R | cobbles 44.8% | 110.16 | 98.57 | 10.5% | 15.11 | 15.22 | 18 | 65.5% | 120.61 | 10.00 | 10.00 | pass |
+| CrossVegas F | cobbles 48.4% | 116.79 | 108.42 | 7.2% | 13.35 | 15.38 | 18 | 54.1% | 136.27 | 9.57 | 9.44 | pass |
+| CrossVegas R | cobbles 48.4% | 119.23 | 110.76 | 7.1% | 15.17 | 15.05 | 18 | 61.6% | 133.38 | 9.66 | 9.56 | pass |
+| Hoogerheide F | steep 36.3% | 110.01 | 105.36 | 4.2% | 10.36 | 14.92 | 12 | 59.9% | 138.48 | 8.72 | 8.32 | pass |
+| Hoogerheide R | steep 36.3% | 111.13 | 101.43 | 8.7% | 10.97 | 15.49 | 12 | 57.5% | 138.85 | 9.88 | 9.85 | pass |
 
 ### Cup difficulty
 
@@ -115,18 +117,17 @@ Chicago passes the same 8.00 target in each direction. It was added after the Cu
 | Montrose Cross F | cobbles 27.1% | 113.55 | 98.96 | 12.9% | 6.01 | 15.30 | 12 | 53.4% | 133.76 | 8.91 | 8.57 | pass |
 | Montrose Cross R | cobbles 27.1% | 114.21 | 99.41 | 13.0% | 6.25 | 15.23 | 12 | 63.8% | 130.09 | 9.12 | 8.84 | pass |
 
-## Vegas Inferno
+## CrossVegas
 
-Both directions of the [night race](../README.md#vegas-inferno) exceed the 8.00 target. Like Chicago, this bonus race stays out of the original Cup comparison. The gold-edged asphalt crosses rough paving. Following it gives the rider more grip and speed, which makes the approach to the flames harder to judge. Each lap has three separate jumps.
+The 556 m [night race](../README.md#crossvegas) crosses its own route twice. The 53 m wooden turn rises to 8 m at the center, with a 21° bank across the track. The [elevation test](../tests/elevation.test.ts) sprints through the entire turn on a stock bike in both directions. High Roller rises to 7.25 m and requires a dismount. The [Chrome race](../tests/vegas.mjs) checks that the rider passes over and under both structures in order.
 
-| Course | Feature | Middle s | Line s | Saved | Swing | Flow | Hops | Pack | Last s | Raw | /10 | Gates |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Vegas Inferno F | cobbles 44.8% | 102.51 | 94.86 | 7.5% | 11.42 | 15.82 | 18 | 49.0% | 125.72 | 9.59 | 9.46 | pass |
-| Vegas Inferno R | cobbles 44.8% | 106.85 | 97.91 | 8.4% | 14.78 | 15.32 | 18 | 53.6% | 127.51 | 9.82 | 9.77 | pass |
+## Hoogerheide
+
+The [woodland test](../tests/elevation.test.ts) samples the track every 25 cm, in both directions. It checks five stretches under six metres wide and at least seven changes of direction. The 176 m section widens from 5.26 m to 9.20 m. Both sides of the final climb have 36 steps.
 
 ## Close planks
 
-The [contact tests](../tests/barriers.test.ts) compare seven starting distances across all 16 routes. Each approach uses the first available tap for the next plank. At 19.65 m/s on entry, the rider hit the second plank in **109 of 112** trials. Braking from 21 m/s before the first hop cleared **109 of 112** sets. Carrying cleared **16 of 16**. The gaps are 9.5 m for the pairs and 9.75 m for the triple.
+The [contact tests](../tests/barriers.test.ts) compare seven starting distances across all 18 routes. Each approach uses the first available tap for the next plank. At 19.65 m/s on entry, the rider hit the second plank in **122 of 126** trials. Braking from 21 m/s before the first hop cleared **124 of 126** sets. Carrying cleared **18 of 18**. The gaps are 9.5 m for the pairs and 9.75 m for the triple.
 
 The [Chrome race](../tests/vegas.mjs) uses the same keys as a player. In both directions, lap one earned $77, lap two hit plank two under boost, and lap three cleared all three on foot. The [two-thumb check](../tests/touch.mjs) combines a downward pull and three separate 100 ms taps on the Space button.
 
@@ -141,7 +142,7 @@ The solo line rider pedals a stock bike, takes the stairs where available and re
 | Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.82 s | — |
 | Frostbite Pass | 23 m | 124 m in 10.55 s | 105 m in 6.47 s | — |
 | Montrose Cross | 10 m | 48 m in 3.91 s | 55 m in 3.27 s | 4.23 s |
-| Vegas Inferno | 14.5 m | 67 m in 5.73 s | 49 m in 3.06 s | 1.41 s |
+| CrossVegas | 14.5 m | 67 m in 5.73 s | 49 m in 3.06 s | 1.41 s |
 
 In reverse, climbing the switchbacks takes 11.91 s at Citadel and 8.66 s at Frostbite.
 
@@ -211,7 +212,9 @@ The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbi
 
 At Montrose the rider finished first or second in both directions. Three laps took 113.9 to 115.9 seconds forward and 111.7 to 116.8 in reverse. Across the six runs the rider spent 66% to 95% of each race within 12 m of a rival.
 
-The six Vegas trials took 108.9 to 115.8 seconds. After the deliberate miss the driver cleared eight planks forward and seven in reverse.
+The six CrossVegas trials took 118.6 to 121.7 seconds. After the deliberate miss the driver cleared seven or eight planks forward and eight in reverse. The test rider finished second in all six races.
+
+At Hoogerheide the six trials with delayed steering took 111.6 to 114.5 seconds. The rider finished first or second in both directions and spent at most 0.15 seconds pinned against the tape.
 
 ## Before the redesign
 

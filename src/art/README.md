@@ -133,7 +133,7 @@ Use the same gritty 1970s underground cycling comic pen and ink, vibrant worn sc
 
 ## Podiums and pendants
 
-All eight courses share the original sunburst backdrop. [Rostrum](../view/rostrum.ts) builds each step in 3D, including the planks, stonework, trim and raised MonsterCross Cut numbers. [The model builder](../view/rostrumGeometry.ts) combines those parts into one vertex-coloured mesh per step. The riders and stands share the same cel lighting and ink pass. The podium materials use no images.
+All nine courses share the original sunburst backdrop. [Rostrum](../view/rostrum.ts) builds each step in 3D, including the planks, stonework, trim and raised MonsterCross Cut numbers. [The model builder](../view/rostrumGeometry.ts) combines those parts into one vertex-coloured mesh per step. The riders and stands share the same cel lighting and ink pass. The podium materials use no images.
 
 | Course | Step | Winner’s pendant |
 |---|---|---|
@@ -144,9 +144,10 @@ All eight courses share the original sunburst backdrop. [Rostrum](../view/rostru
 | Blackwater | Mossy stump with sawn end grain | Tentacled skull |
 | Frostbite Pass | Fractured ice | Ram skull |
 | Montrose Cross | Riveted steel with Chicago stars | Chain-link diamond |
-| Vegas Inferno | Stacks of casino chips | Burning spade |
+| CrossVegas | Stacks of casino chips | Burning spade |
+| Hoogerheide | Orange timber with Dutch tricolour trim | Antlered skull |
 
-Only the winner wears a pendant. OpenAI image generation produced the [eight pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows in course order. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain.
+Only the winner wears a pendant. OpenAI image generation produced the [first eight pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows in course order. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain. The same module draws the antlered skull for Hoogerheide directly on the canvas.
 
 ## Alley Cat murals
 

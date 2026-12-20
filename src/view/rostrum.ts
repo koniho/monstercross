@@ -287,7 +287,37 @@ function chips(m: Model, h: number, rank: number) {
   return 1.821
 }
 
-const build: PerStage<Builder> = [barrel, battlement, showCrate, pier, stump, glacier, chicago, chips]
+// A miniature grandstand built from the stair timbers. Dutch tricolour
+// risers face the crowd, with the same orange nosing as the last climb.
+function grandstand(m: Model, h: number, rank: number) {
+  const orange = '#fe6614'
+  const depth = 0.36
+  const rise = (h - 0.32) / 3
+  m.box(iron, 0, -h / 2, -0.34, 3.27, h - 0.04, 2.02)
+  for (const side of [-1, 1]) m.box(oak[2], side * 1.65, -h / 2, -0.34, 0.1, h - 0.02, 0.31)
+  for (let j = 0; j < 6; j++) m.box(oak[(j + rank) % 5], 0, -0.066, -1.21 + j * 0.332, 3.38, 0.13, 0.315)
+  m.box(orange, 0, -0.112, 0.717, 3.43, 0.22, 0.126)
+  m.box('#ffda86', 0, -0.028, 0.79, 3.43, 0.054, 0.035)
+  for (let j = 0; j < 3; j++) {
+    const z = 0.77 + j * depth
+    const y = -0.23 - (j + 0.5) * rise
+    m.box(['#c12229', paper, '#183d80'][j], 0, y, z, 3.3, rise, 0.18)
+    m.box('#663928', 0, y - rise / 2, z + 0.06, 3.42, 0.144, depth + 0.24)
+    m.box(orange, 0, y - rise / 2 + 0.043, z + 0.34, 3.44, 0.09, 0.058)
+    for (const sign of [-1, 1]) {
+      m.box(iron, sign * 1.48, y, z + 0.084, 0.16, rise, 0.05)
+      m.bolt(sign * 1.48, y, z + 0.115)
+    }
+  }
+  m.box(iron, 0, -h * 0.53, 1.44, 1.44, h * 0.66, 0.55)
+  m.box(orange, 0, -h * 0.53, 1.744, 1.31, h * 0.62, 0.064)
+  for (const x of [-0.56, 0.56]) {
+    for (const y of [-0.28, -0.78]) m.bolt(x, y * h, 1.783)
+  }
+  return 1.792
+}
+
+const build: PerStage<Builder> = [barrel, battlement, showCrate, pier, stump, glacier, chicago, chips, grandstand]
 function stepGeometry(stage: number, rank: number) {
   const m = new Model()
   const h = stepHeights[rank]

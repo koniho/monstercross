@@ -57,7 +57,8 @@ async function start() {
   void game.album.loadCover()
   // Shared stage links open a single race without advancing a saved Cup.
   const params = new URLSearchParams(location.search)
-  const requested = params.get('stage')
+  const slug = params.get('stage')
+  const requested = slug === 'vegas-inferno' ? 'crossvegas' : slug
   const index = stages.findIndex((stage) => stage.name.toLowerCase().replaceAll(' ', '-') === requested)
   const local = !native && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   if (requested === 'training') game.act('training')

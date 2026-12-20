@@ -55,11 +55,18 @@ export const stages = [
     tip: 'Sprint in loose sand. Carry if slow.',
   },
   {
-    name: 'Vegas Inferno',
+    name: 'CrossVegas',
     region: 'Las Vegas',
     weather: 'Night',
     color: rose,
     tip: 'Run High Roller. Brake for the $77 triple.',
+  },
+  {
+    name: 'Hoogerheide',
+    region: 'Noord-Brabant',
+    weather: 'Winter Sun',
+    color: '#ff7629',
+    tip: 'Brake for the big tree. Run all 36 steps.',
   },
 ] as const
 export type Weather = (typeof stages)[number]['weather']
@@ -67,6 +74,8 @@ export type Weather = (typeof stages)[number]['weather']
 export interface Span {
   name: string
   fullStairs?: boolean
+  // A continuous, step-free riding surface. Grade drops toward the apex.
+  bank?: number
   node: number
   offset?: number
   under?: number
@@ -85,9 +94,18 @@ export interface Layout {
   // Gaps are measured between the centres of the planks, in race metres.
   boardGaps?: number[]
   // Survey points at the two valleys and the summit. Steps go on the approach in either direction.
-  hill?: { name: string; start: number; crest: number; end: number; stairs?: number; fullStairs?: boolean }
+  hill?: {
+    name: string
+    start: number
+    crest: number
+    end: number
+    stairs?: number
+    stepCount?: number
+    fullStairs?: boolean
+  }
   beach?: [number, number]
   sandBarn?: [number, number]
+  grove?: [number, number, number]
   bends?: number[]
   flyovers?: Span[]
   bogs?: [number, number][]
@@ -503,7 +521,7 @@ export const layouts: (Layout | undefined)[] = [
   },
   {
     // The fairground climbs the east berm, drops into the watered chute
-    // and opens onto the fire straight. Return over the high timber deck.
+    // and opens onto the fire straight. Two loops share the infield.
     nodes: [
       [0, 26, 0, 6.7],
       [16, 26, 0, 6.7],
@@ -525,23 +543,39 @@ export const layouts: (Layout | undefined)[] = [
       [-10, -37, 0, 5.4],
       [-21, -37, 0, 5.4],
       [-36, -37, 0, 5.4],
-      [-51, -35, 0, 5.15],
-      [-61, -28, 0.5, 4.7],
-      [-65, -16, 1.9, 4.7],
-      [-64, -1, 2.7, 4.35],
-      [-55, 7, 0.95, 4.35],
-      [-45, 3, 0, 4.55],
-      [-46, -10, 0, 4.45],
-      [-37, -18, 0, 4.5],
-      [-20, -17, 0, 4.5],
-      [-5, -17, 0, 4.65],
-      [6, -11, 0, 4.8],
-      [3, 0, 0.4, 4.55],
-      [-9, 6, 0, 4.6],
-      [-24, 3, 1.3, 4.85],
-      [-34, 10, 0.95, 4.35],
-      [-32, 21, 0.25, 4.45],
-      [-21, 26, 0, 5.6],
+      [-44, -37, 0, 5.15],
+      [-57, -36, 0, 4.72],
+      [-67, -29, 0, 4.4],
+      // The boards sweep around the outside of the western turn.
+      [-60, -23, 0, 4.5],
+      [-52, -18, 0, 4.6],
+      [-45.4, -12.5, 0, 4.65],
+      [-43, -5, 0, 4.65],
+      [-45, 3, 0, 4.65],
+      [-51, 9, 0, 4.65],
+      [-59, 11, 0, 4.6],
+      [-67, 10, 0, 4.4],
+      [-74, 3, 0, 4.25],
+      [-71, -3, 0, 4.25],
+      [-64, -5, 0, 4.52],
+      [-55, -5, 0, 4.55],
+      // Dive under the turn, then run the full-width High Roller steps.
+      [-43, -5, 0, 4.55],
+      [-28, -5, 0, 4.5],
+      [-22, -5, 0, 4.5],
+      [-11, -5, 0, 4.5],
+      [1, -5, 0, 4.6],
+      [9, -10, 0, 4.55],
+      [8, -18, 0, 4.45],
+      [0, -23, 0, 4.6],
+      [-8, -19, 0, 4.5],
+      [-11, -12, 0, 4.45],
+      // Return under the staircase landing and out onto the casino road.
+      [-11, -5, 0, 4.45],
+      [-14, 4, 0, 4.6],
+      [-25, 10, 0, 4.55],
+      [-26, 20, 0, 4.45],
+      [-18, 25, 0, 5.6],
       [-11, 26, 0, 6.7],
     ],
     sectors: [
@@ -551,18 +585,113 @@ export const layouts: (Layout | undefined)[] = [
       [8, 'mud'],
       [11, 'cobbles'],
       [20, 'sand'],
-      [23, 'dirt'],
-      [25, 'grass'],
-      [27, 'dirt'],
-      [31, 'water'],
-      [32, 'cobbles'],
+      [22, 'dirt'],
+      [30, 'cobbles'],
+      [36, 'dirt'],
+      [40, 'grass'],
+      [42, 'water'],
+      [44, 'cobbles'],
     ],
     boards: 16,
     boardOffset: 1.25,
     boardGaps: [9.75, 9.75],
     hill: { name: 'Snake Eyes', start: 2, crest: 7, end: 11 },
     traverse: [8, 10, 0.26],
-    flyovers: [{ name: 'High Roller', node: 28, height: 7.25, climb: 15, table: 7, descent: 14, fullStairs: true }],
+    flyovers: [
+      { name: 'Velodrome', node: 26, under: 35, height: 8, climb: 19, table: 15, descent: 19, bank: 0.39 },
+      { name: 'High Roller', node: 38, under: 45, height: 7.25, climb: 15, table: 12, descent: 15, fullStairs: true },
+    ],
+  },
+  {
+    // The Brabantse Wal. Condense the long Scheldeweg curve, the two sides
+    // of the pits and the switchbacks on either side of the Koepelbos.
+    nodes: [
+      [25.5, -28.2, 0, 6.7],
+      [28.2, -17.6, 0.3, 6.7],
+      [30.8, -7.9, 1.2, 6.2],
+      [35.2, 0.9, 1.4, 5.1],
+      [39.6, 10.6, 1.3, 4.4],
+      [42.2, 21.1, 1, 4.3],
+      [43.1, 32.6, 0.6, 4.35],
+      [37.8, 40.5, 0.6, 4.5],
+      [29.9, 39.6, 1, 4.5],
+      [26.4, 31.7, 1.5, 4.2],
+      // Past the mechanics and up the first spur into the woods.
+      [26.4, 18.5, 2.2, 4.3],
+      [22, 11.4, 4.4, 4.24],
+      [13.6, 12.7, 6.4, 3.72],
+      [11.8, 18.35, 6.2, 3.3],
+      [13.46, 24.55, 6.1, 2.66],
+      // Open the turn around the twelve stems of the Apostelenboom.
+      [11.4, 31.7, 5.9, 3.15],
+      [9.2, 37.3, 5.9, 3.74],
+      [3.5, 39.6, 5.9, 3.84],
+      [-2.1, 37.3, 5.9, 3.8],
+      [-4.4, 31.7, 5.9, 3.25],
+      // The narrow lines snake between trees. The next two hairpins
+      // have enough room to pass before committing to the next gap.
+      [-5.45, 26.2, 5.65, 2.86],
+      [-3.6, 20.6, 5.1, 2.88],
+      [-11.4, 15.3, 3, 3.92],
+      [-18.8, 20.8, 1.9, 3.32],
+      [-19.7, 25.9, 1.7, 3.1],
+      [-16.6, 31.7, 1.55, 2.63],
+      [-22, 39.9, 3.4, 3.82],
+      [-30.8, 40.5, 5.8, 4.2],
+      [-36.4, 32.3, 7.55, 3.52],
+      [-28.4, 24.7, 9.4, 2.81],
+      // Two quick changes of direction as the trail drops into the meadow.
+      [-31.2, 19.1, 8.3, 3.25],
+      [-36.4, 16.7, 6.7, 2.78],
+      [-37.4, 12.22, 5.6, 3.18],
+      [-34.96, 7.97, 3.9, 3.82],
+      [-34.3, 0.9, 1.8, 4.35],
+      // A quick pair of planks at the forest edge before the off-camber meadow.
+      [-25.5, -0.9, 1.6, 4.6],
+      [-13.2, 1.8, 2.2, 4.45],
+      [-2.6, 0.9, 3.4, 4.1],
+      [5.3, 0, 4.1, 3.95],
+      [9.7, -6.2, 3.8, 3.85],
+      [4.4, -12.3, 2.2, 4],
+      [-5.3, -11.4, 1.5, 4.2],
+      [-15, -13.2, 2, 4.35],
+      [-23.8, -16.7, 4.1, 4.55],
+      [-34.3, -13.2, 5.8, 4.2],
+      [-43.1, -14.1, 4.4, 3.95],
+      [-48.4, -22, 1.9, 4.35],
+      [-44, -29, 0.5, 4.5],
+      // Flat out at Onderstal into the paved run-in to Uilenberg.
+      [-35.2, -30.8, 0, 4.6],
+      [-22.9, -30.8, 0, 4.6],
+      [-10.6, -30.8, 0, 4.6],
+      [-2.6, -34.3, 0, 4.55],
+      [0, -43.1, 3.5, 4.35],
+      [0, -53.7, 9.4, 4.1],
+      [2.6, -61.6, 13, 4],
+      // Stairway to Heaven and the diving turn into the finishing sprint.
+      [9.7, -64.2, 14.4, 4.05],
+      [15.8, -60.7, 13, 4.15],
+      [18.5, -52.8, 8.6, 4.4],
+      [21.1, -44.9, 3.2, 5.05],
+      [22.9, -38.7, 0.7, 6.2],
+    ],
+    sectors: [
+      [0, 'cobbles'],
+      [5, 'grass'],
+      [11, 'dirt'],
+      [21, 'grass'],
+      [29, 'dirt'],
+      [34, 'grass'],
+      [42, 'mud'],
+      [44, 'grass'],
+      [51, 'cobbles'],
+    ],
+    boards: 35,
+    boardOffset: 5,
+    hill: { name: 'Stairway to Heaven', start: 51, crest: 55, end: 59, stairs: 22, stepCount: 36, fullStairs: true },
+    grove: [11, 17, 35],
+    traverse: [40, 42, 0.225],
+    flyovers: [{ name: 'De Wal', node: 4, height: 6.6, climb: 14, table: 7, descent: 14 }],
   },
 ]
 

@@ -239,7 +239,7 @@ export function carryLimit({ course, levels, wear }: Physics, r: Rider) {
   const { surface, position, side } = r
   const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(position, side) : undefined
   const packedIce = surface === 'ice' ? course.snowPack(position, side) : 0
-  const high = course.highBank ? bankLine(course, side, course.camber(position)) : 0
+  const high = course.highBank && surface !== 'wood' ? bankLine(course, side, course.camber(position)) : 0
   const snow = surface === 'snow' ? wheels * 0.027 + wear[course.wearIndex(position, side)] * 0.09 : 0
   const roll = Math.max(1, surfaces[surface].roll + snow + fastLine(asphalt, packedIce, high))
   return cruiseSpeed * roll * bikePace(levels[part.fitness], wheels, levels[part.drivetrain])
@@ -540,7 +540,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       roll += wear * (soft ? 0.09 : wet ? -0.08 : -0.02)
     }
     const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(r.position, r.side) : undefined
-    const high = bankLine(course, r.side, frame.camber)
+    const high = surface === 'wood' ? 0 : bankLine(course, r.side, frame.camber)
     roll += fastLine(asphalt, ice ? course.snowPack(r.position, r.side) : 0, high)
     if (asphalt) grip += 0.23 * asphalt
     if (dunes) {
@@ -904,7 +904,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     }
   }
   const deck = surface === 'wood' ? course.deckAt(r.position) : undefined
-  const lift = deck && course.local(r.position) < deck.lip && course.local(next.position) >= deck.lip
+  // Banked turns are continuous boards, with no takeoff lip.
+  const lift = deck && !deck.bank && course.local(r.position) < deck.lip && course.local(next.position) >= deck.lip
   // Count actual edges crossed. Freewheeling keeps the pedals planted
   // while the tyres and the rider absorb the descent independently.
   const flight = !running && !r.crash && !r.jump && course.descentAt(r.position)

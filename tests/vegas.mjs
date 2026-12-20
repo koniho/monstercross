@@ -16,7 +16,7 @@ async function driveVegas() {
     last = course.boards.at(-1)
   const update = game.update.bind(game)
   const down = new Set()
-  const result = (window.trial = { events: [], planks: [], carries: [], markers: [], steps: 0 })
+  const result = (window.trial = { events: [], planks: [], carries: [], markers: [], crossings: [], steps: 0 })
   const hold = (code, on) => {
     if (down.has(code) === on) return
     if (on) down.add(code)
@@ -47,6 +47,15 @@ async function driveVegas() {
       return
     }
     const s = course.local(r.position)
+    if (r.lap === 0) {
+      for (const deck of course.flyovers) {
+        for (const layer of ['top', 'tunnel']) {
+          if (Math.abs(s - deck[layer]) > 0.5) continue
+          const label = deck.name + ' ' + layer
+          if (!result.crossings.includes(label)) result.crossings.push(label)
+        }
+      }
+    }
     const approach = first - s
     const near = s > first - 21 && s < last + 2
     const hot = r.lap === 1 && near
@@ -106,10 +115,10 @@ async function play(page, url, reverse) {
   const label = reverse ? 'reverse' : 'forward'
   const snap = (name) => page.screenshot({ path: 'playtest/vegas/' + label + '-' + name + '.jpg', quality: 94 })
   const screen = (name) => page.waitForFunction((name) => window.game?.screen === name, name, { timeout: 10000 })
-  await page.goto(url + '?stage=vegas-inferno')
+  await page.goto(url + '?stage=crossvegas')
   await screen('riders')
   await page.evaluate(() => {
-    game.profile.unlocked = 8
+    game.profile.unlocked = 9
   })
   await page.keyboard.press('k')
   await screen('stages')
@@ -135,6 +144,13 @@ async function play(page, url, reverse) {
       const s = c.local(r.position)
       const close = s >= c.boards[0] - 13 && s < c.boards.at(-1) + 7
       if (r.lap === 0) {
+        const bank = c.flyovers.find((deck) => deck.bank)
+        const stairs = c.flyovers.find((deck) => deck.fullStairs)
+        if (Math.abs(s - bank.top) < 3) return 'bank'
+        if (Math.abs(s - bank.tunnel) < 3) return 'under-bank'
+        if (Math.abs(s - (stairs.foot + stairs.crest) / 2) < 3) return 'run-up'
+        if (Math.abs(s - stairs.top) < 3) return 'high-roller'
+        if (Math.abs(s - stairs.tunnel) < 3) return 'under-roller'
         if (Math.abs(s - c.hill.crest) < 4) return 'summit'
         if (close) return r.cleanThisLap === 3 ? 'jackpot' : r.jump ? 'hop' : 'planks'
       }
@@ -161,6 +177,8 @@ async function play(page, url, reverse) {
   }))
   console.log(label, JSON.stringify(result))
   assert.equal(result.full, 8)
+  const passes = ['Velodrome top', 'Velodrome tunnel', 'High Roller top', 'High Roller tunnel']
+  assert.deepEqual(result.crossings, reverse ? passes.reverse() : passes)
   assert.deepEqual(result.events, ['go', 'lap', 'last', 'finish'])
   assert.deepEqual(result.markers, [1, 2, 3])
   assert.equal(result.planks.filter(([lap, e]) => !lap && e === 'clean').length, 3)
@@ -169,7 +187,7 @@ async function play(page, url, reverse) {
   assert.deepEqual(result.carries, [0, 1, 2])
   assert.ok(!result.planks.some(([lap]) => lap === 2))
   assert.equal(result.finish, result.record)
-  assert.deepEqual(result.upNext, [0, !reverse])
+  assert.deepEqual(result.upNext, [8, reverse])
   assert.equal(result.prints[0], 'Ring of fire')
   assert.ok(result.prints.includes('Snake Eyes'))
   const prints = await page.evaluate(() =>
@@ -189,7 +207,7 @@ async function play(page, url, reverse) {
       !!stage.night,
       stage.peloton.material.customProgramCacheKey().includes(':night:'),
     ]),
-    [0, !reverse, 'Clear', false, false],
+    [8, reverse, 'Winter Sun', false, false],
   )
   await snap('daylight')
 }

@@ -21,17 +21,18 @@ const rigs = [
   [48, -26, 53, -15],
   [33, -7, 42, -1],
   [13, 5, 28, 9],
-  [14, -12, 25, -13],
+  [17, -16, 25, -13],
   [16, -49, 17, -36],
   [-36, -49, -36, -37],
   [-56, -44, -57, -31],
-  [-76, -18, -65, -13],
-  [-75, 8, -57, 5],
-  [-54, -6, -46, -9],
-  [-33, -26, -22, -17],
-  [3, -24, 2, -12],
-  [-35, -1, -15, 4],
-  [-44, 22, -32, 17],
+  [-74, -20, -59, -20],
+  [-84, -4, -70, 2],
+  [-50, 20, -56, 10],
+  [-33, -24, -44, -7],
+  [-21, -22, -17, -5],
+  [9, -29, 1, -19],
+  [6, 9, 0, -7],
+  [-36, 16, -26, 14],
 ]
 
 function palm(b: Batch, x: number, y: number, z: number, size: number) {
@@ -59,6 +60,7 @@ export function desert(
   const props = rigs.map(([x, z]) => ({ x, z, radius: 1.95 }))
   const side = course.reverse ? 1 : -1
   props.push({ x: side * 10, z: 16.6, radius: 2.25 })
+  props.push({ x: -29, z: -17, radius: 7.25 }) // Infield bleachers
   for (const [x, z, size] of [
     [-26, 14, 0.79],
     [24, 17, 0.85],
@@ -73,7 +75,7 @@ export function desert(
     [40, -30, 0.97],
     [66, -23, 1.29],
     [-8, -25, 0.66],
-    [12, -1, 0.77],
+    [16, -28, 0.77],
     [-47, 13, 1.12],
   ]) {
     if (!clear(x, z, 1.15)) continue
@@ -343,6 +345,7 @@ export class Vegas extends T.Group {
       pools.push(['neon', x + d * 3, 17, 9, 7, 0.54])
     }
     pools.push(['white', 0, 26, 11, 12, 0.73], ['neon', 0, 34, 26, 9, 0.62], ['neon', -12, -50, 36, 10, 0.93])
+    pools.push(['white', -29, -16, 11, 8, 0.98], ['neon', -29, -14, 8, 5, 0.34])
     for (const s of c.boards) {
       const f = c.frame(s)
       pools.push(['fire', f.x, f.z, 5.58, 12.1])

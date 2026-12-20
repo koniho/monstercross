@@ -149,6 +149,7 @@ export function bikeRoll(f: Frame, yaw: number) {
 export interface Flight {
   foot: number
   crest: number
+  stepCount?: number
   fullStairs?: boolean
 }
 
@@ -160,7 +161,7 @@ export function onTreads(flight: Flight, side: number) {
 
 export function treads(run: Flight) {
   const span = run.crest - run.foot
-  const count = Math.round(Math.abs(span) * 1.14)
+  const count = run.stepCount ?? Math.round(Math.abs(span) * 1.14)
   return { count, step: span / count, cap: 0.079 }
 }
 
@@ -170,6 +171,7 @@ export interface RunUp extends Flight {
 }
 
 export interface Flyover extends RunUp {
+  bank?: number
   lip: number
   top: number
   drop: number
@@ -208,9 +210,11 @@ export class Course {
   readonly highBank: boolean
   readonly hill?: { name: string; start: number; crest: number; end: number }
   readonly beach?: { start: number; end: number }
+  readonly grove?: { start: number; tree: number; end: number }
   readonly sandBarn?: { start: number; end: number }
   readonly bends: number[]
   readonly flyovers: Flyover[]
+  private readonly banked: Flyover[]
   readonly runUps: RunUp[]
   readonly stairFoot: number
   readonly stairCrest: number
@@ -351,7 +355,8 @@ export class Course {
     }
     const original = !practice && !layout
     const spans = original ? countyBridges : (layout?.flyovers ?? [])
-    this.flyovers = spans.map(({ name, node, offset = 0, under, height, climb, table, descent, fullStairs }) => {
+    this.flyovers = spans.map((span) => {
+      const { name, node, offset = 0, under, height, climb, table, descent, fullStairs, bank } = span
       const top = distance(markers[node] + offset)
       const crest = top - table / 2,
         drop = top + table / 2
@@ -363,6 +368,7 @@ export class Course {
         crest,
         drop,
         lip: crest + 1.55,
+        bank: bank && -Math.sign(this.curvature(top)) * bank,
         fullStairs,
         foot: crest - (this.reverse ? descent : climb),
         end,
@@ -370,6 +376,7 @@ export class Course {
         tunnel: under === undefined ? undefined : distance(markers[under]),
       }
     })
+    this.banked = this.flyovers.filter((deck) => deck.bank)
     this.bridge = this.flyovers[0]?.top ?? Infinity
     this.tunnel = this.lower?.middle ?? this.flyovers[0]?.tunnel ?? Infinity
     // Store the profile on the arc samples so tyre loads, the camera,
@@ -379,12 +386,15 @@ export class Course {
         far = this.height(deck.end)
       const up = deck.crest - deck.foot,
         down = deck.end - deck.drop
+      // Only stair flights need a landing halfway up. Keep both rails
+      // of the velodrome rising continuously into the bend.
+      const profile = deck.bank ? smooth : ramp
       for (const point of this.line) {
         if (point.s < deck.foot || point.s > deck.end) continue
         point.height =
           point.s < deck.crest
-            ? mix(low, deck.height, ramp((point.s - deck.foot) / up, up))
-            : mix(far, deck.height, ramp((deck.end - point.s) / down, down))
+            ? mix(low, deck.height, profile((point.s - deck.foot) / up, up))
+            : mix(far, deck.height, profile((deck.end - point.s) / down, down))
       }
     }
     const bog = { start: markers[14] + 1, end: markers[16] - 5 }
@@ -409,9 +419,9 @@ export class Course {
       grade: slope.grade * (this.reverse ? -1 : 1),
       gutter: traverse.gutter,
     }
-    this.runUps = [...this.flyovers]
+    this.runUps = this.flyovers.filter((deck) => !deck.bank)
     if (layout?.hill) {
-      const { name, start, crest, end, stairs, fullStairs } = layout.hill
+      const { name, start, crest, end, stairs, stepCount, fullStairs } = layout.hill
       this.hill = { name, ...section(markers[start], markers[end]), crest: distance(markers[crest]) }
       if (stairs) {
         const summit = this.hill.crest
@@ -419,8 +429,9 @@ export class Course {
           name,
           foot: summit - stairs,
           crest: summit,
+          stepCount,
           fullStairs,
-          descent: { crest: summit, foot: summit + stairs, fullStairs },
+          descent: { crest: summit, foot: summit + stairs, stepCount, fullStairs },
         })
       }
     } else if (original) {
@@ -433,6 +444,10 @@ export class Course {
     if (layout?.sandBarn) {
       const [start, end] = layout.sandBarn
       this.sandBarn = section(markers[start], markers[end])
+    }
+    if (layout?.grove) {
+      const [start, tree, end] = layout.grove
+      this.grove = { ...section(markers[start], markers[end]), tree: distance(markers[tree]) }
     }
     // The summit profile and venue decorations refer to the main climb.
     this.stairCrest = this.runUps[0]?.crest ?? Infinity
@@ -505,11 +520,12 @@ export class Course {
         // to remount at the other end, in either direction.
         if (this.beach && at > this.beach.start - 18 && at < this.beach.end + 18) continue
         if (this.sandBarn && at > this.sandBarn.start - 10 && at < this.sandBarn.end + 10) continue
+        if (this.grove && Math.abs(at - this.grove.tree) < 14) continue
         if (this.runUps.some((run) => !('top' in run) && Math.abs(at - run.crest) < run.crest - run.foot + 4))
           continue
         if (
           this.bends.some((bend) => Math.abs(at - bend) < 6) ||
-          Math.abs(at - this.tunnel) < 9 ||
+          this.underBridge(at, 9) ||
           (at > this.boards[0] - 5 && at < this.boards[this.boards.length - 1] + 5)
         )
           continue
@@ -543,6 +559,11 @@ export class Course {
   deckAt(s: number, padding = 0) {
     const here = this.local(s)
     for (const deck of this.flyovers) if (here >= deck.foot - padding && here <= deck.end + padding) return deck
+  }
+
+  underBridge(s: number, distance: number) {
+    if (this.lower) return Math.abs(this.gap(s, this.lower.middle)) < distance
+    return this.flyovers.some((d) => d.tunnel !== undefined && Math.abs(this.gap(s, d.tunnel)) < distance)
   }
 
   runUpAt(s: number, approach = 0, after = 0) {
@@ -593,6 +614,14 @@ export class Course {
   camber(s: number) {
     if (this.practice) return 0
     const at = this.local(s)
+    // The outside rail climbs faster through the entry spiral. Use the
+    // deck's own height profile to meet the flat track at both ends.
+    for (const deck of this.banked) {
+      if (at < deck.foot || at > deck.end) continue
+      const entry = deck.crest - deck.foot
+      const exit = deck.end - deck.drop
+      return deck.bank! * smooth(Math.min((at - deck.foot) / entry, (deck.end - at) / exit))
+    }
     const { traverse } = this
     if (at <= traverse.start || at >= traverse.end) return 0
     return (
