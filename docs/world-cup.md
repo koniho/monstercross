@@ -20,11 +20,11 @@ The dry tracks on the high side of the [off-camber hillside](screenshots/citadel
 
 ## 03 · Jingle Cross, Iowa City
 
-At the Johnson County Fairgrounds, World Cup riders climbed Mount Krumpit three times per lap. Even in September, the [organizers kept the Christmas theme](https://jinglecross2.com/index.php/world-cup/faq/). The game compresses the 3.1 km loop on the [2017 course map, page 75](https://johnson-county.granicus.com/DocumentViewer.php?file=johnson-county_c61b2341004125fd6d359879f6473a34.pdf&view=1#page=75) into a 516 m lap. [Jens Dekker’s course review](https://jensdekkerblog.wordpress.com/2022/09/16/cx-course-reviews-2021-2022-iowa-city/) describes the low steps and the sand inside the barn.
+At the Johnson County Fairgrounds, World Cup riders climbed Mount Krumpit three times per lap. Even in September, the [organizers kept the Christmas theme](https://jinglecross2.com/index.php/world-cup/faq/). The game compresses the 3.1 km loop on the [2017 course map, page 75](https://johnson-county.granicus.com/DocumentViewer.php?file=johnson-county_c61b2341004125fd6d359879f6473a34.pdf&view=1#page=75) into a 534 m lap. [Jens Dekker’s course review](https://jensdekkerblog.wordpress.com/2022/09/16/cx-course-reviews-2021-2022-iowa-city/) describes the low steps and the sand inside the barn.
 
-Clear the two planks on the opening straight, swing past the double pit and climb the [Show Ring flyover](screenshots/jingle-show-ring.webp). Look for the brass bell at each sprint gate. Ride over the gold pad on that side with both wheels down for a burst of speed.
+Start diagonally across the [north lawn](screenshots/jingle-start.webp). Swing right by the silos and turn left to line up for the two planks. Pass the double pit and climb the [Show Ring flyover](screenshots/jingle-show-ring.webp). Look for the brass bell at each sprint gate. Ride over the gold pad on that side with both wheels down for a burst of speed.
 
-Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). Run the left steps or pedal up the right side to the 12.2 m crest. After the plunge, hold the high line on the third climb to avoid the muddy rut. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
+Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). Run the left steps or pedal up the right side to the 12.2 m crest. After the plunge, keep left on the third climb to stay above the muddy rut. In reverse, the high line is on your right. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
 
 ## 04 · Dune Patrol, Koksijde
 

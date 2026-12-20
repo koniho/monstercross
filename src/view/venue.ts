@@ -282,9 +282,8 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   b.box(livery?.accent ?? yellow, 0, 6.01, 0, 1.2, 0.24, 15.3)
   b.box(livery?.tape ?? red, 0, 4.2, 0, 1.2, 0.134, 15.16)
   b.pop()
-  // The Iowa straight is vertical on screen. The front sign faces the
-  // camera in either direction, even when riders come up from the south.
-  const heading = course.sandBarn ? half : start.yaw
+  // Keep the Iowa sign on the wreath side of the arch in both directions.
+  const heading = course.sandBarn && course.reverse ? start.yaw + Math.PI : start.yaw
   signs.put(
     course.sandBarn ? 'JINGLE CROSS' : 'MONSTERCROSS',
     [start.x + 0.545 * Math.cos(heading), 5.13, start.z + 0.545 * Math.sin(heading)],

@@ -181,15 +181,24 @@ function firTree(b: Batch, x: number, y: number, z: number, k: number, lit = fal
   b.pop()
 }
 
-// The gantry faces south on both laps. Run the lights *beside* the
-// planks so the rider can always see both barriers from the grid.
+// The wreaths face the silo bend. Follow the tape around both bends
+// and down to the planks, even when racing back toward the lawn.
 function showLane(b: Batch, course: Course) {
-  const { x, z } = course.frame(0)
+  const direction = course.reverse ? -1 : 1
+  const length = (course.reverse ? course.length - course.boards[0] : course.boards.at(-1)!) + 2
+  // Short spans keep the strings outside the tape on the silo bend.
+  const spans = Math.ceil(length / 7)
   for (const side of [-1, 1]) {
-    wreath(b, x + side * 7, 5.16, z + 0.7, 0.95)
-    let last: XYZ = [x + side * 7, 5.24, z + 0.8]
-    for (let i = 1; i <= 4; i++) {
-      const at: XYZ = [x + side * (8.1 - i * 0.39), 3.72, z + 9.6 * i]
+    const post = course.frame(0, side * 7)
+    const yaw = post.yaw + (course.reverse ? Math.PI : 0)
+    b.push(post.x, 0, post.z, 0, Math.PI / 2 - yaw)
+    wreath(b, 0, 5.16, 0.7, 0.95)
+    b.pop()
+    let last: XYZ = [post.x + 0.8 * Math.cos(yaw), 5.24, post.z + 0.8 * Math.sin(yaw)]
+    for (let i = 1; i <= spans; i++) {
+      const s = (direction * length * i) / spans
+      const p = course.frame(s, side * (course.width(s) + 1.5))
+      const at: XYZ = [p.x, 3.72, p.z]
       b.box(cream, at[0], 1.87, at[2], 0.24, 3.85, 0.24)
       for (let j = 0; j < 6; j++) b.box(red, at[0], j * 0.617 + 0.25, at[2], 0.261, 0.27, 0.27)
       b.part('round', brass, at[0], 3.94, at[2], 0.24, 0.24, 0.24)
@@ -314,16 +323,15 @@ export function fairgrounds(
     }
   }
 
-  // The show barns run parallel to the start straight, with a machinery
-  // yard and grain bins on the far side. Broad roofs sit beyond the tape.
-  stockBarn(b, 51, -16, -Math.PI / 2, 1.18)
+  // Keep the broad show barn roofs and grain bins outside the silo bend.
+  stockBarn(b, 65, -16, -Math.PI / 2, 1.18)
   stockBarn(b, 50, 8, -Math.PI / 2, 1.06)
   stockBarn(b, 50, 31, -0.48, 0.91)
   stockBarn(b, 24, -53, 0.03, 1.27)
   stockBarn(b, 0, -55, -0.08, 1.15)
   stockBarn(b, -28, -48, -0.15, 1.28)
-  silo(b, 53, -32, 1.27)
-  silo(b, 61, -32, 1.07)
+  silo(b, 63, -34, 1.27)
+  silo(b, 71, -34, 1.07)
   silo(b, 54, 20, 0.84)
   silo(b, -11, -57, 1.18)
   silo(b, -17, -57, 0.89)
@@ -349,7 +357,7 @@ export function fairgrounds(
   for (let i = 0; i < 111; i++) {
     const x = i < 42 ? random() * 153 - 75 : i % 2 ? 59 + random() * 17 : -62 - random() * 21
     const z = i < 42 ? -62 - random() * 16 : random() * 107 - 62
-    if (z < -24 && z > -39 && x > 49 && x < 68) continue
+    if (z < -6 && z > -40 && x > 55 && x < 75) continue
     const h = groundAt(x, z)
     const size = 0.7 + random() * 1.09
     if (i % 5 === 1) {

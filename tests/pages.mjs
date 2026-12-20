@@ -353,7 +353,7 @@ try {
       await status(name + ' forward')
       const selected = await page.locator('#status').textContent()
       assert.ok(selected.includes('single race'))
-      if (url === iowa) assert.match(selected, /516 metres per lap/)
+      if (url === iowa) assert.match(selected, /534 metres per lap/)
       if (peak) assert.ok(selected.includes('Peak ' + peak + ' metres'))
       await shot('pick-' + city)
       await startRace()

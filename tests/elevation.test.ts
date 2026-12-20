@@ -30,10 +30,30 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   }
 })
 
+test('Jingle Cross bends past the silos and straightens before the original plank lane', () => {
+  const c = new Course(false, 2)
+  // Track the bends in world space so turning the camera or the entire
+  // venue cannot substitute for a new route through the fairgrounds.
+  const [first, second] = c.boards
+  const atSilos = c.frame(21)
+  assert.ok(atSilos.x > 50 && atSilos.bend > 0.06)
+  assert.ok(c.frame(44).bend < -0.04)
+  assert.ok(first > 55)
+  for (let s = first - 7; s <= second; s += 0.5) {
+    near(c.frame(s).x, 37.2, 0.15)
+    assert.ok(Math.abs(c.curvature(s)) < 0.02)
+  }
+  near(c.frame(first).z, 11.4, 0.1)
+  near(c.frame(second).z, 20.9, 0.1)
+})
+
 test('Jingle Cross keeps three hill passes, the low mud line and the sand barn in both directions', () => {
   for (const reverse of [false, true]) {
     const c = new Course(false, 2, reverse)
     assert.equal(c.hill?.name, 'Mount Krumpit')
+    const summit = c.frame(c.hill!.crest)
+    near(summit.x, -39.6, 0.01)
+    near(summit.z, -26.1, 0.01)
     assert.ok(c.sandBarn)
     const { start, end } = c.sandBarn
     assert.ok(end - start > 12)

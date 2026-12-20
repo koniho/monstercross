@@ -343,6 +343,11 @@ export class RaceCamera {
       ? Math.max(22, this.barrierSize.height, (portrait ? 48 : 32) / aspect, this.barrierSize.width / aspect)
       : Math.max(54, 70 / aspect)
     let desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    // Centre the starting rows between the thumbs. In town the player
+    // can also ride back through the start, into negative race distance.
+    const rollout = phone ? smooth(((course.alley ? Math.abs(r.position) : r.position) + 3.5) / 16) : 1
+    // Leave space for the back row on the diagonal Iowa grid on tablets.
+    if (course.sandBarn && rollout < 1) desired = mix(Math.max(desired, 26 / aspect), desired, rollout)
     // Show the descent off Krumpit in reverse and the bend over the
     // Brabant stairs before the remount locks the lens.
     if (touch && ((course.sandBarn && course.reverse) || course.grove) && hill)
@@ -399,11 +404,11 @@ export class RaceCamera {
     const maxZ = (height * (portrait ? 0.092 : touch ? 0.15 : 0.163)) / vertical
     const lift = portrait ? (0.068 * height) / vertical : 0
     const lead = mix((touch ? 0.55 : 0.49) + speedZoom * 0.055, 0.63, approach)
-    // Centre the starting rows between the thumbs. In town the player
-    // can also ride back through the start, into negative race distance.
-    const rollout = phone ? smooth(((course.alley ? Math.abs(r.position) : r.position) + 3.5) / 16) : 1
     const aimX = here.x + clamp(aheadX * lead, -maxX, maxX) * rollout
-    const aimZ = z + lift + clamp(aheadZ * lead, -maxZ, maxZ)
+    let aimZ = z + lift + clamp(aheadZ * lead, -maxZ, maxZ)
+    // Looking ahead into Iowa's first bend puts the far row under READY.
+    // Frame the middle of the grid at jersey height until the pack rolls out.
+    if (course.sandBarn && rollout < 1) aimZ = mix(plane(course.frame(-6)) - elevation * 1.3, aimZ, rollout)
     const ease = changed ? 1 : 1 - Math.exp(-dt * 11)
     let panX = mix(this.follow.x, aimX, ease)
     let panZ = mix(this.follow.z, aimZ, ease)

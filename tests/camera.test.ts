@@ -165,8 +165,8 @@ test('Phone Auto comes close on climbs while retaining road ahead during a stall
   }
 })
 
-test('Hoogerheide launches on a shallow diagonal with both rows clear of the finish banner', () => {
-  for (const course of courses.filter((c) => c.grove)) {
+test('Hoogerheide and Jingle Cross launch on shallow diagonals with both rows clear of the finish banner', () => {
+  for (const course of courses.filter((c) => c.grove || c.sandBarn)) {
     const race = new Race(course, freshProfile(), 335)
     const direction = course.reverse ? -1 : 1
     const here = course.frame(race.player.position, race.player.side)
@@ -181,7 +181,7 @@ test('Hoogerheide launches on a shallow diagonal with both rows clear of the fin
       const line = onScreen(0, 0, 0)
       const ahead = onScreen(10, 0, 0)
       assert.ok((ahead.x - line.x) * direction > 9)
-      const rise = (line.y - ahead.y) * direction
+      const rise = (line.y - ahead.y) * direction * (course.sandBarn ? -1 : 1)
       assert.ok(rise > 1 && rise < 3)
       // Project the leading edge of the gantry across each helmet.
       const post = onScreen(-0.6, -7, 6)
@@ -193,6 +193,10 @@ test('Hoogerheide launches on a shallow diagonal with both rows clear of the fin
         assert.ok((bannerX - head.x) * direction > 1)
         assert.ok(Math.abs(head.y) < view.height * 0.43)
         assert.ok(Math.abs(head.x) < view.height * aspect * 0.3)
+        if (course.sandBarn && touch) {
+          assert.ok(head.y > -view.height * 0.35)
+          assert.ok(onScreen(rider.position, rider.side, 0).y < view.height * 0.42)
+        }
       }
     }
   }
@@ -303,6 +307,8 @@ test('A live switch blends, pause changes instantly, resizing resets the lens an
   assert.deepEqual(get(false), fixed)
   assert.deepEqual(get(true, 0), moving)
   assert.deepEqual(get(false, 0), fixed)
+  // Resize on the approach to the planks, wherever the opening turns put them.
+  race.player.position = race.course.boards[0] - 30
   const phone = get(true, 0, 0.46)
   assert.ok(phone.height * 0.46 > 41 && phone.height * 0.46 < 49)
   race.player.position = LAPS * race.course.length - 4

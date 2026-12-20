@@ -55,8 +55,8 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | Cowbell County R | steep 32.2% | 82.83 | 79.57 | 3.9% | 9.02 | 13.81 | 12 | 59.2% | 105.77 | 8.09 | 7.49 | pass |
 | Citadel Grind F | steep 62.4% | 138.43 | 120.65 | 12.8% | 10.31 | 13.15 | 12 | 84.8% | 136.66 | 9.54 | 9.40 | pass |
 | Citadel Grind R | steep 62.2% | 136.54 | 116.93 | 14.4% | 11.48 | 13.57 | 12 | 69.6% | 138.31 | 9.64 | 9.53 | pass |
-| Jingle Cross F | steep 32.8% | 116.74 | 96.69 | 17.2% | 13.73 | 16.01 | 12 | 57.4% | 135.24 | 9.66 | 9.55 | pass |
-| Jingle Cross R | steep 32.4% | 104.06 | 98.77 | 5.1% | 11.52 | 15.67 | 12 | 52.4% | 134.94 | 8.64 | 8.22 | pass |
+| Jingle Cross F | steep 31.6% | 119.63 | 99.30 | 17.0% | 13.30 | 16.13 | 12 | 59.2% | 139.39 | 9.61 | 9.49 | pass |
+| Jingle Cross R | steep 31.5% | 107.76 | 102.36 | 5.0% | 11.26 | 15.64 | 12 | 55.8% | 137.24 | 8.61 | 8.18 | pass |
 | Dune Patrol F | sand 67.9% | 95.45 | 89.44 | 6.3% | 10.29 | 13.17 | 12 | 74.2% | 106.68 | 9.01 | 8.70 | pass |
 | Dune Patrol R | sand 68.4% | 94.45 | 88.23 | 6.6% | 10.63 | 13.35 | 12 | 75.3% | 107.22 | 9.15 | 8.88 | pass |
 | Blackwater F | mud 55.6% | 106.32 | 92.78 | 12.7% | 4.64 | 13.77 | 12 | 65.4% | 108.08 | 9.12 | 8.85 | pass |
@@ -208,7 +208,7 @@ The [thumb control test](../scripts/stage-touch.ts) runs separately from the sco
 
 All 54 slower-reaction runs finished in **84.4 to 141.1 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
 
-The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. The longest uninterrupted contact lasted 1.05 seconds at Jingle Cross in reverse. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
+The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. At Jingle Cross the driver stayed clear of the tape going forward. In reverse the longest contact lasted 0.41 seconds. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
 
 At Montrose the rider finished first or second in both directions. Three laps took 113.9 to 115.9 seconds forward and 111.7 to 116.8 in reverse. Across the six runs the rider spent 66% to 95% of each race within 12 m of a rival.
 
