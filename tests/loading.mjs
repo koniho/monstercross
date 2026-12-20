@@ -63,9 +63,9 @@ try {
 
   const ready = () => page.waitForFunction(() => game.screen === 'race' && stage.course === game.race.course)
   const warmed = () => page.waitForFunction(() => stage.course && stage.course === game.prepared && !stage.assembling)
-  for (const [slot, expected] of [1, 2, 3, 8, 4, 5, 6, 7, null].entries()) {
+  for (const [slot, expected] of [1, 2, 3, 4, 5, 6, 7, 8, null].entries()) {
     await ready()
-    assert.deepEqual(await page.evaluate(() => [game.season.category, stage.course.laps]), [3, slot === 4 ? 1 : 4])
+    assert.deepEqual(await page.evaluate(() => [game.season.category, stage.course.laps]), [3, slot === 8 ? 1 : 4])
     if (slot === 0) {
       // Keep a real fourth-lap print open while dismantling its venue.
       await page.evaluate(() => {
@@ -170,7 +170,7 @@ try {
       await warmed()
       assert.equal(await page.evaluate(() => stage.course.stage), expected)
     }
-    if (slot === 3) {
+    if (slot === 7) {
       assert.ok(await page.evaluate(() => stage.downtown && stage.wacker && stage.course.laps === 1))
       await page.evaluate(() => game.act('help'))
       await page.waitForFunction(() => game.screen === 'controls' && game.elapsed > 0.2)
@@ -181,6 +181,10 @@ try {
       if (buy) game.act('buy', 0)
       game.act('next')
     }, slot === 0)
+    if (slot === 7) {
+      await page.waitForFunction(() => game.screen === 'invite')
+      await page.evaluate(() => game.act('next'))
+    }
     await ready()
     assert.deepEqual(
       await page.evaluate(() => [stage.venue === warmVenue, stage.course.stage, game.race.levels[0]]),

@@ -124,7 +124,7 @@ try {
     await action('j', 'continueSeason')
     for (let slot = 0; slot < 9; ++slot) {
       await wait('race')
-      if (slot === 4 || slot === 0) await snap('start-' + slot)
+      if (slot === 8 || slot === 0) await snap('start-' + slot)
       assert.deepEqual(await recordCounts(), [slot, 0, 0])
       const current = await page.evaluate(async (late) => {
         const { steer, brakeBeforeCarry, brakeForBoards, brakeForDescent, tapForBoard } =
@@ -172,7 +172,7 @@ try {
         advance(c.alley ? (c.cuts[0].start + c.cuts[0].end) / 2 - 6 : 13)
         return { name: c.event.name, laps: c.laps, stage: c.stage, difficulty: race.difficulty }
       }, mobile)
-      if (slot === 4) {
+      if (slot === 8) {
         assert.equal(current.name, 'Alley Cat')
         assert.equal(current.laps, 1)
         assert.ok(await page.evaluate(() => Math.abs(game.race.player.side) > 8))
@@ -233,10 +233,10 @@ try {
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
         await snap('photographer')
         if (!mobile) await tunnel()
-      } else assert.equal(current.stage, slot > 4 ? slot - 1 : slot)
+      } else assert.equal(current.stage, slot)
       await page.evaluate(() => finishSeasonRace())
       await wait('podium')
-      if (slot === 4) assert.equal(await page.evaluate(() => game.film.current.course), 'Alley Cat')
+      if (slot === 8) assert.equal(await page.evaluate(() => game.film.current.course), 'Alley Cat')
       const result = await page.evaluate(() => [game.result.order.length, game.race.place])
       assert.equal(result[0], 8)
       console.log(mobile ? 'phone' : 'desktop', current.name, 'place', result[1])
@@ -264,6 +264,13 @@ try {
         await wait('shop')
       }
       await action('Enter', 'next')
+      if (slot === 7) {
+        await wait('invite')
+        await page.waitForFunction(() => game.invitation.length && game.elapsed >= 0.35)
+        await snap('sprout')
+        assert.deepEqual(await recordCounts(), [8, 0, 0])
+        await action('k', 'next')
+      }
     }
     await wait('records')
     await snap('final')

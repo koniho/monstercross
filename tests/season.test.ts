@@ -49,6 +49,7 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
     stages.map((_, i) => i),
   )
   assert.equal(schedule.length, 9)
+  assert.equal(schedule.at(-1), 'alley')
   assert.deepEqual([0, 1, 2, 3].map(seasonLaps), [3, 3, 4, 4])
   for (const reverse of [true, false]) {
     for (const [slot, event] of schedule.entries()) {
@@ -100,14 +101,14 @@ test('Only a complete result changes the rider category. The 80 points have to c
     finishRound(book, finish(1))
   }
   assert.equal(book.records.length, 2)
-  assert.equal(scoreSeason(run).scores[0], 105)
+  assert.equal(scoreSeason(run).scores[0], 120)
   assert.equal(highestCategory(book, 1), 0)
   run.shop = false
   finishRound(book, finish(8))
   assert.throws(() => finishRound(book, finish()), /in progress/)
   assert.equal(book.records.length, 3)
   assert.equal(previousBest(book, starter, 2)?.total, 79)
-  assert.equal(previousBest(book, starter)?.total, 106)
+  assert.equal(previousBest(book, starter)?.total, 120)
   assert.equal(highestCategory(book, 1), 1)
   assert.equal(highestCategory(book, 0), 0)
   assert.equal(highestCategory(book, 3), 0)
@@ -137,9 +138,9 @@ test('The standings use the last scoring finish to break a tie. The Alley Cat pa
   assert.equal(before.nemesis.margin, 0)
   assert.equal(before.target, undefined)
   assert.equal(run.bike.cash, 4 * (prizes[0] + prizes[1]) + prizes[7] + 9 * 75)
-  run.results[4] = finish(1)
+  run.results[8] = finish(1)
   assert.deepEqual(report(run), before)
-  run.results.reverse()
+  run.results = [...run.results.slice(0, 8).reverse(), run.results[8]]
   assert.equal(report(run).place, 2)
   assert.deepEqual(report(run).target, { slot: 1, goal: 'the title', time: 0.76, gain: 3 })
 })
@@ -147,7 +148,7 @@ test('The standings use the last scoring finish to break a tie. The Alley Cat pa
 test('Replay targets use one real scoring split and distinguish a promotion from a small points gain', () => {
   const run = fullRun(freshSeasons(), [1, 5, 4])
   run.results[2] = finish(4, 0.039)
-  run.results[4] = finish(2, 0.005)
+  run.results[8] = finish(2, 0.005)
   assert.deepEqual(report(run).target, { slot: 2, goal: 'Cat Up', time: 0.04, gain: 2 })
   const loss = fullRun(freshSeasons(), Array(8).fill(8))
   assert.deepEqual(report(loss).target, { slot: 0, goal: undefined, time: 0.76, gain: 1 })
@@ -174,6 +175,39 @@ test('Class and round set rival pace independently of the rider, upgrades and ea
   assert.deepEqual(enterSeason(book, starter).bike, stockBike())
 })
 
+test('Old Chicago finishes move to the end without repeating a race, payout or promotion', () => {
+  const bonus = finish(8)
+  const scored = Array.from({ length: 8 }, (_, i) => ({ ...finish(3), bestLap: 30 + i }))
+  const previous = [...scored.slice(0, 4), bonus, ...scored.slice(4)]
+  for (let n = 0; n < 9; n++) {
+    const saved = {
+      records: [{ ...starter, results: previous, completed: 123 }],
+      active: { ...starter, results: previous.slice(0, n), shop: n > 0, bike: { ...stockBike(), cash: 200 } },
+    }
+    const book = loadSeasons(structuredClone(saved))
+    assert.deepEqual(book.records[0].results, [...scored, bonus])
+    assert.equal(highestCategory(book, starter.avatar), 1)
+    assert.deepEqual(loadSeasons(structuredClone(book)), book)
+    const run = book.active!
+    const done = n > 4 ? n - 1 : n
+    assert.deepEqual(run.results, scored.slice(0, done))
+    assert.equal(!!run.earlyAlley, n > 4)
+    for (const result of scored.slice(done)) {
+      run.shop = false
+      finishRound(book, result)
+    }
+    if (n <= 4) {
+      assert.ok(book.active)
+      run.shop = false
+      finishRound(book, bonus)
+    }
+    assert.equal(book.active, undefined)
+    assert.equal(run.bike.cash, 200 + (8 - done) * (prizes[2] + 75) + (n <= 4 ? prizes[7] + 75 : 0))
+    assert.deepEqual(book.records[1].results, [...scored, bonus])
+    assert.equal(previous.length, 9)
+  }
+})
+
 test('A partial, damaged or duplicated save cannot award a finish or displace a completed record', () => {
   const book = freshSeasons()
   fullRun(book, [])
@@ -189,6 +223,6 @@ test('A partial, damaged or duplicated save cannot award a finish or displace a 
   assert.deepEqual(restored, book)
   book.records.push({ ...book.records[0], results: run.results })
   run.bike.levels[0] = -1
-  assert.deepEqual(loadSeasons(book), { records: restored.records })
+  assert.deepEqual(loadSeasons(book), { ...freshSeasons(), records: restored.records })
   assert.deepEqual(loadSeasons(undefined), freshSeasons())
 })

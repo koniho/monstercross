@@ -6,9 +6,8 @@ import { alleyCat, stages } from './stages.ts'
 export const categories = ['Cat 4-5', 'Cat 3', 'Cat 2', 'World Cup'] as const
 export const catUp = 8 * points[2] // Average third or better across the eight scoring races.
 export const seasonLaps = (category: number) => (category < 2 ? 3 : 4)
-// Keep this order stable. A saved race is identified by its slot, including the
-// unscored courier sprint after Koksijde. The bonus never displaces a venue.
-export const schedule = [0, 1, 2, 3, 'alley', 4, 5, 6, 7] as const
+// Vegas settles the points. Chicago closes the season with one unscored lap.
+export const schedule = [0, 1, 2, 3, 4, 5, 6, 7, 'alley'] as const
 export const eventAt = (slot: number) => (schedule[slot] === 'alley' ? alleyCat : stages[schedule[slot]])
 export const roundAt = (slot: number) =>
   schedule[slot] === 'alley' ? 'Bonus' : 'Round ' + (schedule[slot] + 1) + ' / ' + stages.length
@@ -37,18 +36,21 @@ export interface Finish {
 }
 export interface Season extends Entry {
   results: Finish[]
+  // An older checkpoint may have already paid out the bonus after round four.
+  earlyAlley?: Finish
 }
 export interface Checkpoint extends Season {
   bike: Bike
   shop: boolean
 }
 export interface RecordBook {
+  alleyLast?: true
   active?: Checkpoint
   records: (Season & { completed: number })[]
   // A developer profile can pin its picker. Never read this value from a save.
   categoryLimit?: number
 }
-export const freshSeasons = (): RecordBook => ({ records: [] })
+export const freshSeasons = (): RecordBook => ({ alleyLast: true, records: [] })
 
 export function scoreSeason(run: Season) {
   const scores = roster.map(() => 0)
@@ -105,8 +107,7 @@ export function enterSeason(book: RecordBook, entry: Entry): Checkpoint {
 // Opponents progress at a fixed rate for the class and round. No input from
 // the rider's previous career, this bike's purchases or the archive.
 export function seasonDifficulty(run: Checkpoint) {
-  const round = schedule[run.results.length]
-  const progress = round === 'alley' ? 3.5 : round
+  const progress = Math.min(run.results.length, stages.length - 1)
   return [0.35, 1, 1.65, 2.3][run.category] + progress * 0.1
 }
 
@@ -143,6 +144,10 @@ export function finishRound(book: RecordBook, finish: Finish, completed = Date.n
   run.bike.cash += purse + finish.cash
   run.bike.cans = 0
   run.shop = true
+  if (run.earlyAlley && run.results.length === stages.length) {
+    run.results.push(run.earlyAlley)
+    delete run.earlyAlley
+  }
   if (run.results.length === schedule.length) {
     const { avatar, category, reverse, results } = run
     book.records.push({ avatar, category, reverse, results, completed })
@@ -286,8 +291,13 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
         r.results.every(validResult) &&
         r.category <= (categoryLimit ?? unlocked[r.avatar])
       ) {
-        book.records.push(r)
-        if (promoted(r)) unlocked[r.avatar] = Math.max(unlocked[r.avatar], r.category + 1)
+        // Migrate before checking promotion so the old bonus never counts
+        // as Blackwater or steals the tie-break from Vegas.
+        const record = saved.alleyLast
+          ? r
+          : { ...r, results: [...r.results.slice(0, 4), ...r.results.slice(5), r.results[4]] }
+        book.records.push(record)
+        if (promoted(record)) unlocked[r.avatar] = Math.max(unlocked[r.avatar], r.category + 1)
       }
     }
   }
@@ -299,6 +309,11 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
     !Array.isArray(run.results) ||
     run.results.length >= schedule.length ||
     !run.results.every(validResult) ||
+    (run.earlyAlley !== undefined &&
+      (!saved?.alleyLast ||
+        !validResult(run.earlyAlley) ||
+        run.results.length < 4 ||
+        run.results.length >= stages.length)) ||
     typeof run.shop !== 'boolean' ||
     (run.shop && !run.results.length)
   )
@@ -315,6 +330,9 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
     bike.levels.length === equipment.length - 1 &&
     bike.levels.every((l) => Number.isInteger(l) && l >= 0 && l <= 5)
   )
-    book.active = run
+    book.active =
+      !saved?.alleyLast && run.results.length > 4
+        ? { ...run, earlyAlley: run.results[4], results: [...run.results.slice(0, 4), ...run.results.slice(5)] }
+        : run
   return book
 }

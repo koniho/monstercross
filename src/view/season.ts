@@ -120,7 +120,7 @@ function log(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   for (const [i, name] of ['Race', 'Place', 'Time', 'Points'].entries())
     g.label(name, cols[i], y + 20, 25, aqua, i ? 'right' : 'left')
   schedule.forEach((stage, i) => {
-    const row = run.results[i]
+    const row = run.results[i] ?? (stage === 'alley' ? run.earlyAlley : undefined)
     const cy = y + 64 + i * 40
     const bonus = stage === 'alley'
     const next = i === run.results.length

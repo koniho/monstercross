@@ -18,7 +18,7 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 Every season starts on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 3, or four laps in Cat 2 and World Cup. Alley Cat stays a single bonus lap. All eight are in the season from day one.
 
-After round four, the **Alley Cat** takes you over two Chicago River bridges and around the park fountain. Pass five slow buses and watch for yellow paw signs at five crossings. Two more dogs chase each other around the fountain. Dodge or hop over them. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil.
+Vegas decides the standings. When you leave the last bike shop, [Sprout invites you to the Alley Cat](docs/screenshots/sprout.webp). Press **J** or **K**, tap **I’m in!** or use **A** to accept. This final, unscored lap takes you over two Chicago River bridges and around the park fountain. Pass five slow buses and watch for yellow paw signs at five crossings. Two more dogs chase each other around the fountain. Dodge or hop over them. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil.
 
 The 3.07 km street circuit has 38 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit to a shortcut, the camera eases into line with the alley. On touchscreens, push up when you see the rider’s back. In the two alleys where you face the rider, push down to keep going. Watch for yellow chevrons as you turn back onto the street.
 
@@ -201,7 +201,7 @@ The Cup pays out at Frostbite Pass. Montrose and Vegas follow for cash and recor
 
 ### How the pack responds
 
-In seasons the four classes start at difficulty 0.35, 1.00, 1.65 and 2.30. Each scored round steps up by 0.10, with the Alley Cat halfway between rounds four and five. The field ignores old race totals, wins and upgrades.
+In seasons the four classes start at difficulty 0.35, 1.00, 1.65 and 2.30. Each scored round steps up by 0.10, with Alley Cat matching the Vegas field. The field ignores old race totals, wins and upgrades.
 
 In the original Cup, rivals gain 0.28 difficulty per completed race. That part stops at 0.9 on a stock bike. Each level of Monster Wheels, Drivetrain or Fitness raises this ceiling by 0.25. Repeated wins add up to 0.65 more, starting with the second win and tapering as your win rate falls. Total difficulty tops out at 5. Buying Skills or packing extra cans leaves it unchanged.
 

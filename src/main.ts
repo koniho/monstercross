@@ -14,6 +14,7 @@ import { Mixer } from './audio/mixer.ts'
 import { loadRecordings, type Recordings } from './audio/recordings.ts'
 import { loadArt } from './view/art.ts'
 import { podiumRaise } from './view/ceremony.ts'
+import { inviteArt } from './view/invite.ts'
 import { pendantSheet } from './view/podiumArt.ts'
 import { fullscreenGuide, landscapePrompt } from './view/landscape.ts'
 import { pauseOnBack } from './view/navigation.ts'
@@ -189,9 +190,13 @@ async function start() {
     // Present the raised hands before either constructing or warming the
     // next course. A skipped ceremony or resumed shop doesn't have to wait.
     const ready =
-      between && (game.screen === 'shop' || (podium && (!game.profile.motion || podiumRaise(game.elapsed) === 1)))
+      between &&
+      (game.screen === 'shop' ||
+        game.screen === 'invite' ||
+        (podium && (!game.profile.motion || podiumRaise(game.elapsed) === 1)))
     if (ready && readyLastFrame) {
       const next = game.seasonCourse()
+      if (next?.alley) inviteArt()
       if (next) stage.preload(next)
     }
     readyLastFrame = ready

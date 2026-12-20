@@ -48,6 +48,7 @@ import {
   report,
   roundAt,
   schedule,
+  scoreSeason,
   seasonDifficulty,
   seasonLaps,
   stockBike,
@@ -70,6 +71,7 @@ export type Screen =
   | 'race'
   | 'pause'
   | 'podium'
+  | 'invite'
   | 'album'
   | 'shop'
   | 'controls'
@@ -197,6 +199,7 @@ export class Session {
   linkedStage?: number
   // A saved season can be parked while the player trains or plays the Cup.
   season?: Checkpoint
+  invitation: string[] = []
   seasonPicker = false
   private seasonReverse = false
   private prepared?: Course
@@ -362,7 +365,12 @@ export class Session {
   }
   get postRide() {
     const base = this.screen === 'controls' ? this.previous : this.screen
-    return base === 'podium' || base === 'shop' || (base === 'records' && this.sheetMode !== 'archive')
+    return (
+      base === 'podium' ||
+      base === 'shop' ||
+      base === 'invite' ||
+      (base === 'records' && this.sheetMode !== 'archive')
+    )
   }
   get frozen() {
     return this.screen === 'pause' || this.screen === 'controls' || this.screen === 'drills'
@@ -500,6 +508,8 @@ export class Session {
               : 'K for the bike shop.') +
           (this.film.current ? ' Left and right to flip photos. J to save one.' : ''),
       )
+    } else if (screen === 'invite') {
+      this.announce('Alley Cat. Sprout says, ' + this.invitation.join(' ') + ' J or K to race. Escape for the shop.')
     } else if (screen === 'shop') {
       this.announce('Bike shop. Next race at ' + this.nextLabel + '. Enter to race. J or K to buy.')
     } else if (screen === 'drills') this.announce('Choose a drill. Use arrows and J, or tap one. Escape to ride.')
@@ -785,6 +795,10 @@ export class Session {
           else this.act(settings[this.cursor - bindingKeys.length] ?? 'devPanel')
         } else this.cursor = wrap(this.cursor + step, bindingKeys.length + settings.length + Number(this.devBuild))
         break
+      case 'invite':
+        if (back) this.act('shop')
+        else if (select || accept) this.act('next')
+        break
       case 'shop':
         if (this.season && (key === 'Tab' || key === 'PadRB')) return this.act('records')
         if (back) this.act('title')
@@ -974,7 +988,21 @@ export class Session {
         return
       case 'next':
         if (this.season) {
-          if (this.screen !== 'shop') return
+          if (this.screen !== 'shop' && this.screen !== 'invite') return
+          if (this.screen === 'shop' && schedule[this.seasonSlot] === 'alley') {
+            const place = scoreSeason(this.season).place
+            this.invitation = [
+              ...(place === 1
+                ? ['Nice trophy.', 'Does it double as a bike lock?']
+                : place <= 3
+                  ? ['Miss the podium already?', 'I’ve got three milk crates.']
+                  : ['Eight races on closed roads.', 'Adorable.']),
+              'Race me in Chicago.',
+            ]
+            this.show('invite')
+            this.onMenu('paper')
+            return
+          }
           this.season.shop = false
           this.save()
         }

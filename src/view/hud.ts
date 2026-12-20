@@ -49,6 +49,7 @@ import { pulse } from './opening.ts'
 import { poster } from './poster.ts'
 import { drillMenu, trainingHud } from './training.ts'
 import { results } from './results.ts'
+import { invitation } from './invite.ts'
 
 function token(g: Ink, kind: HandupKind, x: number, y: number, r: number) {
   const c = g.c
@@ -275,6 +276,7 @@ export class Hud extends Ink {
     if (game.screen === 'stages') circuit(this, game, w, h)
     if (game.screen === 'riders') this.riders()
     if (game.screen === 'records') seasonSheet(this, game, w, h)
+    if (game.screen === 'invite') invitation(this, game, w, h)
     if (game.screen === 'replace') replaceSeason(this, game, w, h)
     if (game.screen === 'grid') {
       const p = this.project(game.race.player.position, game.race.player.side, 3.5)

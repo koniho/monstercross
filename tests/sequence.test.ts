@@ -4,7 +4,7 @@ import { cupSize, freshProfile, saveKey } from '../src/game/profile.ts'
 import { Session } from '../src/game/session.ts'
 import { fixed } from '../src/input.ts'
 import { stages } from '../src/game/stages.ts'
-import { schedule, highestCategory, stockBike } from '../src/game/season.ts'
+import { schedule, highestCategory, stockBike, freshSeasons } from '../src/game/season.ts'
 
 // Exercise the complete results, storage and grid transitions. Only skip the
 // time spent racing, which is covered by the browser Cup and race tests.
@@ -197,6 +197,7 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   game.act('continueSeason')
   for (let i = 1; i < schedule.length; i++) {
     game.act('next')
+    if (schedule[i] === 'alley') game.input.command('KeyJ')
     assert.equal(game.race.course.laps, schedule[i] === 'alley' ? 1 : 4)
     finish(game)
     game.act('shop')
@@ -318,7 +319,7 @@ test('A season can stop at a shop or a start grid. Resume never pays twice or bo
   Reflect.deleteProperty(legacy, 'seasons')
   environment(t, legacy)
   let game = new Session()
-  assert.deepEqual(game.profile.seasons, { records: [] })
+  assert.deepEqual(game.profile.seasons, freshSeasons())
   game.input.command('KeyJ')
   game.input.command('KeyK')
   game.input.command('Tab')
@@ -399,6 +400,15 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     assert.equal(game.screen, 'shop')
     game.act('buy', 2)
     game.input.command('Enter')
+    if (slot === 7) {
+      assert.equal(game.screen, 'invite')
+      assert.match(game.invitation.join(' '), /Chicago/)
+      assert.ok(game.postRide && game.season?.shop)
+      game.input.command('PadB')
+      assert.equal(game.screen, 'shop')
+      game.input.command('Enter')
+      game.input.command('PadA')
+    }
   }
   assert.equal(game.screen, 'records')
   assert.equal(game.sheetMode, 'final')
@@ -451,6 +461,7 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     finish(game, 7)
     game.act('shop')
     if (i < 8) game.act('next')
+    if (i === 7) game.input.command('KeyK')
   }
   assert.equal(game.screen, 'records')
   assert.equal(game.sheet?.stats.scores[0], 8)
@@ -472,7 +483,7 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
   await new Promise((resolve) => setImmediate(resolve))
   assert.equal(game.screen, 'title')
   assert.equal(game.season, undefined)
-  assert.deepEqual(new Session().profile.seasons, { records: [] })
+  assert.deepEqual(new Session().profile.seasons, freshSeasons())
 })
 test('The Cup rolls through the bonus and repeats the same venues in reverse, then returns forward', (t) => {
   environment(t)

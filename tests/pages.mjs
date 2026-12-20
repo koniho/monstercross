@@ -469,7 +469,7 @@ try {
         reverse: false,
         shop: false,
         bike: { cash: 0, levels: [0, 0, 0, 0], cans: 0 },
-        results: Array.from({ length: 4 }, () => ({
+        results: Array.from({ length: 8 }, () => ({
           order: [0, 1, 2, 3, 4, 5, 6, 7],
           times: [90, 91, 92, 93, 94, 95, 96, 97],
           bestLap: 29,
