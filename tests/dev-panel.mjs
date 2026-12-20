@@ -28,17 +28,28 @@ try {
       if (url.hostname !== '127.0.0.1') return route.abort()
       return route.fulfill({ path: dir + (url.pathname === '/' ? '/index.html' : url.pathname) })
     })
-    await page.addInitScript((debug) => {
-      window.Capacitor = { DEBUG: debug, Plugins: {} }
-      localStorage.setItem('monstercross.dev.access', 'unlocked')
-      window.printed = new Set()
-      const proto = CanvasRenderingContext2D.prototype
-      const draw = proto.fillText
-      proto.fillText = function (label, ...args) {
-        window.printed.add(label)
-        return draw.call(this, label, ...args)
-      }
-    }, debug)
+    await page.addInitScript(
+      ({ mobile, debug }) => {
+        window.Capacitor = { DEBUG: debug, Plugins: {} }
+        if (mobile) {
+          window.androidBridge = {}
+          window.Capacitor.PluginHeaders = [{ name: 'App', methods: [{ name: 'addListener', rtype: 'callback' }] }]
+          window.Capacitor.nativeCallback = (plugin, method, { eventName }, callback) => {
+            if (eventName === 'backButton') window.androidBack = callback
+            return eventName
+          }
+        }
+        localStorage.setItem('monstercross.dev.access', 'unlocked')
+        window.printed = new Set()
+        const proto = CanvasRenderingContext2D.prototype
+        const draw = proto.fillText
+        proto.fillText = function (label, ...args) {
+          window.printed.add(label)
+          return draw.call(this, label, ...args)
+        }
+      },
+      { mobile, debug },
+    )
     const wait = (label) => page.waitForFunction((label) => printed.has(label), label, { timeout: 8500 })
     const device = mobile ? 'phone' : 'desktop'
     const snap = async (name) => {
@@ -63,6 +74,18 @@ try {
     await open()
     await snap('dev-help-' + Number(enabled))
     assert.equal(await page.evaluate(() => printed.has('Dev panel')), enabled)
+    if (mobile) {
+      await wait('Privacy Policy')
+      const dialog = page.getByRole('dialog', { name: 'Privacy Policy' })
+      await tap(-111, 284)
+      await dialog.frameLocator('iframe').getByRole('heading', { name: 'Privacy Policy' }).waitFor({ timeout: 4000 })
+      await snap('privacy-' + Number(enabled))
+      if (debug) await dialog.getByRole('button', { name: 'Back to How to Race' }).tap()
+      else await page.evaluate(() => window.androidBack())
+      await dialog.waitFor({ state: 'detached', timeout: 3000 })
+      await clear()
+      await wait('HOW TO RACE')
+    }
     if (enabled) {
       if (mobile) await tap(219, -307)
       else {

@@ -1025,7 +1025,7 @@ export class Hud extends Ink {
         258,
         49,
         '',
-        game.cursor === bindingKeys.length + options.length + 2,
+        game.cursor === bindingKeys.length + options.length + 2 + Number(!!game.privacyPolicy),
       )
     else this.checkers(x + 466, y + 29, 26, 12, pink)
     this.button('back', 'BACK', x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
@@ -1083,6 +1083,17 @@ export class Hud extends Ink {
       '',
       game.cursor === bindingKeys.length + options.length + 1,
     )
+    if (game.privacyPolicy)
+      this.button(
+        'privacy',
+        'Privacy Policy',
+        x + 5,
+        y + 636,
+        470,
+        48,
+        '',
+        game.cursor === bindingKeys.length + options.length + 2,
+      )
     this.label('Tips from the pit', x + 550, y + 118, 24, dark)
     const tips = [
       'At GO, press ' + (pad ? 'A' : game.input.label('sprint').toUpperCase()) + ' or pedal. Keep pedaling.',

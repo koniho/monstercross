@@ -44,7 +44,8 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
     )
     g.text(tip, x + keyW + 25, y, 28, dark, 'left', bodyFont, 539)
   }
-  g.button('resetAll', 'Reset All', x, top + 596, 640, 94)
+  g.button('resetAll', 'Reset All', x, top + 596, game.privacyPolicy ? 318 : 640, 94)
+  if (game.privacyPolicy) g.button('privacy', 'Privacy Policy', x + 350, top + 596, 410, 94)
   const items = ['toggleMute', ...options, ...(game.haptics.available ? ['haptics' as const] : [])] as const
   const names = { toggleMute: 'Sound', sfx: 'Sound effects', music: 'Music', haptics: 'Haptics' }
   const ox = w / 2 + 152,

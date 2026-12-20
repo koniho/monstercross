@@ -173,7 +173,9 @@ For macOS, install Xcode and XcodeGen. Run `npm run mac:build` and open `macos/b
 
 ## GitHub Pages
 
-The public game runs from the root of the [`gh-pages` branch](https://github.com/koniho/monstercross/tree/gh-pages). To update it, run `npm run build` and `npm run test:pages`. In a separate checkout of `gh-pages`, replace the deployed `assets/` directory and copy `index.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `THIRD-PARTY.txt` and `.nojekyll` from `dist/`. Commit and push that build to `gh-pages`. The standalone `MonsterCross.html` stays local.
+The public game runs from the root of the [`gh-pages` branch](https://github.com/koniho/monstercross/tree/gh-pages). To update it, run `npm run build` and `npm run test:pages`. In a separate checkout of `gh-pages`, replace the deployed `assets/` directory and copy `index.html`, `privacy.html`, `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `THIRD-PARTY.txt` and `.nojekyll` from `dist/`. Commit and push that build to `gh-pages`. The standalone `MonsterCross.html` stays local.
+
+The Android app opens the bundled copy of [the privacy policy](public/privacy.html) from **? → Privacy Policy**, even offline. Keep the [public Play listing copy](https://koniho.github.io/monstercross/privacy.html) in sync.
 
 After deployment, run `npm run test:pages -- --live` to check the public URL. The test compares the live HTML with the local build, checks the assets and starts a race on desktop and in mobile emulation.
 

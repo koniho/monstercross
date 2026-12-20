@@ -110,6 +110,7 @@ export type Action =
   | 'drill'
   | 'toggleMute'
   | 'fullscreen'
+  | 'privacy'
   | 'remap'
   | 'defaults'
   | 'resetAll'
@@ -188,6 +189,7 @@ export class Session {
   photoSlide?: { from: number; step: number; at: number; age: number }
   onDownload: (photo: Photograph) => void = () => {}
   fullscreenHelp?: () => void
+  privacyPolicy?: () => void
   clock = 0
   elapsed = 0
   titleTime = 0
@@ -800,8 +802,12 @@ export class Session {
         if (back) this.act('back')
         else if (select || accept) {
           if (this.cursor < bindingKeys.length) this.act('remap', this.cursor)
+          else if (this.privacyPolicy && this.cursor === bindingKeys.length + settings.length) this.act('privacy')
           else this.act(settings[this.cursor - bindingKeys.length] ?? 'devPanel')
-        } else this.cursor = wrap(this.cursor + step, bindingKeys.length + settings.length + Number(this.devBuild))
+        } else {
+          const count = bindingKeys.length + settings.length + Number(!!this.privacyPolicy) + Number(this.devBuild)
+          this.cursor = wrap(this.cursor + step, count)
+        }
         break
       case 'invite':
         if (back) this.act('shop')
@@ -878,6 +884,9 @@ export class Session {
       if (action !== 'closePhotos' && action !== 'flip' && action !== 'download') return
     }
     switch (action) {
+      case 'privacy':
+        if (this.screen === 'controls') this.privacyPolicy?.()
+        return
       case 'fullscreen':
         if (document.fullscreenElement) void document.exitFullscreen()
         else if (!document.fullscreenEnabled && this.fullscreenHelp) this.fullscreenHelp()

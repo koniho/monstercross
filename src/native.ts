@@ -17,9 +17,45 @@ export async function connectPhone(game: Session, pad: TouchPad, cancelEdgeSwipe
     audio.suspend()
   })
   if (Capacitor.getPlatform() === 'android') {
+    let policy: HTMLDialogElement | undefined
+    game.privacyPolicy = () => {
+      if (policy) return
+      game.input.release()
+      policy = document.createElement('dialog')
+      policy.setAttribute('aria-label', 'Privacy Policy')
+      policy.style.cssText = 'padding:0;border:3px solid #171316;background:#fff2d8;width:min(94vw,760px)'
+      const page = document.createElement('iframe')
+      page.title = 'MonsterCross privacy policy'
+      page.src = './privacy.html'
+      page.style.cssText = 'display:block;width:100%;height:calc(90dvh - 48px);border:0'
+      const close = document.createElement('button')
+      close.textContent = 'Back to How to Race'
+      close.style.cssText = 'width:100%;height:48px;background:#ffdb22;color:#171316;border:0;font:700 17px system-ui'
+      close.autofocus = true
+      close.onclick = () => policy?.close()
+      policy.onkeydown = (event) => event.stopPropagation()
+      // Gamepad input is polled even while a modal has keyboard focus.
+      const command = game.input.command
+      game.input.command = (key) => {
+        if (key === 'PadB' || key === 'Escape') policy?.close()
+        if (key === 'ArrowUp' || key === 'ArrowDown') page.contentWindow?.scrollBy(0, key === 'ArrowUp' ? -112 : 112)
+      }
+      policy.onclose = () => {
+        game.input.command = command
+        game.input.release()
+        policy?.remove()
+        policy = undefined
+      }
+      // The canvas opens on pointerdown. Keep Back away from the opening
+      // tap so Android's subsequent click cannot dismiss the dialog.
+      policy.append(close, page)
+      document.body.append(policy)
+      policy.showModal()
+    }
     await App.addListener('backButton', () => {
       cancelEdgeSwipe()
-      if (game.screen === 'title') void App.minimizeApp()
+      if (policy?.open) policy.close()
+      else if (game.screen === 'title') void App.minimizeApp()
       else goBack(game)
     })
   } else {
