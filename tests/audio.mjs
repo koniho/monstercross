@@ -517,6 +517,8 @@ try {
   await page.evaluate(() => localStorage.clear())
   await page.reload()
   await page.waitForFunction(() => window.game?.screen === 'title')
+  // This reduced-motion check needs the rider picker after the fresh profile.
+  await page.evaluate(() => (game.profile.trainingSeen = true))
   await press('j')
   assert.equal(await page.evaluate(() => game.screen), 'riders')
   await page.waitForFunction(() => stage.showcase.sprinter.spin > 0)
@@ -549,7 +551,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   for (const method of ['click', 'speaker', 'j']) {
     await page.reload()
-    await page.waitForFunction(() => window.game?.soundBlocked && mixer.theme.playing)
+    await page.waitForFunction(() => window.game?.soundBlocked && mixer.theme.playing && window.hud?.hits.length)
     assert.ok(await page.evaluate(() => mixer.ctx.state === 'suspended' && mixer.theme.playing))
     const speakers = await page.evaluate(() =>
       hud.hits
