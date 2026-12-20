@@ -350,6 +350,44 @@ test('Hoogerheide and CrossVegas preserve old series finishes, open checkpoints 
   })
 })
 
+test('The longer Hoogerheide keeps short-lap results separate from current times and earlier Montrose seasons', () => {
+  const { shortHoogerheideRecords: _, ...old } = freshProfile()
+  old.unlocked = 9
+  old.cleared[8] = true
+  old.records[16] = { lap: 33, race: 101 }
+  old.records[17] = { lap: 34, race: 107 }
+  const slot = schedule.indexOf(8)
+  const result = {
+    order: [0, 1, 2, 3, 4, 5, 6, 7],
+    times: [101, 103, 104, 105, 106, 107, 108, 109],
+    bestLap: 33,
+    cash: 10,
+  }
+  const rider = { avatar: 0, category: 0, reverse: false }
+  const active = enterSeason(old.seasons, rider)
+  active.results = schedule.slice(0, slot + 1).map(() => result)
+  old.seasons.records.push({ ...rider, results: schedule.map(() => result), completed: 2000 })
+  const earlier = schedule.map(() => ({ ...result }))
+  old.seasons.records.push({ ...rider, results: earlier, completed: 1000 })
+  old.seasons.records[1].results[slot].retired = 'Montrose Cross'
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.equal(p.unlocked, 9)
+    assert.ok(p.cleared[8])
+    assert.deepEqual(p.shortHoogerheideRecords, old.records.slice(16))
+    assert.deepEqual(p.records.slice(16), freshProfile().records.slice(16))
+    assert.equal(p.seasons.active?.results[slot].retired, 'Hoogerheide (524 m)')
+    assert.equal(p.seasons.records[0].results[slot].retired, 'Hoogerheide (524 m)')
+    assert.equal(p.seasons.records[1].results[slot].retired, 'Montrose Cross')
+    const finish = settle(p, result.order, 0, 131, 42, 8, true)
+    assert.ok(finish.personalBest && saveProfile(p))
+    const reopened = loadProfile()
+    assert.deepEqual(reopened.records[17], { lap: 42, race: 131 })
+    assert.deepEqual(reopened.shortHoogerheideRecords, p.shortHoogerheideRecords)
+    assert.deepEqual(reopened.seasons, p.seasons)
+  })
+})
+
 test('The original 465 m Chicago times survive separately when the longer beach opens', () => {
   const { shortBeachRecords: _, ...old } = freshProfile()
   old.records.length = 14

@@ -4,6 +4,12 @@ import { carryLimit } from '../src/game/physics.ts'
 import { part } from '../src/game/profile.ts'
 import type { Race } from '../src/game/race.ts'
 
+// Give the extended Hoogerheide lap the same tail-of-pack pace
+// requirement as its 524 m predecessor. Other tracks keep their budget.
+export function raceTimeLimit(course: Race['course']) {
+  return course.stage === 8 ? (140 * course.length) / 524 : 140
+}
+
 // Test-only driver. Aim at a point down the road and issue ordinary
 // steering inputs. Never write to a rider's position or direction.
 export function steer(race: Race, target = 0, direction = 1, avoidTraffic = true) {

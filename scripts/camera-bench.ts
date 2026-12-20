@@ -8,7 +8,7 @@ import { releaseWindow } from '../src/game/physics.ts'
 import { carryTime, LAPS, neutral, STEP } from '../src/game/rider.ts'
 import { stages } from '../src/game/stages.ts'
 import { RaceCamera, screenOffset } from '../src/view/camera.ts'
-import { steer, brakeForBoards, brakeForDescent, tapForBoard } from '../tests/steering.ts'
+import { raceTimeLimit, steer, brakeForBoards, brakeForDescent, tapForBoard } from '../tests/steering.ts'
 
 const screens = [1024 / 900, 844 / 390, 1.32, 16 / 9]
 const clocks = [[1], [2], [4], [5], [8], [2, 2, 3, 8, 2, 3]]
@@ -34,7 +34,7 @@ for (const stage of stages.keys())
       })),
     )
     const name = c.event.name + (reverse ? ' reverse' : ' forward')
-    for (let k = 0; k < 140 / STEP && !r.finish; k++) {
+    for (let k = 0; k < raceTimeLimit(c) / STEP && !r.finish; k++) {
       const s = c.local(r.position)
       const input = neutral()
       const climb = c.runUpAt(s, 16, 2)

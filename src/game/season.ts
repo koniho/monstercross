@@ -29,7 +29,7 @@ export interface Entry {
   reverse: boolean
 }
 export interface Finish {
-  retired?: 'Costa Blanca' | 'Montrose Cross' | 'Vegas Inferno'
+  retired?: 'Costa Blanca' | 'Montrose Cross' | 'Vegas Inferno' | 'Hoogerheide (524 m)'
   // Rider zero is always the human. Times are indexed by race ID, not place.
   order: number[]
   times: number[]

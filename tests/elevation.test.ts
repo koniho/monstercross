@@ -103,6 +103,54 @@ test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 
   }
 })
 
+test('Hoogerheide adds distance around the pits, through the woods and on the ridge as well as in the mud', () => {
+  const c = new Course(false, 8)
+  assert.ok(c.grove && c.hill)
+  near(c.length, 655, 3)
+  assert.ok(c.grove.start > 135)
+  assert.ok(c.grove.end - c.grove.start > 188)
+  assert.ok(c.length - c.hill.start > 125)
+  const mud = c.segments.findIndex((s) => s.surface === 'mud')
+  const start = c.segments[mud].start
+  const end = c.segments[mud + 1].start
+  assert.ok(end - start >= 50 && c.length - (end - start) >= 595)
+  let turns = 0
+  let direction = 0
+  for (let s = start; s < end; s += 0.25) {
+    const bend = c.curvature(s)
+    if (Math.abs(bend) < 0.04 || Math.sign(bend) === direction) continue
+    turns++
+    direction = Math.sign(bend)
+  }
+  assert.ok(turns >= 4)
+})
+
+test('The first bend below the Hoogerheide stairs falls toward the muddy outside in both directions', () => {
+  for (const reverse of [false, true]) {
+    const c = new Course(false, 8, reverse)
+    const run = c.runUps.find((r) => r.name === 'Stairway to Heaven')!
+    for (let s = run.foot; s <= run.descent.foot; s += 0.25) near(c.camber(s), 0)
+    const bank = c.traverses.find((b) => b.start > run.descent.foot && b.end <= c.hill!.end)
+    assert.ok(bank && bank.start - run.descent.foot < 17)
+    const apex = (bank.start + bank.end) / 2
+    const { slope, bend, camber } = c.frame(apex)
+    assert.ok(slope < -0.1 && Math.abs(bend) > 0.05)
+    assert.ok(Math.abs(camber) >= 0.23 && bend * camber > 0)
+    const inside = Math.sign(bend) * 3
+    assert.ok(c.height(apex, inside) - c.height(apex, -inside) > 1.35)
+    assert.equal(c.surface(apex, inside), 'grass')
+    assert.equal(c.surface(apex, -inside), 'mud')
+    near(c.camber(bank.start), 0)
+    near(c.camber(bank.end), 0)
+
+    const race = new Race(c, freshProfile(), 335)
+    const rider = race.player
+    Object.assign(rider, { position: apex, side: 0, speed: 12, yaw: 0 })
+    for (let tick = 0; tick < 0.1 / STEP; tick++) ride(race, rider, neutral())
+    assert.ok(rider.slide * Math.sign(bend) < -0.15, 'Coasting at the apex should pull the bike outward')
+  }
+})
+
 test('CrossVegas banks the outside rail and keeps the full velodrome rideable both ways', () => {
   for (const reverse of [false, true]) {
     const c = new Course(false, 7, reverse)

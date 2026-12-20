@@ -111,7 +111,8 @@ export interface Layout {
   bogs?: [number, number][]
   // Node, distance past node, lateral offset from the centre.
   launches?: [number, number, number][]
-  traverse?: [number, number, number]
+  // Start node, end node, grade toward the right in the forward direction.
+  traverses?: [number, number, number][]
 }
 
 export const layouts: (Layout | undefined)[] = [
@@ -183,7 +184,7 @@ export const layouts: (Layout | undefined)[] = [
     hill: { name: 'The Wall', start: 3, crest: 11, end: 24, stairs: 23, fullStairs: true },
     bends: [5, 8, 14, 17, 20, 23],
     bogs: [[29, 31]],
-    traverse: [24, 29, 0.44],
+    traverses: [[24, 29, 0.44]],
     flyovers: [{ name: 'Drawbridge', node: 37, under: 32, height: 7.35, climb: 14, table: 11, descent: 14 }],
   },
   {
@@ -275,7 +276,7 @@ export const layouts: (Layout | undefined)[] = [
     boards: 2,
     boardOffset: 3.5,
     hill: { name: 'Mount Krumpit', start: 21, crest: 24, end: 28, stairs: 13 },
-    traverse: [29, 33, 0.32],
+    traverses: [[29, 33, 0.32]],
     sandBarn: [38, 39],
     launches: [
       [7, 0, -2.4],
@@ -516,7 +517,7 @@ export const layouts: (Layout | undefined)[] = [
     boards: 27,
     boardOffset: 6,
     hill: { name: 'Cricket Hill', start: 5, crest: 9, end: 14 },
-    traverse: [7, 12, 0.36],
+    traverses: [[7, 12, 0.36]],
     beach: [15, 21],
   },
   {
@@ -596,48 +597,55 @@ export const layouts: (Layout | undefined)[] = [
     boardOffset: 1.25,
     boardGaps: [9.75, 9.75],
     hill: { name: 'Snake Eyes', start: 2, crest: 7, end: 11 },
-    traverse: [8, 10, 0.26],
+    traverses: [[8, 10, 0.26]],
     flyovers: [
       { name: 'Velodrome', node: 26, under: 35, height: 8, climb: 19, table: 15, descent: 19, bank: 0.39 },
       { name: 'High Roller', node: 38, under: 45, height: 7.25, climb: 15, table: 12, descent: 15, fullStairs: true },
     ],
   },
   {
-    // The Brabantse Wal. Condense the long Scheldeweg curve, the two sides
-    // of the pits and the switchbacks on either side of the Koepelbos.
     nodes: [
-      [25.5, -28.2, 0, 6.7],
-      [28.2, -17.6, 0.3, 6.7],
-      [30.8, -7.9, 1.2, 6.2],
-      [35.2, 0.9, 1.4, 5.1],
+      // A long Scheldeweg sprint feeds the De Wal bridge.
+      [37.5, -25.5, 0, 6.7],
+      [38.7, -14, 0.3, 6.6],
+      [37.75, -6, 1.2, 5.9],
+      [37.8, 2.1, 1.4, 5.1],
       [39.6, 10.6, 1.3, 4.4],
-      [42.2, 21.1, 1, 4.3],
-      [43.1, 32.6, 0.6, 4.35],
-      [37.8, 40.5, 0.6, 4.5],
-      [29.9, 39.6, 1, 4.5],
+      [42.5, 21.45, 1, 4.35],
+      // Loop past the far end of pit row before doubling back between the tents.
+      [43.5, 29, 0.6, 4.35],
+      [47.9, 34.2, 0.65, 4.58],
+      [53.6, 37.8, 1.1, 4.48],
+      [55.8, 44.8, 1.6, 4.45],
+      [51.2, 50.2, 1.15, 4.4],
+      [44.2, 50.1, 0.67, 4.3],
+      [37.4, 45.6, 0.48, 4.65],
+      [30.2, 41.4, 1, 4.45],
       [26.4, 31.7, 1.5, 4.2],
-      // Past the mechanics and up the first spur into the woods.
+      // Climb into Koepelbos and pinch in between the orange blazes.
       [26.4, 18.5, 2.2, 4.3],
       [22, 11.4, 4.4, 4.24],
       [13.6, 12.7, 6.4, 3.72],
       [11.8, 18.35, 6.2, 3.3],
       [13.46, 24.55, 6.1, 2.66],
-      // Open the turn around the twelve stems of the Apostelenboom.
+      // Give the twelve stems of the Apostelenboom room inside the hairpin.
       [11.4, 31.7, 5.9, 3.15],
       [9.2, 37.3, 5.9, 3.74],
       [3.5, 39.6, 5.9, 3.84],
       [-2.1, 37.3, 5.9, 3.8],
       [-4.4, 31.7, 5.9, 3.25],
-      // The narrow lines snake between trees. The next two hairpins
-      // have enough room to pass before committing to the next gap.
+      // Thread the trees, then take the wider outside loop to pass.
       [-5.45, 26.2, 5.65, 2.86],
       [-3.6, 20.6, 5.1, 2.88],
       [-11.4, 15.3, 3, 3.92],
       [-18.8, 20.8, 1.9, 3.32],
       [-19.7, 25.9, 1.7, 3.1],
       [-16.6, 31.7, 1.55, 2.63],
-      [-22, 39.9, 3.4, 3.82],
-      [-30.8, 40.5, 5.8, 4.2],
+      [-21.4, 38.8, 3.4, 3.82],
+      [-24.8, 45.7, 5.4, 4.25],
+      [-31.3, 48.9, 6.3, 4.3],
+      [-37.8, 45.9, 6.85, 4.05],
+      [-39.8, 39.3, 7.07, 3.37],
       [-36.4, 32.3, 7.55, 3.52],
       [-28.4, 24.7, 9.4, 2.81],
       // Two quick changes of direction as the trail drops into the meadow.
@@ -646,7 +654,7 @@ export const layouts: (Layout | undefined)[] = [
       [-37.4, 12.22, 5.6, 3.18],
       [-34.96, 7.97, 3.9, 3.82],
       [-34.3, 0.9, 1.8, 4.35],
-      // A quick pair of planks at the forest edge before the off-camber meadow.
+      // Paired planks on the short grass, then a traverse above the mud.
       [-25.5, -0.9, 1.6, 4.6],
       [-13.2, 1.8, 2.2, 4.45],
       [-2.6, 0.9, 3.4, 4.1],
@@ -654,43 +662,66 @@ export const layouts: (Layout | undefined)[] = [
       [9.7, -6.2, 3.8, 3.85],
       [4.4, -12.3, 2.2, 4],
       [-5.3, -11.4, 1.5, 4.2],
-      [-15, -13.2, 2, 4.35],
-      [-23.8, -16.7, 4.1, 4.55],
-      [-34.3, -13.2, 5.8, 4.2],
-      [-43.1, -14.1, 4.4, 3.95],
-      [-48.4, -22, 1.9, 4.35],
-      [-44, -29, 0.5, 4.5],
-      // Flat out at Onderstal into the paved run-in to Uilenberg.
+      // The muddy S bends switch the racing line from tape to tape.
+      [-14.6, -15.3, 2.1, 4.35],
+      [-22, -19.6, 3.95, 4.31],
+      [-29.1, -14.7, 5.44, 4.2],
+      [-36.3, -11.65, 4.52, 3.85],
+      [-42.7, -15.6, 2.61, 4.04],
+      [-49.2, -17.3, 1.61, 4.25],
+      [-54.5, -13, 1.43, 3.92],
+      // Firm ground around the far hairpin and down the back straight.
+      [-60.3, -10.8, 2.36, 4.28],
+      [-67.45, -14, 3.2, 4.45],
+      [-67.55, -22.3, 2.3, 4.18],
+      [-62.4, -27.5, 1.25, 4.35],
+      [-54.4, -29, 0.45, 4.6],
+      [-43.9, -30.6, 0, 4.6],
       [-35.2, -30.8, 0, 4.6],
-      [-22.9, -30.8, 0, 4.6],
-      [-10.6, -30.8, 0, 4.6],
-      [-2.6, -34.3, 0, 4.55],
-      [0, -43.1, 3.5, 4.35],
-      [0, -53.7, 9.4, 4.1],
-      [2.6, -61.6, 13, 4],
-      // Stairway to Heaven and the diving turn into the finishing sprint.
-      [9.7, -64.2, 14.4, 4.05],
-      [15.8, -60.7, 13, 4.15],
-      [18.5, -52.8, 8.6, 4.4],
-      [21.1, -44.9, 3.2, 5.05],
-      [22.9, -38.7, 0.7, 6.2],
+      [-25.5, -31, 0, 4.4],
+      // The approach becomes the off-camber descent in reverse.
+      [-16.3, -31.2, 0.8, 4.35],
+      [-8.1, -32.4, 2.33, 4.2],
+      [-2, -38.8, 3.61, 4.13],
+      [0, -47.3, 4.48, 4.16],
+      [0, -57.5, 6.45, 4.28],
+      [0, -68.8, 10.2, 4.1],
+      [2.6, -76.7, 13.15, 4],
+      // Stairway to Heaven. Finish the treads before the ground tilts away.
+      [9.7, -79.3, 14.4, 4.05],
+      [15.8, -75.8, 13, 4.15],
+      [18.5, -67.9, 10.1, 4.4],
+      // The inside of the downhill left is high. Settle the bike for the finish.
+      [18.65, -58.75, 7.1, 4.32],
+      [20.9, -51.4, 5.56, 4.15],
+      [28, -48.8, 3.27, 4.27],
+      [34.4, -45.4, 1.48, 4.62],
+      [36.4, -38.8, 0.2, 5.63],
     ],
     sectors: [
       [0, 'cobbles'],
       [5, 'grass'],
-      [11, 'dirt'],
-      [21, 'grass'],
-      [29, 'dirt'],
-      [34, 'grass'],
-      [42, 'mud'],
-      [44, 'grass'],
-      [51, 'cobbles'],
+      [16, 'dirt'],
+      [26, 'grass'],
+      [37, 'dirt'],
+      [42, 'grass'],
+      [50, 'mud'],
+      [57, 'grass'],
+      [61, 'dirt'],
+      [65, 'grass'],
+      [68, 'cobbles'],
+      [75, 'grass'],
+      [78, 'cobbles'],
     ],
-    boards: 35,
+    boards: 43,
     boardOffset: 5,
-    hill: { name: 'Stairway to Heaven', start: 51, crest: 55, end: 59, stairs: 22, stepCount: 36, fullStairs: true },
-    grove: [11, 17, 35],
-    traverse: [40, 42, 0.225],
+    hill: { name: 'Stairway to Heaven', start: 65, crest: 72, end: 79, stairs: 22, stepCount: 36, fullStairs: true },
+    grove: [16, 22, 43],
+    traverses: [
+      [48, 50, 0.225],
+      [65, 68, 0.24],
+      [75, 77, 0.3],
+    ],
     flyovers: [{ name: 'De Wal', node: 4, height: 6.6, climb: 14, table: 7, descent: 14 }],
   },
 ]

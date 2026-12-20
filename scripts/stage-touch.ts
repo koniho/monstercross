@@ -9,7 +9,7 @@ import { releaseWindow, unsafeCarry } from '../src/game/physics.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { neutral, STEP, hopNow, packedSandGrip, sandContact, barContact, carryTime } from '../src/game/rider.ts'
 import { TouchControls } from '../src/touch.ts'
-import { steer, brakeForBoards, brakeForDescent } from '../tests/steering.ts'
+import { raceTimeLimit, steer, brakeForBoards, brakeForDescent } from '../tests/steering.ts'
 import { stages } from '../src/game/stages.ts'
 
 const seeds = [2147, 5891, 99]
@@ -33,7 +33,7 @@ function simulate(course: Course, seed: number) {
   let hitTick = -1,
     soundTick = -1,
     contactDelay = 0
-  for (let k = 0; k < 150 / STEP && !r.finish; k++) {
+  for (let k = 0; k < (raceTimeLimit(course) + 10) / STEP && !r.finish; k++) {
     if (k === release) touch.releaseHop()
     if (race.time > 0.35 && k % reaction === 0) {
       const s = course.local(r.position)
@@ -149,7 +149,7 @@ for (const [stage, info] of stages.entries())
     )
     for (const [i, r] of runs.entries()) {
       const message = label + ' seed ' + seeds[i] + ' ' + JSON.stringify(r)
-      assert.ok(r.finish > 0 && r.finish < 140, message)
+      assert.ok(r.finish > 0 && r.finish < raceTimeLimit(course), message)
       assert.ok(r.hops >= 4, message)
       assert.ok(r.pinned < 1.5, message)
     }

@@ -168,8 +168,8 @@ export function hoogerheide(
     markedTrunk(b, x, groundAt(x, z), z, angle)
     reserve(x, z, 1.18)
   }
-  for (let i = 0; i < 8; i++) gable(b, 38 + i * 1.83, -45 + i * 6.85, -1.31, i)
-  for (let i = 0; i < 5; i++) gable(b, -38 + i * 7.18, -49, 0, i)
+  for (let i = 0; i < 8; i++) gable(b, 49.2 + i * 0.85, -48 + i * 7.15, -1.46, i)
+  for (let i = 0; i < 5; i++) gable(b, -40 + i * 7.18, -49, 0, i)
   // Pit row occupies the island between the outward and return legs.
   for (let i = 0; i < 3; i++) {
     const x = 34.62,
@@ -185,6 +185,19 @@ export function hoogerheide(
     b.pop()
   }
   signs.put('PITS', [34.62, 4.52 + groundAt(34.62, 27.31), 27.31], 0, 4.64, 1.44, ink, cream, -1.11)
+  // Landmark the two wide hairpins and the low edges of the descent.
+  for (const [x, z, angle, checks] of [
+    [61, 53, -0.35, false],
+    [54, 58, 0.29, true],
+    [-76, -12, -0.7, true],
+    [-77, -21, -0.46, false],
+    [-71, -33, 0.42, true],
+    [12, -50, -0.55, true],
+    [3, -32, 0.4, false],
+  ] as const) {
+    flag(b, x, groundAt(x, z), z, angle, checks)
+    reserve(x, z, 0.8)
+  }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       const s = course.hill!.crest - 27 + i * 6.4
@@ -201,14 +214,28 @@ export function hoogerheide(
   const skyline = randomSource(1996)
   for (let i = 0; i < 54; i++) {
     const x = -38 + i * 1.61
-    const z = -76 - skyline() * 14
+    const z = apex.z - 12 - skyline() * 14
     sapling(b, skyline, x, groundAt(x, z), z, 1.04 + skyline() * 0.93)
+  }
+  // A broken windbreak around the far meadow and behind pit row.
+  const border = randomSource(148)
+  for (const [x, z, dx, dz, count] of [
+    [-82, -35, 0.28, 2.45, 17],
+    [-79, -40, 2.4, -0.12, 14],
+    [63, 24, 0.31, 2.56, 16],
+    [36, 65, 2.85, -0.19, 11],
+  ]) {
+    for (let j = 0; j < count; j++) {
+      const px = x + j * dx + border() * 2.5,
+        pz = z + j * dz + border() * 2.5
+      sapling(b, border, px, groundAt(px, pz), pz, 0.8 + border() * 0.58)
+    }
   }
   // Keep the tall trees behind the rider's sightline. A second check
   // reserves the projection of each crown, not just its trunk.
   for (let i = 0; i < 500; i++) {
     const x = -56 + random() * 78,
-      z = 6.4 + random() * 54
+      z = 6.4 + random() * 66
     const k = 0.62 + random() * 0.75
     if (!space(x, z, 1.32 * k) || !clear(x, z - 5.6 * k, 2.2 * k) || !clear(x, z - 2.8 * k, 1.44 * k)) continue
     sapling(b, random, x, groundAt(x, z), z, k)

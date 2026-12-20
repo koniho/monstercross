@@ -46,12 +46,22 @@ Clear the 8.9-metre [Ski Jump](screenshots/ski-jump.webp) on [Frostbite Pass](sc
 
 ## Hoogerheide, Noord-Brabant
 
-The [Grand Prix Adrie van der Poel](https://www.gpadrievanderpoel.nl/het-parcours/) features a turn around the Twelve Apostles tree and a staircase with 36 steps. The [organiser’s 2026 map](https://www.gpadrievanderpoel.nl/media/2026/01/Technical-Guide-WB2026-Hoogerheide-1.pdf#page=5) and [race preview](https://www.alpecincycling.com/radsport-profi-team/vorschau-cyclocross-weltcup-hoogerheide-2026/) guided this 524 m arcade lap.
+The [Grand Prix Adrie van der Poel](https://www.gpadrievanderpoel.nl/het-parcours/) features a turn around the Twelve Apostles tree and a staircase with 36 steps. The [organiser’s 2026 map](https://www.gpadrievanderpoel.nl/media/2026/01/Technical-Guide-WB2026-Hoogerheide-1.pdf#page=5) and [race preview](https://www.alpecincycling.com/radsport-profi-team/vorschau-cyclocross-weltcup-hoogerheide-2026/) guided this 655 m arcade lap.
 
-Cross the De Wal bridge, curl around the pits and brake before the big tree in Koepelbos. Five gaps in the woods squeeze the trail to less than six metres. Look for orange bands on the tree trunks and pass where the tape opens up again.
+Cross the De Wal bridge, swing around the far end of pit row and brake before the big tree in Koepelbos. Five gaps in the woods squeeze the trail to less than six metres. Look for orange bands on the tree trunks and pass where the tape opens up again.
 
 ![The hairpin around the Twelve Apostles tree and the next set of woodland turns](screenshots/hoogerheide.webp)
 
-Brake for two planks at the meadow, then stay high on the bank. Shoulder before the staircase. The steps span the whole road. Remount on yellow and ride the descent back to the finish.
+Brake for the two planks at the meadow and stay high on the bank. The next 53 metres wind through mud. Set up for the next turn early and save your sprint for the firm grass around the flags.
+
+![Four bends weave across the muddy meadow](screenshots/hoogerheide-mud.webp)
+
+Shoulder before the staircase. The steps span the whole road. Remount at the crest and ride down the other side.
 
 ![Riders shouldering their bikes up the 36 steps to the ridge](screenshots/hoogerheide-stairs.webp)
+
+Brake before the off-camber bend at the foot of the steps. Follow the pale tyre tracks on the high inside line. The slope pulls you toward the muddy gutter on the outside. In reverse, take the same approach to the right turn below the stairs.
+
+![The downhill left between the stairs and the finish straight](screenshots/hoogerheide-descent.webp)
+
+Your old 524 m results stay in the season book. The longer route has its own personal bests in both directions.

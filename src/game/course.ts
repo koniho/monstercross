@@ -206,6 +206,7 @@ export class Course {
   readonly lower?: { start: number; entry: number; middle: number; exit: number; end: number }
   readonly laps: number
   readonly reverse: boolean
+  readonly traverses: (typeof traverse)[]
   readonly traverse: typeof traverse
   readonly highBank: boolean
   readonly hill?: { name: string; start: number; crest: number; end: number }
@@ -407,18 +408,16 @@ export class Course {
       .sort((a, b) => a.at - b.at)
     this.launches = pads.map((p) => p.at)
     this.launchSides = pads.map((p) => p.side)
-    this.highBank = !!layout?.traverse
-    const bank = layout?.traverse
-    const slope = bank
-      ? { start: markers[bank[0]], end: markers[bank[1]], grade: bank[2] }
-      : original
-        ? traverse
-        : { ...inactive, grade: 0 }
-    this.traverse = {
-      ...(slope.grade ? section(slope.start, slope.end) : inactive),
-      grade: slope.grade * (this.reverse ? -1 : 1),
+    this.highBank = !!layout?.traverses?.length
+    const crossfalls =
+      layout?.traverses?.map(([a, b, grade]) => ({ start: markers[a], end: markers[b], grade })) ??
+      (original ? [traverse] : [])
+    this.traverses = crossfalls.map(({ start, end, grade }) => ({
+      ...section(start, end),
+      grade: grade * (this.reverse ? -1 : 1),
       gutter: traverse.gutter,
-    }
+    }))
+    this.traverse = this.traverses[0] ?? { ...inactive, grade: 0, gutter: traverse.gutter }
     this.runUps = this.flyovers.filter((deck) => !deck.bank)
     if (layout?.hill) {
       const { name, start, crest, end, stairs, stepCount, fullStairs } = layout.hill
@@ -622,13 +621,15 @@ export class Course {
       const exit = deck.end - deck.drop
       return deck.bank! * smooth(Math.min((at - deck.foot) / entry, (deck.end - at) / exit))
     }
-    const { traverse } = this
-    if (at <= traverse.start || at >= traverse.end) return 0
-    return (
-      -traverse.grade *
-      smooth((at - traverse.start) / (this.reverse ? 6.5 : 7)) *
-      smooth((traverse.end - at) / (this.reverse ? 7 : 6.5))
-    )
+    for (const slope of this.traverses) {
+      if (at <= slope.start || at >= slope.end) continue
+      return (
+        -slope.grade *
+        smooth((at - slope.start) / (this.reverse ? 6.5 : 7)) *
+        smooth((slope.end - at) / (this.reverse ? 7 : 6.5))
+      )
+    }
+    return 0
   }
   height(s: number, side = 0) {
     if (this.practice) return 0

@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.22 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
+**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.12 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -39,7 +39,7 @@ For each route use the following raw points. Clamp every fraction to [0, 1] befo
 
 B is the original raw forward Cowbell total, frozen at 6.946135606984913. Convert raw total R to 6R/B for R ≤ B, or 6 + 4(R − B)/(10 − B) otherwise. The conversion pins 0, 6 and 10, preserves rank, and applies uniformly to all routes and both runs.
 
-**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight actual finishes under 140 s in each of three seeded races. In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
+**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. The three-lap time limit is 140 seconds on the other courses and 175 seconds at Hoogerheide. That keeps the same minimum pace on the new 655 m lap as on the old 524 m lap. In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
 
 The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
 
@@ -47,7 +47,7 @@ The driver steers from a point ahead of the bike and never sets its speed or pos
 
 The line rider starts the lift 0.12 seconds before the time needed to shoulder the bike, with a minimum approach of 4.5 metres. The rider releases the bike on the yellow steps. The middle rider takes the ramp on split climbs. Both riders shoulder on The Wall, Sand Ladder and High Roller, where the stairs fill both lanes. Trying to pedal up the stairs drains speed and leads to a fall at zero. Riders get up carrying and remount at the crest. They can ride down the steps.
 
-Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) gives a stock rider a 16 m/s approach and one second of pedalling. Speed drops to 10.86 m/s on a 20% slope and 8.94 m/s on a 35% slope. All eight riders feel the climb. The seeds, scoring formula and time limits are unchanged.
+Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) gives a stock rider a 16 m/s approach and one second of pedalling. Speed drops to 10.86 m/s on a 20% slope and 8.94 m/s on a 35% slope. All eight riders feel the climb. The seeds and scoring formula are unchanged.
 
 | Course | Feature | Middle s | Line s | Saved | Swing | Flow | Hops | Pack | Last s | Raw | /10 | Gates |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -67,8 +67,8 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 60.4% | 131.29 | 9.25 | 9.02 | pass |
 | CrossVegas F | cobbles 48.4% | 116.79 | 108.42 | 7.2% | 13.35 | 15.38 | 18 | 54.1% | 136.27 | 9.57 | 9.44 | pass |
 | CrossVegas R | cobbles 48.4% | 119.23 | 110.76 | 7.1% | 15.17 | 15.05 | 18 | 61.6% | 133.38 | 9.66 | 9.56 | pass |
-| Hoogerheide F | steep 36.3% | 110.01 | 105.36 | 4.2% | 10.36 | 14.92 | 12 | 59.9% | 138.48 | 8.72 | 8.32 | pass |
-| Hoogerheide R | steep 36.3% | 111.13 | 101.43 | 8.7% | 10.97 | 15.49 | 12 | 57.5% | 138.85 | 9.88 | 9.85 | pass |
+| Hoogerheide F | steep 31.5% | 137.80 | 131.17 | 4.8% | 9.58 | 14.98 | 12 | 57.4% | 165.12 | 8.57 | 8.12 | pass |
+| Hoogerheide R | steep 31.1% | 136.43 | 127.16 | 6.8% | 10.91 | 15.45 | 12 | 50.3% | 166.71 | 9.06 | 8.77 | pass |
 
 ### Cup difficulty
 
@@ -123,7 +123,7 @@ The 556 m [night race](../README.md#crossvegas) crosses its own route twice. The
 
 ## Hoogerheide
 
-The [woodland test](../tests/elevation.test.ts) samples the track every 25 cm, in both directions. It checks five stretches under six metres wide and at least seven changes of direction. The 176 m section widens from 5.26 m to 9.20 m. Both sides of the final climb have 36 steps.
+The [woodland test](../tests/elevation.test.ts) samples the track every 25 cm, in both directions. It checks five stretches under six metres wide and at least seven changes of direction. The 192 m section widens from 5.26 m to 9.20 m. The meadow adds four alternating turns across 53 m of mud. Both sides of the ridge have 36 steps. The treads stay level across the road. The downhill turn beyond them slopes toward the muddy outside edge at 30% forward and 24% in reverse.
 
 ## Close planks
 
@@ -206,7 +206,7 @@ Screen used 22% less stick travel than Rider. It averaged 0.32 more tape hits an
 
 The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp on split climbs, lifts early for full-width stairs, aims near the center, carries through mud, skips the first plank hop and taps the middle button for 100 ms at the remaining hop prompts. It sprints on loose sand, releases in time for the next hop and brakes before steep bends. It never uses a can. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
 
-All 48 slower-reaction runs finished in **84.4 to 138.5 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
+All 54 slower-reaction runs finished in **84.4 to 141.1 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
 
 The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. The longest uninterrupted contact lasted 1.05 seconds at Jingle Cross in reverse. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
 
@@ -214,7 +214,7 @@ At Montrose the rider finished first or second in both directions. Three laps to
 
 The six CrossVegas trials took 118.6 to 121.7 seconds. After the deliberate miss the driver cleared seven or eight planks forward and eight in reverse. The test rider finished second in all six races.
 
-At Hoogerheide the six trials with delayed steering took 111.6 to 114.5 seconds. The rider finished first or second in both directions and spent at most 0.15 seconds pinned against the tape.
+At Hoogerheide the six trials with delayed steering took 138.9 to 141.1 seconds. The rider finished first in both directions and spent at most 0.17 seconds pinned against the tape.
 
 ## Before the redesign
 

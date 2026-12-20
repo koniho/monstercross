@@ -573,6 +573,8 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
           ? [
               [course.hill!.crest - 26, -1, 26],
               [course.hill!.crest - 28, 1, 25],
+              // Fans on the outside of the hairpin beyond the mud.
+              [course.reverse ? course.length - 476 : 456, course.reverse ? 1 : -1, 20],
             ]
           : []),
         ...Array.from({ length: 12 }, (_, i) => [

@@ -409,8 +409,7 @@ function* paintRoad(c: Paint, course: Course) {
       ribbon(s, s + 1.28, apex, 0.68, i % 2 ? '#f8f2db' : '#ec4626')
     }
   }
-  if (course.lowSide) {
-    const { traverse } = course
+  for (const traverse of course.traverses) {
     c.save()
     if (course.lowSide < 0) {
       c.translate(W, 0)

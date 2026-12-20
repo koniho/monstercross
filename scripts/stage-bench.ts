@@ -6,7 +6,14 @@ import { buy, cupSize, freshProfile, part, settle, type Profile } from '../src/g
 import { releaseWindow } from '../src/game/physics.ts'
 import { Race } from '../src/game/race.ts'
 import { carryTime, LAPS, STEP, neutral, packedSandGrip } from '../src/game/rider.ts'
-import { steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } from '../tests/steering.ts'
+import {
+  raceTimeLimit,
+  steer,
+  brakeBeforeCarry,
+  brakeForDescent,
+  brakeForBoards,
+  tapForBoard,
+} from '../tests/steering.ts'
 
 const seedList = [335, 2026, 777]
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -93,7 +100,7 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
     recovery = 0
   let samples = 0,
     close = 0
-  for (let k = 0; k < 150 / STEP && race.phase !== 'done'; k++) {
+  for (let k = 0; k < (raceTimeLimit(course) + 10) / STEP && race.phase !== 'done'; k++) {
     // Exclude all hand-ups from the paired trials, including lap refreshes.
     if (alone) for (const item of race.items) item.taken = 255
     if (k % Math.round(0.05 / STEP) === 0) {
@@ -236,6 +243,7 @@ function measure(stage: number, reverse: boolean) {
   const races = seedList.map((seed) => run(course, 'race', seed))
   return {
     name: course.event.name,
+    timeLimit: raceTimeLimit(course),
     reverse,
     boards: course.boards.length,
     length: course.length,
@@ -267,7 +275,7 @@ function score(observed: ReturnType<typeof measure>) {
   const valid =
     line.hops === perRace &&
     (length * LAPS) / middle.time >= 10 &&
-    races.every((a) => a.times.length === 8 && a.times.every((t) => t > 0 && t < 140))
+    races.every((a) => a.times.length === 8 && a.times.every((t) => t > 0 && t < (observed.timeLimit ?? 140)))
   return { ...observed, near, gain, swing, flow, hops, points, raw, valid }
 }
 

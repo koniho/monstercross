@@ -251,7 +251,7 @@ Race the current Cup stage to score points. You can earn cash and set lap and ra
 | [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and hold the 95 cm grip strip in the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
 | [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) | 10 m | Stay high on [Cricket Hill](docs/screenshots/cricket-hill.webp). Sprint or carry until riders cut [tracks in the sand](docs/screenshots/montrose-beach.webp). Coasting means a fall. Hold **K** or **Carry** to run if you lose speed. Release on yellow. |
 | [CrossVegas](#crossvegas) | 14.5 m | Find the gold-edged line, brake for the [flaming triple](#crossvegas) and ride the [banked Velodrome](docs/screenshots/crossvegas.webp) before running up [High Roller](docs/screenshots/high-roller.webp). |
-| [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) | 14.4 m | Brake for the [Twelve Apostles tree](docs/screenshots/hoogerheide.webp). Pass between the narrow bends and shoulder early for [all 36 steps](docs/screenshots/hoogerheide-stairs.webp). |
+| [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) | 14.4 m | Brake for the [Twelve Apostles tree](docs/screenshots/hoogerheide.webp), thread the [muddy S bends](docs/screenshots/hoogerheide-mud.webp) and take the high line [below the stairs](docs/screenshots/hoogerheide-descent.webp). |
 
 The [course benchmark](docs/stage-scores.md) scores every route against a fixed 6/10 reference for Cowbell County. It estimates how much the course rewards your choices. The scores come from simulated riders.
 

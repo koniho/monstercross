@@ -53,6 +53,10 @@ export function freshProgress() {
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
     ],
+    shortHoogerheideRecords: [
+      { lap: 0, race: 0 },
+      { lap: 0, race: 0 },
+    ],
     vegasInfernoRecords: [
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
@@ -131,6 +135,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // Keep old times in their original direction without setting a PB on
     // a replacement course. Unraced rounds in a checkpoint use today's route.
     const iowa = 2
+    const hoogerheide = 8
     for (const run of [...p.seasons.records, p.seasons.active]) {
       if (!run) continue
       const costa = run.results[schedule.indexOf(iowa)]
@@ -140,12 +145,17 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       if (!v.vegasInfernoRecords) {
         if (run.results[6]) run.results[6].retired = 'Montrose Cross'
         if (run.results[7]) run.results[7].retired = 'Vegas Inferno'
+      } else if (!v.shortHoogerheideRecords) {
+        // The same slot also holds Montrose in earlier season archives.
+        const short = run.results[schedule.indexOf(hoogerheide)]
+        if (short && !short.retired) short.retired = 'Hoogerheide (524 m)'
       }
     }
     const archives = [
       [iowa, 'costaBlancaRecords'],
       [cupSize, 'shortBeachRecords'],
       [7, 'vegasInfernoRecords'],
+      [hoogerheide, 'shortHoogerheideRecords'],
     ] as const
     for (const [stage, key] of archives) {
       for (const [direction, saved] of p[key].entries()) {
@@ -174,9 +184,9 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       p.records.forEach((record, i) => {
         if (record.race || record.lap) p.unlocked = Math.max(p.unlocked, Math.floor(i / 2) + 1)
       })
-      if (p.shortBeachRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, cupSize + 1)
-      if (p.costaBlancaRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, iowa + 1)
-      if (p.vegasInfernoRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, 8)
+      for (const [stage, key] of archives) {
+        if (p[key].some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, stage + 1)
+      }
     }
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]

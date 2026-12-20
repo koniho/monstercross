@@ -7,7 +7,7 @@ import { ride } from '../src/game/physics.ts'
 import { FINISH_RATE, Race } from '../src/game/race.ts'
 import { LAPS, neutral, STEP } from '../src/game/rider.ts'
 import { finishPose } from '../src/view/finish.ts'
-import { steer, brakeBeforeCarry, brakeForBoards, tapForBoard } from './steering.ts'
+import { raceTimeLimit, steer, brakeBeforeCarry, brakeForBoards, tapForBoard } from './steering.ts'
 
 function near(a: number, b: number, tolerance = 1e-6) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < tolerance, a + ' differs from ' + b)
@@ -78,7 +78,7 @@ for (const [i, stage] of stages.entries()) {
       let locked = 0,
         place = 0,
         seconds = 0
-      for (let k = 0; k < 140 / STEP && race.phase !== 'done'; k++) {
+      for (let k = 0; k < raceTimeLimit(course) / STEP && race.phase !== 'done'; k++) {
         const s = course.local(r.position)
         keys.pedal = race.phase !== 'ready'
         keys.sprint = r.speed > 6
@@ -110,7 +110,7 @@ for (const [i, stage] of stages.entries()) {
         const rider = race.riders[id]
         assert.equal(rider.lap, LAPS)
         assert.equal(rider.splits.length, LAPS)
-        assert.ok(rider.finish >= previous && rider.finish < 140)
+        assert.ok(rider.finish >= previous && rider.finish < raceTimeLimit(course))
         near(
           rider.finish,
           rider.splits.reduce((a, b) => a + b, 0),

@@ -204,6 +204,8 @@ export function addHills(
   const random = randomSource(7765)
   const scatter = randomSource(1906)
   const color = new T.Color()
+  // Feather the foot of the low Brabant ridge into the lighter field.
+  const meadow = course.grove ? new T.Color('#8d9751') : undefined
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i
@@ -226,11 +228,11 @@ export function addHills(
         .lerp(palette[2], smooth((slope - 0.7) * 2.4))
         .lerp(palette[3], smooth(slope - 0.9))
       const sky = smooth(y / top)
-      colors.push(
-        color.r * shade * (0.63 + 0.64 * sky),
-        color.g * shade * (0.76 + 0.44 * sky),
-        color.b * shade * (1.06 - 0.12 * sky),
-      )
+      color.r *= shade * (0.63 + 0.64 * sky)
+      color.g *= shade * (0.76 + 0.44 * sky)
+      color.b *= shade * (1.06 - 0.12 * sky)
+      if (meadow && y < 1.35) color.lerp(meadow, 1 - smooth(y / 1.35))
+      colors.push(color.r, color.g, color.b)
       points.push(x, y, z)
       uv.push(bare, (x - z * 0.48) / 18)
       if (!i || !j || Math.max(height[k], height[k - 1], height[k - nx], height[k - nx - 1]) <= 0) continue
