@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { stages } from '../src/game/stages.ts'
 
 // Exercise the browser's input and session code. Drive all six stages
 // with synthetic Gamepad API samples, advancing the regular fixed steps.
@@ -28,6 +29,9 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   await page.addInitScript(() => {
+    // Keep rival decisions repeatable. This run must earn enough podiums to
+    // unlock Montrose through the regular shop, even when CI timing varies.
+    Date.now = () => 1767225600719
     window.pad = {
       connected: true,
       axes: [0, 0],
@@ -110,7 +114,10 @@ try {
     assert.equal(await page.evaluate(() => game.race.mud.revision), 0)
     await snap('grid' + i)
     const played = await page.evaluate(async () => {
-      const { steer, brakeForDescent, brakeForBoards, tapForBoard } = await import('/tests/steering.ts')
+      const { steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } =
+        await import('/tests/steering.ts')
+      const { neutral } = await import('/src/game/rider.ts')
+      const approach = neutral()
       const { race } = game,
         r = race.player
       for (let i = 0; race.phase === 'ready' && i < 200; i++) game.update(1 / 60)
@@ -127,14 +134,16 @@ try {
       for (let step = 0; step < 8200 && !r.finish; step++) {
         const s = race.course.local(r.position)
         const distance = race.course.nextBoard(s, r.passedBoard) - s
-        const aim = race.course.inBog(s)
-          ? (race.mud.best(s + 8, r.side) ?? 0)
-          : race.course.runUpAt(s, 10, 5)
-            ? 1.56
-            : 0
-        const brake = brakeForDescent(race) || brakeForBoards(race)
+        const bog = race.course.inBog(s)
+        const climb = race.course.runUpAt(s, 9, 5)
+        const aim = bog ? (race.mud.best(s + 8, r.side) ?? 0) : climb && !climb.fullStairs ? 1.56 : 0
+        // Start lifting on the approach. Waiting for contact only worked
+        // while every staircase had an open right-hand ramp.
+        approach.carry = !!race.course.runUpAt(s, 8)?.fullStairs || !!bog || race.course.stairs(s, r.side)
+        approach.brake = brakeForDescent(race) || brakeForBoards(race)
+        brakeBeforeCarry(race, approach)
+        const { brake, carry } = approach
         if (brake !== pad.buttons[6].pressed) button(6, brake)
-        const carry = race.course.stairs(s, r.side)
         if (carry !== pad.buttons[1].pressed) button(1, carry)
         const speed = r.speed
         const input = steer(race, aim)
@@ -199,6 +208,7 @@ try {
       }
     })
     assert.equal(score.races, i + 1)
+    console.log('Place', score.rank + 1)
     assert.equal(score.over, i === 5)
     assert.equal(score.total, cash + score.prize)
     assert.deepEqual(
@@ -246,7 +256,10 @@ try {
   assert.equal(saved.races, 6)
   assert.equal(saved.round, 0)
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
-  assert.deepEqual(saved.reverse, [true, false, false, false, false, false, false, false])
+  assert.deepEqual(
+    saved.reverse,
+    stages.map((_, i) => i === 0),
+  )
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
   assert.equal(saved.cash, cash)
   assert.equal(saved.avatar, 3)
