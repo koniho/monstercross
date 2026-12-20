@@ -8,7 +8,7 @@ import * as T from 'three'
 import { bikeSlope } from '../game/course.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
 import { roster, playable, equipment, part, price, bindingKeys, type Binding } from '../game/profile.ts'
-import { options, pauseRows, resetWarning, type Session } from '../game/session.ts'
+import { options, resetWarning, type Session } from '../game/session.ts'
 import type { Race } from '../game/race.ts'
 import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
@@ -412,6 +412,7 @@ export class Hud extends Ink {
     const center = w / 2 - 366
     const beat = game.profile.motion ? pulse(game.titleTime) : 0
     const season = game.seasonPicker
+    const focus = !season || game.input.usingTouch || game.riderRow === 'rider'
     const row = y + (season ? 609 : game.input.usingTouch ? 564 : 614)
     splitFlyer(this, w, h, x, center - 5, h / 2 - 66, 547, game.profile.motion ? game.titleTime : 0, beat)
     tear(this, w, h, row - 36)
@@ -423,31 +424,52 @@ export class Hud extends Ink {
     this.button('title', 'BACK', x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
     this.checkers(x + 7, y + 113, 58, 11, pink)
     for (const [i, id] of playable.entries()) {
-      const a = x + 100 + 220 * i,
+      const a = x + 106 + 220 * i,
         b = y + (season ? 263 : 327)
       const chosen = pick === id
       const hover = this.hit('pick', a - 105, b - (season ? 133 : 146), 210, season ? 254 : 299, id)
-      const color = chosen ? gold : hover ? teal : dark
+      const color = chosen ? (focus ? gold : aqua) : hover ? teal : dark
       const ink = chosen || hover ? dark : paper
-      const lift = chosen ? 13 + 6 * beat + 12 * choose : hover ? 5 : 0
+      const lift = chosen && focus ? 13 + 6 * beat + 12 * choose : hover ? 5 : 0
       c.save()
       c.translate(a + (1 - enter) * (124 + 48 * i), b - lift)
       if (season) c.scale(0.89, 0.8)
       c.rotate((chosen ? -0.04 - 0.063 * choose : 0.018) + (1 - enter) * 0.066)
-      if (chosen) {
+      if (chosen && focus) {
         this.splatter(42, 47, 143, pink)
         this.splatter(-52, 106, 109, gold)
       }
-      this.plate(-104, -145, 208, 294, color, chosen ? pink : teal, 9, chosen ? 13 : 6, chosen ? 7 : 3)
+      this.plate(
+        -104,
+        -145,
+        208,
+        294,
+        color,
+        chosen && focus ? pink : teal,
+        9,
+        chosen && focus ? 13 : 6,
+        chosen ? 7 : 3,
+      )
       this.portrait(id, -94, -134, 188, 199, 7, true)
       this.text(roster[id].name, 0, 107, 46, ink, 'center', titleFont, 183)
       if (chosen) {
-        this.circle(82, -130, 25, gold, dark, 7)
+        this.circle(82, -130, 25, color, dark, 7)
         this.line([71, -130, 79, -122, 95, -141], dark, 6)
       }
       c.restore()
     }
-    if (season) return categoryPicker(this, game, x, y)
+    if (season) {
+      categoryPicker(this, game, x, y)
+      if (!game.input.usingTouch) {
+        const mid = y + (focus ? 259 : 480)
+        for (const side of [-1, 1]) {
+          const edge = x + 326 + 330 * side
+          this.chevron(edge + 2, mid - 19, 21 * side, 44, dark)
+          this.chevron(edge, mid - 22, 21 * side, 44, pink)
+        }
+      }
+      return
+    }
     if (!game.input.usingTouch) {
       const a = x + 330
       const v = y + 552
@@ -911,34 +933,34 @@ export class Hud extends Ink {
   private pause() {
     const { W: w, H: h, game } = this
     this.rect(0, 0, w, h, dark + 'be')
-    const labels = [
-      'Resume',
-      game.race.training ? 'Try again' : 'Restart',
-      'Controls',
-      game.race.training ? 'Title' : game.season ? 'Save & quit' : 'Quit to grid',
-    ]
+    const rows = game.pauseRows
+    const labels = {
+      resume: 'Resume',
+      restart: 'Restart',
+      help: 'Controls',
+      title: game.race.training ? 'Title' : game.season ? 'Save & quit' : 'Quit to grid',
+    }
     if (game.season) {
       this.panel(w / 2 - 270, h / 2 + 327, 540, 41, dark, 6)
       this.label('Save & quit restarts this race on return', w / 2, h / 2 + 347, 25, paper, 'center', 500)
     }
     if (game.input.usingTouch) {
-      this.plate(w / 2 - 259, h / 2 - 297, 518, 119, paper, pink, 18, 7)
-      this.headline('PAUSED', w / 2, h / 2 - 238, 98, 469, 'center')
-      pauseRows.forEach((act, i) =>
-        this.button(act, labels[i], w / 2 - 241, h / 2 - 150 + i * 115, 482, 99, '', i === game.cursor),
+      const y = h / 2 + 80 - (rows.length * 115) / 2
+      this.plate(w / 2 - 259, y - 147, 518, 119, paper, pink, 18, 7)
+      this.headline('PAUSED', w / 2, y - 88, 98, 469, 'center')
+      rows.forEach((act, i) =>
+        this.button(act, labels[act], w / 2 - 241, y + i * 115, 482, 99, '', i === game.cursor),
       )
       return
     }
-    const y = h / 2 - 114
+    const y = h / 2 + 44 - (rows.length * 79) / 2
     this.plate(w / 2 - 215, y - 139, 430, 113, paper, pink, 20)
     this.headline('PAUSED', w / 2, y - 83, 94, 385, 'center')
-    pauseRows.forEach((act, i) =>
-      this.button(act, labels[i], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor),
-    )
+    rows.forEach((act, i) => this.button(act, labels[act], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor))
     this.label(
       game.input.usingPad ? 'D-pad   Select       A   Confirm' : '↑  ↓   Select       J / K   Confirm',
       w / 2,
-      y + 339,
+      y + rows.length * 79 + 23,
       20,
       paper,
       'center',

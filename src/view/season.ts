@@ -1,14 +1,5 @@
 import { points, prizes, roster } from '../game/profile.ts'
-import {
-  categories,
-  catUp,
-  eventAt,
-  highestCategory,
-  roundAt,
-  schedule,
-  promoted,
-  seasonLaps,
-} from '../game/season.ts'
+import { categories, catUp, eventAt, highestCategory, roundAt, schedule, promoted } from '../game/season.ts'
 import { printDate } from '../game/photos.ts'
 import type { Session } from '../game/session.ts'
 import { mesh, tear } from './flyer.ts'
@@ -32,30 +23,23 @@ import {
 export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
   const { usingPad: pad, usingTouch: touch } = game.input
   const max = game.maxCategory
-  g.label('Category' + (pad || touch ? '' : '   ↑ ↓'), x + 6, y + 415, 26, dark)
+  const focus = touch || game.riderRow === 'category'
+  g.label('Category', x + 6, y + 415, 26, dark)
   const goal = game.category === categories.length - 1 ? 'Win the World Cup' : catUp + ' pts to Cat Up'
-  g.label(
-    '8 × ' + seasonLaps(game.category) + ' laps  +  Alley Cat   /   ' + goal,
-    x + 651,
-    y + 415,
-    25,
-    dark,
-    'right',
-    482,
-  )
+  g.label(game.notice || goal, x + 651, y + 415, 25, dark, 'right', 482)
   categories.forEach((name, i) => {
-    const a = x + 164 * i
+    const a = x + 6 + 220 * i
     const selected = game.category === i
     const locked = i > max
-    const over = g.hit('category', a, y + 437, 160, 90, i)
+    const over = g.hit('category', a - 5, y + 433, 210, 96, i)
     const fg = locked ? empty : selected || over ? dark : paper
     g.plate(
       a,
       y + 440,
-      158,
+      200,
       80,
-      locked ? '#d7cbbb' : selected ? gold : over ? aqua : dark,
-      selected ? pink : teal,
+      locked ? '#d7cbbb' : selected ? (focus ? gold : aqua) : over ? teal : dark,
+      selected && focus ? pink : teal,
       11,
       5,
       4,
@@ -69,9 +53,8 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
       g.rect(a + 14, y + 475, 24, 19, fg)
       g.circle(a + 26, y + 483, 3, paper)
     }
-    g.text(name, a + (locked ? 93 : 79), y + 480, 39, fg, 'center', titleFont, locked ? 98 : 128)
+    g.text(name, a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
   })
-  if (game.notice) g.label(game.notice, x + 325, y + 563, 33, paper, 'center', 594)
   g.button('direction', game.reversed ? 'Reverse' : 'Forward', x + 2, y + 604, 240, 88, pad ? 'RB' : 'Tab')
   g.button('stages', 'Stages', x + 254, y + 604, 176, 88, pad ? 'X' : 'T')
   g.button('startSeason', 'Race!', x + 442, y + 604, 216, 88, pad ? 'A' : 'J', true)

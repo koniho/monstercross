@@ -1,5 +1,5 @@
 // Exercise whole seasons with ordinary steering inputs and reproducible fields.
-// Compare the same rider and start seed across all four classes.
+// Compare the same rider and start seed across all three classes.
 import { strict as assert } from 'node:assert'
 import { Course } from '../src/game/course.ts'
 import { Race } from '../src/game/race.ts'

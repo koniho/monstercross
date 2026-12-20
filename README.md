@@ -16,7 +16,7 @@ Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Pr
 
 ## Start a season
 
-Every season starts on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 3, or four laps in Cat 2 and World Cup. Alley Cat stays a single bonus lap. All eight are in the season from day one. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight. Montrose Cross stays in **Stages** for standalone races.
+Every season starts on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 2-3. World Cup runs for four laps. Alley Cat stays a single bonus lap. All eight are in the season from day one. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight. Montrose Cross stays in **Stages** for standalone races.
 
 CrossVegas decides the standings. When you leave the last bike shop, [Sprout invites you to the Alley Cat](docs/screenshots/sprout.webp). Press **J** or **K**, tap **I’m in!** or use **A** to accept. This final, unscored lap takes you over two Chicago River bridges and around the park fountain. Pass five slow buses and watch for yellow paw signs at five crossings. Two more dogs run around the fountain. They change pace and try to cut across the leader’s line. Dodge or hop over them. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil. After the tunnel, watch five parked cars for a blinking light and a warning diamond. You have just over half a second to swerve or brake before the door swings out.
 
@@ -30,7 +30,7 @@ With Reduce Motion on, the camera keeps a steady three-quarter view through the 
 
 To practice just the city race, add `?stage=alley-cat` or `?stage=alley-cat&reverse` to the local web URL on localhost or 127.0.0.1. This starts an unranked lap with a stock bike and keeps your season and Cup saves intact.
 
-Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 3** and **Cat 2** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
+Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 2-3** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
 
 Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. On the title screen use **Left** and **Right** to choose **Resume Season** or **Start Season** and **J** or **K** to confirm. **Resume Season** returns to the shop or the start of the unfinished race. Starting another season asks before replacing that checkpoint.
 
@@ -39,7 +39,7 @@ Only a completed season goes into **Records**. The sheet tracks each finish, rac
 | Screen | Keyboard | Controller |
 | --- | --- | --- |
 | Title | Left/right chooses Resume or Start, J or K confirms, R opens Records | D-pad left/right, A, RB |
-| Rider | Left/right picks a rider, up/down changes class, Tab reverses the routes | D-pad, RB to reverse |
+| [Rider and category](docs/screenshots/season-picker.webp) | W/↑ for rider, S/↓ for category, A/← and D/→ to change the selection, Tab to reverse, J or K to race | D-pad up/down for row, left/right to choose, RB to reverse, A to race |
 | Rider | J races, T opens Stages | A, X |
 | Shop | Tab opens Standings, Enter races | RB, Y |
 | Records | Left/right browses seasons, Tab switches to head-to-head | D-pad, X |
@@ -53,7 +53,7 @@ On a debug phone, tap **?** on the title screen, then **Dev panel**. On a keyboa
 | --- | --- | --- |
 | My save | Earned | Earned by each rider |
 | Lock extras | First two | Cat 4-5 |
-| Unlock all | All nine | All four, including World Cup |
+| Unlock all | All nine | All three, including World Cup |
 
 Under **Practice lap**, choose **Ride Alley Cat** in the **Forward** or **Reverse** direction. Both buttons start an unranked lap on a stock bike in any access mode. Your season checkpoint stays intact.
 
@@ -71,7 +71,7 @@ You can leave at any time, even in the middle of a drill. Follow the yellow arro
 
 Tap the [field map](docs/screenshots/training-screen.webp) to open **Drills**, or press **T** or **RB**. The yellow arrow shows where you are facing. The tent icons match the handups on the field. A checkmark covers an unavailable handup until you can take it again.
 
-On keyboard or gamepad, highlight a drill to see its starting point on the map. Press **J** or **A** to ride. On a phone, tap the drill. **Retry**, **R** or **LB** lines you up again. The [14 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart, [Taped turns](docs/screenshots/training-turns.webp) and [Hill & descent](docs/screenshots/training-hill.webp). Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
+On keyboard or gamepad, highlight a drill to see its starting point on the map. Press **J** or **A** to ride. On a phone, tap the drill. **Retry**, **R** or **LB** lines you up again. The [14 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart, [Taped turns](docs/screenshots/training-turns.webp) and [Hill & descent](docs/screenshots/training-hill.webp). Retry is available while riding. The Training pause menu offers Resume, Controls and Title. Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
 
 Try the hill along the west fence. Keep pedaling at a steady effort. Feel the bike slow down as the camera drops toward the crest, then let it roll down the other side. Try braking just before the bottom. You can ride the hill in either direction.
 
@@ -205,7 +205,7 @@ The Cup pays out at Frostbite Pass. Montrose Cross, CrossVegas and Hoogerheide f
 
 ### How the pack responds
 
-In seasons the four classes start at difficulty 0.35, 1.00, 1.65 and 2.30. Each scored round steps up by 0.10, with Alley Cat matching the Vegas field. The field ignores old race totals, wins and upgrades.
+Season rivals start at difficulty 0.35 in Cat 4-5, 1.325 in Cat 2-3 and 2.30 in World Cup. Each scored round steps up by 0.10, with Alley Cat matching the Vegas field. The field ignores old race totals, wins and upgrades.
 
 In the original Cup, rivals gain 0.28 difficulty per completed race. That part stops at 0.9 on a stock bike. Each level of Monster Wheels, Drivetrain or Fitness raises this ceiling by 0.25. Repeated wins add up to 0.65 more, starting with the second win and tapering as your win rate falls. Total difficulty tops out at 5. Buying Skills or packing extra cans leaves it unchanged.
 

@@ -56,7 +56,11 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
   assert.equal(roundAt(7), 'Round 8 / 8')
   assert.equal(schedule.length, 9)
   assert.equal(schedule.at(-1), 'alley')
-  assert.deepEqual([0, 1, 2, 3].map(seasonLaps), [3, 3, 4, 4])
+  assert.deepEqual(categories, ['Cat 4-5', 'Cat 2-3', 'World Cup'])
+  assert.deepEqual(
+    categories.map((_, i) => seasonLaps(i)),
+    [3, 3, 4],
+  )
   for (const reverse of [true, false]) {
     for (const [slot, event] of schedule.entries()) {
       const c = new Course(false, event, reverse, seasonLaps(0))
@@ -120,14 +124,32 @@ test('Only a complete result changes the rider category. The 80 points have to c
   assert.equal(highestCategory(book, 3), 0)
   assert.equal(book.active, undefined)
   assert.equal('bike' in book.records.at(-1)!, false)
-  for (const category of [1, 2, 3]) {
+  for (const category of [1, 2]) {
     const entry = { ...starter, category, reverse: true }
     const next = fullRun(book, [], entry)
     assert.equal(scoreSeason(next).scores[0], catUp)
-    assert.equal(promoted(next), category !== 3)
-    assert.equal(highestCategory(book, 1), Math.min(3, category + 1))
+    assert.equal(promoted(next), category !== 2)
+    assert.equal(highestCategory(book, 1), Math.min(2, category + 1))
   }
   assert.deepEqual(loadSeasons(structuredClone(book)), book)
+})
+
+test('Four-class saves merge Cat 3 and Cat 2 once and keep World Cup records and checkpoints', () => {
+  const book = freshSeasons()
+  fullRun(book, [])
+  const record = book.records[0]
+  const run = enterSeason(book, starter)
+  run.bike.cash = 125
+  const records = [0, 1, 2, 3].map((category) => ({ ...record, category }))
+  for (const [old, current] of [0, 1, 1, 2].entries()) {
+    const restored = loadSeasons({ alleyLast: true, records, active: { ...run, category: old } })
+    assert.deepEqual(
+      restored.records.map((r) => r.category),
+      [0, 1, 1, 2],
+    )
+    assert.deepEqual(restored.active, { ...run, category: current })
+    assert.deepEqual(loadSeasons(structuredClone(restored)), restored)
+  }
 })
 
 test('The standings use the last scoring finish to break a tie. The Alley Cat pays only cash', () => {
@@ -167,6 +189,7 @@ test('Class and round set rival pace independently of the rider, upgrades and ea
   for (const category of categories.keys()) {
     const run = enterSeason(book, { ...starter, category })
     const baseline = seasonDifficulty(run)
+    assert.equal(baseline, [0.35, 1.325, 2.3][category])
     assert.ok(baseline > last)
     last = baseline
     run.bike.cash = 1000

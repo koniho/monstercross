@@ -3,11 +3,16 @@ import type { Race } from './race.ts'
 import type { Result } from './profile.ts'
 import { alleyCat, stages } from './stages.ts'
 
-export const categories = ['Cat 4-5', 'Cat 3', 'Cat 2', 'World Cup'] as const
+const classes = [
+  { name: 'Cat 4-5', laps: 3, difficulty: 0.35 },
+  { name: 'Cat 2-3', laps: 3, difficulty: 1.325 },
+  { name: 'World Cup', laps: 4, difficulty: 2.3 },
+] as const
+export const categories = classes.map((c) => c.name)
 // Course IDs are stable for Courses records. They needn't be in series order.
 const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
 export const catUp = circuit.length * points[2] // Average third or better across the eight scoring races.
-export const seasonLaps = (category: number) => (category < 2 ? 3 : 4)
+export const seasonLaps = (category: number) => classes[category].laps
 // Vegas settles the points. Chicago closes the season with one unscored lap.
 export const schedule = [...circuit, 'alley'] as const
 export const eventAt = (slot: number) => (schedule[slot] === 'alley' ? alleyCat : stages[schedule[slot]])
@@ -47,12 +52,13 @@ export interface Checkpoint extends Season {
 }
 export interface RecordBook {
   alleyLast?: true
+  combinedCats?: true
   active?: Checkpoint
   records: (Season & { completed: number })[]
   // A developer profile can pin its picker. Never read this value from a save.
   categoryLimit?: number
 }
-export const freshSeasons = (): RecordBook => ({ alleyLast: true, records: [] })
+export const freshSeasons = (): RecordBook => ({ alleyLast: true, combinedCats: true, records: [] })
 
 export function scoreSeason(run: Season) {
   const scores = roster.map(() => 0)
@@ -110,7 +116,7 @@ export function enterSeason(book: RecordBook, entry: Entry): Checkpoint {
 // the rider's previous career, this bike's purchases or the archive.
 export function seasonDifficulty(run: Checkpoint) {
   const progress = Math.min(run.results.length, circuit.length - 1)
-  return [0.35, 1, 1.65, 2.3][run.category] + progress * 0.1
+  return classes[run.category].difficulty + progress * 0.1
 }
 
 // Finishers are timed at the stripe. If the simulation times out on a
@@ -279,10 +285,18 @@ function validResult(row: Finish) {
 
 export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: number) {
   const book = freshSeasons()
+  // Old Cat 2 and World Cup used indices 2 and 3. Map both before checking
+  // unlocks so a Cat 2 race can't become a World Cup result on reload.
+  function currentClass<T extends Entry>(entry: T): T {
+    return !saved?.combinedCats && (entry?.category === 2 || entry?.category === 3)
+      ? { ...entry, category: entry.category - 1 }
+      : entry
+  }
   if (categoryLimit !== undefined) book.categoryLimit = categoryLimit
   if (Array.isArray(saved?.records)) {
     const unlocked = roster.map(() => 0)
-    for (const r of saved.records) {
+    for (const original of saved.records) {
+      const r = currentClass(original)
       if (
         validEntry(r) &&
         Number.isSafeInteger(r.completed) &&
@@ -303,7 +317,7 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
       }
     }
   }
-  const run = saved?.active
+  const run = saved?.active && currentClass(saved.active)
   if (
     !run ||
     !validEntry(run) ||

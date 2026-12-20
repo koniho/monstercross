@@ -282,6 +282,15 @@ try {
       assert.ok(await page.evaluate(() => hud.hits.some((h) => h.action === 'pause') === !game.race.training))
       await page.goBack()
       await screen('pause')
+      await page.waitForFunction(() => hud.hits.some((h) => h.action === 'resume'))
+      const paused = await page.evaluate(() => ({
+        training: !!game.race.training,
+        rows: hud.hits.map((h) => h.action),
+      }))
+      assert.deepEqual(
+        paused.rows,
+        paused.training ? ['resume', 'help', 'title'] : ['resume', 'restart', 'help', 'title'],
+      )
       await tap('help')
       await screen('controls')
       assert.ok(

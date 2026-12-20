@@ -65,7 +65,7 @@ try {
   const warmed = () => page.waitForFunction(() => stage.course && stage.course === game.prepared && !stage.assembling)
   for (const [slot, expected] of [1, 2, 3, 4, 5, 8, 7, 9, null].entries()) {
     await ready()
-    assert.deepEqual(await page.evaluate(() => [game.season.category, stage.course.laps]), [3, slot === 8 ? 1 : 4])
+    assert.deepEqual(await page.evaluate(() => [game.season.category, stage.course.laps]), [2, slot === 8 ? 1 : 4])
     if (slot === 0) {
       // Keep a real fourth-lap print open while dismantling its venue.
       await page.evaluate(() => {

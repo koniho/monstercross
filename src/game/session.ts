@@ -131,7 +131,9 @@ export interface UICommand {
   index?: number
 }
 export type Sound = 'navigate' | 'confirm' | 'deny' | 'shortfall' | 'spend' | 'start' | 'pause' | 'paper' | 'shutter'
-export const pauseRows: Action[] = ['resume', 'restart', 'help', 'title']
+const racePause = ['resume', 'restart', 'help', 'title'] as const
+const trainingPause = ['resume', 'help', 'title'] as const
+const pickerKeys: Record<string, Binding> = { KeyW: 'pedal', KeyS: 'brake', KeyA: 'left', KeyD: 'right' }
 export const options = ['sfx', 'music'] as const
 const settings = [...options, 'defaults', 'resetAll'] as const
 const devKey = 'monstercross.dev.access'
@@ -201,6 +203,7 @@ export class Session {
   season?: Checkpoint
   invitation: string[] = []
   seasonPicker = false
+  riderRow: 'rider' | 'category' = 'rider'
   private seasonReverse = false
   private prepared?: Course
   category = 0
@@ -272,6 +275,9 @@ export class Session {
 
   get introTraining() {
     return this.seasonPicker && !!this.race.training
+  }
+  get pauseRows() {
+    return this.race.training ? trainingPause : racePause
   }
 
   get bike() {
@@ -440,6 +446,7 @@ export class Session {
     this.devPanel = false
     this.shortfall = undefined
     this.input.racing = screen === 'race' || screen === 'grid'
+    this.input.menuKeys = screen === 'opening' || screen === 'riders' ? pickerKeys : undefined
     this.input.tabSelects =
       (screen === 'race' && !!this.race.training) ||
       screen === 'title' ||
@@ -480,13 +487,15 @@ export class Session {
     else if (screen === 'opening') this.announce('MonsterCross. Press J to skip the intro.')
     else if (screen === 'riders') {
       this.announce(
-        'Choose a rider with the arrows. ' +
+        'Choose a rider. ' +
           roster[this.riderIndex].name +
           (this.seasonPicker
             ? '. ' +
               categories[this.category] +
-              '. Up or down changes category. Tab reverses the circuit. J to start.'
-            : ''),
+              '. ' +
+              (this.riderRow === 'rider' ? 'Rider' : 'Category') +
+              ' row. Up or down moves between rows. Left or right changes selection. Tab reverses the circuit. J or K to start.'
+            : '. Left or right changes rider.'),
       )
     } else if (screen === 'podium') {
       this.photoAt = this.clock
@@ -632,9 +641,12 @@ export class Session {
     const accept = key === 'KeyJ' || key === 'KeyK'
     const select = key === 'PadA' || key === 'Enter'
     const back = key === 'Escape' || key === 'KeyP' || key === 'PadB'
-    const up = key === 'ArrowUp' || key === 'PadLeft' || binding === 'pedal' || binding === 'left'
-    const down = key === 'ArrowDown' || key === 'PadRight' || binding === 'brake' || binding === 'right'
+    const up =
+      key === 'ArrowUp' || key === 'ArrowLeft' || key === 'PadLeft' || binding === 'pedal' || binding === 'left'
+    const down =
+      key === 'ArrowDown' || key === 'ArrowRight' || key === 'PadRight' || binding === 'brake' || binding === 'right'
     const step = Number(down) - Number(up)
+    const vertical = key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake'
     if (this.devPanel) {
       if (back || key === 'KeyH') return this.act('back')
       if (select || accept) return this.act('devChoose', this.cursor)
@@ -666,12 +678,14 @@ export class Session {
     }
     if (key === 'F2') return this.act('practice')
     if (this.debug && this.screen === 'race' && this.tune(key)) return
-    if (key === 'KeyR' && (this.screen === 'pause' || this.screen === 'grid' || this.screen === 'race'))
+    if (
+      key === 'KeyR' &&
+      ((this.screen === 'pause' && !this.race.training) || this.screen === 'grid' || this.screen === 'race')
+    )
       return this.act('restart')
     if (this.screen === 'drills') {
       if (back || key === 'KeyT' || key === 'PadRB') return this.act('resume')
       if (accept || select) return this.act('drill', this.cursor)
-      const vertical = key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake'
       if (step) {
         this.cursor = wrap(this.cursor + (vertical ? 2 : 1) * step, drills.length)
         this.announce(drills[this.cursor].label)
@@ -756,13 +770,12 @@ export class Session {
         if (start || key === 'Tab' || key === 'PadX') return this.act('riders')
         if (!step) return
         this.act('riders')
-        if (!this.introTraining) this.cycleRider(step)
+        if (!this.introTraining) this.movePicker(step, vertical)
         break
       case 'stages': {
         if (back) return this.act('back')
         if (select || accept) return this.act('confirmStage')
         if (key === 'Tab' || key === 'PadX') return this.act('direction')
-        const vertical = key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake'
         if (step) {
           const cols = this.stageColumns
           const i = this.pickedStage
@@ -776,17 +789,12 @@ export class Session {
         if (back || key === 'Tab') this.act('title')
         else if (select || accept) this.act(this.seasonPicker ? 'startSeason' : 'stages')
         else if (this.seasonPicker && (key === 'PadRB' || key === 'PadLB')) this.act('direction')
-        else if (
-          this.seasonPicker &&
-          (key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake')
-        )
-          this.act('category', wrap(this.category + step, this.maxCategory + 1))
-        else if (step) this.cycleRider(step)
+        else if (step) this.movePicker(step, vertical)
         break
       case 'pause':
         if (back) this.act('resume')
-        else if (select || accept) this.act(pauseRows[this.cursor])
-        else this.cursor = wrap(this.cursor + step, pauseRows.length)
+        else if (select || accept) this.act(this.pauseRows[this.cursor])
+        else this.cursor = wrap(this.cursor + step, this.pauseRows.length)
         break
       case 'controls':
         if (back) this.act('back')
@@ -839,7 +847,22 @@ export class Session {
     this.onMenu('paper')
   }
 
-  private cycleRider(step: number) {
+  private movePicker(step: number, vertical: boolean) {
+    if (this.seasonPicker && vertical) {
+      this.notice = ''
+      this.riderRow = step < 0 ? 'rider' : 'category'
+      this.announce(
+        this.riderRow === 'rider'
+          ? 'Rider. ' + roster[this.riderIndex].name
+          : 'Category. ' + categories[this.category],
+      )
+      return
+    }
+    if (this.seasonPicker && this.riderRow === 'category') {
+      const max = this.maxCategory
+      // The first locked class explains how to open it on a fresh save.
+      return this.act('category', max ? wrap(this.category + step, max + 1) : 1)
+    }
     this.act('pick', playable[wrap(playable.indexOf(this.riderIndex) + step, playable.length)])
   }
 
@@ -899,12 +922,14 @@ export class Session {
       }
       case 'category':
         if (!this.seasonPicker || this.screen !== 'riders' || index === undefined || !categories[index]) return
+        this.riderRow = 'category'
         if (index > this.maxCategory) {
           this.onMenu('deny')
           this.note(catUp + ' points in ' + categories[index - 1] + ' to unlock')
           this.announce(this.notice)
           return
         }
+        this.notice = ''
         this.category = index
         this.announce(categories[index])
         return
@@ -1085,6 +1110,7 @@ export class Session {
         }
         this.titleTime = this.titlePosition() ?? this.titleTime
         this.riderIndex = p.avatar
+        this.riderRow = 'rider'
         if (this.seasonPicker) {
           this.category = this.maxCategory
           this.reversed = false
@@ -1095,9 +1121,11 @@ export class Session {
       }
       case 'pick':
         if (index !== undefined && playable.includes(index)) {
+          this.riderRow = 'rider'
+          this.notice = ''
           if (index !== this.riderIndex) this.chosenTime = 0
-          if (this.riderIndex !== index && this.seasonPicker) this.category = highestCategory(p.seasons, index)
           this.riderIndex = index
+          if (this.seasonPicker) this.category = Math.min(this.category, this.maxCategory)
           this.announce(roster[index].name + (this.seasonPicker ? ', ' + categories[this.category] : ''))
         }
         return

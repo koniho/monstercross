@@ -106,6 +106,7 @@ export class Input {
   blocked = false
   remapping = false
   tabSelects = false
+  menuKeys?: Readonly<Record<string, Binding>>
   racing = false
   private readonly profile: Pick<Profile, 'bindings'>
   get bindings() {
@@ -202,6 +203,7 @@ export class Input {
   private getBinding(code: string) {
     return (
       fixed[code] ??
+      this.menuKeys?.[code] ??
       bindingKeys.find((k) => this.bindings[k] === code) ??
       (code === 'ShiftRight' && this.bindings.boost === 'ShiftLeft' ? 'boost' : undefined)
     )

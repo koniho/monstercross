@@ -31,6 +31,101 @@ function environment(t: TestContext, profile = freshProfile()) {
   }
   return window
 }
+
+test('The season picker moves between rows with W/S and makes choices with A/D or the arrow keys', (t) => {
+  const window = environment(t, { ...freshProfile(), trainingSeen: true })
+  const game = new Session(true)
+  const key = (code: string) => {
+    window.dispatchEvent(Object.assign(new Event('keydown'), { code }))
+    window.dispatchEvent(Object.assign(new Event('keyup'), { code }))
+  }
+  const choice = () => [game.riderRow, game.riderIndex, game.category]
+  game.act('help')
+  game.act('devPanel')
+  game.act('devChoose', 2)
+  game.profile.motion = true
+  // A rider's custom racing keys shouldn't change the direction of the menu keys.
+  Object.assign(game.profile.bindings, { pedal: 'KeyS', brake: 'KeyW', left: 'KeyQ', right: 'KeyE' })
+  game.act('play')
+  key('KeyS') // Jump past the intro with the first navigation press.
+  assert.equal(game.screen, 'riders')
+  assert.deepEqual(choice(), ['category', 0, 2])
+  key('KeyA')
+  assert.deepEqual(choice(), ['category', 0, 1])
+  key('ArrowUp')
+  assert.deepEqual(choice(), ['rider', 0, 1])
+  key('ArrowRight')
+  assert.deepEqual(choice(), ['rider', 1, 1])
+  key('KeyA')
+  key('ArrowDown')
+  assert.deepEqual(choice(), ['category', 0, 1])
+  key('ArrowLeft')
+  assert.deepEqual(choice(), ['category', 0, 0])
+  key('KeyD')
+  key('KeyW')
+  key('KeyD')
+  assert.deepEqual(choice(), ['rider', 1, 1])
+  game.act('category', 2)
+  game.input.command('PadLeft')
+  assert.deepEqual(choice(), ['category', 1, 1])
+  game.act('pick', 3)
+  game.input.command('PadRight')
+  assert.deepEqual(choice(), ['rider', 0, 1])
+  key('KeyS')
+  key('Tab')
+  key('KeyK')
+  assert.equal(game.season?.category, 1)
+  assert.equal(game.race.course.laps, 3)
+  assert.equal(game.race.course.reverse, true)
+  assert.equal(game.input.menuKeys, undefined)
+  assert.equal(game.input.bindings.pedal, 'KeyS')
+})
+
+test('A locked category cannot change the rider or start a harder season', (t) => {
+  environment(t, { ...freshProfile(), trainingSeen: true })
+  const game = new Session()
+  game.profile.motion = false
+  game.act('play')
+  assert.equal(game.riderRow, 'rider')
+  game.input.command('ArrowDown')
+  game.input.command('ArrowRight')
+  assert.equal(game.riderRow, 'category')
+  assert.equal(game.riderIndex, 0)
+  assert.equal(game.category, 0)
+  assert.match(game.notice, /80 points in Cat 4-5/)
+  game.input.command('ArrowUp')
+  assert.equal(game.notice, '')
+  game.input.command('ArrowRight')
+  assert.equal(game.riderIndex, 1)
+  game.input.command('KeyJ')
+  assert.equal(game.season?.category, 0)
+  assert.equal(game.season?.avatar, 1)
+})
+
+test('Paused Training skips restart, while Retry still lines up a live drill', (t) => {
+  environment(t)
+  const game = new Session()
+  game.act('training')
+  const attempt = game.race.training!.retry
+  game.input.command('Escape')
+  assert.deepEqual(game.pauseRows, ['resume', 'help', 'title'])
+  game.input.command('KeyR')
+  assert.equal(game.screen, 'pause')
+  assert.equal(game.race.training!.retry, attempt)
+  game.input.command('ArrowDown')
+  game.input.command('PadA')
+  assert.equal(game.screen, 'controls')
+  game.input.command('Escape')
+  game.input.command('KeyJ')
+  assert.equal(game.screen, 'race')
+  game.input.command('KeyR')
+  assert.equal(game.race.training!.retry, attempt + 1)
+  game.input.command('Escape')
+  game.input.command('ArrowUp')
+  game.input.command('KeyK')
+  assert.equal(game.screen, 'title')
+})
+
 test('A stalled audio device cannot trap the rider on the opening animation', (t) => {
   environment(t, { ...freshProfile(), trainingSeen: true })
   const game = new Session()
@@ -141,7 +236,7 @@ function finish(game: Session, rank = 0) {
 
 test('Release ignores developer preferences and does not accept panel commands or a forged category cap', (t) => {
   const p = freshProfile()
-  p.seasons.categoryLimit = 3
+  p.seasons.categoryLimit = 2
   environment(t, p)
   localStorage.setItem('monstercross.dev.access', 'unlocked')
   const game = new Session()
@@ -190,7 +285,7 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   assert.equal(game.profile.bindings.carry, 'KeyX')
   assert.equal(game.profile.unlocked, stages.length)
   assert.equal(game.profile.seasons.records.length, 0)
-  assert.equal(game.maxCategory, 3)
+  assert.equal(game.maxCategory, 2)
   game.act('riders')
   game.act('stages')
   game.act('selectStage', stages.length - 1)
@@ -218,14 +313,14 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   game.profile.motion = false
   game.act('play')
   game.act('pick', 3)
-  assert.equal(game.category, 3)
+  assert.equal(game.category, 2)
   game.act('startSeason')
-  assert.equal(game.season?.category, 3)
+  assert.equal(game.season?.category, 2)
   assert.equal(game.race.course.laps, 4)
   finish(game)
   game = new Session(true)
   assert.equal(game.access, 'unlocked')
-  assert.equal(game.profile.seasons.active?.category, 3)
+  assert.equal(game.profile.seasons.active?.category, 2)
   game.act('continueSeason')
   for (let i = 1; i < schedule.length; i++) {
     game.act('next')
@@ -235,7 +330,7 @@ test('Dev access switches profiles without forging promotions, replacing a real 
     game.act('shop')
   }
   game = new Session(true)
-  assert.equal(game.profile.seasons.records[0].category, 3)
+  assert.equal(game.profile.seasons.records[0].category, 2)
   open()
   game.act('devChoose', 1)
   assert.equal(game.access, 'locked')
@@ -475,7 +570,9 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     game.input.command(replace ? 'KeyK' : 'KeyJ')
     game.input.command('KeyJ')
     assert.equal(game.category, 1)
-    game.input.command('ArrowUp')
+    game.input.command('ArrowDown')
+    assert.equal(game.category, 1)
+    game.input.command('ArrowLeft')
     assert.equal(game.category, 0)
     game.input.command('KeyJ')
     assert.equal(game.screen, 'replace')
