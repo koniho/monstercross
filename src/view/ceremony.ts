@@ -31,6 +31,11 @@ function shoulder(pose: Pose, sign: number): XYZ {
   return [x, y + 0.046, z + sign * 0.3 * pose.build.width]
 }
 
+// The joined hands finish lifting after both outside arms are up.
+export function podiumRaise(time: number) {
+  return smooth((time - 0.48) / 0.61)
+}
+
 // Find the upper intersection of the two riders' reach circles. Different
 // builds can share a grip without stretching the shorter rider's arm.
 export function clasp(a: Pose, b: Pose) {
@@ -47,7 +52,7 @@ export function clasp(a: Pose, b: Pose) {
   const ra = a.build.arm * a.scale * 1.965
   const rb = b.build.arm * b.scale * 1.965
   const along = (ra * ra - rb * rb + distance ** 2) / (2 * distance)
-  const raise = smooth((a.time - 0.48) / 0.61)
+  const raise = podiumRaise(a.time)
   const high = Math.sqrt(Math.max(0, ra * ra - along * along))
   const lift = mix(-0.67, high * (0.982 + 0.017 * Math.cos(4.1 * a.time + side)), raise)
   return { x: ax + (dx * along - side * dy * lift) / distance, y: ay + (dy * along + side * dx * lift) / distance }

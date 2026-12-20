@@ -13,6 +13,7 @@ import { Hud } from './view/hud.ts'
 import { Mixer } from './audio/mixer.ts'
 import { loadRecordings, type Recordings } from './audio/recordings.ts'
 import { loadArt } from './view/art.ts'
+import { podiumRaise } from './view/ceremony.ts'
 import { pendantSheet } from './view/podiumArt.ts'
 import { fullscreenGuide, landscapePrompt } from './view/landscape.ts'
 import { pauseOnBack } from './view/navigation.ts'
@@ -122,7 +123,7 @@ async function start() {
 
   let then = performance.now(),
     revision = game.revision
-  let resultsVisible = false
+  let readyLastFrame = false
   function frame(t: number) {
     const dt = Math.max(0, Math.min(0.15, (t - then) / 1000))
     then = t
@@ -185,13 +186,15 @@ async function start() {
     stage.showcase.draw(stage.renderer, game, hud.unit, hud.W, hud.H)
     if (podium) hud.draw()
     if (boot.isConnected) boot.remove()
-    // Give the summary a frame to appear first. A resumed shop also
-    // reaches this path, even if the original podium was never seen.
-    if (between && resultsVisible) {
+    // Present the raised hands before either constructing or warming the
+    // next course. A skipped ceremony or resumed shop doesn't have to wait.
+    const ready =
+      between && (game.screen === 'shop' || (podium && (!game.profile.motion || podiumRaise(game.elapsed) === 1)))
+    if (ready && readyLastFrame) {
       const next = game.seasonCourse()
       if (next) stage.preload(next)
     }
-    resultsVisible = between
+    readyLastFrame = ready
     requestAnimationFrame(frame)
   }
   if (import.meta.env.DEV) Object.assign(window, { game, stage, hud, touchPad: touch, mixer: audio })

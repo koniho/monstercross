@@ -87,8 +87,9 @@ try {
     }
     // Synthesize the finish times. Let Session settle the race, update
     // the checkpoint and draw the real podium before doing work.
-    await page.evaluate(() => {
+    await page.evaluate((slot) => {
       window.previousRace = game.race
+      game.profile.motion = slot !== 5
       const r = previousRace
       for (const rider of r.riders) {
         rider.finish = 90 + rider.id
@@ -98,7 +99,17 @@ try {
       r.phase = 'done'
       game.update(0)
       game.act('holdPrint')
-    })
+      if (slot === 6) game.act('shop')
+      // Sample after each real frame, before even the next Course is created.
+      // The last unloaded frame must show the fully raised hands.
+      window.unloaded = []
+      const observe = () => {
+        if (game.prepared || game.seasonOver) return
+        unloaded.push(game.elapsed)
+        requestAnimationFrame(observe)
+      }
+      requestAnimationFrame(observe)
+    }, slot)
     if (expected === null) {
       await page.evaluate(() => game.act('shop'))
       await page.waitForFunction(() => game.screen === 'records' && game.elapsed > 0.25)
@@ -122,11 +133,14 @@ try {
         }),
       )
     }
+    const frames = await page.evaluate(() => window.unloaded)
+    if (slot === 5 || slot === 6) assert.equal(frames.length, 1)
+    else assert.ok(frames.at(-1) >= 1.09 && frames.at(-1) < 1.25, 'Unexpected preload after ' + frames.at(-1))
     assert.deepEqual(
       await page.evaluate(() => [game.screen, game.race === previousRace, stage.course.stage, stage.course.reverse]),
-      ['podium', true, expected, true],
+      [slot === 6 ? 'shop' : 'podium', true, expected, true],
     )
-    await page.evaluate(() => game.act('shop'))
+    if (slot !== 6) await page.evaluate(() => game.act('shop'))
     if (slot === 4) {
       // Leave during preparation, then ride a different practice lap.
       // A stale job must never replace it or consume the saved shop.
