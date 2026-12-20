@@ -1,50 +1,13 @@
 import { coachLine } from '../game/coach.ts'
 import { clamp } from '../game/math.ts'
 import type { Session } from '../game/session.ts'
-import { fence, sandPit, planks, cones, practiceHill } from '../game/field.ts'
-import { turnTape, turnLine } from '../game/turns.ts'
+import { fieldMap } from './fieldMap.ts'
 import { drills } from '../game/training.ts'
-import { dark, teal, aqua, empty, gold, paper, pink, shade, bodyFont, titleFont, type Ink } from './ink.ts'
+import { dark, teal, aqua, gold, paper, pink, shade, bodyFont, titleFont, type Ink } from './ink.ts'
 import { effortMeter } from './meters.ts'
 import { mesh } from './flyer.ts'
 
 type Point = { x: number; y: number }
-
-function fieldMap(g: Ink, game: Session, x: number, y: number, width: number) {
-  const { c } = g
-  const k = width / (2 * fence.x)
-  c.save()
-  c.translate(x, y)
-  c.scale(k, k)
-  g.rect(-fence.x - 1, -fence.z - 1, 2 * fence.x + 2, 2 * fence.z + 2, dark)
-  g.rect(1 - fence.x, 1 - fence.z, 2 * fence.x - 2, 2 * fence.z - 2, '#39624b')
-  for (const [i, color] of ['#679551', '#afc65c', '#fee18c'].entries()) {
-    c.beginPath()
-    c.ellipse(practiceHill.x, 0, practiceHill.half - i * 3, practiceHill.run - i * 6, 0, 0, 2 * Math.PI)
-    c.fillStyle = color
-    c.fill()
-  }
-  g.rect(sandPit.start, sandPit.z - sandPit.half, sandPit.end - sandPit.start, sandPit.half * 2, '#ffbb62')
-  g.line(
-    turnLine.flatMap((p) => [p.x, p.z]),
-    '#af985e',
-    6.6,
-  )
-  for (const edge of turnTape)
-    g.line(
-      edge.flatMap((p) => [p.x, p.z]),
-      paper,
-      1.25,
-    )
-  for (const p of planks) g.rect(p.x - 1, p.z - p.half, 2, 2 * p.half, paper)
-  for (const [x, z] of cones) g.circle(x, z, 1.14, gold)
-  for (const item of game.race.items) g.rect(item.s - 3, -30, 6, 4, item.taken ? empty : pink)
-  const r = game.race.player
-  c.translate(r.position, r.side)
-  c.rotate(r.yaw)
-  g.poly([5, 0, -3.5, 3.6, -2.3, 0, -3.5, -3.6], gold, dark, 1.6)
-  c.restore()
-}
 
 function speak(
   g: Ink,
@@ -168,10 +131,10 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
       true,
     )
   const clearance = margin + keyH + margin
-  const mapW = tall ? 150 * scale : Math.min(175 * scale, w * 0.14)
+  const mapW = tall ? 150 * scale : Math.min((touch ? 217 : 198) * scale, w * 0.175)
   if (game.profile.motion) {
     const x = w - g.safeRight - margin - mapW * 0.53,
-      y = tall ? h * 0.608 : margin + mapW * 0.34
+      y = tall ? h * 0.608 : margin + mapW * 0.32
     fieldMap(g, game, x, y, mapW)
     g.hit('drills', x - mapW * 0.5, y - mapW * 0.32, mapW, mapW * 0.64)
   }
@@ -207,8 +170,8 @@ export function drillMenu(g: Ink, game: Session, w: number, h: number) {
   const py = 135
   const row = 93,
     col = (width - px - 16) / 2
-  fieldMap(g, game, 222, 211, 322)
-  g.label(t.done.size + ' of ' + drills.length + ' done', 222, 322, 32, dark, 'center')
+  let preview = touch ? undefined : game.cursor
+  g.label(t.done.size + ' of ' + drills.length + ' done', 226, 328, 32, dark, 'center')
   const x = 48,
     y = 577
   const bw = 336
@@ -229,7 +192,9 @@ export function drillMenu(g: Ink, game: Session, w: number, h: number) {
     const y = id === 'turns' ? 363 : id === 'hill' ? 363 + row : py + Math.floor(i / 2) * row
     const wide = col - 21,
       dy = row - 18
-    const selected = (hit('drill', x, y, wide, dy, i) && !touch) || (!touch && game.cursor === i)
+    const hovering = hit('drill', x, y, wide, dy, i) && !touch
+    if (hovering) preview = i
+    const selected = hovering || (!touch && game.cursor === i)
     const bg = selected ? gold : dark,
       ink = selected ? dark : paper
     g.plate(x, y, wide, dy, bg, selected ? pink : teal, 11, 6, 3)
@@ -237,5 +202,6 @@ export function drillMenu(g: Ink, game: Session, w: number, h: number) {
     if (t.done.has(id)) g.line([x + 30, y + dy / 2, x + 36, y + dy / 2 + 7, x + 46, y + dy / 2 - 8], dark, 5)
     g.text(label, x + 70, y + dy / 2, 41, ink, 'left', titleFont, wide - 92)
   })
+  fieldMap(g, game, 226, 209, 360, preview)
   c.restore()
 }

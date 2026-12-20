@@ -300,7 +300,16 @@ try {
     const brakeButton = page.locator('[data-control="brake"]')
     await brakeButton.waitFor({ state: 'visible' })
     await snap('point')
-    await tap('drills')
+    // The live map is also a shortcut to the overview. Exercise it separately
+    // from the top-left Drills button used on subsequent trips to the menu.
+    const map = await page.evaluate(() => {
+      const hit = hud.hits.find((h) => h.action === 'drills' && h.x > hud.W / 2)
+      return hit && [hit.x * hud.unit, hit.y * hud.unit, hit.w * hud.unit, hit.h * hud.unit]
+    })
+    assert.ok(map, 'Missing training map')
+    const [mx, my, mw, mh] = map
+    assert.ok(mx + mw <= w && my >= 0 && my + mh <= h && mw >= 44 && mh >= 44)
+    await page.touchscreen.tap(mx + mw / 2, my + mh / 2)
     await screen('drills')
     await snap('drills')
     assert.equal(await page.evaluate(() => hud.hits.filter((h) => h.action === 'drill').length), 14)

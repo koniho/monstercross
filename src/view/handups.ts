@@ -1,6 +1,7 @@
 import type { Batch } from './batch.ts'
 import type { Ink } from './ink.ts'
-import { pink, empty, paper } from '../palette.ts'
+import { pink, empty, paper, gold, dark, aqua, rose, teal as inkTeal } from '../palette.ts'
+import { TAU } from '../game/math.ts'
 import type { HandupKind } from '../game/rider.ts'
 
 const black = '#151825',
@@ -35,6 +36,34 @@ export function stamp(g: Ink, x: number, y: number, size: number, filled = true)
   c.fillStyle = filled ? pink : empty
   c.fill()
   if (filled) g.line([-8, -5, -6, -7, -4, -6], cream, 2)
+  c.restore()
+}
+
+export function handupToken(g: Ink, kind: HandupKind, x: number, y: number, r: number) {
+  const c = g.c
+  c.save()
+  c.translate(x, y)
+  c.scale(r / 18, r / 18)
+  const face = { cash: inkTeal, drink: dark, waffle: gold, donut: rose, bell: gold }[kind]
+  g.circle(0, 1, 19, dark, paper, 3.6)
+  g.circle(0, 0, 16, face)
+  if (kind === 'drink') stamp(g, 0, 0, 28)
+  if (kind === 'cash') g.text('$', 0, 0, 32, dark, 'center')
+  if (kind === 'waffle') {
+    for (let i = -1; i < 2; i++) {
+      g.line([-10, 6 * i, 10, 6 * i], dark, 2)
+      g.line([6 * i, -10, 6 * i, 10], dark, 2)
+    }
+  }
+  if (kind === 'donut') {
+    g.circle(0, 0, 6, dark)
+    for (let i = 0; i < 9; ++i)
+      g.circle(Math.cos((i * TAU) / 9) * 11, Math.sin((i * TAU) / 9) * 11, 1.6, i % 2 ? aqua : paper)
+  }
+  if (kind === 'bell') {
+    g.poly([-11, 7, -8, 4, -6, -6, -2, -9, 2, -9, 6, -6, 8, 4, 11, 7], dark)
+    g.circle(0, 9, 3, dark)
+  }
   c.restore()
 }
 

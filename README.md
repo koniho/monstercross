@@ -67,7 +67,9 @@ Open the [training field](https://koniho.github.io/monstercross/?stage=training)
 
 ![Mika watching from the sideline at the three handup tents in Training](docs/screenshots/training.webp)
 
-Open **Drills** with **T** or **RB**, select a skill and press **J** or **A**. Tap a drill on a phone. **Retry**, **R** or **LB** lines you up again. The [14 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart, [Taped turns](docs/screenshots/training-turns.webp) and [Hill & descent](docs/screenshots/training-hill.webp). Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
+Tap the [field map](docs/screenshots/training-screen.webp) to open **Drills**, or press **T** or **RB**. The yellow arrow shows where you are facing. The tent icons match the handups on the field. A checkmark covers an unavailable handup until you can take it again.
+
+On keyboard or gamepad, highlight a drill to see its starting point on the map. Press **J** or **A** to ride. On a phone, tap the drill. **Retry**, **R** or **LB** lines you up again. The [14 drills](docs/screenshots/training-drills.webp) include a whistle start, steering, braking, sprinting, a bunny hop, a sideways landing, carrying and remounting, single and double planks, sand, handups, Crossed Heart, [Taped turns](docs/screenshots/training-turns.webp) and [Hill & descent](docs/screenshots/training-hill.webp). Checkmarks last until you leave the field. The practice pair gives you extra landing room. Slow down for the tighter race pairs.
 
 Try the hill along the west fence. Keep pedaling at a steady effort. Feel the bike slow down as the camera drops toward the crest, then let it roll down the other side. Try braking just before the bottom. You can ride the hill in either direction.
 
