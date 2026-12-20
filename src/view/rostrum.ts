@@ -93,30 +93,31 @@ function battlement(m: Model, h: number, rank: number) {
   return 1.473
 }
 
-function mosaic(m: Model, h: number) {
-  m.box('#85342c', 0, -h / 2, 0, 3.2, h, 2.61)
-  // Hand-set diamonds on a stepped terracotta plinth.
-  const rows = 4
-  const d = (h - 0.48) / rows
-  for (let j = 0; j < rows; j++)
-    for (let i = -3; i <= 3; i++) {
-      const x = i * 0.442,
-        y = -0.25 - (j + 0.5) * d
-      const light = !!((i + j) % 2)
-      m.box(light ? '#f2bd72' : '#11385a', x, y, 1.32, 0.42, d - 0.018, 0.12)
-      const edge = Math.min(0.252, d * 0.595)
-      m.box(light ? '#128d93' : '#02ccbc', x, y, 1.399, edge, edge, 0.076, 0, Math.PI / 4)
-      m.bolt(x, y, 1.44, 0.043, light ? '#fff2b2' : '#ef6030')
-    }
-  for (const y of [-0.11, -h + 0.11]) {
-    m.box('#d35429', 0, y, 0, 3.49, 0.216, 2.97)
-    m.box('#ffbc61', 0, y + 0.05, 0, 3.5, 0.056, 3)
+function showCrate(m: Model, h: number) {
+  // Stack the fair's red-and-cream stock panels under a spruce plank deck.
+  m.box('#5f1b2d', 0, -h / 2, 0, 3.26, h, 2.58)
+  for (let i = -4; i <= 4; i++) {
+    m.box(i % 2 ? '#b42134' : '#df2e43', i * 0.35, -h / 2, 1.3, 0.331, h - 0.26, 0.098)
+    m.box(i % 2 ? '#106653' : '#135045', i * 0.35, -0.058, 0, 0.338, 0.12, 2.62)
   }
-  for (let i = -3; i <= 3; i++)
-    for (let j = -2; j <= 2; j++)
-      m.box((i + j) % 2 ? '#fcd091' : '#128f91', i * 0.472, -0.014, j * 0.55, 0.456, 0.036, 0.536)
-  m.add(new T.CylinderGeometry(0.876, 0.91, 0.125, 8), '#103749', 0, -h / 2 + 0.07, 1.48, Math.PI / 2)
-  return 1.55
+  const rise = h - 0.4,
+    width = 2.94
+  for (const side of [-1, 1]) {
+    m.box(paper, side * 1.53, -h / 2, 1.38, 0.16, h - 0.3, 0.13)
+    m.box('#ffdf98', 0, -h / 2, 1.369, 0.144, Math.hypot(width, rise), 0.079, 0, side * Math.atan2(width, rise))
+    const y = side < 0 ? -0.118 : -h + 0.118
+    m.box('#0a4239', 0, y, 0, 3.4, 0.227, 2.93)
+    m.box(paper, 0, y - 0.042, 1.466, 3.4, 0.047, 0.048)
+    for (const x of [-1.48, 1.48]) m.bolt(x, y + 0.014, 1.51, 0.064, gold)
+  }
+  m.add(new T.CylinderGeometry(0.82, 0.88, 0.125, 12), '#112f34', 0, -h / 2, 1.49, Math.PI / 2)
+  // Holly leaves and berries frame the number without hiding it.
+  for (const side of [-1, 1]) {
+    for (const t of [-1, 1])
+      m.box('#169760', side * 0.88, -h / 2 + 0.11 * t, 1.49, 0.4, 0.149, 0.095, 0, side * t * 0.58)
+    m.bolt(side * 0.75, -h / 2, 1.55, 0.133, '#f0183a')
+  }
+  return 1.56
 }
 
 function pier(m: Model, h: number, rank: number) {
@@ -286,7 +287,7 @@ function chips(m: Model, h: number, rank: number) {
   return 1.821
 }
 
-const build: PerStage<Builder> = [barrel, battlement, mosaic, pier, stump, glacier, chicago, chips]
+const build: PerStage<Builder> = [barrel, battlement, showCrate, pier, stump, glacier, chicago, chips]
 function stepGeometry(stage: number, rank: number) {
   const m = new Model()
   const h = stepHeights[rank]

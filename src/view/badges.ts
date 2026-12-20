@@ -85,10 +85,14 @@ export function stageBadge(g: Ink, stage: number, x: number, y: number, size: nu
       g.line([-31, 21, -16, 0, -9, 6, 3, -16, 29, 21, -31, 21], paper, 3)
       break
     case 2:
-      for (const d of [-12, 10]) {
-        g.poly([d - 15, -23, d + 1, -23, d + 19, 0, d, 22, d - 16, 22, d + 2, 0], d < 0 ? pink : gold, dark, 7)
-        g.line([d - 11, -20, d, -20, d + 9, -9], paper, 3)
-      }
+      // Iowa show barn with a brass loft window and cross-braced doors.
+      g.poly([-26, 25, -26, -4, -16, -20, 0, -28, 18, -20, 26, -4, 26, 25], pink, dark, 6)
+      g.line([-31, -2, -18, -20, 0, -29, 19, -20, 31, -2], dark, 10)
+      g.line([-31, -2, -18, -20, 0, -29, 19, -20, 31, -2], paper, 4)
+      g.circle(0, -12, 6, gold, dark, 3)
+      g.poly([-15, 1, 15, 1, 15, 25, -15, 25], teal, paper, 4)
+      g.line([-14, 2, 14, 24], paper, 4)
+      g.line([-14, 24, 14, 2], paper, 4)
       break
     case 3:
       g.line([-16, 26, -16, -22], paper, 4)

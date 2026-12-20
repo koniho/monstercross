@@ -27,7 +27,7 @@ type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, 0, -0.29, 0, -0.29, -0.32, 0.28, 1.11]
+const hillsideAngle = [0.36, -0.31, -0.29, -0.29, 0, -0.29, -0.32, 0.28, 1.11]
 const streetPitch = 0.49
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
@@ -343,6 +343,10 @@ export class RaceCamera {
       ? Math.max(22, this.barrierSize.height, (portrait ? 48 : 32) / aspect, this.barrierSize.width / aspect)
       : Math.max(54, 70 / aspect)
     let desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    // Krumpit's short crest drops straight toward the camera in reverse.
+    // Make room for the chute before the remount locks the lens.
+    if (touch && course.sandBarn && course.reverse && hill)
+      desired += 3.5 * this.pitch * smooth((s - hill.crest + 14) / 10)
     const here = course.frame(r.position, r.side)
     const z = plane(here)
     const bearing = this.pitch * hillsideAngle[course.stage]

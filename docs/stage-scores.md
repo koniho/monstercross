@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**All 16 routes pass their checks.** The 14 routes after Cowbell County score between 8.82 and 10.00. The current Cowbell layout scores 7.19 forward and 7.54 in reverse. The 6/10 anchor still comes from the original course.
+**All 16 routes pass their checks.** The 14 routes after Cowbell County score between 8.22 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -51,21 +51,21 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 
 | Course | Feature | Middle s | Line s | Saved | Swing | Flow | Hops | Pack | Last s | Raw | /10 | Gates |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Cowbell County F | steep 31.1% | 82.18 | 79.58 | 3.2% | 9.00 | 13.81 | 12 | 69.8% | 100.18 | 7.85 | 7.19 | pass |
-| Cowbell County R | steep 32.2% | 82.83 | 79.55 | 4.0% | 9.08 | 13.82 | 12 | 61.1% | 106.93 | 8.12 | 7.54 | pass |
-| Citadel Grind F | steep 62.4% | 139.14 | 120.58 | 13.3% | 10.29 | 13.16 | 12 | 79.3% | 139.23 | 9.54 | 9.40 | pass |
+| Cowbell County F | steep 31.1% | 82.18 | 79.60 | 3.1% | 9.01 | 13.81 | 12 | 66.3% | 100.68 | 7.85 | 7.18 | pass |
+| Cowbell County R | steep 32.2% | 82.83 | 79.57 | 3.9% | 9.02 | 13.81 | 12 | 59.2% | 105.77 | 8.09 | 7.49 | pass |
+| Citadel Grind F | steep 62.4% | 139.14 | 120.65 | 13.3% | 10.31 | 13.15 | 12 | 71.9% | 136.89 | 9.54 | 9.40 | pass |
 | Citadel Grind R | steep 62.2% | 135.58 | 116.93 | 13.8% | 11.48 | 13.57 | 12 | 68.3% | 136.82 | 9.64 | 9.53 | pass |
-| Costa Blanca F | cobbles 62.0% | 80.33 | 70.79 | 11.9% | 11.94 | 18.16 | 12 | 57.2% | 94.31 | 9.88 | 9.84 | pass |
-| Costa Blanca R | cobbles 62.0% | 80.63 | 71.94 | 10.8% | 9.16 | 17.87 | 12 | 54.7% | 100.51 | 9.84 | 9.79 | pass |
-| Dune Patrol F | sand 67.9% | 97.26 | 89.40 | 8.1% | 10.33 | 13.17 | 12 | 77.6% | 107.38 | 9.54 | 9.40 | pass |
-| Dune Patrol R | sand 68.4% | 97.10 | 88.18 | 9.2% | 10.69 | 13.35 | 12 | 70.2% | 112.79 | 9.59 | 9.46 | pass |
+| Jingle Cross F | steep 32.8% | 116.74 | 96.69 | 17.2% | 13.73 | 16.01 | 12 | 57.4% | 135.24 | 9.66 | 9.55 | pass |
+| Jingle Cross R | steep 32.4% | 104.06 | 98.77 | 5.1% | 11.52 | 15.67 | 12 | 52.4% | 134.94 | 8.64 | 8.22 | pass |
+| Dune Patrol F | sand 67.9% | 97.26 | 89.39 | 8.1% | 10.31 | 13.17 | 12 | 76.3% | 106.98 | 9.54 | 9.40 | pass |
+| Dune Patrol R | sand 68.4% | 97.10 | 88.23 | 9.1% | 10.63 | 13.35 | 12 | 69.7% | 115.68 | 9.59 | 9.46 | pass |
 | Blackwater F | mud 55.6% | 106.32 | 92.78 | 12.7% | 4.64 | 13.77 | 12 | 65.4% | 108.08 | 9.12 | 8.85 | pass |
-| Blackwater R | mud 55.9% | 105.35 | 92.66 | 12.0% | 4.94 | 13.79 | 12 | 73.4% | 105.95 | 9.18 | 8.93 | pass |
-| Frostbite Pass F | ice 51.2% | 115.05 | 103.78 | 9.8% | 11.01 | 14.80 | 12 | 59.3% | 135.49 | 9.86 | 9.82 | pass |
+| Blackwater R | mud 55.9% | 105.35 | 92.69 | 12.0% | 5.00 | 13.78 | 12 | 72.1% | 105.95 | 9.20 | 8.95 | pass |
+| Frostbite Pass F | ice 51.2% | 115.05 | 103.78 | 9.8% | 11.01 | 14.80 | 12 | 59.8% | 131.96 | 9.87 | 9.83 | pass |
 | Frostbite Pass R | ice 51.2% | 118.23 | 100.12 | 15.3% | 12.09 | 15.34 | 12 | 67.5% | 132.39 | 10.00 | 10.00 | pass |
 | Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 51.4% | 136.02 | 9.10 | 8.82 | pass |
 | Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 60.4% | 131.29 | 9.25 | 9.02 | pass |
-| Vegas Inferno F | cobbles 44.8% | 105.41 | 96.59 | 8.4% | 13.48 | 15.53 | 18 | 64.9% | 123.86 | 10.00 | 10.00 | pass |
+| Vegas Inferno F | cobbles 44.8% | 105.41 | 96.59 | 8.4% | 13.48 | 15.53 | 18 | 62.8% | 123.86 | 9.97 | 9.96 | pass |
 | Vegas Inferno R | cobbles 44.8% | 110.11 | 98.57 | 10.5% | 15.11 | 15.22 | 18 | 58.1% | 121.83 | 9.89 | 9.86 | pass |
 
 ### Cup difficulty
@@ -75,13 +75,13 @@ Run `node scripts/stage-bench.ts --cup` to compare 20 forward Cups on stock equi
 | Tuning | Purchases | Stage wins out of 120 | Mean lead over fastest rival | Won all six stages | Cup titles |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Previous | None | 115 | 6.39 s | 17 | 20 |
-| Current | None | 91 | 1.83 s | 2 | 20 |
+| Current | None | 89 | 3.26 s | 2 | 20 |
 | Previous | One per round | 120 | 9.77 s | 20 | 20 |
-| Current | One per round | 110 | 3.40 s | 10 | 20 |
+| Current | One per round | 109 | 5.08 s | 9 | 20 |
 
 The current runs include the pack’s response to gaps and the new stamina penalties for all riders. Going over the bars empties the reserve. A full sprint can throw a rider about twice as far as a normal approach. The hardest hits take 2.5 times as long to recover from as a slow tumble. Stalling on steps always counts as a low-speed impact. When the approach gets crowded, rivals shoulder before the first plank and run the whole set. On mountain courses, chasing rivals who miss a hop can run the next set. Rolling or falling in sand costs 30% of the stamina left. Recovery starts when the rider gets up.
 
-The stock driver still won on points in every Cup. Cowbell County, Costa Blanca and Frostbite Pass favoured its line. Dune Patrol and Blackwater produced the most losses. The figures describe one scripted riding style. Human win rates will vary.
+The stock driver still won on points in every Cup. It won all 20 visits each to Cowbell County, Jingle Cross and Frostbite Pass. Dune Patrol and Blackwater produced the most losses. The figures describe one scripted riding style. Human win rates will vary.
 
 ## Earlier measurements
 

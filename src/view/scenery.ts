@@ -1,5 +1,6 @@
 import type { Batch } from './batch.ts'
 import { riverwalk } from './alley.ts'
+import { fairgrounds } from './jingle.ts'
 import { desert } from './vegas.ts'
 import { montrose } from './montrose.ts'
 import { duneEdge } from './hills.ts'
@@ -21,7 +22,7 @@ type Ground = (x: number, z: number) => number
 export const liveries = [
   undefined,
   { tape: '#df2541', accent: '#ffce34' },
-  { tape: '#00b9c8', accent: '#ff5935' },
+  { tape: '#e3243c', accent: '#087756' },
   { tape: '#ec561c', accent: '#17728d' },
   { tape: '#59437e', accent: '#cbec46' },
   { tape: '#e62555', accent: '#066dd2' },
@@ -92,74 +93,6 @@ function citadel(b: Batch, random: Random, groundAt: Ground) {
   for (const side of [-1, 1])
     for (let i = 0; i < 49; i++)
       pine(b, groundAt, side * ((side === 1 ? 92 : 61) + random() * 19), random() * 112 - 66, 0.49 + random() * 0.85)
-}
-
-function palm(b: Batch, x: number, z: number, size: number) {
-  b.push(x, 0, z, 0, x + z, 0, size)
-  b.beam(wood, [0, -0.2, 0], [0.6, 5.7, 0], 0.23, 'taper')
-  for (let i = 0; i < 8; i++) {
-    b.push(0.6, 5.53, 0, 0, (TAU * i) / 8)
-    const leaf = i % 2 ? '#286339' : '#699336'
-    const lift = i % 2 ? 0.41 : 0.89
-    b.part('rock', leaf, 1.02, lift * 0.64, 0, 1.4, 0.22, 0.63, 0, 0, lift * 0.54)
-    b.part('cone', leaf, 2.7, lift - 0.46, 0, 0.19, 2.37, 0.56, 0, 0, -2.03)
-    if (i % 2 === 1) b.ball('#825125', 0.27, -0.24, 0, 0.28, 0.34, 0.31)
-    b.pop()
-  }
-  b.pop()
-}
-function parasol(b: Batch, x: number, z: number, color: string) {
-  b.part('tube', white, x, 1.26, z, 0.065, 2.74, 0.065)
-  b.part('cone', white, x, 2.85, z, 1.84, 1.03, 1.84)
-  for (let j = 0; j < 4; j++) {
-    b.push(x, 2.63, z, 0, (j * TAU) / 4)
-    b.box(color, 1.03, 0.025, 0, 1.55, 0.096, 0.58, 0, 0, -0.52)
-    b.pop()
-  }
-  b.box(white, x, 0.39, z + 1.25, 0.91, 0.25, 2.5)
-  b.box(color, x, 0.52, z + 1.18, 0.75, 0.09, 2.1)
-}
-function promenade(b: Batch, random: Random) {
-  const colors = ['#e78968', '#fff6c2', '#f7ba73', '#f09452', '#e39c98']
-  for (let i = -9; i <= 9; i++) {
-    const x = i * 9,
-      z = -44 - random() * 5,
-      floors = 3 + Math.floor(random() * 6)
-    b.box(colors[Math.abs(i) % colors.length], x, floors * 1.51, z, 8.24, floors * 3.1, 7.11)
-    b.box(white, x, floors * 3.04, z, 8.64, 0.41, 7.73)
-    b.box('#605167', x + 1, floors * 3.1 + 0.39, z, 2, 0.89, 2.36)
-    for (let j = 0; j < floors; j++) {
-      b.box(white, x, 0.6 + j * 3, z + 4, 8.4, 0.28, 1.83)
-      for (let k = -1; k <= 1; k++) b.box('#515476', x + k * 2.52, 1.68 + j * 3, z + 3.58, 1.82, 1.78, 0.23)
-      b.box('#d96b47', x, 1.43 + j * 3, z + 4.89, 8.35, 0.13, 0.12)
-    }
-    palm(b, x + random() * 3, -36, 0.74 + random() * 0.44)
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 9; i++) palm(b, side * (60 + random() * 3), i * 8 - 32, 0.74 + random() * 0.51)
-  }
-  for (const [x, z] of [
-    [-38, -8],
-    [-26, -12],
-    [-16, -14],
-    [-6, -10],
-    [36, 12],
-    [52, -10],
-    [-51, 20],
-    [-46, 17],
-    [51, -24],
-  ])
-    palm(b, x, z, 0.65 + random() * 0.19)
-  for (const [x, z] of [
-    [-53, 13],
-    [-50, 16],
-    [53, -17],
-    [26, 13],
-    [-2, 14],
-    [-33, -9],
-  ])
-    parasol(b, x, z, random() > 0.5 ? red : '#079bb3')
-  sea(b, random, 46, false)
 }
 
 function sea(b: Batch, random: Random, z: number, surf: boolean) {
@@ -370,16 +303,6 @@ function summit(b: Batch, course: Course, trackside: Spectator[]) {
 }
 
 // Louvered timing lights match the ribs on the boost pads.
-function timingBlock(b: Batch, main: boolean, time: number) {
-  b.box(ink, 0, 0.33, 0, 3.54, 0.87, 1.64)
-  b.box(white, 0, 0.52, 0, 3.58, 0.16, 1.68)
-  b.box(main ? '#ff581d' : '#00b9c8', 0, 0.83, 0, 3.31, 0.19, 1.44)
-  for (let i = 0; i < 3; i++) {
-    const color = main ? (!time || Math.floor(time * 4.5) % 3 === i ? '#fff9ce' : '#ffcd10') : ink
-    b.box(color, (i - 1) * 0.99, 0.96, 0, 0.53, 0.1, 1.06)
-  }
-}
-
 function windbreak(b: Batch) {
   b.part('rock', '#efbd73', 0, -0.16, 0, 2.19, 0.54, 0.92)
   for (let i = -3; i <= 3; ++i)
@@ -508,8 +431,9 @@ export function scenery(
   if (course.alley) return riverwalk(b, course, offRoad, signs)
   if (course.vegas) return desert(b, course, offRoad, groundAt)
   if (course.beach) return montrose(b, course, offRoad, trackside, signs)
-  const scene = [citadel, promenade, strand, marsh, alpine][stage - 1]
-  scene(b, randomSource(82931 + stage), groundAt)
+  if (course.sandBarn) return fairgrounds(b, course, signs, groundAt, offRoad)
+  const scene = [citadel, undefined, strand, marsh, alpine][stage - 1]
+  scene?.(b, randomSource(82931 + stage), groundAt)
   if (stage >= 3) surfaceCues(course, trackside)
   const props: { x: number; z: number; radius: number }[] = []
   if (stage === 1) {
@@ -540,28 +464,14 @@ export function scenery(
   }
   // All small props sit behind the tape and reserve a patch of shoulder
   // so that fan barriers never run through them. Skip tight inside bends.
-  const mark = (s: number, side: number, draw: (batch: Batch, t: number) => void, animated = false) => {
-    const offset = stage === 2 ? 1.41 : 2.15
-    const f = course.frame(s, side * (course.width(s) + offset))
-    if (duneEdge(course, s, side) > 0.18 || side * f.bend > 0.094 || !offRoad(f.x, f.z, stage === 2 ? 1.12 : 1.44))
-      return
+  const mark = (s: number, side: number, draw: () => void) => {
+    const f = course.frame(s, side * (course.width(s) + 2.15))
+    if (duneEdge(course, s, side) > 0.18 || side * f.bend > 0.094 || !offRoad(f.x, f.z, 1.44)) return
     if (props.some((p) => Math.hypot(f.x - p.x, f.z - p.z) < p.radius + 1.43)) return
     props.push({ x: f.x, z: f.z, radius: 1.85 })
-    const slope = Math.atan(f.slope)
-    const place = (batch: Batch, t: number) => {
-      batch.push(f.x, f.y, f.z, 0, -f.yaw, slope)
-      draw(batch, t)
-      batch.pop()
-    }
-    if (animated) trackside.push({ s, draw: place })
-    else place(b, 0)
-  }
-  if (stage === 2) {
-    for (const s of course.launches) {
-      const side = Math.sign(course.launchLine(s))
-      mark(s, side, (batch, t) => timingBlock(batch, true, t), true)
-      mark(s, -side, () => timingBlock(b, false, 0))
-    }
+    b.push(f.x, f.y, f.z, 0, -f.yaw, Math.atan(f.slope))
+    draw()
+    b.pop()
   }
   if (stage === 3) {
     // Face the cloth inland (+Z) in either direction of racing. Check

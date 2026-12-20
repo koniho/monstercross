@@ -282,16 +282,19 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   b.box(livery?.accent ?? yellow, 0, 6.01, 0, 1.2, 0.24, 15.3)
   b.box(livery?.tape ?? red, 0, 4.2, 0, 1.2, 0.134, 15.16)
   b.pop()
+  // The Iowa straight is vertical on screen. The front sign faces the
+  // camera in either direction, even when riders come up from the south.
+  const heading = course.sandBarn ? half : start.yaw
   signs.put(
-    'MONSTERCROSS',
-    [start.x + 0.545 * Math.cos(start.yaw), 5.13, start.z + 0.545 * Math.sin(start.yaw)],
-    half - start.yaw,
+    course.sandBarn ? 'JINGLE CROSS' : 'MONSTERCROSS',
+    [start.x + 0.545 * Math.cos(heading), 5.13, start.z + 0.545 * Math.sin(heading)],
+    half - heading,
     14.85,
     1.47,
     ink,
     yellow,
   )
-  signs.put('FINISH', [start.x, 6.15, start.z], half - start.yaw, 14.95, 1.24, ink, chalk, -half)
+  signs.put('FINISH', [start.x, 6.15, start.z], half - heading, 14.95, 1.24, ink, chalk, -half)
 }
 
 const metal = '#a5b2bc'
@@ -306,6 +309,7 @@ function fan(
   cap: boolean,
   bell: boolean,
   wave: number,
+  festive: boolean,
 ) {
   const hip = 1.05 + 0.07 * Math.cos(pose * 71),
     shoulder = hip + 0.71
@@ -315,7 +319,11 @@ function fan(
   const skull = shoulder + 0.251
   b.part('face', complexion, 0, skull, 0.068, 0.546, 0.557, 0.55, 0, -half)
   b.ball(cap ? top : '#312426', 0, skull + 0.107, 0.04, 0.164, 0.135, 0.189)
-  if (cap) b.ball(top, 0, skull + 0.076, 0.228, 0.161, 0.024, 0.154, -0.146)
+  if (cap && festive) {
+    b.part('cone', red, 0.03, skull + 0.274, 0.043, 0.218, 0.43, 0.21, 0, 0, -0.32)
+    b.part('tube', chalk, 0, skull + 0.104, 0.048, 0.221, 0.098, 0.215)
+    b.part('round', chalk, 0.104, skull + 0.47, 0.054, 0.085, 0.085, 0.085)
+  } else if (cap) b.ball(top, 0, skull + 0.076, 0.228, 0.161, 0.024, 0.154, -0.146)
   for (const sign of [-1, 1]) {
     const foot: XYZ = [0.21 * sign, 0.04, Math.sin(pose * 24) * sign * 0.14]
     b.beam(ink, [sign * 0.111, hip, 0], foot, 0.117, 'taper')
@@ -489,6 +497,9 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     tent(b, 38, -11, yellow, -0.18)
     tent(b, 2, -33, blue, 0.02)
     tent(b, 8, -33, red, 0.02)
+  } else if (course.sandBarn) {
+    tent(b, 11.2, 17.6, flags[0], 0)
+    tent(b, 16.7, 17.6, flags[1], 0)
   } else if (!course.alley) {
     if (course.beach) {
       for (const [i, x] of [-20, -7, -1, 5, 20].entries())
@@ -585,7 +596,17 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
             const lean = Math.cos(time * (3.4 + pose * 2) + i) * volume
             batch.push(f.x, f.y, f.z, 0, rot)
             batch.push(x, hop, z, 0.12 * volume, turn + 0.16 * lean, lean * 0.174, scale)
-            fan(batch, shirt, complexion, pose, lift * 0.63 + volume * 0.59, cap, i % 3 === 1, wave * volume)
+            fan(
+              batch,
+              shirt,
+              complexion,
+              pose,
+              lift * 0.63 + volume * 0.59,
+              cap,
+              i % 3 === 1,
+              wave * volume,
+              !!course.sandBarn,
+            )
             batch.pop()
             batch.pop()
           },

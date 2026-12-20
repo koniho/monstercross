@@ -139,7 +139,7 @@ All eight courses share the original sunburst backdrop. [Rostrum](../view/rostru
 |---|---|---|
 | Cowbell County | Oak barrel with iron hoops | Skull and crossed spanners |
 | Citadel Grind | Stone battlements with red banners | Crowned skull and sprocket |
-| Costa Blanca | Glazed mosaic plinth | Sun skull |
+| Jingle Cross | Red barn panels with spruce trim and holly | Sun skull |
 | Dune Patrol | Rope and jetty timbers | Winged bird skull |
 | Blackwater | Mossy stump with sawn end grain | Tentacled skull |
 | Frostbite Pass | Fractured ice | Ram skull |

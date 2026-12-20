@@ -201,6 +201,7 @@ export class Course {
   readonly highBank: boolean
   readonly hill?: { name: string; start: number; crest: number; end: number }
   readonly beach?: { start: number; end: number }
+  readonly sandBarn?: { start: number; end: number }
   readonly bends: number[]
   readonly flyovers: Flyover[]
   readonly runUps: RunUp[]
@@ -342,7 +343,7 @@ export class Course {
       this.bends = (layout?.bends ?? []).map((node) => distance(markers[node])).sort((a, b) => a - b)
     }
     const original = !practice && !layout
-    const spans = original ? countyBridges : layout?.flyover ? [layout.flyover] : []
+    const spans = original ? countyBridges : (layout?.flyovers ?? [])
     this.flyovers = spans.map(({ name, node, offset = 0, under, height, climb, table, descent }) => {
       const top = distance(markers[node] + offset)
       const crest = top - table / 2,
@@ -420,6 +421,10 @@ export class Course {
       const [start, end] = layout.beach
       this.beach = section(markers[start], markers[end])
     }
+    if (layout?.sandBarn) {
+      const [start, end] = layout.sandBarn
+      this.sandBarn = section(markers[start], markers[end])
+    }
     // The summit profile and venue decorations refer to the main climb.
     this.stairCrest = this.runUps[0]?.crest ?? Infinity
     this.stairFoot = this.runUps[0]?.foot ?? Infinity
@@ -490,6 +495,7 @@ export class Course {
         // Leave the straight clear to set up for the packed sand and
         // to remount at the other end, in either direction.
         if (this.beach && at > this.beach.start - 18 && at < this.beach.end + 18) continue
+        if (this.sandBarn && at > this.sandBarn.start - 10 && at < this.sandBarn.end + 10) continue
         if (this.runUps.some((run) => !('top' in run) && Math.abs(at - run.crest) < run.crest - run.foot + 4))
           continue
         if (

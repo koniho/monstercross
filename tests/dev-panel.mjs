@@ -57,7 +57,7 @@ try {
       await wait('HOW TO RACE')
     }
     await page.goto('http://127.0.0.1/?debug=1')
-    await wait('START SEASON')
+    await wait(mobile || enabled ? 'START SEASON' : 'START GAME')
     await snap('dev-title-' + Number(enabled))
     assert.equal(await page.evaluate(() => printed.has('DEV  /  UNLOCKED')), enabled)
     await open()
@@ -77,7 +77,7 @@ try {
         await key('ArrowLeft')
         await key('j')
       }
-      await wait('START SEASON')
+      await wait(mobile ? 'START SEASON' : 'START GAME')
       assert.equal(await page.evaluate(() => localStorage.getItem('monstercross.dev.access')), 'locked')
       await clear()
       await open()

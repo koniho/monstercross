@@ -259,7 +259,7 @@ test('Air steering, crashes and turning the bars cannot move the lens or steer t
 })
 
 test('A live switch blends, pause changes instantly, resizing resets the lens and no plank is invented after the finish', () => {
-  const race = new Race(new Course(false, 2, true), freshProfile(), 1)
+  const race = new Race(new Course(false, 2), freshProfile(), 1)
   const cam = new RaceCamera()
   const get = (auto: boolean, dt = 1 / 60, aspect = 1.6) => cam.update(race, aspect, true, auto, dt, true)
   const moving = get(true)

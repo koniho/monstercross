@@ -34,10 +34,10 @@ test('Every climb is the same physical set of steps in reverse, with a smooth la
       flights++
     }
   }
-  assert.equal(flights, 20)
+  assert.equal(flights, 24)
 })
 
-test('Riding all 20 descents keeps speed and rolls the tyres over the edges without a forced dismount', () => {
+test('Riding all 24 descents keeps speed and rolls the tyres over the edges without a forced dismount', () => {
   for (const c of courses)
     for (const { descent: flight, name } of c.runUps) {
       const race = new Race(c, freshProfile(), 3)

@@ -60,8 +60,8 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
   const { stage } = c
   const press = photoSpots(c)
   const tone = liveries[stage] ?? { tape: '#e54327', accent: '#ffd256' }
-  const leg = ['#793a24', '#5c5056', '#27395c', '#894934', '', '#2c4569', '', '#282541'][stage]
-  const cap = ['#efb472', '#ccb796', '#69f5e4', '#ffe4a9', '', '#ffffff', '', '#ff77ac'][stage]
+  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '', '#2c4569', '', '#282541'][stage]
+  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '', '#ffffff', '', '#ff77ac'][stage]
   const length = d.end - d.foot
   const sections = Math.ceil(length / 1.7)
   const far = Math.cos(c.yaw(d.top)) > 0 ? -1 : 1

@@ -12,12 +12,14 @@ const montrose = site + '?stage=montrose-cross'
 const swamp = site + '?stage=blackwater'
 const vegas = site + '?stage=vegas-inferno'
 const citadel = site + '?stage=citadel-grind'
+const iowa = site + '?stage=jingle-cross'
 const files = new Map([
   [site, 'index.html'],
   [training, 'index.html'],
   [swamp, 'index.html'],
   [montrose, 'index.html'],
   [citadel, 'index.html'],
+  [iowa, 'index.html'],
   [vegas, 'index.html'],
 ])
 for (const file of ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'])
@@ -156,7 +158,7 @@ try {
       return frame.text
     }
     const title = await printed('title')
-    for (const label of ['START SEASON', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
+    for (const label of [mobile ? 'START SEASON' : 'START GAME', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
       assert.ok(title.includes(label), device + ' ' + label)
     assert.doesNotMatch(
       title,
@@ -194,6 +196,11 @@ try {
       await page.waitForTimeout(550)
       assert.doesNotMatch(await printed('title transition', false), /SKIP/i)
       await page.touchscreen.tap(422, 195)
+    } else {
+      await status('Coach Mika. Take it for a spin!')
+      assert.match(await printed('first training', false), /START SEASON/i)
+      await shot('first-training')
+      await page.keyboard.press('Enter')
     }
     await status('Choose a rider')
     const picker = await printed('rider selection')
@@ -220,9 +227,9 @@ try {
     await status('Reverse')
     await shot('reverse')
     await pick(204, 191, 'ArrowRight')
-    await status('Costa Blanca locked')
+    await status('Jingle Cross locked')
     await pick(650, 345, 'j')
-    await status('Costa Blanca locked')
+    await status('Jingle Cross locked')
     const locked = await printed('locked')
     assert.match(locked, /LOCKED/i)
     assert.doesNotMatch(locked, /START RACE|Top 3 on a new course/i)
@@ -332,6 +339,7 @@ try {
       localStorage.setItem(key, JSON.stringify(profile))
     })
     for (const [url, name, city, peak] of [
+      [iowa, 'Jingle Cross', 'iowa-city', 12.2],
       [montrose, 'Montrose Cross', 'montrose', 10],
       [vegas, 'Vegas Inferno', 'vegas', 14.5],
       [swamp, 'Blackwater', 'blackwater'],
@@ -342,6 +350,7 @@ try {
       await status(name + ' forward')
       const selected = await page.locator('#status').textContent()
       assert.ok(selected.includes('single race'))
+      if (url === iowa) assert.match(selected, /516 metres per lap/)
       if (peak) assert.ok(selected.includes('Peak ' + peak + ' metres'))
       await shot('pick-' + city)
       await startRace()
@@ -485,7 +494,7 @@ try {
     console.log(
       live ? 'Live' : 'Local',
       device,
-      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Alley Cat resume and the Citadel, Montrose, Vegas and Blackwater race links.',
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Alley Cat resume and the Citadel, Jingle Cross, Montrose, Vegas and Blackwater race links.',
       loaded.size,
       'requests.',
     )

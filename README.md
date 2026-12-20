@@ -84,7 +84,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL Vite prints. Run `npm run test:season` for the desktop and touch season checks in Chrome. Run `npm run test:loading` to check the startup wheel, venue preparation during results and purchases made while the next round loads. Run `npm run bench:season -- 719 --attack --reverse` to compare the four fields over nine races with the same steering inputs. Use `--stock` to skip purchases or `--expert` for more aggressive riding and spending.
+Open the local URL Vite prints. Append `?stage=jingle-cross&preview` for one unranked lap of Iowa City on a stock bike. Add `&reverse` to ride the other direction. These preview links work on the local development server and leave your progress untouched. Run `npm run test:season` for the desktop and touch season checks in Chrome. Run `npm run test:loading` to check the startup wheel, venue preparation during results and purchases made while the next round loads. Run `npm run bench:season -- 719 --attack --reverse` to compare the four fields over nine races with the same steering inputs. Use `--stock` to skip purchases or `--expert` for more aggressive riding and spending.
 
 To test the production build, run these commands.
 
@@ -185,7 +185,7 @@ Watch for a photographer in a yellow bib at the double planks, the switchbacks o
 - **Read your journal** beneath each print. The game picks one of [100 handwritten lines](docs/journal.md) based on your finish in that race. Second place might get “Beat six. Forgot one.” Your line stays the same while you flip through the album. Reopen Palmarès for a fresh one. Older photos with no recorded place get a neutral line.
 - **Download** the selected print as a 920 × 1078 PNG with **Enter**. **Esc** goes back. The album lives in this browser on this site. If the browser blocks storage or runs out of space, download the photo before closing or reloading the tab.
 
-[Three examples](docs/prints/ballpoint.jpg) · [Sand, snow and Chicago](docs/prints/three.jpg) · [Cowbell County](docs/prints/cowbell-county.png) · [Citadel Grind](docs/prints/citadel-grind.png) · [Costa Blanca](docs/prints/costa-blanca.png) · [Dune Patrol](docs/prints/dune-patrol.png) · [Try the handwriting](src/art/fonts/ballpoint.html) · [Download both fonts and the sample](docs/prints/MonsterCrossBallpoint.zip)
+[Three examples](docs/prints/ballpoint.jpg) · [Sand, snow and Chicago](docs/prints/three.jpg) · [Cowbell County](docs/prints/cowbell-county.png) · [Citadel Grind](docs/prints/citadel-grind.png) · [Retired Costa Blanca print](docs/prints/costa-blanca.png) · [Dune Patrol](docs/prints/dune-patrol.png) · [Try the handwriting](src/art/fonts/ballpoint.html) · [Download both fonts and the sample](docs/prints/MonsterCrossBallpoint.zip)
 
 ## Keep racing
 
@@ -239,7 +239,7 @@ Choose the map marked **Next Cup stage** to score points. You can earn cash and 
 | --- | ---: | --- |
 | [Cowbell County](https://koniho.github.io/monstercross/?stage=cowbell-county) | 8 m | Run the first flyover, hop the two planks separately and attack the [Barnstorm trestle](docs/screenshots/barnstorm.webp) after the splash. |
 | [Citadel Grind](https://koniho.github.io/monstercross/?stage=citadel-grind) | 32 m | [Run the wall](docs/screenshots/citadel-wall.webp), brake into [the downhill switchbacks](docs/screenshots/citadel-descent.webp) and cross the [Drawbridge](docs/screenshots/drawbridge.webp). |
-| [Costa Blanca](https://koniho.github.io/monstercross/?stage=costa-blanca) | 8.4 m | Chain the [gold sprint gates](docs/screenshots/costa-gate.webp) into the [Skyline launch](docs/screenshots/skyline.webp). Ride underneath it on the way home. |
+| [Jingle Cross](docs/world-cup.md#03--jingle-cross-iowa-city) | 12.2 m | Choose the steps or the ramp on [Mount Krumpit](docs/screenshots/jingle-krumpit.webp). Sprint through the [sand barn](docs/screenshots/jingle-sand-barn.webp) and under the [Show Ring flyover](docs/screenshots/jingle-show-ring.webp). |
 | [Dune Patrol](https://koniho.github.io/monstercross/?stage=dune-patrol) | 12 m | [Read the wind](docs/screenshots/dune-gust.webp) between the [Storm Pier](docs/screenshots/storm-pier.webp) and the [Sand Ladder](docs/screenshots/sand-ladder.webp). Tire tracks pack the sand and reduce the effect of the crosswind. |
 | [Blackwater](https://koniho.github.io/monstercross/?stage=blackwater) | 0.5 m | Run the [fresh bogs](docs/screenshots/blackwater-fresh.webp). [Remount on yellow](docs/screenshots/bog-release.webp) or sprint down [ruts cut by the field](docs/screenshots/blackwater.webp). |
 | [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and follow the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
@@ -266,7 +266,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **Flyover lips.** A flying remount, sprint or boost can lift you off the red-and-white seam across the deck. Line up your landing before you leave the ground. The kick gets smaller when the tape is close. Brake before the seam to stay on the ground. The bike keeps its direction through the air.
 
-**[Underpasses](docs/screenshots/underpass.webp).** On the lower route, the whole bridge fades as you approach and turns solid once you ride clear. You'll see this at Cowbell CX, the Drawbridge and Skyline. Only your position counts. [The deck stays solid](docs/screenshots/drawbridge.webp) when you ride over a rival.
+**[Underpasses](docs/screenshots/underpass.webp).** On the lower route, the whole bridge fades as you approach and turns solid once you ride clear. You'll see this at Cowbell CX, the Drawbridge and Show Ring. At Jingle Cross, the sand barn roof also fades as you enter. Only your position counts. [The deck stays solid](docs/screenshots/drawbridge.webp) when you ride over a rival.
 
 **[Long climbs](docs/screenshots/citadel-climb.webp).** Watch the layers of rock beside the road to judge the slope. Carry speed into the climb and keep pedaling. Steeper pitches slow you faster, especially if you coast. On a steep muddy bank, follow a packed rut or run. As you crest, look for the red and white curbs on the [descent](docs/screenshots/citadel-descent.webp). Save a drink for the steepest pitch or the remount. Riders more than 30 metres behind can spend a drink to chase on a long climb.
 

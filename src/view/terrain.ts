@@ -29,7 +29,7 @@ function path(c: Paint, color: string, width: number, points: number[]) {
 const grounds = [
   ['#90ba4c', '#3e8935', '#ffd964', '#225836', '#fffc9f'],
   ['#63874b', '#304e35', '#d0b742', '#1f3718', '#e5d481'],
-  ['#c0b957', '#8a6b2d', '#ffdc69', '#6d5618', '#fff487'],
+  ['#72a056', '#325539', '#f8b435', '#413b28', '#ffe78b'],
   ['#e3b96e', '#b8894d', '#ffeaa9', '#875431', '#fff3c7'],
   ['#788346', '#404c2f', '#a98c4a', '#39371a', '#d2d78e'],
   ['#bbd6e8', '#8aa6d2', '#ffffff', '#6a86be', '#ffffff'],
@@ -419,6 +419,25 @@ function* paintRoad(c: Paint, course: Course) {
       }
     }
     c.restore()
+  }
+  if (course.sandBarn) {
+    // Light through the barn doors and high windows stays on the sand even
+    // when the camera hides the roof. Tyre tracks are drawn over this layer.
+    const a = yAt(course.sandBarn.start),
+      b = yAt(course.sandBarn.end)
+    const shade = c.createLinearGradient(0, a, 0, b)
+    shade.addColorStop(0, '#38213a00')
+    shade.addColorStop(0.14, '#38213a53')
+    shade.addColorStop(0.86, '#38213a53')
+    shade.addColorStop(1, '#38213a00')
+    c.fillStyle = shade
+    c.fillRect(0, a, W, b - a)
+    for (let i = 1; i < 5; i++) {
+      const y = a + (i * (b - a)) / 5
+      const x = course.reverse ? W : 0
+      path(c, '#fff4ae4c', 17, [x, y, W - x, y - 14])
+      path(c, '#fff8cd51', 2, [x, y + 7, W - x, y - 7])
+    }
   }
   // The boost is a ribbed brass mat, with its timing strip at the centre.
   for (const at of course.launches) {

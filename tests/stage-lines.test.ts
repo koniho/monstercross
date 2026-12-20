@@ -60,7 +60,7 @@ test('Citadel has one continuous wall and a faster high line on both approaches'
   }
 })
 
-test('Costa gates reward one grounded pass, in either direction, without spending a drink', () => {
+test('Jingle Cross bell gates reward one grounded pass, in either direction, without spending a drink', () => {
   for (const reverse of both) {
     const c = new Course(false, 2, reverse)
     assert.equal(c.launches.length, 6)

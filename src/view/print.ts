@@ -153,7 +153,8 @@ void main() {
   p+=vec3(.018,.001,-.007)*(1.-night);
   p+=da*vec3(.10,-.024,-.11);
   p=mix(p,p*vec3(.82,.95,1.18),wet);
-  p=mix(p,vec3(.09,0.,.027)+p*vec3(1.13,.92,.78),dusk);
+  // Preserve the cool grass in the shadows under the warm Iowa sun.
+  p=mix(p,p*vec3(.956,1.032,1.097)+vec3(.01,.015,.042)*(1.-lum),dusk);
 
   // Coarse Ben Day dots and two torn linescreen angles in the shadows.
   float shade=1.-smoothstep(.16,.71,lum);

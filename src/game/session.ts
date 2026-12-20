@@ -231,6 +231,7 @@ export class Session {
   private buffer = 0
   private edited = false
   private testOnly = false
+  practiceLap = false
   private pausedFrom: Screen = 'race'
   waitingForPedal = false
 
@@ -271,11 +272,8 @@ export class Session {
   }
 
   get bike() {
-    if (this.alleyPractice) return this.stock
+    if (this.practiceLap) return this.stock
     return this.season?.bike ?? (this.seasonPicker && this.screen === 'riders' ? this.stock : this.profile)
-  }
-  get alleyPractice() {
-    return this.race.course.alley && !this.season
   }
   get maxCategory() {
     return highestCategory(this.profile.seasons, this.riderIndex)
@@ -293,6 +291,7 @@ export class Session {
     return this.profile.next?.stage ?? this.profile.round
   }
   get stageIndex() {
+    if (this.practiceLap) return this.race.course.stage
     if (this.season) {
       const stop = schedule[this.seasonSlot]
       return stop === 'alley' ? stages.length : stop
@@ -309,12 +308,14 @@ export class Session {
     return this.pickedStage >= this.profile.unlocked
   }
   get reverse() {
+    if (this.practiceLap) return this.race.course.reverse
     if (this.season) return this.season.reverse
     if ((this.single ?? this.scheduled) >= this.profile.unlocked) return this.profile.reverse[this.stageIndex]
     const direction = this.single === undefined ? this.profile.next?.reverse : this.singleReverse
     return direction ?? this.profile.reverse[this.stageIndex]
   }
   get scoring() {
+    if (this.practiceLap) return false
     if (this.season) return schedule[this.seasonSlot] !== 'alley'
     return this.single === undefined && this.stageIndex === this.profile.round
   }
@@ -326,6 +327,7 @@ export class Session {
     return this.pickedStage === this.profile.next?.stage ? 'Bonus race' : 'Single race'
   }
   get raceType() {
+    if (this.practiceLap) return 'Practice lap'
     if (this.season)
       return categories[this.season.category] + '  /  ' + (this.scoring ? this.seasonRound : 'Unsanctioned')
     return this.single !== undefined || this.scheduled >= this.profile.unlocked
@@ -343,6 +345,7 @@ export class Session {
       : undefined
   }
   get event() {
+    if (this.practiceLap) return this.race.course.event
     return this.season ? eventAt(this.seasonSlot) : stages[this.stageIndex]
   }
   readonly stageColumns = 3
@@ -490,7 +493,7 @@ export class Session {
           (this.autoShop
             ? (this.seasonOver ? 'Season results in ' : 'Bike shop opens in ') + resultsSeconds + ' seconds. '
             : '') +
-          (this.alleyPractice
+          (this.practiceLap
             ? 'K to return to title.'
             : this.seasonOver
               ? 'K for the season results.'
@@ -503,10 +506,10 @@ export class Session {
     else this.announce(screen)
     this.onScreenChange()
   }
-  // Local course playtests use a stock bike. Don't synthesize four
-  // results or replace a season checkpoint to get to the bonus event.
-  practiceAlley(reverse: boolean) {
-    if (this.screen === 'title') this.begin('alley', reverse)
+  // A local playtest has its own stock bike and never settles a season round.
+  practiceRoute(stage: number | 'alley', reverse: boolean) {
+    if (this.screen !== 'title' || (stage !== 'alley' && (!this.devBuild || !stages[stage]))) return
+    this.begin(new Course(false, stage, reverse, 1))
   }
   // The route is known at the podium. Hold off making a Race until the
   // rider has spent this round's prize money and leaves the shop.
@@ -519,7 +522,7 @@ export class Session {
       seasonLaps(this.season.category),
     ))
   }
-  private begin(practice: boolean | 'training' | 'alley' = false, reverse = false) {
+  private begin(practice: boolean | 'training' | Course = false) {
     // A reload, a direct stage link or a stale Next action must still
     // honour the shop stop saved with the previous race's payout.
     const run = this.season
@@ -527,10 +530,11 @@ export class Session {
     this.feedback = new Feedback()
     this.result = undefined
     const selected = this.race.course
+    this.practiceLap = practice instanceof Course
     const course =
       this.seasonCourse() ??
-      (practice === 'alley'
-        ? new Course(false, 'alley', reverse)
+      (practice instanceof Course
+        ? practice
         : practice === 'training'
           ? (this.field ??= new TrainingField())
           : practice
@@ -548,7 +552,7 @@ export class Session {
       ? new Race(course, { ...this.profile, ...run.bike, avatar: run.avatar }, undefined, {
           difficulty: seasonDifficulty(run),
         })
-      : new Race(course, practice === 'alley' ? { ...this.profile, ...stockBike() } : this.profile)
+      : new Race(course, this.practiceLap ? { ...this.profile, ...stockBike() } : this.profile)
     this.film = new Film()
     this.buffer = 0
     this.waitingForPedal = false
@@ -1100,7 +1104,7 @@ export class Session {
           return
         }
         if (action !== 'restart') return
-        if (this.alleyPractice) this.begin('alley', this.race.course.reverse)
+        if (this.practiceLap) this.begin(this.race.course)
         else this.begin(this.race.course.practice)
         return
       case 'title':
@@ -1117,7 +1121,7 @@ export class Session {
         this.film = new Film()
         this.feedback = new Feedback()
         this.result = undefined
-        this.debug = this.editor = this.testOnly = false
+        this.debug = this.editor = this.testOnly = this.practiceLap = false
         this.show('title')
         break
       case 'pause':
@@ -1172,7 +1176,7 @@ export class Session {
         this.devPanel = false
         if (access) this.changeAccess(access)
         this.act('title')
-        if (!access) this.practiceAlley(index === 4)
+        if (!access) this.practiceRoute('alley', index === 4)
         else {
           this.note(access === 'saved' ? 'My save' : 'Dev  /  ' + access)
           this.announce(this.notice)
@@ -1191,7 +1195,7 @@ export class Session {
         break
       case 'shop':
         this.autoShop = false
-        if (this.alleyPractice) return this.act('title')
+        if (this.practiceLap) return this.act('title')
         if (this.seasonOver) return this.openSheet('final')
         if (!this.season && p.shopDue) {
           p.shopDue = false
@@ -1447,7 +1451,7 @@ export class Session {
     race.events.length = 0
     if (race.phase === 'done') {
       if (this.testOnly) this.autoShop = false
-      if (this.alleyPractice) {
+      if (this.practiceLap) {
         const { order } = raceFinish(race)
         this.result = {
           purse: 0,

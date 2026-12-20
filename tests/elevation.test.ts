@@ -18,7 +18,7 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   for (const c of tracks) {
     const { peak, profile, lapMetres } = preview(c.stage)
     assert.equal(lapMetres, Math.round(c.length))
-    assert.equal(peak, [8, 32, 8.4, 12, 0.5, 23, 10, 14.5][c.stage])
+    assert.equal(peak, [8, 32, 12.2, 12, 0.5, 23, 10, 14.5][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
     near(peak, top - c.height(0), 0.051)
@@ -29,11 +29,45 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   }
 })
 
+test('Jingle Cross keeps three hill passes, the low mud line and the sand barn in both directions', () => {
+  for (const reverse of [false, true]) {
+    const c = new Course(false, 2, reverse)
+    assert.equal(c.hill?.name, 'Mount Krumpit')
+    assert.ok(c.sandBarn)
+    const { start, end } = c.sandBarn
+    assert.ok(end - start > 12)
+    const roof = c.frame((start + end) / 2)
+    for (let at = start + 0.1; at < end; at += 0.25) {
+      // Allow the bend into the barn, keeping both tapes inside the doorposts.
+      assert.ok(Math.abs(c.frame(at).z - roof.z) + c.width(at) < 5.2)
+      assert.equal(c.surface(at), 'sand')
+      near(c.height(at), 0)
+    }
+    assert.equal(c.flyovers.length, 2)
+    const crossing = c.flyovers.find((f) => f.tunnel !== undefined)
+    assert.ok(crossing?.tunnel)
+    assert.ok(Math.abs(crossing.tunnel - (reverse ? start : end)) < 12)
+    assert.equal(c.launches.length, 6)
+    const traverse = (c.traverse.start + c.traverse.end) / 2
+    assert.ok(Math.abs(c.camber(traverse)) > 0.28)
+    assert.equal(c.surface(traverse, c.width(traverse) * c.lowSide * 0.8), 'mud')
+    assert.equal(c.surface(traverse, -c.width(traverse) * c.lowSide * 0.8), 'grass')
+    let climbs = 0,
+      high = false
+    for (let at = 0; at < c.length; at += 0.5) {
+      const ridge = c.height(at) > 6
+      if (ridge && !high) climbs++
+      high = ridge
+    }
+    assert.equal(climbs, 3)
+  }
+})
+
 test('Every dry venue has a full flyover and split stair climbs. The swamp and practice loop stay clear', () => {
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
-    assert.equal(c.flyovers.length, [2, 1, 1, 1, 0, 1, 0, 1][c.stage])
-    assert.equal(c.runUps.length, [2, 2, 1, 2, 0, 2, 0, 1][c.stage])
+    assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 1][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 3, 2, 0, 2, 0, 1][c.stage])
     for (const run of c.runUps) {
       const middle = (run.foot + run.crest) / 2
       assert.ok(run.crest - run.foot >= 10)

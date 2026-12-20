@@ -57,9 +57,11 @@ async function start() {
   const params = new URLSearchParams(location.search)
   const requested = params.get('stage')
   const index = stages.findIndex((stage) => stage.name.toLowerCase().replaceAll(' ', '-') === requested)
+  const local = !native && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   if (requested === 'training') game.act('training')
-  else if (!native && requested === 'alley-cat' && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname))
-    game.practiceAlley(params.has('reverse'))
+  else if (local && requested === 'alley-cat') game.practiceRoute('alley', params.has('reverse'))
+  else if (import.meta.env.DEV && local && index >= 0 && params.has('preview'))
+    game.practiceRoute(index, params.has('reverse'))
   else if (index >= 0) {
     game.linkedStage = index
     game.act('riders')

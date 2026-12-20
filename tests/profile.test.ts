@@ -13,6 +13,7 @@ import {
   settle,
   validBinding,
 } from '../src/game/profile.ts'
+import { enterSeason, finishRound, schedule } from '../src/game/season.ts'
 
 // No browser is required to exercise the real storage adapter.
 function withBrowser(data: string | null, check: () => void) {
@@ -254,6 +255,46 @@ test('Older saves keep points, keys, levels and the original course records', ()
       assert.deepEqual(loadProfile(), p)
     },
   )
+})
+
+test('Jingle Cross inherits access but keeps its own times and leaves Costa Blanca in the season book', () => {
+  const { costaBlancaRecords: _, ...old } = freshProfile()
+  old.unlocked = 5
+  old.cleared[2] = true
+  old.records[4] = { lap: 19, race: 60 }
+  old.records[5] = { lap: 20, race: 70 }
+  old.records[6] = { lap: 29, race: 95 }
+  const result = { order: [0, 1, 2, 3, 4, 5, 6, 7], times: [60, 61, 62, 63, 64, 65, 66, 67], bestLap: 19, cash: 10 }
+  const rider = { avatar: 0, category: 0, reverse: false }
+  const slot = schedule.indexOf(2)
+  old.seasons.records.push({ ...rider, results: schedule.map(() => result), completed: 1000 })
+  const active = enterSeason(old.seasons, rider)
+  active.results = schedule.slice(0, slot + 1).map(() => result)
+  active.bike.cash = 1200
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.equal(p.unlocked, 5)
+    assert.equal(p.cleared[2], true)
+    assert.deepEqual(p.costaBlancaRecords, old.records.slice(4, 6))
+    assert.deepEqual(p.records.slice(4, 6), [
+      { lap: 0, race: 0 },
+      { lap: 0, race: 0 },
+    ])
+    assert.deepEqual(p.records[6], old.records[6])
+    assert.equal(p.seasons.records[0].results[slot].retired, 'Costa Blanca')
+    assert.equal(p.seasons.active?.results[slot].retired, 'Costa Blanca')
+    assert.equal(p.seasons.active?.bike.cash, 1200)
+    assert.ok(settle(p, result.order, 0, 93, 28, 2, false).personalBest)
+    const run = enterSeason(p.seasons, rider)
+    run.results = schedule.slice(0, slot).map(() => result)
+    assert.ok(finishRound(p.seasons, { ...result, bestLap: 28 }).personalBest)
+    assert.ok(saveProfile(p))
+    const reloaded = loadProfile()
+    assert.deepEqual(reloaded.records[4], { lap: 28, race: 93 })
+    assert.deepEqual(reloaded.costaBlancaRecords, p.costaBlancaRecords)
+    assert.equal(reloaded.seasons.records[0].results[slot].retired, 'Costa Blanca')
+    assert.equal(reloaded.seasons.active?.results[slot].retired, undefined)
+  })
 })
 
 test('The original 465 m Chicago times survive separately when the longer beach opens', () => {

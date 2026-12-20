@@ -91,11 +91,7 @@ async function run(page, index, reverse = false, place = 1) {
         game.race.time += 25
       }
       const spot = photographer.site
-      const air =
-        spot.name === 'Ring of fire' ||
-        spot.name === 'Double planks' ||
-        spot.name === 'Ski Jump' ||
-        spot.name === 'Skyline'
+      const air = spot.name === 'Ring of fire' || spot.name === 'Double planks' || spot.name === 'Ski Jump'
       Object.assign(player, {
         lap,
         position: lap * course.length + spot.mark + [0, -1, 1][lap] * spot.spread + 0.05,

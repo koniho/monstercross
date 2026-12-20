@@ -44,13 +44,11 @@ export function photoSpots(course: Course) {
           spot('Switchbacks', descent, 6.4, outer(descent + 6)),
         ]
       }
-      case 2: {
-        const gate = course.launches[course.reverse ? 1 : 4] + 3.4
+      case 2:
         return [
-          spot('Skyline', course.flyovers[0].lip + 3.6, 5.8, 1, 1.7),
-          spot('Promenade', gate, 5.3, outer(gate + 5)),
+          spot('Mount Krumpit', hill!.crest - 4.2, 4.7, -direction, 1.8),
+          spot('Sand barn', course.sandBarn!.end - 3, 5.1, direction, 1.9),
         ]
-      }
       case 3:
         return [
           spot('Sand Ladder', hill!.crest - 5, 5.9, -1, 1.8),
@@ -90,7 +88,7 @@ export function photoSpots(course: Course) {
   const ordered = sites().sort((a, b) => a.mark - b.mark)
   // A second angle across the circuit. Keep the jump on its outside bank.
   if (ordered[0].side === ordered[1].side) {
-    const other = ordered[1].name === 'Ski Jump' || ordered[1].name === 'Skyline' ? ordered[0] : ordered[1]
+    const other = ordered[1].name === 'Ski Jump' ? ordered[0] : ordered[1]
     other.side *= -1
   }
   return ordered

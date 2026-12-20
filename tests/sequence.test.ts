@@ -238,10 +238,37 @@ test('The developer panel can test either Alley Cat direction and Back returns t
     game.act('devChoose', 3 + Number(reverse))
     assert.equal(game.devPanel, false)
     assert.equal(game.screen, 'grid')
-    assert.ok(game.alleyPractice)
+    assert.ok(game.practiceLap)
+    assert.ok(game.race.course.alley)
     assert.equal(game.race.course.reverse, reverse)
     finish(game)
     game.act('shop')
+  }
+})
+
+test('Jingle Cross preview is a single non-scoring dev lap with no unlock or shop changes', (t) => {
+  const profile = freshProfile()
+  profile.shopDue = true
+  environment(t, profile)
+  const live = new Session()
+  live.practiceRoute(2, false)
+  assert.equal(live.screen, 'title')
+  const game = new Session(true)
+  const before = structuredClone(game.profile)
+  for (const reverse of [false, true]) {
+    game.practiceRoute(2, reverse)
+    assert.ok(game.practiceLap && game.unranked)
+    assert.deepEqual(game.bike, stockBike())
+    game.act('restart')
+    assert.equal(game.race.course.event.name, 'Jingle Cross')
+    assert.equal(game.race.course.reverse, reverse)
+    assert.equal(game.race.course.laps, 1)
+    finish(game)
+    assert.equal(game.result!.purse, 0)
+    game.act('shop')
+    assert.equal(game.screen, 'title')
+    assert.ok(!game.practiceLap)
+    assert.deepEqual(game.profile, before)
   }
 })
 
@@ -262,7 +289,7 @@ test('A local city practice lap leaves the active season, Cup shop, upgrades and
   }
   const before = structuredClone(game.profile)
   for (const reverse of [false, true]) {
-    game.practiceAlley(reverse)
+    game.practiceRoute('alley', reverse)
     assert.equal(game.unranked, true)
     assert.deepEqual(game.bike, stockBike())
     game.act('restart')

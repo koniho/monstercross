@@ -2,7 +2,7 @@ import { clamp } from './math.ts'
 import { stages, type Weather } from './stages.ts'
 
 import { equipment, part, playable, points, prizes, roster } from './lineup.ts'
-import { categories, freshSeasons, loadSeasons, type Bike } from './season.ts'
+import { categories, freshSeasons, loadSeasons, schedule, type Bike } from './season.ts'
 export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
 
 // Bonus races have their own records and prize money. Keep existing
@@ -45,6 +45,10 @@ export function freshProgress() {
     next: undefined as ReturnType<typeof nextCourse> | undefined,
     reverse: stages.map(() => false),
     records: Array.from({ length: stages.length * 2 }, () => ({ lap: 0, race: 0 })),
+    costaBlancaRecords: [
+      { lap: 0, race: 0 },
+      { lap: 0, race: 0 },
+    ],
     shortBeachRecords: [
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
@@ -120,18 +124,33 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     )
       p.next = { stage: next.stage, reverse: next.reverse }
     p.reverse = p.reverse.map((_, i) => v.reverse?.[i] === true)
-    // The extended Chicago lap has its own times in both directions.
-    // Archive the 465 m course once, keeping the six Cup pairs in place.
-    const chicago = cupSize * 2
+    // Keep old times in their original direction without setting a PB on
+    // a replacement course. Unraced rounds in a checkpoint use today's route.
+    const iowa = 2
+    if (!v.costaBlancaRecords) {
+      const slot = schedule.indexOf(iowa)
+      for (const run of [...p.seasons.records, p.seasons.active]) {
+        const finish = run?.results[slot]
+        if (finish) finish.retired = 'Costa Blanca'
+      }
+    }
+    const archives = [
+      [iowa, 'costaBlancaRecords'],
+      [cupSize, 'shortBeachRecords'],
+    ] as const
+    for (const [stage, key] of archives) {
+      for (const [direction, saved] of p[key].entries()) {
+        const old = v[key] ? v[key][direction] : v.records?.[stage * 2 + direction]
+        for (const kind of ['lap', 'race'] as const) {
+          const t = old?.[kind]
+          if (Number.isFinite(t) && t > 0) saved[kind] = t
+        }
+      }
+    }
     for (const [i, record] of p.records.entries()) {
-      const archived = p.shortBeachRecords[i - chicago]
+      if (archives.some(([stage, key]) => stage === Math.floor(i / 2) && !v[key])) continue
       for (const kind of ['lap', 'race'] as const) {
         const t = v.records?.[i]?.[kind]
-        if (archived) {
-          const old = v.shortBeachRecords ? v.shortBeachRecords[i - chicago]?.[kind] : t
-          if (Number.isFinite(old) && old > 0) archived[kind] = old
-          if (!v.shortBeachRecords) continue
-        }
         if (Number.isFinite(t) && t > 0) record[kind] = t
       }
     }
@@ -147,6 +166,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
         if (record.race || record.lap) p.unlocked = Math.max(p.unlocked, Math.floor(i / 2) + 1)
       })
       if (p.shortBeachRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, cupSize + 1)
+      if (p.costaBlancaRecords.some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, iowa + 1)
     }
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]

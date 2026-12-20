@@ -36,7 +36,7 @@ export function hillside(course: Course) {
   const [grade, roughness] = [
     [0.39, 0.21],
     [0.69, 0.55],
-    [0.26, 0.14],
+    [0.45, 0.17],
     [0.33, 0.13],
     [0.24, 0.06],
     [0.59, 0.36],

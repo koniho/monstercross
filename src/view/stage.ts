@@ -1,5 +1,6 @@
 import type { Film, PhotoSpot } from '../game/photos.ts'
 import { TracksideCamera, frameRiders } from './trackside.ts'
+import { sandBarn } from './jingle.ts'
 import { pressAccess } from './photographer.ts'
 import * as T from 'three'
 import { Course, bikeSlope, bikeRoll, type Weather } from '../game/course.ts'
@@ -274,6 +275,7 @@ export class Stage {
     yield
     this.bridges = flyovers(b, course, signs, this.surface.decks)
     pressAccess(b, course, this.bridges, this.surface.groundAt)
+    if (course.sandBarn) this.bridges.push(sandBarn(b, course, signs))
     if (course.vegas) {
       this.night = new Vegas(b, course, this.surface.groundAt)
       const { spill } = this.night
@@ -326,7 +328,7 @@ export class Stage {
       const [top, haze, fill, ground, key, intensity] = {
         Clear: [0x41c8f9, 0xfff7d1, 0xfff9ec, 0xb1bfdd, 0xfff3db, 2.22],
         Rain: [0x5c7392, 0xbac4cc, 0xcce6ff, 0xc5ccdf, 0xe0edff, 1.72],
-        Sunset: [0x9d4597, 0xffc466, 0xffd7c2, 0x998fca, 0xffaa62, 2.75],
+        Sunset: [0x3884cb, 0xcedae3, 0xdaf2ff, 0xbfc2f1, 0xffe1ae, 2.34],
         Wind: [0x3a93bb, 0xffeac8, 0xe6f7ff, 0xcfbba2, 0xffebce, 2.16],
         Mist: [0x71908f, 0xb4d4c5, 0xe2f9f1, 0x9dbcb8, 0xfff1d4, 1.74],
         Night: [0x06051b, 0x392452, 0xd6d8ff, 0xa478a8, 0xcce8ff, 1.95],

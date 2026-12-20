@@ -28,6 +28,7 @@ export interface Entry {
   reverse: boolean
 }
 export interface Finish {
+  retired?: 'Costa Blanca'
   // Rider zero is always the human. Times are indexed by race ID, not place.
   order: number[]
   times: number[]
@@ -135,6 +136,7 @@ export function finishRound(book: RecordBook, finish: Finish, completed = Date.n
       record.avatar !== run.avatar ||
       record.reverse !== run.reverse ||
       record.category !== run.category ||
+      record.results[slot].retired !== finish.retired ||
       record.results[slot].bestLap > finish.bestLap,
   )
   run.results.push(finish)
@@ -212,7 +214,7 @@ function replayTarget(run: Season, total: number, place: number) {
   if (!chasingPromotion && place === 1) return
   const chances: { slot: number; time: number; gain: number; goal?: string }[] = []
   run.results.forEach((row, slot) => {
-    if (schedule[slot] === 'alley') return
+    if (schedule[slot] === 'alley' || row.retired) return
     const rank = row.order.indexOf(0)
     for (let i = rank - 1; i >= 0; i--) {
       const timeToBeat = row.times[row.order[i]]
