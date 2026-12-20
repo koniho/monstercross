@@ -149,6 +149,13 @@ export function bikeRoll(f: Frame, yaw: number) {
 export interface Flight {
   foot: number
   crest: number
+  fullStairs?: boolean
+}
+
+// A split flight runs to the rider's left uphill, hence right downhill.
+// Full-width flights cover the centre line and both edges in either direction.
+export function onTreads(flight: Flight, side: number) {
+  return !!flight.fullStairs || (flight.crest > flight.foot ? side < 0 : side > 0)
 }
 
 export function treads(run: Flight) {
@@ -344,7 +351,7 @@ export class Course {
     }
     const original = !practice && !layout
     const spans = original ? countyBridges : (layout?.flyovers ?? [])
-    this.flyovers = spans.map(({ name, node, offset = 0, under, height, climb, table, descent }) => {
+    this.flyovers = spans.map(({ name, node, offset = 0, under, height, climb, table, descent, fullStairs }) => {
       const top = distance(markers[node] + offset)
       const crest = top - table / 2,
         drop = top + table / 2
@@ -356,9 +363,10 @@ export class Course {
         crest,
         drop,
         lip: crest + 1.55,
+        fullStairs,
         foot: crest - (this.reverse ? descent : climb),
         end,
-        descent: { crest: drop, foot: end },
+        descent: { crest: drop, foot: end, fullStairs },
         tunnel: under === undefined ? undefined : distance(markers[under]),
       }
     })
@@ -403,7 +411,7 @@ export class Course {
     }
     this.runUps = [...this.flyovers]
     if (layout?.hill) {
-      const { name, start, crest, end, stairs } = layout.hill
+      const { name, start, crest, end, stairs, fullStairs } = layout.hill
       this.hill = { name, ...section(markers[start], markers[end]), crest: distance(markers[crest]) }
       if (stairs) {
         const summit = this.hill.crest
@@ -411,7 +419,8 @@ export class Course {
           name,
           foot: summit - stairs,
           crest: summit,
-          descent: { crest: summit, foot: summit + stairs },
+          fullStairs,
+          descent: { crest: summit, foot: summit + stairs, fullStairs },
         })
       }
     } else if (original) {
@@ -681,14 +690,15 @@ export class Course {
       return 'mud'
     return base
   }
-  // Ascending steps stop a mounted rider. The opposite flight is on
-  // the right, so reversing a course retains every tread in the same place.
+  // Only ascending treads stop a mounted rider.
   stairs(s: number, side: number) {
-    return side < 0 && !!this.runUpAt(s)
+    return this.shoulderZone(s, side, 0)
   }
   flightAt(s: number, side: number): Flight | undefined {
-    if (side < 0) return this.runUpAt(s)
-    if (side > 0) return this.descentAt(s)
+    const climb = this.runUpAt(s)
+    if (climb && onTreads(climb, side)) return climb
+    const down = this.descentAt(s)
+    if (down && onTreads(down, side)) return down
   }
   descentAt(s: number, padding = 0) {
     const here = this.local(s)
@@ -696,8 +706,9 @@ export class Course {
       if (here >= descent.crest - padding && here <= descent.foot + padding) return descent
   }
   // The run-in gives the rider time to lift the bike before the first step.
-  shoulderZone(s: number, side: number) {
-    return side < 0 && !!this.runUpAt(s, 4.5)
+  shoulderZone(s: number, side: number, approach = 4.5) {
+    const climb = this.runUpAt(s, approach)
+    return !!climb && onTreads(climb, side)
   }
   get hasBog() {
     return this.bogs.some((bog) => this.surface((bog.start + bog.end) / 2) === 'mud')
@@ -731,9 +742,13 @@ export class Course {
     const phase = this.stage === 5 && left < 107 ? -0.115 * left - 0.56 : 0.115 * u - 2.62
     return (this.reverse ? -1 : 1) * 2.1 * Math.sin(phase)
   }
-  // The road, the tyres and the audio cues share the same soft edges.
+  // The whole snow strip rolls fast, but only its central ruts bite in turns.
+  snowPack(s: number, side: number, widthScale = 1) {
+    const offset = Math.abs(side - this.snowLine(s)) / widthScale
+    return 1 - smooth((offset - 0.95) / 0.91)
+  }
   snowGrip(s: number, side: number) {
-    return 1 - smooth((Math.abs(side - this.snowLine(s)) - 0.95) / 0.91)
+    return this.snowPack(s, side, 0.5)
   }
   launchLine(s: number) {
     const here = this.local(s)

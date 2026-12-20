@@ -7,7 +7,7 @@ import { advanceHurdle, startHurdle, stepRunner } from './stride.ts'
 import { rivals } from './ai.ts'
 import { part } from './profile.ts'
 import type { MudTracks } from './mud.ts'
-import { bikeSlope, surfaces, treads, type Course, type Weather } from './course.ts'
+import { bikeSlope, onTreads, surfaces, treads, type Course, type Weather } from './course.ts'
 import { clamp, mix, signed, smooth, TAU } from './math.ts'
 import {
   barContact,
@@ -238,7 +238,7 @@ export function carryLimit({ course, levels, wear }: Physics, r: Rider) {
   const wheels = levels[part.wheels]
   const { surface, position, side } = r
   const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(position, side) : undefined
-  const packedIce = surface === 'ice' ? course.snowGrip(position, side) : 0
+  const packedIce = surface === 'ice' ? course.snowPack(position, side) : 0
   const high = course.highBank ? bankLine(course, side, course.camber(position)) : 0
   const snow = surface === 'snow' ? wheels * 0.027 + wear[course.wearIndex(position, side)] * 0.09 : 0
   const roll = Math.max(1, surfaces[surface].roll + snow + fastLine(asphalt, packedIce, high))
@@ -541,7 +541,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     }
     const asphalt = course.vegas && surface === 'cobbles' ? course.asphalt(r.position, r.side) : undefined
     const high = bankLine(course, r.side, frame.camber)
-    roll += fastLine(asphalt, snow, high)
+    roll += fastLine(asphalt, ice ? course.snowPack(r.position, r.side) : 0, high)
     if (asphalt) grip += 0.23 * asphalt
     if (dunes) {
       // Tyre ruts help the wheels track straight in a crosswind.
@@ -655,8 +655,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const slope = course.field || freeCity ? incline : frame.slope
   const grade = Math.max(0, incline)
   const uphill = r.jump || !grade ? 0 : (1.5 * 9.81 * grade) / Math.hypot(1, grade)
-  const climb = course.runUpAt(r.position)
-  const stairs = !!climb && r.side < 0
+  const stairs = course.stairs(r.position, r.side)
   const pressure = r.id ? r.ai.pressure : 0
   // Change the pace a rival pedals towards. Acceleration, grip, momentum
   // and the speed of a rider on foot still come from the ordinary physics.
@@ -908,10 +907,11 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const lift = deck && course.local(r.position) < deck.lip && course.local(next.position) >= deck.lip
   // Count actual edges crossed. Freewheeling keeps the pedals planted
   // while the tyres and the rider absorb the descent independently.
-  const downSteps = !running && !r.crash && !r.jump && r.side > 0 && course.descentAt(r.position)
-  if (downSteps && !r.id && r.speed > 2 && next.side > 0) {
-    const spacing = -treads(downSteps).step
-    const from = course.local(r.position) - downSteps.crest
+  const flight = !running && !r.crash && !r.jump && course.descentAt(r.position)
+  const downSteps = flight && onTreads(flight, r.side)
+  if (downSteps && !r.id && r.speed > 2 && onTreads(flight, next.side)) {
+    const spacing = -treads(flight).step
+    const from = course.local(r.position) - flight.crest
     const to = from + (next.position - r.position)
     if (Math.floor(to / spacing) > Math.floor(from / spacing)) p.emit('tread', r.id, clamp(r.speed / 22, 0.15, 1))
   }
@@ -985,7 +985,10 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // Lift the wheels higher in the overhead view without lengthening
     // the jump or changing the airtime earned on a natural crest.
     r.jumpVelocity -= dt * (r.deckAir ? deckGravity : r.manualHop ? hopGravity : 27)
-    const drop = r.deckAir ? frame.y - course.height(r.position, r.side) : 0
+    // A bunny hop into a staircase meets the rising treads. Keeping the
+    // usual clearance above the road would lift the bike up the entire flight.
+    const risingSteps = r.manualHop && course.runUpAt(r.position)?.fullStairs
+    const drop = r.deckAir || risingSteps ? frame.y - course.height(r.position, r.side) : 0
     r.jump = Math.max(0, r.jump + r.jumpVelocity * dt + drop)
     if (!r.jump) {
       r.landing = 0.19

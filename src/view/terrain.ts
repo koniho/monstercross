@@ -275,7 +275,7 @@ function* paintRoad(c: Paint, course: Course) {
       const start = segment.start
       const end = course.segments[i + 1]?.start ?? course.length
       const at = (s: number) => course.snowLine(s)
-      // Scatter the broken edges, leaving the tyre marks in the actual grip zone.
+      // Keep the inner pair of ruts on firm snow and the outer pair on the slippery edges.
       ribbon(start, end, at, 2.86, '#cce8fa7f')
       ribbon(start, end, at, 2.28, '#effaff')
       for (const side of [-1, 1]) {

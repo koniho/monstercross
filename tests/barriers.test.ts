@@ -4,6 +4,7 @@ import { boardGap, boardLift, upcomingGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
 import { planks, TrainingField } from '../src/game/field.ts'
 import { signed, TAU } from '../src/game/math.ts'
+import { unsafeCarry } from '../src/game/physics.ts'
 import { freshProfile, part } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { barContact, barImpact, neutral, STEP } from '../src/game/rider.ts'
@@ -279,7 +280,8 @@ function attempt(c: Course, mode: 'sprint' | 'brake' | 'carry', lead: number, sk
   }
   let presses = 0
   for (let step = 0; step < 600 && r.position < last + 12 && !r.crash && !r.boardHit; step++) {
-    const carry = mode === 'carry' && r.position > first - 10 && r.position < last + 1.6
+    // On ice, braking from 26 m/s can take more than the first nine metres.
+    const carry = mode === 'carry' && r.position > first - 10 && r.position < last + 1.6 && !unsafeCarry(race, r)
     const jump =
       mode !== 'carry' && tapForBoard(race) && (!!r.passedBoard || sprint || first - r.position < r.speed * lead)
     if (jump) presses++

@@ -133,19 +133,31 @@ test('Each Blackwater bog rewards a real carry and release in the yellow box. Ta
   }
 })
 
-test('Frostbite gives control back on the snow line through each ice field', () => {
+test('Only the inner 95 cm of each Frostbite snow line gives full grip, in both directions', () => {
   for (const reverse of both) {
     const c = new Course(false, 5, reverse)
     for (const segment of c.segments.filter((s) => s.surface === 'ice')) {
       const at = segment.start + 2
       const lane = c.snowLine(at)
+      for (const side of [-1, 1]) {
+        close(c.snowPack(at, lane + side * 0.95), 1)
+        close(c.snowPack(at, lane + side * 1.86), 0)
+        close(c.snowGrip(at, lane + side * 0.475), 1)
+        close(c.snowGrip(at, lane + side * 0.7025), 0.5)
+        close(c.snowGrip(at, lane + side * 0.93), 0)
+      }
       const race = new Race(c, freshProfile(), 2)
+      const straight = [rider(at, lane), rider(at, lane + 0.95)]
+      for (const r of straight) ride(race, r, keys)
+      close(straight[0].speed, straight[1].speed)
       const snow = rider(at, lane),
+        edge = rider(at, lane + (lane > 0 ? -0.95 : 0.95)),
         blue = rider(at, lane > 0 ? -2.6 : 2.6)
-      for (const r of [snow, blue]) {
+      for (const r of [snow, edge, blue]) {
         r.steer = 0.8
         for (let n = 0; n < 6; n++) ride(race, r, { ...keys, steer: 0.8 })
       }
+      assert.ok(Math.abs(edge.slide) > Math.abs(snow.slide) + 0.22)
       assert.ok(Math.abs(blue.slide) > Math.abs(snow.slide) + 0.22)
       assert.ok(snow.speed > blue.speed + 0.45)
     }

@@ -31,7 +31,7 @@ export const stages = [
     region: 'Koksijde',
     weather: 'Wind',
     color: rose,
-    tip: 'Sprint, carry or follow tire tracks.',
+    tip: 'Follow tire tracks. Run the Sand Ladder.',
   },
   {
     name: 'Blackwater',
@@ -59,13 +59,14 @@ export const stages = [
     region: 'Las Vegas',
     weather: 'Night',
     color: rose,
-    tip: 'Ride the gold strip. Brake for the $77 triple.',
+    tip: 'Run High Roller. Brake for the $77 triple.',
   },
 ] as const
 export type Weather = (typeof stages)[number]['weather']
 
 export interface Span {
   name: string
+  fullStairs?: boolean
   node: number
   offset?: number
   under?: number
@@ -84,7 +85,7 @@ export interface Layout {
   // Gaps are measured between the centres of the planks, in race metres.
   boardGaps?: number[]
   // Survey points at the two valleys and the summit. Steps go on the approach in either direction.
-  hill?: { name: string; start: number; crest: number; end: number; stairs?: number }
+  hill?: { name: string; start: number; crest: number; end: number; stairs?: number; fullStairs?: boolean }
   beach?: [number, number]
   sandBarn?: [number, number]
   bends?: number[]
@@ -161,7 +162,7 @@ export const layouts: (Layout | undefined)[] = [
     ],
     boards: 1,
     boardOffset: 16,
-    hill: { name: 'The Wall', start: 3, crest: 11, end: 24, stairs: 23 },
+    hill: { name: 'The Wall', start: 3, crest: 11, end: 24, stairs: 23, fullStairs: true },
     bends: [5, 8, 14, 17, 20, 23],
     bogs: [[29, 31]],
     traverse: [24, 29, 0.44],
@@ -315,7 +316,7 @@ export const layouts: (Layout | undefined)[] = [
     ],
     boards: 12,
     boardOffset: 8,
-    hill: { name: 'Sand Ladder', start: 18, crest: 23, end: 26, stairs: 14 },
+    hill: { name: 'Sand Ladder', start: 18, crest: 23, end: 26, stairs: 14, fullStairs: true },
     flyovers: [{ name: 'Storm Pier', node: 10, height: 7.6, climb: 15, table: 7, descent: 14 }],
   },
   {
@@ -561,7 +562,7 @@ export const layouts: (Layout | undefined)[] = [
     boardGaps: [9.75, 9.75],
     hill: { name: 'Snake Eyes', start: 2, crest: 7, end: 11 },
     traverse: [8, 10, 0.26],
-    flyovers: [{ name: 'High Roller', node: 28, height: 7.25, climb: 15, table: 7, descent: 14 }],
+    flyovers: [{ name: 'High Roller', node: 28, height: 7.25, climb: 15, table: 7, descent: 14, fullStairs: true }],
   },
 ]
 

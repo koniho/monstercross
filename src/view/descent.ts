@@ -1,5 +1,5 @@
 import { axleHeight, frontAxle, knobDepth, knobRadius, rearAxle, riderScale } from '../game/barriers.ts'
-import { treads, type Course, type Frame } from '../game/course.ts'
+import { onTreads, treads, type Course, type Frame } from '../game/course.ts'
 import { clamp, mix, smooth, TAU } from '../game/math.ts'
 import type { Rider } from '../game/rider.ts'
 
@@ -10,14 +10,14 @@ const wheelbase = (frontAxle - rearAxle) * riderScale
 // The tyre rolls around the previous lip until it touches the next tread.
 // All movement is local to the bike. The physics and camera stay on the grade.
 export function descentPose(c: Course, r: Rider, f: Frame, tilt: number, motion: boolean) {
-  if (r.side <= 0 || r.jump || r.carry || r.crash || r.onFoot >= 1 || c.field) return
+  if (r.jump || r.carry || r.crash || r.onFoot >= 1 || c.field) return
   const flight = c.descentAt(r.position, 2)
-  if (!flight) return
+  if (!flight || !onTreads(flight, r.side)) return
   const { count, step, cap } = treads(flight)
   const width = -step
   const here = c.local(r.position) - flight.crest
   const length = flight.foot - flight.crest
-  const contact = smooth(r.side / 0.42) * (1 - smooth(r.onFoot))
+  const contact = (flight.fullStairs ? 1 : smooth(r.side / 0.42)) * (1 - smooth(r.onFoot))
   const brace = contact * smooth((here + 1.8) / 2.2) * smooth((length + 1.8 - here) / 2.2)
   const gradeStretch = Math.max(0.38, 1 - f.bend * r.side)
   const along = Math.cos(r.yaw) / gradeStretch
@@ -27,7 +27,7 @@ export function descentPose(c: Course, r: Rider, f: Frame, tilt: number, motion:
     const d = riderScale * (axle * Math.cos(angle) - axleHeight * Math.sin(angle))
     const s = here + d * along
     const side = r.side + d * Math.sin(r.yaw)
-    const lane = smooth(side / 0.36)
+    const lane = flight.fullStairs ? 1 : smooth(side / 0.36)
     const floor = c.height(flight.crest + s, side)
     let ground = floor + radius
     // The nearest higher corner can still support a round tyre even

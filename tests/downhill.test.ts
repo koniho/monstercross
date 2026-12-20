@@ -45,12 +45,13 @@ function descent(course: Course, brake: boolean, mobile: boolean) {
     scrub = 0
   for (let i = 0; i < 12 / STEP && r.position < end; i++) {
     if (i % (mobile ? 2 : 6) === 0) {
-      const turn = steer(race)
+      // Compensate for the sideways drift over the steering lookahead.
+      const turn = steer(race, -r.slide * 0.6)
       const slowDown = brake && brakeForDescent(race)
       keys = neutral()
       if (mobile) {
-        const amount = Math.sqrt(0.25 + 2 * Math.abs(turn)) - 0.5
-        stick.drag(Math.sign(turn) * (0.17 + 0.83 * amount), -1)
+        const amount = Math.sqrt(Math.abs(turn))
+        stick.drag(Math.sign(turn) * (0.18 + 0.82 * amount), -1)
         stick.brakeHeld = slowDown
         stick.apply(keys, STEP)
       } else {

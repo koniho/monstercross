@@ -30,14 +30,15 @@ function flight(b: Batch, course: Course, run: Flight) {
     const rise = course.height(s + step * 0.5) - course.height(s - step * 0.5)
     const back = course.height(s + step * 0.5)
     const width = course.width(s)
-    const split = Math.abs(course.curvature(s)) > 0.045 ? 3 : 1
-    for (let j = 0; j < split; j++) {
-      const side = (-direction * (j + 0.5) * width) / split
+    const pieces = Math.abs(course.curvature(s)) > 0.045 ? 3 : 1
+    const treadWidth = width / pieces
+    for (let j = run.fullStairs ? -pieces : 0; j < pieces; j++) {
+      const side = -direction * (j + 0.5) * treadWidth
       const f = course.frame(s, side)
-      const depth = Math.abs(step) * (1 - f.bend * side + (Math.abs(f.bend) * width) / (2 * split)) + 0.04
+      const depth = Math.abs(step) * (1 - f.bend * side + (Math.abs(f.bend) * treadWidth) / 2) + 0.04
       b.push(f.x, back, f.z, 0, -f.yaw)
-      b.box(face[course.stage], 0, -rise * 0.5 - 0.04, 0, depth, rise + 0.14, width / split + 0.035)
-      b.box(go ? yellow : caps[course.stage], 0, cap - 0.037, 0, depth, 0.074, width / split + 0.04)
+      b.box(face[course.stage], 0, -rise * 0.5 - 0.04, 0, depth, rise + 0.14, treadWidth + 0.035)
+      b.box(go ? yellow : caps[course.stage], 0, cap - 0.037, 0, depth, 0.074, treadWidth + 0.04)
       b.box(
         go ? ink : cream,
         -direction * depth * 0.403,
@@ -45,10 +46,11 @@ function flight(b: Batch, course: Course, run: Flight) {
         0,
         depth * (go ? 0.225 : 0.129),
         0.051,
-        width / split + 0.038,
+        treadWidth + 0.038,
       )
       b.pop()
     }
+    if (run.fullStairs) continue
     const f = course.frame(s)
     b.box(ink, f.x, back + 0.059, f.z, Math.abs(step) + 0.07, 0.121, 0.18, 0, -f.yaw)
     if (i % 2 === 0)

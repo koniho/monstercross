@@ -41,11 +41,11 @@ B is the original raw forward Cowbell total, frozen at 6.946135606984913. Conver
 
 **Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight actual finishes under 140 s in each of three seeded races. In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
 
-The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes the ramps, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
+The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
 
 ## Current results
 
-The line rider starts the lift 0.12 seconds before the time needed to shoulder the bike, with a minimum approach of 4.5 metres. The rider releases the bike on the yellow steps. The middle rider takes the ramp. Trying to pedal up the stairs drains speed and leads to a fall at zero. Riders get up carrying and remount at the crest. They can ride down the steps.
+The line rider starts the lift 0.12 seconds before the time needed to shoulder the bike, with a minimum approach of 4.5 metres. The rider releases the bike on the yellow steps. The middle rider takes the ramp on split climbs. Both riders shoulder on The Wall, Sand Ladder and High Roller, where the stairs fill both lanes. Trying to pedal up the stairs drains speed and leads to a fall at zero. Riders get up carrying and remount at the crest. They can ride down the steps.
 
 Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) gives a stock rider a 16 m/s approach and one second of pedalling. Speed drops to 10.86 m/s on a 20% slope and 8.94 m/s on a 35% slope. All eight riders feel the climb. The seeds, scoring formula and time limits are unchanged.
 
@@ -53,20 +53,20 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | Cowbell County F | steep 31.1% | 82.18 | 79.60 | 3.1% | 9.01 | 13.81 | 12 | 66.3% | 100.68 | 7.85 | 7.18 | pass |
 | Cowbell County R | steep 32.2% | 82.83 | 79.57 | 3.9% | 9.02 | 13.81 | 12 | 59.2% | 105.77 | 8.09 | 7.49 | pass |
-| Citadel Grind F | steep 62.4% | 139.14 | 120.65 | 13.3% | 10.31 | 13.15 | 12 | 71.9% | 136.89 | 9.54 | 9.40 | pass |
-| Citadel Grind R | steep 62.2% | 135.58 | 116.93 | 13.8% | 11.48 | 13.57 | 12 | 68.3% | 136.82 | 9.64 | 9.53 | pass |
+| Citadel Grind F | steep 62.4% | 138.43 | 120.65 | 12.8% | 10.31 | 13.15 | 12 | 84.8% | 136.66 | 9.54 | 9.40 | pass |
+| Citadel Grind R | steep 62.2% | 136.54 | 116.93 | 14.4% | 11.48 | 13.57 | 12 | 69.6% | 138.31 | 9.64 | 9.53 | pass |
 | Jingle Cross F | steep 32.8% | 116.74 | 96.69 | 17.2% | 13.73 | 16.01 | 12 | 57.4% | 135.24 | 9.66 | 9.55 | pass |
 | Jingle Cross R | steep 32.4% | 104.06 | 98.77 | 5.1% | 11.52 | 15.67 | 12 | 52.4% | 134.94 | 8.64 | 8.22 | pass |
-| Dune Patrol F | sand 67.9% | 97.26 | 89.39 | 8.1% | 10.31 | 13.17 | 12 | 76.3% | 106.98 | 9.54 | 9.40 | pass |
-| Dune Patrol R | sand 68.4% | 97.10 | 88.23 | 9.1% | 10.63 | 13.35 | 12 | 69.7% | 115.68 | 9.59 | 9.46 | pass |
+| Dune Patrol F | sand 67.9% | 95.45 | 89.44 | 6.3% | 10.29 | 13.17 | 12 | 74.2% | 106.68 | 9.01 | 8.70 | pass |
+| Dune Patrol R | sand 68.4% | 94.45 | 88.23 | 6.6% | 10.63 | 13.35 | 12 | 75.3% | 107.22 | 9.15 | 8.88 | pass |
 | Blackwater F | mud 55.6% | 106.32 | 92.78 | 12.7% | 4.64 | 13.77 | 12 | 65.4% | 108.08 | 9.12 | 8.85 | pass |
 | Blackwater R | mud 55.9% | 105.35 | 92.69 | 12.0% | 5.00 | 13.78 | 12 | 72.1% | 105.95 | 9.20 | 8.95 | pass |
-| Frostbite Pass F | ice 51.2% | 115.05 | 103.78 | 9.8% | 11.01 | 14.80 | 12 | 59.8% | 131.96 | 9.87 | 9.83 | pass |
-| Frostbite Pass R | ice 51.2% | 118.23 | 100.12 | 15.3% | 12.09 | 15.34 | 12 | 67.5% | 132.39 | 10.00 | 10.00 | pass |
+| Frostbite Pass F | ice 51.2% | 118.86 | 108.05 | 9.1% | 10.30 | 14.21 | 12 | 55.3% | 139.17 | 9.65 | 9.55 | pass |
+| Frostbite Pass R | ice 51.2% | 121.75 | 103.93 | 14.6% | 11.67 | 14.78 | 12 | 63.8% | 134.03 | 9.93 | 9.90 | pass |
 | Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 51.4% | 136.02 | 9.10 | 8.82 | pass |
 | Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 60.4% | 131.29 | 9.25 | 9.02 | pass |
-| Vegas Inferno F | cobbles 44.8% | 105.41 | 96.59 | 8.4% | 13.48 | 15.53 | 18 | 62.8% | 123.86 | 9.97 | 9.96 | pass |
-| Vegas Inferno R | cobbles 44.8% | 110.11 | 98.57 | 10.5% | 15.11 | 15.22 | 18 | 58.1% | 121.83 | 9.89 | 9.86 | pass |
+| Vegas Inferno F | cobbles 44.8% | 105.52 | 96.59 | 8.5% | 13.48 | 15.53 | 18 | 61.9% | 122.65 | 9.95 | 9.94 | pass |
+| Vegas Inferno R | cobbles 44.8% | 110.16 | 98.57 | 10.5% | 15.11 | 15.22 | 18 | 65.5% | 120.61 | 10.00 | 10.00 | pass |
 
 ### Cup difficulty
 
@@ -75,13 +75,13 @@ Run `node scripts/stage-bench.ts --cup` to compare 20 forward Cups on stock equi
 | Tuning | Purchases | Stage wins out of 120 | Mean lead over fastest rival | Won all six stages | Cup titles |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Previous | None | 115 | 6.39 s | 17 | 20 |
-| Current | None | 89 | 3.26 s | 2 | 20 |
+| Current | None | 85 | 2.95 s | 2 | 20 |
 | Previous | One per round | 120 | 9.77 s | 20 | 20 |
-| Current | One per round | 109 | 5.08 s | 9 | 20 |
+| Current | One per round | 112 | 4.63 s | 12 | 20 |
 
 The current runs include the pack’s response to gaps and the new stamina penalties for all riders. Going over the bars empties the reserve. A full sprint can throw a rider about twice as far as a normal approach. The hardest hits take 2.5 times as long to recover from as a slow tumble. Stalling on steps always counts as a low-speed impact. When the approach gets crowded, rivals shoulder before the first plank and run the whole set. On mountain courses, chasing rivals who miss a hop can run the next set. Rolling or falling in sand costs 30% of the stamina left. Recovery starts when the rider gets up.
 
-The stock driver still won on points in every Cup. It won all 20 visits each to Cowbell County, Jingle Cross and Frostbite Pass. Dune Patrol and Blackwater produced the most losses. The figures describe one scripted riding style. Human win rates will vary.
+The stock driver still won on points in every Cup. It won all 20 visits each to Cowbell County and Jingle Cross and 17 of 20 races on Frostbite Pass. Dune Patrol and Blackwater produced the most losses. The figures describe one scripted riding style. Human win rates will vary.
 
 ## Earlier measurements
 
@@ -132,31 +132,31 @@ The [Chrome race](../tests/vegas.mjs) uses the same keys as a player. In both di
 
 ## How long the hills last
 
-The solo line rider pedals a stock bike, runs the left stairs where available and remounts on yellow. Cricket Hill stays rideable throughout. The clock starts at the foot of each hill. The descent ends at the next valley. The bank can cross a hill, so its time overlaps the ascent and descent. The hill splits do not add points.
+The solo line rider pedals a stock bike, takes the stairs where available and remounts on yellow. Cricket Hill stays rideable throughout. The clock starts at the foot of each hill. The descent ends at the next valley. The bank can cross a hill, so its time overlaps the ascent and descent. The hill splits do not add points.
 
 | Forward course | Peak above start | Uphill | Downhill | Off camber |
 | --- | ---: | ---: | ---: | ---: |
 | Cowbell County | 8 m | 39 m in 3.53 s | 36 m in 2.50 s | 3.33 s |
 | Citadel Grind | 32 m | 114 m in 10.37 s | 133 m in 7.83 s | 7.50 s |
-| Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.79 s | — |
-| Frostbite Pass | 23 m | 124 m in 10.37 s | 105 m in 5.82 s | — |
+| Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.82 s | — |
+| Frostbite Pass | 23 m | 124 m in 10.55 s | 105 m in 6.47 s | — |
 | Montrose Cross | 10 m | 48 m in 3.91 s | 55 m in 3.27 s | 4.23 s |
 | Vegas Inferno | 14.5 m | 67 m in 5.73 s | 49 m in 3.06 s | 1.41 s |
 
-In reverse, climbing the switchbacks takes 11.91 s at Citadel and 8.51 s at Frostbite.
+In reverse, climbing the switchbacks takes 11.91 s at Citadel and 8.66 s at Frostbite.
 
 ## Braking into the switchbacks
 
-The [downhill check](../tests/downhill.test.ts) starts a stock rider at each summit at 21 m/s with no traffic. Both riders steer toward the middle and pedal. Only one brakes. The keyboard driver holds each input for 50 ms. The touch driver updates the stick 60 times per second. Times are seconds from the summit to the end of the descent. The number in parentheses counts tape contacts.
+The [downhill check](../tests/downhill.test.ts) starts a stock rider at each summit at 21 m/s with no traffic. Both riders pedal and steer toward the middle, correcting for sideways drift on ice. Only one brakes. The keyboard driver holds each input for 50 ms. The touch driver updates the stick 60 times per second. Times are seconds from the summit to the end of the descent. The number in parentheses counts tape contacts.
 
 | Descent | Keyboard, flat out | Keyboard, braking | Thumb stick, flat out | Thumb stick, braking |
 | --- | ---: | ---: | ---: | ---: |
-| Citadel Grind F | 8.83 (4) | 7.70 (0) | 9.34 (4) | 8.43 (0) |
-| Citadel Grind R | 6.74 (3) | 6.10 (0) | 7.29 (3) | 6.50 (0) |
-| Frostbite Pass F | 6.71 (3) | 6.33 (0) | 7.19 (4) | 6.87 (0) |
-| Frostbite Pass R | 7.13 (2) | 6.95 (0) | 7.60 (4) | 7.10 (0) |
+| Citadel Grind F | 8.83 (4) | 7.70 (0) | 9.16 (4) | 8.06 (0) |
+| Citadel Grind R | 6.68 (2) | 6.08 (0) | 7.21 (3) | 6.26 (0) |
+| Frostbite Pass F | 6.72 (3) | 6.47 (0) | 6.38 (3) | 6.19 (0) |
+| Frostbite Pass R | 7.19 (3) | 7.10 (0) | 7.24 (4) | 6.84 (0) |
 
-With the previous layouts and handling, the same flat-out driver cleared all four descents cleanly on both inputs. On the new courses, short presses on the approach saved 0.18 to 1.13 seconds. These are paired simulations with a fixed entry speed. The full-lap driver approaches from below and follows the snow line on ice, so its splits differ.
+Braking on the approach saved 0.09 to 1.13 seconds and cleared every turn without touching the tape. These are paired simulations with a fixed entry speed. The full-lap driver approaches from below and follows the snow line on ice, so its splits differ.
 
 ## Reading the results
 
@@ -203,15 +203,15 @@ Screen used 22% less stick travel than Rider. It averaged 0.32 more tape hits an
 
 ## Slower reactions and recovery
 
-The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp, aims near the center, carries through mud, skips the first plank hop and taps the middle button for 100 ms at the remaining hop prompts. It sprints on loose sand, releases in time for the next hop and brakes before steep bends. It never uses a can. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
+The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp on split climbs, lifts early for full-width stairs, aims near the center, carries through mud, skips the first plank hop and taps the middle button for 100 ms at the remaining hop prompts. It sprints on loose sand, releases in time for the next hop and brakes before steep bends. It never uses a can. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
 
-All 48 slower-reaction runs finished in **84.0 to 139.5 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
+All 48 slower-reaction runs finished in **84.4 to 138.5 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
 
-The driver touched the tape 5 to 9 times at Citadel and up to 6 times at Frostbite. The longest uninterrupted contact lasted 1.10 seconds at Dune Patrol in reverse. On the reverse routes the driver spent 91% to 97% of Citadel and 34% to 98% of Frostbite within 12 m of a rival.
+The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. The longest uninterrupted contact lasted 1.05 seconds at Jingle Cross in reverse. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
 
-At Montrose the rider finished first or second in both directions. Three laps took 112.9 to 113.7 seconds forward and 111.3 to 115.2 in reverse. Across the six runs the rider spent 60% to 79% of each race within 12 m of a rival.
+At Montrose the rider finished first or second in both directions. Three laps took 113.9 to 115.9 seconds forward and 111.7 to 116.8 in reverse. Across the six runs the rider spent 66% to 95% of each race within 12 m of a rival.
 
-The six Vegas trials took 108.7 to 113.4 seconds. After the deliberate miss the driver cleared seven or eight planks forward and all eight remaining planks in reverse.
+The six Vegas trials took 108.9 to 115.8 seconds. After the deliberate miss the driver cleared eight planks forward and seven in reverse.
 
 ## Before the redesign
 

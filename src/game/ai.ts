@@ -1,7 +1,7 @@
 import type { Traffic } from './traffic.ts'
 import { boardGap, plankPace } from './barriers.ts'
 import { streetGap, tapeClearance } from './shortcut.ts'
-import type { Course } from './course.ts'
+import { onTreads, type Course } from './course.ts'
 import type { MudTracks } from './mud.ts'
 import { clamp, mix, signed, smooth, TAU } from './math.ts'
 import { available, carryTime, packedSandGrip, STEP, type Handup, type Rider } from './rider.ts'
@@ -110,7 +110,7 @@ export function rideAI(
     }
   }
 
-  const run = r.id % 3 === 2
+  const run = climb?.fullStairs || r.id % 3 === 2
   const mud = course.bogAt(s)
   const inMud = !!mud
   const remount = mud && course.bogs.length > 1 && local > mud.end - 2.6
@@ -150,7 +150,8 @@ export function rideAI(
   // follow the firm, high side of the traverse.
   if (course.highBank && Math.abs(course.camber(s + look)) > 0.1 && (skill > 0.59 || r.behind > 25))
     target = -2 * course.lowSide + spec.line * 0.45
-  if (climb) target = run ? -1.93 : 1.9
+  // Keep separate passing lines when the entire field must dismount.
+  if (climb && !climb.fullStairs) target = run ? -1.93 : 1.9
   if (late) target = -Math.sign(turn) * 4.8
   if (r.blocked) {
     target = -r.blocked
@@ -207,7 +208,7 @@ export function rideAI(
   const between = r.passedBoard > 0 && local < (course.alley ? r.passedBoard : set.at(-1)!) + 1.8
   // Stay on foot if an elbow sends us across the seam of a split ramp.
   // A mounted rider can meet another riser even just short of the crest.
-  const onSteps = !!climb && local >= climb.foot && (r.side < 0 || (r.carry && r.stepsRun > 0))
+  const onSteps = !!climb && local >= climb.foot && (onTreads(climb, r.side) || (r.carry && r.stepsRun > 0))
   // After clipping a plank, take the remaining boards on foot instead
   // of attempting the same jump again from a standing start.
   // Chasers who missed a clean set on a mountain lap save their
@@ -227,11 +228,13 @@ export function rideAI(
   // until the front tyre reaches that lane can make the lift impossible.
   const liftLead = r.speed * (carryTime(r) + 0.12)
   const dismount = Math.max(4.2, liftLead + (congested ? 3 : 1.2))
+  // With no escape ramp, allow the same lifting room as for a barrier.
+  const stairLead = climb?.fullStairs ? dismount : liftLead
   const runIn =
     run &&
     !!climb &&
     local < climb.crest - 2.3 &&
-    (r.carry || (!late && climb.foot - local < Math.max(4.5, liftLead)))
+    (r.carry || ((!late || climb.fullStairs) && climb.foot - local < Math.max(4.5, stairLead)))
   keys.carry =
     runIn ||
     (onSteps && (!r.carry || (!r.mountQueued && (r.stepsRun < 5.5 || local < climb.crest - 2.3)))) ||

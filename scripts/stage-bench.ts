@@ -117,7 +117,7 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
       const runSand =
         sand && (r.carry || (r.sandGrip < packedSandGrip && (course.beach || (r.exhausted && r.sandTime > 1))))
       keys.carry =
-        (!!climb && (line || course.stairs(s, r.side)) && !release) ||
+        (!!climb && (line || climb.fullStairs || course.stairs(s, r.side)) && !release) ||
         (line && runSand && !release) ||
         (line && !!bog && s < bog.end - 2 && (r.carry || rut === undefined || race.mud.strength(s + 2, rut) < 0.5))
       keys.jump = !skip && tapForBoard(race)

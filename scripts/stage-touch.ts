@@ -5,9 +5,9 @@ import { strict as assert } from 'node:assert'
 import { boardGap } from '../src/game/barriers.ts'
 import { Course } from '../src/game/course.ts'
 import { Race } from '../src/game/race.ts'
-import { unsafeCarry } from '../src/game/physics.ts'
+import { releaseWindow, unsafeCarry } from '../src/game/physics.ts'
 import { freshProfile } from '../src/game/profile.ts'
-import { neutral, STEP, hopNow, packedSandGrip, sandContact, barContact } from '../src/game/rider.ts'
+import { neutral, STEP, hopNow, packedSandGrip, sandContact, barContact, carryTime } from '../src/game/rider.ts'
 import { TouchControls } from '../src/touch.ts'
 import { steer, brakeForBoards, brakeForDescent } from '../tests/steering.ts'
 import { stages } from '../src/game/stages.ts'
@@ -45,8 +45,11 @@ function simulate(course: Course, seed: number) {
       if ((lastBoard || r.lap) && (brakeForBoards(race) || brakeForDescent(race)))
         brakeUntil = k + Math.round(0.067 / STEP)
       const bog = course.bogAt(s, 2)
-      // Start lifting on the approach so the transition can finish before the first step.
-      touch.carry = course.shoulderZone(s, r.side) || (!!bog && s < bog.end - 1)
+      // Leave a thumb correction plus the full lifting time before the first riser.
+      const lead = Math.max(4.5, r.speed * (carryTime(r) + reaction * STEP))
+      touch.carry =
+        (course.shoulderZone(s, r.side, lead) && !r.mountQueued && !releaseWindow(course, r)) ||
+        (!!bog && s < bog.end - 1)
       if (touch.carry && unsafeCarry(race, r)) {
         touch.carry = false
         brakeUntil = k + reaction

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
+import { rideAI } from '../src/game/ai.ts'
 import { Course, type Flyover, type RunUp } from '../src/game/course.ts'
 import { TrainingField } from '../src/game/field.ts'
 import { ride } from '../src/game/physics.ts'
@@ -63,7 +64,7 @@ test('Jingle Cross keeps three hill passes, the low mud line and the sand barn i
   }
 })
 
-test('Every dry venue has a full flyover and split stair climbs. The swamp and practice loop stay clear', () => {
+test('The Wall, Sand Ladder and High Roller span both lanes. Other climbs keep the right ramp', () => {
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
     assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 1][c.stage])
@@ -73,7 +74,13 @@ test('Every dry venue has a full flyover and split stair climbs. The swamp and p
       assert.ok(run.crest - run.foot >= 10)
       assert.ok(c.height(run.crest) - c.height(run.foot) > 2.4)
       assert.ok(c.shoulderZone(run.foot - 3, -1))
-      assert.ok(c.stairs(middle, -1) && !c.stairs(middle, 1))
+      const full = ['The Wall', 'Sand Ladder', 'High Roller'].includes(run.name)
+      for (const side of [-c.width(middle), -1, 0, 1, c.width(middle)]) {
+        const stairs = full || side < 0
+        assert.equal(c.stairs(middle, side), stairs, run.name)
+        assert.equal(c.shoulderZone(run.foot - 3, side), stairs, run.name)
+        assert.equal(c.flightAt(middle, side), stairs ? run : undefined, run.name)
+      }
       assert.equal(c.runUpAt(middle + c.length), run)
       assert.ok(c.boards.every((s) => s < run.foot - 14 || s > run.crest + 14))
     }
@@ -245,10 +252,9 @@ test('Each ordinary and catch-up volunteer has room to stand away from the decks
   }
 })
 
-function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
+function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp', side = how === 'ramp' ? 2.85 : -2.25) {
   const race = new Race(course, freshProfile(), 3)
   const r = race.player
-  const side = how === 'ramp' ? 2.85 : -2.25
   Object.assign(r, {
     position: run.foot - 6,
     side,
@@ -295,13 +301,62 @@ function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp') {
   return ticks
 }
 
-test('Every flight recovers from a missed dismount, rewards a timed remount and leaves the ramp rideable', () => {
+test('Even a boosted hop meets the rising treads before the top of a full flight', () => {
+  for (const c of tracks) {
+    const run = c.runUps.find((flight) => flight.fullStairs)
+    if (!run) continue
+    const p = freshProfile()
+    p.levels.fill(5)
+    for (const side of [-2, 0, 2]) {
+      const race = new Race(c, p, 335)
+      const r = race.player
+      Object.assign(r, { position: run.foot - 0.5, side, launched: true, speed: 32, boost: 1 })
+      for (let tick = 0; tick < 2 / STEP && !r.crash && r.position < run.crest; tick++) {
+        ride(race, r, { ...neutral(), pedal: true, sprint: true, jump: tick === 0, steer: steer(race, side) })
+      }
+      assert.ok(
+        race.events.some((e) => e.kind === 'hop'),
+        run.name,
+      )
+      assert.ok(r.crash && r.overBars && r.position < run.crest, run.name)
+    }
+  }
+})
+
+test('Rivals who normally take the ramp shoulder before a full flight and ride away over the crest', () => {
+  for (const c of tracks) {
+    const run = c.runUps.find((flight) => flight.fullStairs)
+    if (!run) continue
+    const race = new Race(c, freshProfile(), 3)
+    for (const id of [1, 4, 7]) {
+      const r = race.riders[id]
+      Object.assign(r, { position: run.foot - 13, side: 1.8, launched: true, speed: 15 })
+      race.time = 5
+      for (let n = 0; n < 6 / STEP && r.position < run.crest + 2; n++) {
+        const keys = rideAI(r, [r], c, race.mud, [], race.time, () => 0.5, 1)
+        ride(race, r, keys)
+        race.time += STEP
+        if (c.stairs(r.position, r.side)) assert.equal(r.onFoot, 1, run.name)
+        assert.ok(!r.crash, run.name)
+      }
+      assert.ok(r.position > run.crest && !r.carry, run.name)
+    }
+  }
+})
+
+test('A missed dismount forces a recovery and a timed remount wins on either side of a full climb', () => {
   for (const c of tracks)
     for (const run of c.runUps) {
       const fast = timeClimb(c, run, 'run')
       const slow = timeClimb(c, run, 'ride')
-      const ramp = timeClimb(c, run, 'ramp')
-      assert.ok(fast < slow && ramp < slow, [run.name, c.reverse, fast, slow, ramp].join(' '))
+      assert.ok(fast < slow, [run.name, c.reverse, fast, slow].join(' '))
+      if (run.fullStairs) {
+        for (const side of [0, 2.25]) {
+          const carry = timeClimb(c, run, 'run', side)
+          const ride = timeClimb(c, run, 'ride', side)
+          assert.ok(carry < ride, [run.name, c.reverse, side, carry, ride].join(' '))
+        }
+      } else assert.ok(timeClimb(c, run, 'ramp') < slow, run.name)
     }
 })
 

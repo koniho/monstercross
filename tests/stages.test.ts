@@ -7,7 +7,7 @@ import { ride } from '../src/game/physics.ts'
 import { FINISH_RATE, Race } from '../src/game/race.ts'
 import { LAPS, neutral, STEP } from '../src/game/rider.ts'
 import { finishPose } from '../src/view/finish.ts'
-import { steer, brakeForBoards, tapForBoard } from './steering.ts'
+import { steer, brakeBeforeCarry, brakeForBoards, tapForBoard } from './steering.ts'
 
 function near(a: number, b: number, tolerance = 1e-6) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < tolerance, a + ' differs from ' + b)
@@ -39,7 +39,7 @@ test('Eight original layouts and weather types. The reverse route retraces the s
       if (route.hasSteps) {
         assert.ok(route.height(route.stairCrest) > route.height(route.stairFoot))
         assert.ok(route.stairs(route.stairFoot + 1, -1))
-        assert.ok(!route.stairs(route.stairFoot + 1, 1))
+        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7].includes(i))
       }
     }
     for (const key of ['boards', 'handups', 'gates'] as const) {
@@ -81,11 +81,12 @@ for (const [i, stage] of stages.entries()) {
         const s = course.local(r.position)
         keys.pedal = race.phase !== 'ready'
         keys.sprint = r.speed > 6
-        keys.carry = course.stairs(s, r.side) || (course.inBog(s, 1) && i > 0)
+        keys.carry = course.shoulderZone(s, r.side, 8) || (course.inBog(s, 1) && i > 0)
         keys.brake = brakeForBoards(race)
         keys.jump = tapForBoard(race)
         keys.boost = r.cans > 0 && s > 54 && s < 67
         keys.steer = steer(race, course.runUpAt(s, 10, 5) ? 1.3 : 0)
+        brakeBeforeCarry(race, keys)
         race.tick(keys)
         if (race.phase === 'coast') {
           if (!locked) {

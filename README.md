@@ -240,11 +240,11 @@ Choose the map marked **Next Cup stage** to score points. You can earn cash and 
 | [Cowbell County](https://koniho.github.io/monstercross/?stage=cowbell-county) | 8 m | Run the first flyover, hop the two planks separately and attack the [Barnstorm trestle](docs/screenshots/barnstorm.webp) after the splash. |
 | [Citadel Grind](https://koniho.github.io/monstercross/?stage=citadel-grind) | 32 m | [Run the wall](docs/screenshots/citadel-wall.webp), brake into [the downhill switchbacks](docs/screenshots/citadel-descent.webp) and cross the [Drawbridge](docs/screenshots/drawbridge.webp). |
 | [Jingle Cross](docs/world-cup.md#03--jingle-cross-iowa-city) | 12.2 m | Choose the steps or the ramp on [Mount Krumpit](docs/screenshots/jingle-krumpit.webp). Sprint through the [sand barn](docs/screenshots/jingle-sand-barn.webp) and under the [Show Ring flyover](docs/screenshots/jingle-show-ring.webp). |
-| [Dune Patrol](https://koniho.github.io/monstercross/?stage=dune-patrol) | 12 m | [Read the wind](docs/screenshots/dune-gust.webp) between the [Storm Pier](docs/screenshots/storm-pier.webp) and the [Sand Ladder](docs/screenshots/sand-ladder.webp). Tire tracks pack the sand and reduce the effect of the crosswind. |
+| [Dune Patrol](https://koniho.github.io/monstercross/?stage=dune-patrol) | 12 m | [Read the wind](docs/screenshots/dune-gust.webp) on the [Storm Pier](docs/screenshots/storm-pier.webp) and run the [Sand Ladder](docs/screenshots/sand-ladder.webp). Tire tracks pack the sand and reduce the effect of the crosswind. |
 | [Blackwater](https://koniho.github.io/monstercross/?stage=blackwater) | 0.5 m | Run the [fresh bogs](docs/screenshots/blackwater-fresh.webp). [Remount on yellow](docs/screenshots/bog-release.webp) or sprint down [ruts cut by the field](docs/screenshots/blackwater.webp). |
-| [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and follow the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
+| [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and hold the inner tracks in the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
 | [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) | 10 m | Stay high on [Cricket Hill](docs/screenshots/cricket-hill.webp). Sprint or carry until riders cut [tracks in the sand](docs/screenshots/montrose-beach.webp). Coasting means a fall. Hold **K** or **Carry** to run if you lose speed. Release on yellow. |
-| [Vegas Inferno](https://koniho.github.io/monstercross/?stage=vegas-inferno) | 14.5 m | Find the gold-edged line, brake for the [flaming triple](#vegas-inferno) and sprint over High Roller. |
+| [Vegas Inferno](https://koniho.github.io/monstercross/?stage=vegas-inferno) | 14.5 m | Find the gold-edged line, brake for the [flaming triple](#vegas-inferno) and run up [High Roller](docs/screenshots/high-roller.webp). |
 
 The [course benchmark](docs/stage-scores.md) scores every route against a fixed 6/10 reference for Cowbell County. It estimates how much the course rewards your choices. The scores come from simulated riders.
 
@@ -258,11 +258,11 @@ On the forward course, start turning left with **A** as you cross the stripe. Ta
 
 A good start helps you get to the inside. The first rider through the checkpoint after the bend earns the $50 holeshot. Reacting before the whistle costs a little time.
 
-**Left steps.** Hold **K** to shoulder the bike before the steps. Keep **W** down and release **K** on yellow for a flying remount. If the bike stops against a step before you finish the lift, you go over the bars. Pedaling through it won’t save you. After any fall on the steps you get up running. You remount normally at the top or on the ramp unless you keep holding **K**.
+**Uphill steps.** On The Wall, Sand Ladder and High Roller, the stairs go all the way across the course in either race direction. Hold **K** to shoulder the bike before the steps. Keep **W** down and release **K** on yellow for a flying remount. If the bike stops against a step before you finish the lift, you go over the bars. Pedaling through it won’t save you. After any fall on the steps you get up running. You remount normally at the top or on the ramp unless you keep holding **K**.
 
-**Right ramp.** Stay right to pedal up. It's a good line when the steps are crowded. Sprint and steer into a rider alongside you to shoulder past. This costs stamina. Loose ground and a heavier rival can make you wobble.
+**Right ramp.** On split climbs, stay right to pedal up. It's a good line when the steps are crowded. Sprint and steer into a rider alongside you to shoulder past. This costs stamina. Loose ground and a heavier rival can make you wobble.
 
-**Downhill steps.** Stay on the bike on the right or take the smooth lane on the left. Your rider levels the pedals, shifts back and absorbs the drops with bent elbows and knees. On phones with vibration, the steps give short taps.
+**Downhill steps.** Ride down any staircase. On split descents, the smooth lane is on the left. Your rider levels the pedals, shifts back and absorbs the drops with bent elbows and knees. On phones with vibration, the steps give short taps.
 
 **Flyover lips.** A flying remount, sprint or boost can lift you off the red-and-white seam across the deck. Line up your landing before you leave the ground. The kick gets smaller when the tape is close. Brake before the seam to stay on the ground. The bike keeps its direction through the air.
 
@@ -312,7 +312,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Hop | Press Space or tap J | Tap A or press Y |
 | Sprint | Hold J | Hold A |
 | Hop while sprinting | Hold J and press Space | Press Y |
-| Shoulder the bike on the left steps | Hold K, release on yellow | Hold B, release on yellow |
+| Shoulder the bike on the steps | Hold K, release on yellow | Hold B, release on yellow |
 | Carry at a safe speed | Hold K | Hold B |
 | Drink Crossed Heart | J + K together or press Shift | X |
 | Pause or resume | Esc or P | Start |
@@ -397,7 +397,7 @@ The unit tests and stage benchmark use Node's TypeScript support. The browser ch
 - [Photo tests](tests/photos.test.ts) drive all 16 routes and put each rider in the photographer’s path. `test:photos` also checks the WebGL shots, flash, pen strokes, one saved frame per race, page turns, touch controls, PNG export, reload and storage fallback. [Journal tests](tests/journal.test.ts) cover all 100 lines, the handwritten alphabet, repeat visits and older photos.
 - [Running tests](tests/stride.test.ts) check each boot from landing to push-off on turns, uneven ground and stair treads. [Downhill tests](tests/downhill.test.ts) compare eight pairs of runs with the same entry speed and steering rules. [Course order tests](tests/sequence.test.ts) cover the full 14-race cycle, reloads, the shop, focus changes and direct links.
 - [Mud tests](tests/mud.test.ts) check tire-only wear, branching routes, AI decisions, fresh starts, grip, and crossing times in dry and rainy conditions.
-- [Elevation tests](tests/elevation.test.ts) compare the picker profiles to the actual lap heights, exercise all 20 stair approaches, and check clearance and visibility at the crossings. [Stair descent tests](tests/descent.test.ts) check that the stairs stay in the same place in reverse and that each tire clears the tread edges. The elevation tests also cover launch, braking, flight and landing in both directions.
+- [Elevation tests](tests/elevation.test.ts) compare the picker profiles to the actual lap heights, exercise all 24 stair approaches, and check clearance and visibility at the crossings. [Stair descent tests](tests/descent.test.ts) check that the stairs stay in the same place in reverse and that each tire clears the tread edges. The elevation tests also cover launch, braking, flight and landing in both directions.
 - [Camera tests](tests/camera.test.ts) check both directions at five screen shapes. They measure plank visibility at three speeds, the camera angle on hills, zoom speed, landing and remount stability, and full course coverage in Fixed.
 - `test:camera` rides every course both ways and samples each lap on four screen shapes at 15, 24, 30, 60 and 120 frames per second, plus a run with dropped frames. It checks the rider, the next nine metres, every plank landing and the zoom rate.
 - `test:browser` drives a complete race with the keyboard and checks key swap confirmation, boosting with J + K, carrying with K, hopping with Space during a sprint, tapping J to hop after a sprint, sideways landings, pause, restart, the flying remount, the barriers, a crash, shopping, persistence and the next race. It puts the player and seven rivals on opposite decks in both directions to check the road, structure and sign fade together only for the player below. It prints the renderer, frame rate and 95th percentile frame interval.

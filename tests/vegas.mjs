@@ -9,6 +9,7 @@ import { audioOutput } from './output.mjs'
 // actual physics, opponents, photo shutters and results screen stay live.
 async function driveVegas() {
   const { steer, brakeForBoards, brakeForDescent, tapForBoard } = await import('/tests/steering.ts')
+  const { unsafeCarry } = await import('/src/game/physics.ts')
   const race = game.race,
     { course, player: r } = race
   const first = course.boards[0],
@@ -49,8 +50,8 @@ async function driveVegas() {
     const approach = first - s
     const near = s > first - 21 && s < last + 2
     const hot = r.lap === 1 && near
-    // Allow a full stock lift before the front tread reaches the flames.
-    const run = r.lap === 2 && s > first - 10.5 && s < last + 1.9
+    // Brake on the approach so the whole stock lift fits before the flames.
+    const run = r.lap === 2 && s > first - 12 && s < last + 1.9
     const hill = course.runUpAt(s, 12, 1)
     const bog = course.bogAt(s, 2)
     const look = s + 4.4 + r.speed * 0.33
@@ -59,8 +60,10 @@ async function driveVegas() {
     hold('KeyW', true)
     hold('ArrowRight', aim > 0.125)
     hold('ArrowLeft', aim < -0.125)
-    hold('KeyS', brakeForDescent(race) || (r.lap === 0 && brakeForBoards(race)))
-    hold('KeyK', run || !!(hill && s > hill.foot - 7.5 && s < hill.crest - 1.6) || !!(bog && s < bog.end - 1))
+    const carry = run || !!(hill && s > hill.foot - 7.5 && s < hill.crest - 1.6) || !!(bog && s < bog.end - 1)
+    const slowForLift = (r.lap === 2 && near && !r.carry && r.speed > 15) || (carry && unsafeCarry(race, r))
+    hold('KeyS', slowForLift || brakeForDescent(race) || (r.lap === 0 && brakeForBoards(race)))
+    hold('KeyK', carry && !slowForLift)
     if (hot && !boost && approach < 18 && approach > 11) {
       hold('ShiftLeft', true)
       boost = true

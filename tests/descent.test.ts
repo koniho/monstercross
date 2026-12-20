@@ -12,7 +12,7 @@ import { steer } from './steering.ts'
 
 const courses = stages.flatMap((_, i) => [new Course(false, i), new Course(false, i, true)])
 
-test('Every climb is the same physical set of steps in reverse, with a smooth lane beside it', () => {
+test('Reversing the lap preserves the physical width and position of every flight', () => {
   let flights = 0
   for (const [index, c] of courses.entries()) {
     const opposite = courses[index ^ 1]
@@ -23,7 +23,9 @@ test('Every climb is the same physical set of steps in reverse, with a smooth la
       for (let i = 0; i < count; i++) {
         const s = down.foot + (i + 0.5) * step
         assert.equal(c.flightAt(s + c.length, 2), down)
-        assert.equal(c.flightAt(s, -2), undefined)
+        assert.equal(c.flightAt(s, -2), up.fullStairs ? down : undefined)
+        assert.equal(c.flightAt(s, 0), up.fullStairs ? down : undefined)
+        assert.ok(!c.stairs(s, -2) && !c.stairs(s, 0))
         assert.ok(!c.stairs(s, 2) && !c.shoulderZone(s, 2))
         assert.equal(opposite.flightAt(c.length - s, -2), up)
         assert.ok(opposite.stairs(c.length - s, -2))
@@ -37,12 +39,34 @@ test('Every climb is the same physical set of steps in reverse, with a smooth la
   assert.equal(flights, 24)
 })
 
+test('A full flight rattles both wheels on the left and centre too, with no forced dismount', () => {
+  for (const c of courses) {
+    for (const { name, descent } of c.runUps) {
+      if (!descent.fullStairs) continue
+      for (const side of [-2, 0]) {
+        const race = new Race(c, freshProfile(), 3)
+        const r = race.player
+        Object.assign(r, { position: descent.crest + 1, side, speed: 10, launched: true })
+        const f = c.frame(r.position, side)
+        assert.ok(descentPose(c, r, f, Math.atan(f.slope), true)?.brace, name)
+        for (let k = 0; k < 0.3 / STEP; k++) ride(race, r, { ...neutral(), pedal: true, steer: steer(race, side) })
+        assert.ok(
+          race.events.some((e) => e.kind === 'tread'),
+          name,
+        )
+        assert.ok(!r.crash && !r.carry && r.speed > 5, name)
+      }
+    }
+  }
+})
+
 test('Riding all 24 descents keeps speed and rolls the tyres over the edges without a forced dismount', () => {
   for (const c of courses)
     for (const { descent: flight, name } of c.runUps) {
       const race = new Race(c, freshProfile(), 3)
       const r = race.player
-      Object.assign(r, { position: flight.crest - 0.25, speed: 10, side: 2.1, launched: true })
+      // On a summit without a flat deck the last uphill tread ends at the crest.
+      Object.assign(r, { position: flight.crest + 0.01, speed: 10, side: 2.1, launched: true })
       for (let n = 0; n < 3 / STEP && r.position < flight.foot + 1; n++) {
         ride(race, r, {
           ...neutral(),
