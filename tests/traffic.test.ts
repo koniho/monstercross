@@ -3,12 +3,14 @@ import { test } from 'node:test'
 import { Course } from '../src/game/course.ts'
 import { wheelReach } from '../src/game/barriers.ts'
 import { TAU } from '../src/game/math.ts'
+import { door, doorContact } from '../src/game/parked.ts'
 import { ride } from '../src/game/physics.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { fountain } from '../src/game/riverfront.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
 import { chaseRadius, dogAt } from '../src/game/traffic.ts'
+import { steer } from './steering.ts'
 
 const routes = [new Course(false, 'alley'), new Course(false, 'alley', true)]
 const pedal = { ...neutral(), pedal: true }
@@ -19,6 +21,100 @@ function solo(course: Course, position: number, side: number) {
   Object.assign(race.player, { launched: true, position, side, speed: 16, groundSpeed: 16 })
   return race
 }
+
+test('Dogs cut across the current leader, commit to that line and vary their run by race', () => {
+  for (const course of routes) {
+    let error = 0,
+      passive = 0
+    const paths = new Set<number>()
+    for (const [i, site] of course.city!.crossings.entries()) {
+      for (let n = 0; n < 12; n++) {
+        const time = 78 + n * 0.53
+        const side = n % 2 ? -1.7 : 1.7
+        const before = site.s - 34
+        const results = []
+        for (const id of [0, 1]) {
+          const race = new Race(course, freshProfile(), 719 + n * 941)
+          const t = race.traffic!
+          const first = race.riders[id]
+          Object.assign(first, { position: before, speed: 16, yaw: 0, side })
+          t.update(time, before, race.riders)
+          assert.deepEqual(t.dogs[i], dogAt(site, time))
+          // One leader swerves after the dog commits. Neither rider is tracked again.
+          if (id) first.side *= -1
+          let last = { ...t.dogs[i] }
+          for (let frame = 1; frame <= 255; frame++) {
+            first.position = before + (16 * frame) / 120
+            t.update(time + frame / 120, first.position, race.riders)
+            const next = t.dogs[i]
+            assert.ok(Math.hypot(next.s - last.s, next.side - last.side) < 0.16, 'no teleport')
+            last = { ...next }
+          }
+          results.push(last)
+        }
+        assert.deepEqual(results[0], results[1])
+        paths.add(Math.round(100 * (results[0].s - site.s)))
+        error += Math.abs(results[0].side - side)
+        passive += Math.abs(dogAt(site, time + 34 / 16).side - side)
+      }
+    }
+    assert.ok(paths.size > 16)
+    assert.ok(error < passive * 0.5, 'dogs should intercept the lead line more often than a fixed loop')
+  }
+})
+
+test('Parked cars after Lower Wacker signal before opening, leave a passing lane and close for a waiting rider', () => {
+  for (const course of routes) {
+    const city = course.city!
+    assert.equal(city.parking.length, 5)
+    for (const [index, spot] of city.parking.entries()) {
+      const { s, side } = spot
+      assert.ok(s > course.lower!.end && s < course.length - 28)
+      assert.ok(!course.shortcut(s) && city.lines.every((line) => s < line.start - 10 || s > line.stop + 10))
+      const race = solo(course, s - 20, 0),
+        t = race.traffic!,
+        car = t.cars[index],
+        r = race.player
+      assert.ok(Math.abs(side) + car.halfWidth <= course.width(s))
+      t.update(10, r.position, race.riders)
+      assert.ok(car.blink && car.angle === 0)
+      t.update(10.5, r.position, race.riders)
+      assert.equal(car.angle, 0)
+      t.update(10.7, r.position, race.riders)
+      assert.ok(car.angle > 0 && car.angle < door.angle)
+      t.update(11, r.position, race.riders)
+      assert.equal(car.angle, door.angle)
+      assert.ok(doorContact(car, r, s))
+      r.yaw = Math.PI
+      assert.ok(doorContact(car, r, s))
+      r.side = -Math.sign(side) * 1.5
+      assert.ok(!doorContact(car, r, s))
+      r.side = r.yaw = 0
+      t.update(12.1, r.position, race.riders)
+      assert.ok(!car.blink && !car.angle && !doorContact(car, r, s))
+    }
+  }
+})
+
+test('A moving rider gets doored on the inside line, can brake to wait or pass wide at speed', () => {
+  for (const course of routes)
+    for (const [i, car] of course.city!.parking.entries())
+      for (const line of ['inside', 'wide', 'wait']) {
+        const side = line === 'wide' ? -1.5 * Math.sign(car.side) : Math.sign(car.side) * 0.65
+        const race = solo(course, car.s - 12, side)
+        const r = race.player
+        r.speed = r.groundSpeed = 12
+        for (let frame = 0; frame < 650 && !r.crash && r.position < car.s + 3; frame++)
+          race.tick(
+            line === 'wait' && race.time < 2
+              ? { ...neutral(), brake: true }
+              : { ...neutral(), pedal: race.time > 0.6, steer: steer(race, side, 1, false) },
+          )
+        assert.ok(race.traffic!.cars[i].signal !== undefined || race.time > 3.2)
+        if (line === 'inside') assert.ok(r.crash && r.overBars, 'door at ' + car.s)
+        else assert.ok(!r.crash && r.position >= car.s + 3, line + ' at ' + car.s)
+      }
+})
 
 test('Riders circle the fountain, then follow the curved drive below street level in either direction', () => {
   const [a, b] = routes

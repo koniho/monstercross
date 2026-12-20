@@ -6,11 +6,11 @@ import type { Race } from '../src/game/race.ts'
 
 // Test-only driver. Aim at a point down the road and issue ordinary
 // steering inputs. Never write to a rider's position or direction.
-export function steer(race: Race, target = 0, direction = 1) {
+export function steer(race: Race, target = 0, direction = 1, avoidTraffic = true) {
   const { player: r, course } = race
   const a = course.frame(r.position, r.side)
   const look = direction * (4.4 + 0.33 * r.speed)
-  if (race.traffic) target = race.traffic.aim(r, course.local(r.position), look, target, race.time)
+  if (race.traffic && avoidTraffic) target = race.traffic.aim(r, course.local(r.position), look, target, race.time)
   const b = course.frame(r.position + look, target)
   const dx = b.x - a.x,
     dz = b.z - a.z

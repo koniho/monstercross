@@ -232,10 +232,17 @@ function lap(reverse: boolean, route: 'street' | 'dry' | 'slick' | 'missed', pac
     const cut = course.shortcut(next)
     keys.pedal = race.phase !== 'ready'
     const lane = course.shortcut(r.position)
-    keys.steer = steer(race, takeCuts && cut ? cut.aim(course, next, route === 'dry') : 0)
+    const park = r.position >= course.park!.start - 12 && r.position < course.park!.end + 4
+    keys.steer = steer(race, takeCuts && cut ? cut.aim(course, next, route === 'dry') : 0, 1, !park)
     keys.brake = !!lane && takeCuts && r.position > lane.leave - 19 && r.position < lane.leave - 8 && r.speed > 15.5
     keys.sprint = !keys.brake
-    keys.jump = (!lane || route !== 'missed') && tapForBoard(race)
+    // Keep the park line consistent when comparing shortcut times.
+    const dog =
+      park &&
+      race.traffic!.dogs.some(
+        ({ s }, i) => s > r.position && (s + course.city!.crossings[i].s) / 2 - r.position < r.speed * 0.32,
+      )
+    keys.jump = ((!lane || route !== 'missed') && tapForBoard(race)) || (dog && !r.jump && !r.hopDelay)
     const falling = r.crash
     const oiled = r.oil
     const here = course.frame(r.position, r.side)

@@ -1,4 +1,5 @@
 import type { Race } from '../game/race.ts'
+import { door, type ParkedCar } from '../game/parked.ts'
 import { busBody, type Bus } from '../game/traffic.ts'
 import { fountain } from '../game/riverfront.ts'
 import { TAU } from '../game/math.ts'
@@ -62,6 +63,61 @@ function bus(b: Batch, vehicle: Bus) {
   for (const half of [-1, 1]) b.box(yellow, -l - 0.02, 2.1 + half * 0.21, 0, 0.08, 0.2, 1.42, -half * 0.34)
 }
 
+function parked(b: Batch, car: ParkedCar, index: number) {
+  const { halfWidth: w, halfLength: l, angle, blink } = car
+  const side = Math.sign(car.side)
+  const paint = [yellow, '#e53753', '#05bbaa', '#8776ed', yellow][index]
+  const chrome = '#a8b4c3'
+  b.box(ink, 0, 0.5, 0, 2 * l, 0.4, 2 * w)
+  b.box(paint, 0, 0.89, 0, 2 * l - 0.08, 0.64, 2 * w - 0.03)
+  b.box(glass, -0.19, 1.5, 0, 2.92, 0.73, 1.87)
+  b.box(paint, -0.23, 1.91, 0, 2.48, 0.14, 1.95)
+  for (const sign of [-1, 1]) {
+    b.box(paint, -0.48, 1.5, sign * 0.94, 0.15, 0.75, 0.12)
+    b.box(paint, -1.49, 1.51, sign * 0.94, 0.25, 0.79, 0.13, 0, 0, -0.23)
+    b.box('#86b8c5', -0.93, 1.65, sign * 0.95, 0.65, 0.09, 0.04)
+    b.box(chrome, sign * (l - 0.04), 0.56, 0, 0.16, 0.14, 1.89)
+    b.box(ink, sign * l, 0.9, 0, 0.06, 0.31, 1.35)
+    b.box(cream, sign * (l + 0.04), 0.83, 0, 0.03, 0.19, 0.45)
+    for (const axle of [-1.56, 1.57]) {
+      b.part('disc', ink, axle, 0.44, sign * (w - 0.1), 0.47, 0.32, 0.47, Math.PI / 2)
+      b.part('disc', chrome, axle, 0.44, sign * (w + 0.073), 0.253, 0.06, 0.253, Math.PI / 2)
+      b.part('disc', ink, axle, 0.44, sign * (w + 0.11), 0.106, 0.03, 0.106, Math.PI / 2)
+    }
+    for (const edge of [-1, 1]) {
+      b.box(sign < 0 ? '#f32248' : cream, sign * l, 0.96, edge * 0.7, 0.09, 0.28, 0.43)
+      b.box(blink ? '#fff395' : '#dd551a', sign * (l - 0.07), 1.09, edge * 0.91, 0.22, 0.21, 0.28)
+    }
+  }
+  if (paint === yellow) {
+    b.box(ink, -0.04, 2.11, 0, 0.42, 0.27, 1.09)
+    b.box(cream, -0.04, 2.15, 0, 0.45, 0.19, 0.98)
+    for (let i = 0; i < 8; i++) b.box(ink, 1.52 + (i % 2) * 0.226, 1.22, (i - 3.5) * 0.226, 0.225, 0.046, 0.225)
+  }
+  // Dark door recess, hinged metal panel and a bright strip on its free edge.
+  const span = door.length
+  b.box(ink, door.hinge - span / 2, 1.11, -side * w, span, 1.25, 0.04)
+  b.push(door.hinge, 0, -side * w, 0, -side * angle)
+  b.box(paint, -span / 2, 0.88, 0, span, 0.72, 0.103)
+  b.box(glass, -span / 2, 1.52, 0, span - 0.055, 0.59, 0.084)
+  b.box(paint, -span / 2, 1.85, 0, span, 0.092, 0.103)
+  b.box(ink, -0.12, 1.32, -side * 0.157, 0.24, 0.183, 0.29)
+  b.box(paint, -0.08, 1.52, 0, 0.15, 0.6, 0.097)
+  b.box(chrome, 0.29 - span, 1.04, -side * 0.063, 0.32, 0.092, 0.066)
+  b.box(ink, 0.045 - span, 1.21, 0, 0.15, 1.42, 0.161)
+  for (let i = 0; i < 3; ++i) b.box('#ffdc27', 0.042 - span, 0.69 + 0.464 * i, 0, 0.166, 0.225, 0.18)
+  b.pop()
+  if (blink) {
+    // A pair of flashing hazard lamps visible above a pack from either end.
+    for (const end of [-1, 1]) {
+      b.push(2.47 * end, 1.31, -side * 1.05)
+      for (const spoke of [-0.78, 0.78]) b.box('#fff467', 0, 0, 0, 1.27, 0.128, 0.16, 0, spoke)
+      b.ball('#fff8cd', 0, 0.05, 0, 0.285)
+      b.pop()
+    }
+  }
+}
+
 const coats = [
   ['#bd6328', '#432637', '#00ddcf'],
   ['#d9c6b6', '#6e4d48', '#f32c73'],
@@ -112,6 +168,29 @@ function dog(b: Batch, index: number, time: number, speed: number) {
 export function drawTraffic(b: Batch, shadow: Batch, race: Race, motion: boolean) {
   const { course, traffic, player, time } = race
   if (!traffic) return
+  for (const [i, car] of traffic.cars.entries()) {
+    if (Math.abs(course.gap(car.s, player.position)) > 72) continue
+    const f = course.frame(car.s, car.side)
+    b.push(f.x, f.y, f.z, 0, -f.yaw)
+    parked(b, car, i)
+    b.pop()
+    // The roof can hide the driver on the far curb. Give both approaches
+    // a readable flash above the car from the first blink until it closes.
+    if (car.signal !== undefined && time - car.signal < 1.97) {
+      b.push(f.x, f.y + 3.65 + (car.blink ? 0.14 : 0), f.z, -0.68)
+      b.box(ink, 0, 0, 0, 1.68, 1.68, 0.12, 0, 0, Math.PI / 4)
+      b.box(car.blink ? yellow : '#ff6534', 0, 0, 0.08, 1.39, 1.39, 0.08, 0, 0, Math.PI / 4)
+      b.box(ink, 0, 0.22, 0.15, 0.29, 0.81, 0.09)
+      b.box(ink, 0, -0.46, 0.15, 0.29, 0.27, 0.09)
+      b.pop()
+    }
+    shadow.push(f.x, f.y + 0.038, f.z, 0, -f.yaw)
+    shadow.box('#211e35', 0, 0, 0, car.halfLength * 2, 0.02, car.halfWidth * 2)
+    shadow.push(door.hinge, 0, -Math.sign(car.side) * car.halfWidth, 0, -Math.sign(car.side) * car.angle)
+    shadow.box('#211e35', -door.length / 2, 0, 0, door.length, 0.02, 0.22)
+    shadow.pop()
+    shadow.pop()
+  }
   for (const vehicle of traffic.buses) {
     if (Math.abs(course.gap(vehicle.s, player.position)) > 94) continue
     const f = course.frame(vehicle.s, vehicle.side)

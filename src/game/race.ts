@@ -105,7 +105,7 @@ export class Race {
     view: 'race' | 'title' | { difficulty: number } = 'race',
   ) {
     this.course = course
-    if (course.city) this.traffic = new Traffic(course.city)
+    if (course.city) this.traffic = new Traffic(course.city, seed)
     this.adaptive = !course.practice && view !== 'title'
     if (this.adaptive) this.photographer = new Photographer(course, photoSpots(course))
     const random = randomSource(seed)
@@ -264,7 +264,7 @@ export class Race {
     let front = this.player.position
     for (const r of this.riders) front = Math.max(front, r.position)
     front = Math.min(front, this.course.laps * this.course.length)
-    this.traffic?.update(this.time, front)
+    this.traffic?.update(this.time, front, this.riders)
     const remaining = this.course.laps * this.course.length - front
     const deficit = front - this.player.position
     for (const r of this.riders) {

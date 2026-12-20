@@ -68,7 +68,7 @@ function startBoost(r: Rider, seconds: number) {
   r.wheelie = 0.28
 }
 
-function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank' | 'dog') {
+function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank' | 'dog' | 'door') {
   const wheels = r.id ? p.difficulty : p.levels[part.wheels]
   const base = obstacle === 'stairs' ? 0.96 - wheels * 0.045 : 0.76 - wheels * 0.057
   // Read impact speed before stopping the bike. On stairs the risers
@@ -1014,10 +1014,15 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Reference pace is independent of the sprint input and temporary boosts.
   const sprintPace = (cruise + sprintBonus) * roll * pace
   if (p.traffic?.hitsDog(course, r)) overTheBars(p, r, sprintPace, 'dog')
+  else if (p.traffic?.hitsDoor(course, r)) {
+    p.emit('rail', r.id, 1)
+    if (isRunning(r)) crash(p, r)
+    else overTheBars(p, r, sprintPace, 'door')
+  }
   return sprintPace
 }
 
-function overTheBars(p: Physics, r: Rider, sprintPace: number, cause: 'dog' | 'plank') {
+function overTheBars(p: Physics, r: Rider, sprintPace: number, cause: 'dog' | 'plank' | 'door') {
   // Keep a floor on the reference so deep sand cannot turn a jog into a launch.
   const ratio = r.speed / Math.max(16.5, sprintPace)
   const short = 1 - smooth((ratio - 0.6) / 0.23)
