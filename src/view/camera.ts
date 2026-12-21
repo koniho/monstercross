@@ -217,6 +217,7 @@ export class RaceCamera {
   private automatic = true
   private zoom = 0
   private pitch = 0
+  private bank = 0
   private blend = 1
   private barrierSize = { width: 0, height: 0 }
   private retry = 0
@@ -312,6 +313,7 @@ export class RaceCamera {
     const hill = course.hill
     const s = course.local(r.position)
     let reveal = 0
+    let bank = 0
     if (motion && !course.practice && !course.deckAt(s) && r.launched) {
       if (hill && s >= hill.start && s <= hill.end) {
         const rise = Math.min(48, (hill.crest - hill.start) * 0.65)
@@ -319,20 +321,31 @@ export class RaceCamera {
         const strength = course.mountain ? 1 : course.stage === 0 ? 0.64 : 0.8
         const valley = 1 - 0.31 * smooth((s - hill.crest - 6) / 35)
         reveal = strength * smooth((s - hill.start) / rise) * smooth((hill.end - s) / drop) * valley
-      } else if (course.highBank) {
-        // The second summit sits on the traverse beyond the main wall.
+      } else if (course.highBank && course.stage !== 1) {
         reveal = 0.52 * smooth((course.height(s) - 6.5) / 8)
       } else if (!hill || course.stage === 3) {
         const mound = course.stage === 4 ? 0.14 : 0.34
         reveal = mound * smooth(course.height(s) / (course.stage === 4 ? 0.55 : 2.6))
+      }
+      if (course.stage === 1) {
+        // Namur's crossfall is clearest 20 m past the foot of The Wall,
+        // before the summit turns edge-on. Frame that same slope both ways.
+        const at = course.reverse ? course.traverse.end - s : s - course.traverse.start
+        bank = smooth(1 - Math.abs(at - 20) / 40)
+        reveal = Math.max(reveal, bank)
       }
       reveal *= 1 - smooth((55 - gap) / 38) * smooth((gap + 58) / 22)
     }
     // A steady three-quarter view shows the trusses and the second
     // facade of each tower. Keep the compass fixed across both bridges.
     if (course.alley) reveal = streetPitch
-    if (changed || !motion) this.pitch = reveal
-    else if (!r.jump && !r.crash && !hold) this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
+    if (changed || !motion) {
+      this.pitch = reveal
+      this.bank = bank
+    } else if (!r.jump && !r.crash && !hold) {
+      this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
+      this.bank += clamp(bank - this.bank, -dt * 0.5, dt * 0.5)
+    }
     // Keep the whole plank set in view and preserve the minimum sight
     // distance when both the climb and a slow rider bring the lens in.
     const minHeight = touch ? phoneHeight : 0
@@ -343,6 +356,7 @@ export class RaceCamera {
       ? Math.max(22, this.barrierSize.height, (portrait ? 48 : 32) / aspect, this.barrierSize.width / aspect)
       : Math.max(54, 70 / aspect)
     let desired = Math.max(minHeight, mix(cruise * (1 - (touch ? 0.084 : 0.19) * this.pitch), wide, barriers))
+    if (!touch) desired *= 1 - 0.3 * this.bank
     // Centre the starting rows between the thumbs. In town the player
     // can also ride back through the start, into negative race distance.
     const rollout = phone ? smooth(((course.alley ? Math.abs(r.position) : r.position) + 3.5) / 16) : 1
@@ -354,7 +368,9 @@ export class RaceCamera {
       desired += 3.5 * this.pitch * smooth((s - hill.crest + 14) / 10)
     const here = course.frame(r.position, r.side)
     const z = plane(here)
-    const bearing = this.pitch * hillsideAngle[course.stage]
+    // Look up the high line from the muddy side. Only the part of the
+    // descent outside that sweep still faces the main hill.
+    const bearing = (this.pitch - this.bank) * hillsideAngle[course.stage] + 0.74 * this.bank
     // Fitting the whole city on one screen makes the bike only a few
     // pixels tall. Reduce Motion keeps the same framing all the way
     // through town, with no camera cuts, zoom or swings at junctions.

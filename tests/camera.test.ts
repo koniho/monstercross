@@ -126,9 +126,12 @@ test('The hill angle pivots on the rider, eases and holds through jumps and remo
     const cam = new RaceCamera()
     const r = race.player
     const { start, crest, end } = course.hill!
+    // The Wall and the traverse share a valley and one continuous camera move.
+    const entry = course.stage === 1 ? Math.min(start, course.traverse.start) : start
+    const exit = course.stage === 1 ? Math.max(end, course.traverse.end) : end
     Object.assign(r, { launched: true, speed: 18, side: 1.9 })
     let previous = 0
-    for (let s = start - 10; s < end + 15; s += 0.3) {
+    for (let s = entry - 10; s < exit + 15; s += 0.3) {
       Object.assign(r, { position: s, jump: s > start + 18 && s < start + 25 ? 1 : 0 })
       const view = cam.update(race, 1.6, false, true, 1 / 60, true)
       const f = course.frame(s, r.side)
@@ -147,6 +150,39 @@ test('The hill angle pivots on the rider, eases and holds through jumps and remo
     r.position = crest
     assert.equal(cam.update(race, 1.6, false, true, 1 / 60, false).pitch, 0)
     assert.deepEqual(cam.update(race, 1.6, false, false, 0, true), fixedView(race, 1.6, false))
+  }
+})
+
+test('Citadel shows the drop to the muddy gutter both ways and opens up for the switchback', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 1, reverse)
+    const race = new Race(course, freshProfile(), 1)
+    const r = race.player
+    const { start, end } = course.traverse
+    for (const { aspect, touch } of screens.filter(({ aspect }) => aspect > 1)) {
+      const cam = new RaceCamera()
+      Object.assign(r, { launched: true, speed: 15, side: -1.4 * course.lowSide })
+      let previous: View | undefined
+      for (let s = start - 30; s < end + 30; s += r.speed / 60) {
+        r.position = s
+        const view = cam.update(race, aspect, touch, true, 1 / 60, true)
+        if (previous) assert.ok(Math.abs(view.bearing! - previous.bearing!) < 0.012)
+        previous = view
+        const at = reverse ? end - s : s - start
+        if (at > 46 && at < 55) assert.ok(view.pitch! < 0.45)
+        if (at < 20 || at > 26) continue
+        const here = course.frame(s, r.side)
+        const edge = course.lowSide * course.width(s)
+        const high = screenOffset(view, here, course.frame(s, -edge))
+        const low = screenOffset(view, here, course.frame(s, edge))
+        assert.ok(low.x > high.x)
+        assert.ok(low.y - high.y > 0.16 * view.height)
+      }
+      r.position = reverse ? end - 25 : start + 25
+      const still = cam.update(race, aspect, touch, true, 1 / 60, false)
+      assert.equal(still.pitch, 0)
+      assert.equal(still.bearing, 0)
+    }
   }
 })
 
