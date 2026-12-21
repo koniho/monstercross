@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.12 and 10.00. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
+**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.12 and 9.90. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -20,7 +20,7 @@ node scripts/steering-bench.ts
 node --test tests/stage-lines.test.ts tests/elevation.test.ts tests/descent.test.ts tests/mud.test.ts tests/montrose.test.ts
 ```
 
-Use `npm run test:stages` to run the benchmark and the separate thumb control check. The baseline option scores the [original recorded measurements](stage-before.json) through the same formula without requiring an older checkout. A normal run simulates all sixteen routes and exits unsuccessfully if a redesigned route misses the target or a hard check. The JSON option includes per-seed results, every rider's time, raw speed percentiles, tape hits and point contributions. For courses with a main climb, `line.hill` also gives first-lap distances, ride times and seconds on the bank. The pace report times every route in clear weather and again in its usual conditions. The beach trial isolates the cost of riding and carrying. The last command checks the mechanics in isolation and repeats all fourteen routes outside Cowbell County with level-three parts and experienced opponents.
+Use `npm run test:stages` to run the benchmark and the separate thumb control check. The baseline option scores the [original recorded measurements](stage-before.json) through the same formula without requiring an older checkout. A normal run simulates all eighteen routes and exits unsuccessfully if a redesigned route misses the target or a hard check. The JSON option includes per-seed results, every rider's time, raw speed percentiles, tape hits and point contributions. For courses with a main climb, `line.hill` also gives first-lap distances, ride times and seconds on the bank. The pace report times every route in clear weather and again in its usual conditions. The beach trial isolates the cost of riding and carrying. The last command checks the mechanics in isolation and repeats all sixteen routes outside Cowbell County with level-three parts and experienced opponents.
 
 ## Definition set before tuning
 
@@ -39,7 +39,7 @@ For each route use the following raw points. Clamp every fraction to [0, 1] befo
 
 B is the original raw forward Cowbell total, frozen at 6.946135606984913. Convert raw total R to 6R/B for R ≤ B, or 6 + 4(R − B)/(10 − B) otherwise. The conversion pins 0, 6 and 10, preserves rank, and applies uniformly to all routes and both runs.
 
-**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. The three-lap time limit is 140 seconds on the other courses and 175 seconds at Hoogerheide. That keeps the same minimum pace on the new 655 m lap as on the old 524 m lap. In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
+**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. Players can take as long as they need to finish. The automated test stops after 140 simulated seconds to catch stalled riders. It scales that check with lap length at Jingle Cross (about 164 s for 627 m) and Hoogerheide (175 s for 655 m). In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
 
 The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
 
@@ -55,8 +55,8 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | Cowbell County R | steep 32.2% | 82.83 | 79.57 | 3.9% | 9.02 | 13.81 | 12 | 59.2% | 105.77 | 8.09 | 7.49 | pass |
 | Citadel Grind F | steep 62.4% | 138.43 | 120.65 | 12.8% | 10.31 | 13.15 | 12 | 84.8% | 136.66 | 9.54 | 9.40 | pass |
 | Citadel Grind R | steep 62.2% | 136.54 | 116.93 | 14.4% | 11.48 | 13.57 | 12 | 69.6% | 138.31 | 9.64 | 9.53 | pass |
-| Jingle Cross F | steep 31.6% | 119.63 | 99.30 | 17.0% | 13.30 | 16.13 | 12 | 59.2% | 139.39 | 9.61 | 9.49 | pass |
-| Jingle Cross R | steep 31.5% | 107.76 | 102.36 | 5.0% | 11.26 | 15.64 | 12 | 55.8% | 137.24 | 8.61 | 8.18 | pass |
+| Jingle Cross F | steep 40.5% | 136.45 | 120.36 | 11.8% | 14.17 | 15.63 | 12 | 52.9% | 163.64 | 9.81 | 9.76 | pass |
+| Jingle Cross R | steep 40.5% | 129.15 | 123.57 | 4.3% | 13.17 | 15.23 | 12 | 54.7% | 159.49 | 8.69 | 8.29 | pass |
 | Dune Patrol F | sand 67.9% | 95.45 | 89.44 | 6.3% | 10.29 | 13.17 | 12 | 74.2% | 106.68 | 9.01 | 8.70 | pass |
 | Dune Patrol R | sand 68.4% | 94.45 | 88.23 | 6.6% | 10.63 | 13.35 | 12 | 75.3% | 107.22 | 9.15 | 8.88 | pass |
 | Blackwater F | mud 55.6% | 106.32 | 92.78 | 12.7% | 4.64 | 13.77 | 12 | 65.4% | 108.08 | 9.12 | 8.85 | pass |
@@ -77,9 +77,9 @@ Run `node scripts/stage-bench.ts --cup` to compare 20 forward Cups on stock equi
 | Tuning | Purchases | Stage wins out of 120 | Mean lead over fastest rival | Won all six stages | Cup titles |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Previous | None | 115 | 6.39 s | 17 | 20 |
-| Current | None | 85 | 2.95 s | 2 | 20 |
+| Current | None | 85 | 2.57 s | 2 | 20 |
 | Previous | One per round | 120 | 9.77 s | 20 | 20 |
-| Current | One per round | 112 | 4.63 s | 12 | 20 |
+| Current | One per round | 112 | 4.32 s | 12 | 20 |
 
 The current runs include the pack’s response to gaps and the new stamina penalties for all riders. Going over the bars empties the reserve. A full sprint can throw a rider about twice as far as a normal approach. The hardest hits take 2.5 times as long to recover from as a slow tumble. Stalling on steps always counts as a low-speed impact. When the approach gets crowded, rivals shoulder before the first plank and run the whole set. On mountain courses, chasing rivals who miss a hop can run the next set. Rolling or falling in sand costs 30% of the stamina left. Recovery starts when the rider gets up.
 
@@ -139,6 +139,7 @@ The solo line rider pedals a stock bike, takes the stairs where available and re
 | --- | ---: | ---: | ---: | ---: |
 | Cowbell County | 8 m | 39 m in 3.53 s | 36 m in 2.50 s | 3.33 s |
 | Citadel Grind | 32 m | 114 m in 10.37 s | 133 m in 7.83 s | 7.50 s |
+| Jingle Cross | 30 m | 72 m in 7.94 s | 83 m in 3.75 s | 2.33 s |
 | Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.82 s | — |
 | Frostbite Pass | 23 m | 124 m in 10.55 s | 105 m in 6.47 s | — |
 | Montrose Cross | 10 m | 48 m in 3.91 s | 55 m in 3.27 s | 4.23 s |
@@ -208,7 +209,7 @@ The [thumb control test](../scripts/stage-touch.ts) runs separately from the sco
 
 All 54 slower-reaction runs finished in **84.4 to 141.1 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
 
-The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. At Jingle Cross the driver stayed clear of the tape going forward. In reverse the longest contact lasted 0.41 seconds. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
+The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. At Jingle Cross the longest contact lasted 0.13 seconds forward and 0.27 seconds in reverse. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
 
 At Montrose the rider finished first or second in both directions. Three laps took 113.9 to 115.9 seconds forward and 111.7 to 116.8 in reverse. Across the six runs the rider spent 66% to 95% of each race within 12 m of a rival.
 

@@ -4,9 +4,9 @@ import { carryLimit } from '../src/game/physics.ts'
 import { part } from '../src/game/profile.ts'
 import type { Race } from '../src/game/race.ts'
 
-// Give the extended Hoogerheide lap the same tail-of-pack pace
-// requirement as its 524 m predecessor. Other tracks keep their budget.
+// Keep the required tail-of-pack pace when a course gets longer.
 export function raceTimeLimit(course: Race['course']) {
+  if (course.sandBarn) return (140 * course.length) / 534
   return course.stage === 8 ? (140 * course.length) / 524 : 140
 }
 

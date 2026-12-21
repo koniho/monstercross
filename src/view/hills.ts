@@ -81,6 +81,14 @@ export function hillside(course: Course) {
       const rock = 0.66 * Math.sin(i * 1.3 + j * 0.73) + 0.55 * Math.cos(j * 1.16 - i * 0.52)
       const fold = Math.sin(i * 0.29 + j * 0.13) * Math.cos(j * 0.33 - 0.16 * i)
       height[k] = Math.max(0, Math.min(ceiling[k], h + smooth(h / 2.8) * (shelf + rock + 2.2 * fold) * roughness))
+      // Krumpit's east bluff ends at the level silo yard. Preserve the
+      // smaller spur south of the yard and the climb's full grassy verge.
+      if (course.sandBarn) {
+        const x = x0 + i * step,
+          z = z0 + j * step
+        const bluff = Math.max(0, -x - 20) * 2.1
+        height[k] = mix(height[k], Math.min(height[k], bluff), smooth((-z - 25) / 12))
+      }
       // Cricket Hill ends at the pavement on the east and the lake on
       // the north. The two edges of the park are level with the road.
       if (course.beach) {

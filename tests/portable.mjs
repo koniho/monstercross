@@ -125,6 +125,31 @@ try {
   assert.equal(await page.evaluate(() => typeof window.game), 'undefined')
   assert.deepEqual(errors, [])
   console.log('Portable build loaded offline, started, raced, and paused without external requests.')
+
+  // The Mac shell injects this flag at document start. The policy's own
+  // HTML must survive packaging alongside the credits and work offline.
+  await page.addInitScript(() => {
+    window.monsterCrossMac = true
+  })
+  await page.reload()
+  await page.waitForSelector('canvas', { timeout: 7000 })
+  await page.keyboard.press('h')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('j')
+  // Wait for the close handler to restore game input and remove the node.
+  // The dialog drops out of the accessibility tree one frame earlier.
+  const policy = page.locator('dialog[aria-label="Privacy Policy"]')
+  await policy.waitFor({ timeout: 3500 })
+  assert.match(await policy.locator('main').innerText(), /Support and privacy requests/)
+  assert.equal(await policy.locator('a').count(), 0)
+  await page.keyboard.press('Escape')
+  await policy.waitFor({ state: 'detached', timeout: 3500 })
+  await page.keyboard.press('j')
+  await policy.waitFor({ timeout: 3500 })
+  await policy.getByRole('button', { name: 'Back to controls' }).click()
+  await policy.waitFor({ state: 'detached', timeout: 3500 })
+  assert.deepEqual(errors, [])
+  console.log('Mac privacy policy opened and closed offline with keyboard and mouse.')
 } finally {
   await browser.close()
 }

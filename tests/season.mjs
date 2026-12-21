@@ -85,20 +85,25 @@ try {
     await action('j', 'play')
     await wait('opening')
     await action('k', 'riders')
-    if (!mobile) {
-      await wait('race')
-      assert.ok(await page.evaluate(() => game.introTraining && !game.season))
-      await page.keyboard.press('Enter')
-    }
+    await wait('race')
+    assert.ok(await page.evaluate(() => game.introTraining && !game.season && !game.reverseUnlocked))
+    await snap('first-ride')
+    await action('Enter', 'riders')
     await wait('riders')
     await action('ArrowRight', 'pick', 1)
     await snap('riders')
-    if (mobile) await action('Tab', 'direction')
+    assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'direction')))
+    await action('t', 'stages')
+    await wait('stages')
+    await snap('first-stages')
+    assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'direction')))
+    await action('Escape', 'back')
+    await wait('riders')
     await action('j', 'startSeason')
     await wait('race')
     assert.deepEqual(
       await page.evaluate(() => [game.race.player.avatar, game.race.course.reverse, game.race.course.laps]),
-      [1, mobile, 3],
+      [1, false, 3],
     )
     await action('Escape', 'pause')
     await wait('pause')
@@ -228,12 +233,10 @@ try {
           )
           await snap('wacker')
         }
-        // The order of the first shoot and Lower Wacker reverses with the lap.
-        if (mobile) await tunnel()
         await page.evaluate(() => rideToCamera())
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
         await snap('photographer')
-        if (!mobile) await tunnel()
+        await tunnel()
       } else {
         assert.equal(current.stage, slot === 6 ? 8 : slot)
         // Render some real exposures. The accelerated clock ordinarily
@@ -338,6 +341,7 @@ try {
     await action('r', 'records')
     await wait('records')
     assert.deepEqual(await page.evaluate(() => game.profile.seasons.records[0]), saved)
+    assert.ok(await page.evaluate(() => game.reverseUnlocked))
     await snap('archive')
     await action(mobile ? 'j' : 'k', mobile ? 'rematch' : 'catUp')
     await wait('race')
@@ -346,7 +350,7 @@ try {
     assert.deepEqual(await page.evaluate(() => [game.bike, game.race.player.avatar, game.race.course.reverse]), [
       { cash: 0, cans: 0, levels: [0, 0, 0, 0] },
       1,
-      mobile,
+      false,
     ])
     await page.close()
   }

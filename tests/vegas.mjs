@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { audioOutput } from './output.mjs'
+import { afterSeason } from './finished-season.ts'
 
 // Ride one complete race in each direction. Run several 60 Hz updates
 // between renders, but send ordinary keyboard events through Input. The
@@ -117,8 +118,9 @@ async function play(page, url, reverse) {
   const screen = (name) => page.waitForFunction((name) => window.game?.screen === name, name, { timeout: 10000 })
   await page.goto(url + '?stage=crossvegas')
   await screen('riders')
+  if (reverse) await page.evaluate((book) => (game.profile.seasons = book), afterSeason().seasons)
   await page.evaluate(() => {
-    game.profile.unlocked = 9
+    game.profile.unlocked = game.profile.cleared.length
   })
   await page.keyboard.press('k')
   await screen('stages')
@@ -187,7 +189,7 @@ async function play(page, url, reverse) {
   assert.deepEqual(result.carries, [0, 1, 2])
   assert.ok(!result.planks.some(([lap]) => lap === 2))
   assert.equal(result.finish, result.record)
-  assert.deepEqual(result.upNext, [8, reverse])
+  assert.deepEqual(result.upNext, [9, reverse])
   assert.equal(result.prints[0], 'Ring of fire')
   assert.ok(result.prints.includes('Snake Eyes'))
   const prints = await page.evaluate(() =>
@@ -207,7 +209,7 @@ async function play(page, url, reverse) {
       !!stage.night,
       stage.peloton.material.customProgramCacheKey().includes(':night:'),
     ]),
-    [8, reverse, 'Winter Sun', false, false],
+    [9, reverse, 'Clear', false, false],
   )
   await snap('daylight')
 }

@@ -43,6 +43,7 @@ test('A normal dismount is safe at the bike limit, including upgrades. Only a fa
       assert.equal(unsafeCarry(race, r), !!extra)
       ride(race, r, { ...controls, carry: true })
       assert.equal(!!r.crash, !!extra)
+      assert.equal(r.carrySlide, !!extra)
       assert.equal(r.carry, !extra)
       assert.equal(r.cans, 1)
       if (!extra) {

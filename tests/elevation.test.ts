@@ -19,7 +19,7 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   for (const c of tracks) {
     const { peak, profile, lapMetres } = preview(c.stage)
     assert.equal(lapMetres, Math.round(c.length))
-    assert.equal(peak, [8, 32, 12.2, 12, 0.5, 23, 10, 14.5, 14.4][c.stage])
+    assert.equal(peak, [8, 32, 30, 12, 0.5, 23, 10, 14.5, 14.4][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
     near(peak, top - c.height(0), 0.051)
@@ -51,9 +51,19 @@ test('Jingle Cross keeps three hill passes, the low mud line and the sand barn i
   for (const reverse of [false, true]) {
     const c = new Course(false, 2, reverse)
     assert.equal(c.hill?.name, 'Mount Krumpit')
-    const summit = c.frame(c.hill!.crest)
-    near(summit.x, -39.6, 0.01)
-    near(summit.z, -26.1, 0.01)
+    const { start: base, crest, end: valley } = c.hill!
+    const summit = c.frame(crest)
+    near(summit.x, -48.7, 0.01)
+    near(summit.z, -66.6, 0.01)
+    near(summit.y, 30, 0.01)
+    assert.ok(crest - base > 70 && valley - crest > 70)
+    assert.ok(summit.y - c.height(base) > 28)
+    assert.equal(treads(c.runUps.find((run) => run.crest === crest)!).count, 25)
+    for (let s = base + 0.5; s < valley - 0.5; s += 0.5) {
+      const slope = c.frame(s).slope
+      assert.ok(Math.abs(slope) < 0.65)
+      if (Math.abs(crest - s) > 0.5) assert.equal(slope > 0, s < crest)
+    }
     assert.ok(c.sandBarn)
     const { start, end } = c.sandBarn
     assert.ok(end - start > 12)

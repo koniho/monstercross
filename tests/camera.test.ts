@@ -186,6 +186,53 @@ test('Citadel shows the drop to the muddy gutter both ways and opens up for the 
   }
 })
 
+test('CrossVegas looks up the Velodrome bank at the apex and stays overhead in the tunnel', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 7, reverse)
+    const race = new Race(course, freshProfile(), 1)
+    const deck = course.flyovers.find((span) => span.bank)!
+    const highSide = Math.sign(deck.bank!)
+    const r = race.player
+    for (const { aspect, touch } of screens.filter(({ aspect }) => aspect > 1)) {
+      for (const speed of [4, 24]) {
+        const cam = new RaceCamera()
+        Object.assign(r, { launched: true, speed, side: highSide * 4 })
+        let previous: View | undefined
+        // Follow the high line through both crossings, in race order.
+        const span = Math.ceil(((Math.abs(deck.tunnel! - deck.top) + 3) * 30) / speed)
+        for (let i = -span; i <= span; i++) {
+          const s = deck.top + (i * speed) / 30
+          r.position = s
+          const view = cam.update(race, aspect, touch, true, 1 / 30, true)
+          if (previous) {
+            assert.ok(Math.abs(view.bearing! - previous.bearing!) < 0.01)
+            assert.ok(Math.abs(view.pitch! - previous.pitch!) < 0.025)
+          }
+          previous = view
+          if (Math.abs(s - deck.tunnel!) < 2) {
+            assert.equal(view.pitch, 0)
+            assert.equal(view.bearing, 0)
+          }
+          if (s < deck.foot || s > deck.end) continue
+          const here = course.frame(s, r.side)
+          const exit = screenOffset(view, here, course.frame(s + 9))
+          assert.ok(Math.max(Math.abs(exit.x) / aspect, Math.abs(exit.y)) < view.height * 0.5)
+          if (i !== 0) continue
+          const edge = highSide * course.width(s)
+          const high = screenOffset(view, here, course.frame(s, edge))
+          const low = screenOffset(view, here, course.frame(s, -edge))
+          assert.ok(high.x > low.x && low.y - high.y > 0.18 * view.height)
+          assert.ok(raceLens(view).sin < 0.43, 'See the bank from below 26 degrees')
+        }
+        r.position = deck.top
+        const still = cam.update(race, aspect, touch, true, 1 / 30, false)
+        assert.equal(still.pitch, 0)
+        assert.equal(still.bearing, 0)
+      }
+    }
+  }
+})
+
 test('Phone Auto comes close on climbs while retaining road ahead during a stall', () => {
   for (const course of courses) {
     if (!course.hill) continue

@@ -1,4 +1,5 @@
 import { Course } from './course.ts'
+import { alleyStage } from './stages.ts'
 
 // Use the same spline as the race, even for the intersection in Wisconsin.
 // Cache the projection so opening the selector doesn't build every 3D venue.
@@ -15,8 +16,9 @@ export type Preview = {
   centerZ: number
   scale: number
 }
-const previews = new Map<number | 'alley', Preview>()
+const previews = new Map<number, Preview>()
 export function preview(stage: number | 'alley') {
+  if (stage === 'alley') stage = alleyStage
   let track = previews.get(stage)
   if (!track) {
     const course = new Course(false, stage)

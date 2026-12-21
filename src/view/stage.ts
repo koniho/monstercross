@@ -23,6 +23,7 @@ import { cyclist } from './bike.ts'
 import { descentPose } from './descent.ts'
 import { stopPose } from './stop.ts'
 import { tumblePlane, tumblePose } from './tumble.ts'
+import { carrySlidePose } from './slide.ts'
 import { stance } from '../game/stride.ts'
 import { riderScale } from './running.ts'
 import { groundDetails, lawn, track, type Track } from './terrain.ts'
@@ -31,6 +32,12 @@ import { CourseTape } from './tape.ts'
 import { fieldPlane, trainingGround } from './field.ts'
 import { Vegas } from './vegas.ts'
 import { flyovers } from './flyover.ts'
+
+const victoryShots = {
+  flap: { angle: 0.32, height: 3.73, fov: 21 },
+  point: { angle: 1.25, height: 3.31, fov: 19 },
+  flex: { angle: 0.32, height: 3.42, fov: 21 },
+}
 
 function sky() {
   const mesh = new T.Mesh(
@@ -421,22 +428,27 @@ export class Stage {
       const elapsed = (race.time - r.finish) / FINISH_RATE
       const near = this.nearCamera
       const side = Math.sign(this.photoAngle)
-      const pose = finishPose(race.place, elapsed, side)
+      const pose = finishPose(race.place, elapsed, side, r.avatar)
       const push = smooth((elapsed - 0.97) / 1.65)
       const distance = ((pose.win ? 8.86 : 8.18) - 0.57 * push) * Math.max(1, 1.17 / near.aspect)
-      const angle = f.yaw + mix(this.photoAngle, side * 1.05, push)
+      // Stay broadside for the skyward point. See both arms of the wider
+      // gestures from just off the front wheel as the pack fans out.
+      const shot = pose.gesture && victoryShots[pose.gesture.move]
+      const swing = pose.gesture && pose.gesture.move !== 'point' ? smooth((elapsed - 0.34) / 1.53) : push
+      const angle = f.yaw + mix(this.photoAngle, side * (shot?.angle ?? 1.05), swing)
       const aim = mix(0.43, pose.win ? 0.09 : pose.tired ? 0.66 : 0.41, push)
-      const height = mix(pose.win ? 2.36 : 2.04, pose.win ? 3.42 : pose.tired ? 2.46 : 2.83, push)
+      const closeY = shot?.height ?? (pose.win ? 3.42 : pose.tired ? 2.46 : 2.83)
+      const height = mix(pose.win ? 2.36 : 2.04, closeY, push)
       const targetX = f.x + Math.cos(f.yaw) * aim
       const targetZ = f.z + Math.sin(f.yaw) * aim
       this.fill.position.set(7 * Math.cos(angle), 3, 7 * Math.sin(angle))
       near.position.set(
         targetX + Math.cos(angle) * distance,
-        f.y + mix(3.08, height + (pose.tired ? -0.27 : 0.019), push),
+        f.y + mix(3.08, height + (shot ? -0.74 : pose.tired ? -0.27 : 0.019), push),
         targetZ + Math.sin(angle) * distance,
       )
       near.lookAt(targetX, f.y + height, targetZ)
-      near.fov = mix(39, pose.win ? 19 : 16.6, push)
+      near.fov = mix(39, shot?.fov ?? (pose.win ? 19 : 16.6), push)
       near.near = distance - mix(3.85, 1.86, push)
       near.far = 315
       near.updateProjectionMatrix()
@@ -602,6 +614,7 @@ export class Stage {
       }
       const slope = Math.atan(bikeSlope(f, r.yaw))
       const spill = tumblePose(r)
+      const slide = carrySlidePose(r)
       const support =
         spill && this.course.flightAt(r.position, r.side) ? tumblePlane(this.course, r, f, spill, slope) : undefined
       const tilt = support?.tilt ?? slope
@@ -616,7 +629,9 @@ export class Stage {
       const coaching = race.training?.coach === r
       // A rider who catches the bike at a board needs one foot down.
       // A rider on the stairs lands directly into the running pose.
-      const stop = coaching ? undefined : stopPose(this.course, r, f, height, pitch, roll, support ? 0 : spill?.land)
+      const stop = coaching
+        ? undefined
+        : stopPose(this.course, r, f, height, pitch, roll, support ? 0 : (slide?.land ?? spill?.land))
       b.push(f.x, height, f.z, roll, -f.yaw - r.yaw, pitch, riderScale)
       const glance = coaching
         ? 0.32 + (motion ? 0.12 * Math.sin(time * 0.94) : 0)
@@ -634,6 +649,7 @@ export class Stage {
               race.results.indexOf(r.id) + 1,
               motion ? (race.time - r.finish) / FINISH_RATE : 1.98,
               finish ? Math.sign(this.photoAngle) : 1,
+              r.avatar,
             )
           : undefined,
         glance,
@@ -647,7 +663,21 @@ export class Stage {
       const flat = clamp(1 - r.jump * 0.16, 0.55, 1)
       contact.push(f.x, surface + 0.046, f.z, bikeRoll(f, r.yaw), -f.yaw - r.yaw, tilt + (steps?.pitch ?? 0))
       const up = spill ? -Math.sin(spill.pitch) : 0
+      if (slide) contact.push(slide.bikeX * riderScale, 0, slide.bikeZ * riderScale, 0, slide.yaw)
       contact.part('disc', '#2a1525', 0.74 * up, 0, 0, flat * (0.98 + 0.88 * riding - up), 0.021, flat * 0.63)
+      if (slide) {
+        contact.pop()
+        contact.part(
+          'disc',
+          '#2a1525',
+          (slide.hipX + 0.36) * riderScale,
+          0,
+          slide.hipZ * riderScale,
+          1.38 * slide.plant,
+          0.02,
+          0.48 * slide.plant,
+        )
+      }
       if (spill?.release) {
         const shadow = spill.release * (1 - 0.29 * spill.arc)
         contact.part(

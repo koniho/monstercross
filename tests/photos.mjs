@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
 import { journalLines } from '../src/game/journal.ts'
 import { cupSize } from '../src/game/profile.ts'
+import { afterSeason } from './finished-season.ts'
 
 await mkdir('playtest', { recursive: true })
 const server = await createServer({
@@ -114,6 +115,7 @@ async function screen(page, name) {
 // Skip only the ride between sites. Race physics and the game loop make the
 // actual shutter decision and WebGL photographs each player's current pose.
 async function run(page, index, reverse = false, place = 1) {
+  if (reverse) await page.evaluate((book) => (game.profile.seasons = book), afterSeason().seasons)
   await page.evaluate(
     ([index, reverse]) => {
       if (index === undefined) {

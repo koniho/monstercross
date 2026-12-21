@@ -29,6 +29,7 @@ type Point = { x: number; y: number; z: number }
 // No camera roll or tracking the bars, including on reverse laps.
 const hillsideAngle = [0.36, -0.31, -0.29, -0.29, 0, -0.29, -0.32, 0.28, -0.3, 1.11]
 const streetPitch = 0.49
+const velodromeLead = 28 // Metres to start the sweep before the wood.
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
 
 export function raceLens({ pitch = 0, bearing = 0, height }: Pick<View, 'height' | 'pitch' | 'bearing'>) {
@@ -314,7 +315,18 @@ export class RaceCamera {
     const s = course.local(r.position)
     let reveal = 0
     let bank = 0
-    if (motion && !course.practice && !course.deckAt(s) && r.launched) {
+    const followTerrain = motion && !course.practice && r.launched
+    const bend = followTerrain && course.vegas ? course.deckAt(s, velodromeLead) : undefined
+    if (bend?.bank) {
+      // Start on the approach and hold the inside view across the crown.
+      // Use distance along the upper road so the tunnel stays overhead.
+      const start = bend.foot - velodromeLead
+      const end = bend.end + velodromeLead
+      const enter = (s - start) / (bend.crest - start)
+      const leave = (end - s) / (end - bend.drop)
+      bank = 1.22 * smooth(Math.min(enter, leave))
+      reveal = bank
+    } else if (followTerrain && !course.deckAt(s)) {
       if (hill && s >= hill.start && s <= hill.end) {
         const rise = Math.min(48, (hill.crest - hill.start) * 0.65)
         const drop = Math.min(65, (hill.end - hill.crest) * 0.89)
@@ -339,12 +351,15 @@ export class RaceCamera {
     // A steady three-quarter view shows the trusses and the second
     // facade of each tower. Keep the compass fixed across both bridges.
     if (course.alley) reveal = streetPitch
+    const velodrome = course.vegas && (bank > 0 || this.bank > 0)
     if (changed || !motion) {
       this.pitch = reveal
       this.bank = bank
     } else if (!r.jump && !r.crash && !hold) {
-      this.pitch += clamp(reveal - this.pitch, -dt * 0.5, dt * 0.5)
-      this.bank += clamp(bank - this.bank, -dt * 0.5, dt * 0.5)
+      // The short wooden approach needs to settle by the apex even at a sprint.
+      const step = dt * (velodrome ? 0.72 : 0.5)
+      this.pitch += clamp(reveal - this.pitch, -step, step)
+      this.bank += clamp(bank - this.bank, -step, step)
     }
     // Keep the whole plank set in view and preserve the minimum sight
     // distance when both the climb and a slow rider bring the lens in.
@@ -368,9 +383,9 @@ export class RaceCamera {
       desired += 3.5 * this.pitch * smooth((s - hill.crest + 14) / 10)
     const here = course.frame(r.position, r.side)
     const z = plane(here)
-    // Look up the high line from the muddy side. Only the part of the
-    // descent outside that sweep still faces the main hill.
-    const bearing = (this.pitch - this.bank) * hillsideAngle[course.stage] + 0.74 * this.bank
+    // Look up from the low side of the wooden bowl or the muddy gutter.
+    const bankAngle = course.vegas ? -0.34 : 0.74
+    const bearing = (this.pitch - this.bank) * hillsideAngle[course.stage] + bankAngle * this.bank
     // Fitting the whole city on one screen makes the bike only a few
     // pixels tall. Reduce Motion keeps the same framing all the way
     // through town, with no camera cuts, zoom or swings at junctions.
@@ -390,7 +405,7 @@ export class RaceCamera {
         return course.frame(at, cutLane.sign * cutLane.band(at).line * laneWeight)
       return course.frame(at)
     }
-    const sight = phone ? lookAt(9) : undefined
+    const sight = phone || velodrome ? lookAt(9) : undefined
     if (sight) {
       const p = relative(raceLens({ height: desired, pitch: this.pitch, bearing }), here, sight)
       desired = Math.max(desired, Math.abs(p.y) / 0.54, Math.abs(p.x) / (0.54 * aspect))

@@ -1,7 +1,7 @@
 import { options, type Session } from '../game/session.ts'
 import { mesh } from './flyer.ts'
 import { dark, gold, paper, teal, pink, aqua, shade, titleFont, bodyFont, type Ink } from './ink.ts'
-import { controls } from './art.ts'
+import { boostIcon } from './art.ts'
 
 export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   const top = h / 2 - 359
@@ -14,17 +14,17 @@ export function phoneHelp(g: Ink, game: Session, w: number, h: number) {
   const tips = [
     ['Pedal', 'Hold the circle to ride. Lift to coast.'],
     ['Steer', 'Point Pedal where you want to go.'],
-    ['Carry', 'Hold to run. Pink slash? Brake first.', controls.carry, dark],
-    ['Hop', 'Tap the middle button to jump.', controls.hop, gold],
-    ['Sprint', 'Hold the middle button to sprint.', controls.sprint, pink],
-    ['Boost', 'Swipe up on the middle button to use a can.', controls.boost, gold],
-    ['Brake', 'Hold the bottom button to slow down.', controls.brake, pink],
+    ['Carry', 'Hold to run. Release to remount.', dark],
+    ['Hop', 'Tap Hop to jump.', gold],
+    ['Sprint', 'Hold Hop to sprint.', pink],
+    ['Boost', 'Swipe up on Hop to use a can.', gold, boostIcon],
+    ['Brake', 'Hold to slow down.', pink],
     ['Steps', 'Carry the bike up. Release on yellow.'],
     ['Pause', 'Tap the timer or swipe from the left edge.'],
   ] as const
   const gap = 52
   const start = top + 142
-  for (const [i, [key, tip, icon, face]] of tips.entries()) {
+  for (const [i, [key, tip, face, icon]] of tips.entries()) {
     const y = start + gap * i
     const keyW = 216
     g.panel(x, y - gap * 0.4, keyW, gap * 0.8, face ?? (i % 2 ? teal : pink), 11)

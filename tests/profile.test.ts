@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import {
   buy,
+  clearsNeeded,
   defaults,
   equipment,
   part,
@@ -243,14 +244,13 @@ test('Older saves keep points, keys, levels and the original course records', ()
     () => {
       const p = loadProfile()
       assert.equal(p.round, 2)
-      assert.equal(p.records.length, 18)
+      assert.equal(p.records.length, 20)
       assert.deepEqual(p.records[0], { lap: 22, race: 72 })
       assert.deepEqual(p.records[1], { lap: 0, race: 0 })
       assert.equal(p.bindings.pedal, 'KeyI')
       assert.equal(p.cash, 198)
       assert.equal(p.scores[0], 30)
       assert.equal(p.levels[0], 3)
-      p.reverse[2] = true
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile(), p)
     },
@@ -294,6 +294,40 @@ test('Jingle Cross inherits access but keeps its own times and leaves Costa Blan
     assert.deepEqual(reloaded.costaBlancaRecords, p.costaBlancaRecords)
     assert.equal(reloaded.seasons.records[0].results[slot].retired, 'Costa Blanca')
     assert.equal(reloaded.seasons.active?.results[slot].retired, undefined)
+  })
+})
+
+test('The 534 m Jingle Cross retains its results without competing with the new Krumpit lap', () => {
+  const { shortJingleRecords: _, ...old } = freshProfile()
+  old.records[4] = { race: 104, lap: 31 }
+  old.records[5] = { race: 110, lap: 33 }
+  old.cleared[2] = true
+  old.unlocked = 8
+  old.records.length = 18
+  old.records[14] = { race: 120, lap: 35 }
+  old.next = { stage: 7, reverse: true }
+  const active = enterSeason(old.seasons, { avatar: 0, category: 0, reverse: false })
+  const result = {
+    order: [0, 1, 2, 3, 4, 5, 6, 7],
+    times: [104, 106, 109, 111, 112, 115, 119, 122],
+    bestLap: 31,
+    cash: 0,
+  }
+  active.results = [result, result, result]
+  withBrowser(JSON.stringify(old), () => {
+    const p = loadProfile()
+    assert.ok(p.cleared[2])
+    assert.deepEqual(p.shortJingleRecords, old.records.slice(4, 6))
+    assert.ok(p.records.slice(4, 6).every((r) => !r.race && !r.lap))
+    assert.equal(p.seasons.active?.results[2].retired, 'Jingle Cross (534 m)')
+    assert.deepEqual(p.next, { stage: 7, reverse: false })
+    assert.equal(clearsNeeded(p, 7), 0)
+    assert.equal(clearsNeeded(p, 8), 0)
+    assert.equal(clearsNeeded(p, 9), 1)
+    assert.deepEqual(p.records[14], old.records[14])
+    assert.ok(settle(p, result.order, 0, 125, 40, 2, false, true).personalBest)
+    assert.ok(saveProfile(p))
+    assert.deepEqual(loadProfile(), p)
   })
 })
 
@@ -374,7 +408,7 @@ test('The longer Hoogerheide keeps short-lap results separate from current times
     const p = loadProfile()
     assert.equal(p.unlocked, 9)
     assert.ok(p.cleared[8])
-    assert.deepEqual(p.shortHoogerheideRecords, old.records.slice(16))
+    assert.deepEqual(p.shortHoogerheideRecords, old.records.slice(16, 18))
     assert.deepEqual(p.records.slice(16), freshProfile().records.slice(16))
     assert.equal(p.seasons.active?.results[slot].retired, 'Hoogerheide (524 m)')
     assert.equal(p.seasons.records[0].results[slot].retired, 'Hoogerheide (524 m)')
@@ -403,6 +437,7 @@ test('The original 465 m Chicago times survive separately when the longer beach 
     assert.deepEqual(p, {
       ...old,
       motion: false,
+      reverse: freshProfile().reverse,
       records: [...old.records.slice(0, 12), ...freshProfile().records.slice(12)],
       shortBeachRecords: old.records.slice(12),
     })
@@ -426,7 +461,7 @@ test('A six-stage save gains two Chicago records without moving the Cup or touch
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
     assert.deepEqual(p.records.slice(0, 12), old.records)
-    assert.deepEqual(p.reverse, [...old.reverse, false, false, false])
+    assert.deepEqual(p.reverse, freshProfile().reverse)
     for (const reverse of [false, true]) {
       const time = reverse ? 88 : 91
       const result = settle(p, [0, 1, 2, 3, 4, 5, 6, 7], 0, time, 27, 6, reverse)
@@ -526,7 +561,7 @@ test('Upgrade old saves without blocking scheduled or previously ridden courses 
     [{}, 2],
     [{ round: 4 }, 5],
     [{ round: 0, next: { stage: 6, reverse: true } }, 7],
-    [{ records: [...Array(15).fill(null), { race: 110 }] }, 8],
+    [{ records: [...Array(15).fill(null), { race: 110 }] }, 9],
     [{ records: [...Array(12).fill(null), { race: 110 }] }, 7],
   ] as const)
     withBrowser(JSON.stringify(data), () => {

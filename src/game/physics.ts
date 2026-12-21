@@ -68,7 +68,11 @@ function startBoost(r: Rider, seconds: number) {
   r.wheelie = 0.28
 }
 
-function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank' | 'dog' | 'door') {
+function crash(p: Physics, r: Rider, cause?: 'stairs' | 'plank' | 'dog' | 'door' | 'carry') {
+  // A mistimed dismount still pays the regular fall penalty. The rider
+  // slides alongside the bike instead of going over a stopped front wheel.
+  r.carrySlide = cause === 'carry'
+  const obstacle = cause === 'carry' ? undefined : cause
   const wheels = r.id ? p.difficulty : p.levels[part.wheels]
   const base = obstacle === 'stairs' ? 0.96 - wheels * 0.045 : 0.76 - wheels * 0.057
   // Read impact speed before stopping the bike. On stairs the risers
@@ -85,7 +89,10 @@ function crash(p: Physics, r: Rider, obstacle?: 'stairs' | 'plank' | 'dog' | 'do
   r.stamina = r.overBars ? 0 : r.stamina * 0.7
   if (!r.stamina) r.exhausted = true
   r.recovery = r.crash + 0.7
-  r.speed *= 0.22
+  // A missed foot plant leaves the bike moving in its original direction.
+  // Ground drag below spends that momentum over the slide.
+  if (r.carrySlide && !r.skid) r.travelYaw = p.course.yaw(r.position) + r.yaw
+  r.speed *= r.carrySlide ? 0.74 : 0.22
   r.lateral *= 0.3
   r.slip *= 0.3
   r.scrub = r.skid = r.boost = r.wobble = r.launch = r.queuedHop = r.footDab = 0
@@ -252,7 +259,7 @@ export function unsafeCarry(p: Physics, r: Rider) {
 function controls(p: Physics, r: Rider, input: Controls) {
   const course = p.course
   if (input.carry && unsafeCarry(p, r)) {
-    crash(p, r)
+    crash(p, r, 'carry')
     return
   }
   shoulder(p, r, input)
@@ -440,6 +447,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     'check',
   ] as const)
     r[k] = Math.max(0, r[k] - dt)
+  // Leave time for the coach to explain a failed lift as the rider gets up.
+  if (!r.recovery) r.carrySlide = false
   // Drive the thud, sand puff and haptics from the same simulation tick
   // as the pose. Pausing mid-fall also pauses the sound cue.
   if (r.sandFallTime || r.overBars) {
@@ -610,7 +619,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const load =
     descent && surface !== 'sand' && !r.jump && !running && !r.blocked ? smooth((-frame.slope - 0.043) / 0.078) : 0
   // Ease from the bars to the planted foot as the rider dismounts.
-  const canTurn = r.carry || r.jump || speed > 0
+  const sliding = r.carrySlide && r.crash && r.staminaAtFall
+  const canTurn = !sliding && (r.carry || r.jump || speed > 0)
   const requested = canTurn ? rate * r.steer * (r.pivoting ? smooth(r.onFoot * 2) : 1) : 0
   const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
@@ -768,6 +778,16 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       r.speed = Math.max(0, r.speed - dt * (100 + r.speed * 6))
       r.slide = r.slip = 0
       if (!r.speed && !r.crash) crash(p, r, 'stairs')
+    } else if (sliding) {
+      // Sample the ground on every tick, including transitions off ice
+      // or into sand. Soft ground plows even when tyre grip is poor.
+      const drag = 25 * grip + 86 * terrain.rough + (bog ? 16 : 0)
+      const gradeDrag = (9.81 * incline) / Math.hypot(1, incline)
+      const { duration } = sliding
+      const plant = 0.5 + 0.5 * smooth((duration - r.crash) / 0.22)
+      // Catch the last of a fast slide before the get-up pose, even on ice.
+      const remaining = Math.max(0, r.crash - 0.29 * duration)
+      r.speed = clamp(r.speed - dt * Math.max(1, plant * drag + gradeDrag), 0, 90 * remaining)
     } else if (planted) r.speed = 0
     else if (input.brake || r.crash)
       r.speed = Math.max(0, r.speed - dt * 40 * grip * (r.crash ? 1 : (input.brakePressure ?? 1)))
@@ -785,7 +805,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const extension = !course.practice && r.sprint && !r.jump && toLine < 5 ? Math.min(1 - r.throwBike, dt * 5.5) : 0
   r.throwBike += extension
   const heading = frame.yaw + r.yaw
-  if (!r.jump) r.travelYaw = groundDirection(r, heading)
+  if (!r.jump && !sliding) r.travelYaw = groundDirection(r, heading)
   const sideways = r.slip + r.slide
   const acrossYaw = course.field ? heading : frame.yaw
   const travel = r.speed * dt + extension * 0.47
@@ -1058,7 +1078,7 @@ export function crossBoard(
   if (gap > 0) return
   r.passedBoard = board
   r.boardHit = false
-  if (r.crash) return
+  if (r.crash && !r.carrySlide) return
   // A timed lift right at the board still gets the front wheel over it.
   if ((r.jump >= 0.42 || (r.manualHop && r.jumpVelocity > 0)) && !r.hopped) {
     r.hopped = true
@@ -1080,6 +1100,11 @@ export function crossBoard(
   r.boardHit = true
   r.groundSpeed *= fraction
   r.queuedHop = 0
+  // Stop a sliding bike at the plank without charging a second crash.
+  if (r.crash) {
+    r.speed = r.slide = r.slip = r.lateral = 0
+    return
+  }
   p.emit('plank', r.id, r.speed)
   if (r.speed > 11 && !r.recovery) {
     overTheBars(p, r, sprintPace, 'plank')

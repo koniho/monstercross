@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { dark, paper, teal, gold, pink } from '../src/palette.ts'
 import { checkLettering } from './typeface.mjs'
+import { afterSeason } from './finished-season.ts'
 
 // Exercise the production files without access to the development game objects.
 const live = process.argv.includes('--live')
@@ -160,7 +161,7 @@ try {
       return frame.text
     }
     const title = await printed('title')
-    for (const label of [mobile ? 'START SEASON' : 'START GAME', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
+    for (const label of ['START GAME', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
       assert.ok(title.includes(label), device + ' ' + label)
     assert.doesNotMatch(
       title,
@@ -198,15 +199,15 @@ try {
       await page.waitForTimeout(550)
       assert.doesNotMatch(await printed('title transition', false), /SKIP/i)
       await page.touchscreen.tap(422, 195)
-    } else {
-      await status('Coach Mika. Take it for a spin!')
-      assert.match(await printed('first training', false), /START SEASON/i)
-      await shot('first-training')
-      await page.keyboard.press('Enter')
     }
+    await status('Coach Mika. Take it for a spin!')
+    assert.match(await printed('first training', false), /START SEASON/i)
+    await shot('first-training')
+    await pick(90, 87, 'Enter')
     await status('Choose a rider')
     const picker = await printed('rider selection')
     assert.match(picker, /PICK YOUR RIDER/)
+    assert.doesNotMatch(picker, /Forward|Reverse/i)
     assert.match(picker, /CAT 4.5/i)
     assert.match(picker, /CAT 2.3/i)
     assert.match(picker, /WORLD CUP/i)
@@ -215,23 +216,25 @@ try {
     assert.doesNotMatch(picker, /\b(SPACE|ENTER|ARROW KEYS|LAPS|ALLEY CAT)\b|Cowbell County/i)
     await pick(585, 145, 'ArrowRight')
     await status('Jett')
-    await pick(589, 331, 't')
+    await pick(493, 331, 't')
     await status('Cowbell County')
     const menu = await printed('stage menu')
     assert.match(menu, /CHOOSE A STAGE/)
     assert.match(menu, /GET TRAINED/)
+    assert.match(menu, /FINISH A SEASON/i)
+    assert.match(menu, /HOOGERHEIDE.*CROSSVEGAS.*ALLEY CAT/is)
+    assert.match(menu, /1 LAP  *\/  *3071 M/)
     assert.match(menu, /366 M \/ LAP/)
     assert.match(menu, /529 M \/ LAP/)
     assert.doesNotMatch(menu, /Coach Mika|Next Cup stage|\b(Clear|Rain|Sunset|Wind|Mist|Night|Overcast)\b/i)
     assert.doesNotMatch(menu, /\b(SPACE|ENTER|J|K)\b/i)
-    await pick(422, 118, 'ArrowRight')
+    await pick(357, 118, 'ArrowRight')
     await status('Citadel Grind forward')
     assert.match(await page.locator('#status').textContent(), /529 metres per lap\. Peak 32 metres/)
     await shot('peaks')
     await pick(471, 345, 'Tab')
-    await status('Reverse')
-    await shot('reverse')
-    await pick(551, 118, 'ArrowRight')
+    await status(mobile ? 'Citadel Grind forward' : 'Finish a season to unlock Reverse')
+    await pick(487, 118, 'ArrowRight')
     await status('Jingle Cross locked')
     await pick(650, 345, 'j')
     await status('Jingle Cross locked')
@@ -239,9 +242,9 @@ try {
     assert.match(locked, /LOCKED/i)
     assert.doesNotMatch(locked, /START RACE|Top 3 on a new course/i)
     await shot('locked')
-    await pick(694, 23, 'Escape')
+    await pick(753, 23, 'Escape')
     await status('Choose a rider')
-    await pick(589, 331, 't')
+    await pick(493, 331, 't')
     await status('Cowbell County')
     await startRace()
     const raceText = await printed('HUD')
@@ -261,7 +264,8 @@ try {
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
       const hop = page.locator('[data-control="hop"]')
       assert.match(await hop.getAttribute('aria-label'), /Tap to hop\. Hold to sprint\./i)
-      assert.ok(await hop.locator(':scope > img:visible').evaluate((icon) => icon.naturalWidth > 0))
+      assert.match(await hop.locator('.action-label').innerText(), /Hop\s*Hold to sprint/i)
+      assert.ok(await hop.locator('.rack img:visible').evaluate((icon) => icon.naturalWidth > 0))
       const inks = await page.locator('.touch-pad').evaluate((node) => {
         const style = getComputedStyle(node)
         return ['ink', 'paper', 'teal', 'gold', 'pink'].map((name) => style.getPropertyValue('--' + name).trim())
@@ -315,7 +319,10 @@ try {
       const menu = await printed('phone controls', false)
       assert.match(menu, /Point Pedal/i)
       assert.doesNotMatch(menu, /STEERING|RIDER|EXTRA MOTION|CAMERA/i)
-      assert.match(menu, /Hold the bottom button to slow down/i)
+      assert.match(menu, /Hold to slow down/i)
+      assert.match(menu, /Hold Hop to sprint/i)
+      assert.match(menu, /Swipe up on Hop/i)
+      assert.doesNotMatch(menu, /Pink slash/i)
       assert.match(menu, /Reset All/i)
       assert.match(menu, /Sound effects/i)
       assert.match(menu, /Music/i)
@@ -337,14 +344,15 @@ try {
     await pick(650, 345, 'k')
     await status('CrossVegas locked')
     // This isolated browser context now represents a returning rider.
-    await page.evaluate(() => {
+    await page.evaluate((book) => {
       const key = 'monstercross.cowbell.v1'
       const profile = JSON.parse(localStorage.getItem(key))
       profile.unlocked = 9
+      profile.seasons = book
       localStorage.setItem(key, JSON.stringify(profile))
-    })
+    }, afterSeason().seasons)
     for (const [url, name, city, peak] of [
-      [iowa, 'Jingle Cross', 'iowa-city', 12.2],
+      [iowa, 'Jingle Cross', 'iowa-city', 30],
       [montrose, 'Montrose Cross', 'montrose', 10],
       [vegas, 'CrossVegas', 'vegas', 14.5],
       [brabant, 'Hoogerheide', 'hoogerheide', 14.4],
@@ -356,9 +364,16 @@ try {
       await status(name + ' forward')
       const selected = await page.locator('#status').textContent()
       assert.ok(selected.includes('single race'))
-      if (url === iowa) assert.match(selected, /534 metres per lap/)
       if (peak) assert.ok(selected.includes('Peak ' + peak + ' metres'))
       await shot('pick-' + city)
+      if (url === iowa) {
+        assert.match(selected, /627 metres per lap/)
+        await pick(471, 345, 'Tab')
+        await status('Reverse')
+        await shot('reverse')
+        await pick(471, 345, 'Tab')
+        await status('Forward')
+      }
       await startRace()
       await shot(city)
     }
@@ -493,6 +508,7 @@ try {
     assert.match(await printed('resume'), /RESUME SEASON/)
     await pick(275, 356, 'j')
     await status('Bike shop.')
+    if (mobile) assert.doesNotMatch(await printed('bike shop', false), /TAP TO BUY/i)
     await pick(640, 342, 'Enter')
     await status('Season celebration at ')
     await pick(764, 358, 'k')

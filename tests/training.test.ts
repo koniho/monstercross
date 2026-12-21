@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { TrainingField, fence, fieldExit, planks, sandPit, practiceHill } from '../src/game/field.ts'
+import { exitSight } from '../src/game/exitRoute.ts'
 import { turnLine, turnTape, onTape } from '../src/game/turns.ts'
 import { drills, throughExit, type Drill } from '../src/game/training.ts'
 import { Race } from '../src/game/race.ts'
@@ -11,6 +12,7 @@ import type { Session } from '../src/game/session.ts'
 import { TouchControls } from '../src/touch.ts'
 import { RaceCamera, raceLens, screenOffset, steeringProjection, vertical } from '../src/view/camera.ts'
 import { boardGap } from '../src/game/barriers.ts'
+import { carryLimit } from '../src/game/physics.ts'
 
 function field(station?: Drill) {
   const course = new TrainingField()
@@ -29,6 +31,113 @@ function field(station?: Drill) {
   }
   return { r, t, c, race, course, ride, start }
 }
+
+test('Mobile guidance follows the current drill, speed and whistle and stays out of keyboard play', () => {
+  const { race, r } = field()
+  const input = { usingTouch: true, usingPad: false, label: () => '-', hopLead: 0, hopPending: false }
+  const session = { race, input, profile: freshProfile() } as unknown as Session
+  const expected: Record<Drill, ReturnType<typeof coachLine>['guide']> = {
+    pedal: undefined,
+    steer: 'stick',
+    brake: 'stick',
+    sprint: 'hop',
+    hop: 'hop',
+    skid: 'stick',
+    carry: 'carry',
+    plank: 'stick',
+    double: 'stick',
+    sand: 'sand',
+    handup: 'stick',
+    boost: 'boost',
+    turns: 'stick',
+    hill: 'stick',
+  }
+  for (const { id } of drills) {
+    race.lineUp(id)
+    input.usingTouch = false
+    assert.equal(coachLine(session).guide, undefined, id)
+    input.usingTouch = true
+    assert.equal(coachLine(session).guide, expected[id], id)
+  }
+  race.lineUp('pedal')
+  race.phase = 'running'
+  assert.equal(coachLine(session).guide, 'stick')
+  race.lineUp('brake')
+  r.speed = 6
+  assert.equal(coachLine(session).guide, 'brake')
+  race.lineUp('turns')
+  r.speed = 6
+  assert.equal(coachLine(session).guide, 'turn')
+  race.lineUp('carry')
+  r.speed = carryLimit(race, r) + 1
+  assert.equal(coachLine(session).guide, 'brake')
+  race.tick({ ...neutral(), carry: true })
+  assert.match(coachLine(session).tip, /Brake first/)
+  assert.equal(coachLine(session).guide, undefined)
+  race.lineUp('carry')
+  assert.equal(coachLine(session).guide, 'carry')
+  race.lineUp('sand')
+  r.speed = carryLimit(race, r) + 1
+  assert.equal(coachLine(session).guide, 'hop')
+  r.exhausted = true
+  assert.equal(coachLine(session).guide, 'brake')
+})
+
+test('Mika directs the rider to the exit after the last drill, including a replay', () => {
+  const { t, r, race, start, ride } = field('hill')
+  const input = { usingTouch: true, usingPad: false, label: () => '-' }
+  const session = { race, input, profile: freshProfile(), introTraining: true } as unknown as Session
+  for (const { id } of drills) if (id !== 'hill') t.done.add(id)
+  assert.ok(!t.guideExit)
+  for (let i = 0; i < 600 && !t.guideExit; i++) ride(STEP)
+  assert.ok(t.guideExit && t.celebrate)
+  assert.match(coachLine(session).tip, /arrow to the exit/)
+  ride(1.5, { brake: true })
+  assert.match(coachLine(session).tip, /pick your rider/)
+  const practice = { ...session, introTraining: false } as Session
+  // Contextual calls for the tents or the hill must not hide the way out.
+  Object.assign(r, { position: -23, side: -29 })
+  assert.match(coachLine(practice).title, /exit/i)
+  assert.match(coachLine(practice).tip, /title/)
+  assert.equal(coachLine(practice).guide, undefined)
+  start('brake')
+  assert.ok(!t.guideExit)
+  ride(0.85)
+  assert.equal(coachLine(practice).guide, 'brake')
+  ride(0.18, { brake: true })
+  assert.ok(t.guideExit)
+})
+
+test('Following the exit pointer with the stick gets around the tape and planks without a jump', () => {
+  for (const [position, side, yaw] of [
+    [-54, -19, -Math.PI / 2],
+    [-22, 8, 0],
+    [53, 3, 0],
+    [45, -11, Math.PI],
+    [21, 30, 0],
+  ]) {
+    const { r, course, race } = field()
+    Object.assign(r, { position, side, yaw, travelYaw: yaw })
+    const stick = new TouchControls()
+    const camera = new RaceCamera()
+    for (let tick = 0; tick < 15 / STEP && !throughExit(r); tick++) {
+      const view = camera.update(race, 844 / 390, true, true, STEP, true)
+      if (tick % 12 === 0) {
+        const here = course.frame(r.position, r.side)
+        const target = exitSight(here.x, here.z)
+        const start = screenOffset(view, here)
+        const aim = screenOffset(view, here, course.frame(target.x, target.z))
+        const angle = Math.atan2(aim.y - start.y, aim.x - start.x)
+        stick.point(Math.cos(angle), Math.sin(angle), steeringProjection(view, here))
+      }
+      const input = neutral()
+      stick.apply(input, STEP, r.yaw)
+      race.tick(input)
+      assert.ok(!r.crash && r.blocked !== onTape && r.surface !== 'sand')
+    }
+    assert.ok(throughExit(r), [position, side].join(', '))
+  }
+})
 
 test('The Training gate ignores near misses, stationary turns and rides along the handup fence', () => {
   const { r } = field()
@@ -590,6 +699,7 @@ test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap,
       let calls = 0
       for (let time = 0; time < 3.7; time += STEP) {
         if (jumpAt === Infinity && coachLine(session).title === 'Hop now!') {
+          assert.equal(coachLine(session).guide, device === 'touch' ? 'hop' : undefined)
           calls++
           jumpAt = time + lag + (device === 'keys' ? 0.075 : 0)
         }

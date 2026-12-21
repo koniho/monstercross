@@ -19,6 +19,7 @@ import { inviteArt } from './view/invite.ts'
 import { pendantSheet } from './view/podiumArt.ts'
 import { fullscreenGuide, landscapePrompt } from './view/landscape.ts'
 import { pauseOnBack } from './view/navigation.ts'
+import { installApplePrivacy } from './view/applePrivacy.ts'
 
 async function start() {
   const native = import.meta.env.MODE === 'native'
@@ -39,14 +40,22 @@ async function start() {
   ])
   // Capacitor injects DEBUG from the signed app's native build flags before
   // this module runs. A shared link or a stored preference cannot enable it.
-  const host = window as Window & { Capacitor?: CapacitorGlobal; monsterCrossMacDebug?: boolean }
+  const host = window as Window & {
+    Capacitor?: CapacitorGlobal
+    monsterCrossMac?: boolean
+    monsterCrossMacDebug?: boolean
+  }
   const game = new Session(
     import.meta.env.DEV ||
       import.meta.env.MODE === 'debug' ||
       (native && host.Capacitor?.DEBUG === true) ||
       (location.protocol === 'file:' && host.monsterCrossMacDebug === true),
-    native,
   )
+  if (
+    (native && host.Capacitor?.getPlatform?.() === 'ios') ||
+    (location.protocol === 'file:' && host.monsterCrossMac)
+  )
+    installApplePrivacy(game)
   const guide = !native && fullscreenGuide()
   if (guide)
     game.fullscreenHelp = () => {

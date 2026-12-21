@@ -55,9 +55,8 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
     }
     g.text(name, a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
   })
-  g.button('direction', game.reversed ? 'Reverse' : 'Forward', x + 2, y + 604, 240, 88, pad ? 'RB' : 'Tab')
-  g.button('stages', 'Stages', x + 254, y + 604, 176, 88, pad ? 'X' : 'T')
-  g.button('startSeason', 'Race!', x + 442, y + 604, 216, 88, pad ? 'A' : 'J', true)
+  g.button('stages', 'Stages', x + 2, y + 604, 270, 88, pad ? 'X' : 'T')
+  g.button('startSeason', 'Race!', x + 290, y + 604, 368, 88, pad ? 'A' : 'J', true)
 }
 
 export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
@@ -386,6 +385,7 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
     )
   if (live) g.button('leaveRecords', 'Bike shop', mainX, foot, buttonWidth, 83, key, true)
   else if (active) g.button('continueSeason', 'Resume season', mainX, foot, buttonWidth, 83, key, true)
-  else if (!sheet) g.button('play', 'Start season', mainX, foot, buttonWidth, 83, key, true)
+  else if (!sheet)
+    g.button('play', game.firstPlay ? 'Start game' : 'Start season', mainX, foot, buttonWidth, 83, key, true)
   else g.button('rematch', 'Run it back', mainX, foot, buttonWidth, 83, key, true)
 }

@@ -2,11 +2,12 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { Course } from '../src/game/course.ts'
 import { stages } from '../src/game/stages.ts'
-import { buy, freshProfile, part } from '../src/game/profile.ts'
+import { buy, freshProfile, part, playable } from '../src/game/profile.ts'
 import { ride } from '../src/game/physics.ts'
 import { FINISH_RATE, Race } from '../src/game/race.ts'
 import { LAPS, neutral, STEP } from '../src/game/rider.ts'
-import { finishPose } from '../src/view/finish.ts'
+import { finishPose, victoryArm } from '../src/view/finish.ts'
+import type { XYZ } from '../src/view/batch.ts'
 import { raceTimeLimit, steer, brakeBeforeCarry, brakeForBoards, tapForBoard } from './steering.ts'
 
 function near(a: number, b: number, tolerance = 1e-6) {
@@ -131,6 +132,45 @@ test('The winner celebrates, close calls pound the bars and the back of the fiel
     if (pose.happy) assert.ok(pose.lift > 0.9)
     if (pose.angry) assert.ok(pose.fist > 0.6 && finishPose(place, 2.37, 1).recoil > 0.6)
     if (pose.tired) assert.ok(pose.chin < -0.3)
+  }
+})
+
+test('Only a winning finish gets the courier’s own gesture, independent of the podium', () => {
+  assert.deepEqual(
+    playable.map((id) => finishPose(1, 2.6, 1, id).gesture?.move),
+    ['flap', 'point', 'flex'],
+  )
+  assert.equal(finishPose(1, 2.6, 1).gesture, undefined)
+  for (const id of playable) {
+    for (let place = 2; place <= 8; place++) {
+      assert.deepEqual(finishPose(place, 2, 1, id), finishPose(place, 2, 1))
+    }
+  }
+})
+
+test('Finish gestures retain the arm span on both sides of the bike', () => {
+  for (const sign of [-1, 1]) {
+    const pose = (id: number, t: number) => {
+      const { gesture, lift, chin } = finishPose(1, t, -sign, id)
+      const top: XYZ = [0, 0, 0.3 * sign]
+      const elbow: XYZ = [0.22, -0.48, sign * 0.42]
+      const hand: XYZ = [0.76, -0.57, sign * 0.46]
+      const arm = 0.55
+      victoryArm(gesture!, sign, lift, arm, top, elbow, hand)
+      const length = (a: XYZ, b: XYZ) => Math.hypot(...a.map((v, i) => v - b[i]))
+      near(length(top, elbow), arm)
+      near(length(elbow, hand), arm)
+      assert.ok(hand[2] * sign > 0.3)
+      return { elbow, hand, chin }
+    }
+    const high = pose(0, 0.9)
+    const low = pose(0, 1.35)
+    assert.ok(high.hand[1] > 0.55 && low.hand[1] < -0.45)
+    const point = pose(1, 1.2)
+    assert.ok(point.chin > 0.8 && point.hand[1] > 0.85 && point.hand[0] > 0.42)
+    const flex = pose(3, 2.65)
+    assert.ok(flex.hand[1] > flex.elbow[1] + 0.4)
+    assert.ok(Math.abs(flex.hand[2]) < Math.abs(flex.elbow[2]) - 0.14)
   }
 })
 

@@ -47,6 +47,10 @@ export class Training {
   private run = 0
   private hillEntry = 0
   private overCrest = false
+  // A rider can still pick and practise any drill after finishing the set.
+  get guideExit() {
+    return this.done.size === drills.length && !this.focus
+  }
   get readyToMount() {
     return this.run > 1.6
   }

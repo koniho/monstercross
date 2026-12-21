@@ -1,6 +1,6 @@
 import { clamp, mix, signed, smooth, TAU, wrap } from './math.ts'
 
-import { alleyCat, alleyLandmarks, alleyLayout, layouts, stages, type Span } from './stages.ts'
+import { alleyLandmarks, alleyLayout, alleyStage, layouts, raceStages, type Span } from './stages.ts'
 import { Riverfront } from './traffic.ts'
 import { park, riverfrontLeg } from './riverfront.ts'
 import { type Shortcut, streetPlan } from './shortcut.ts'
@@ -238,8 +238,9 @@ export class Course {
 
   constructor(practice = false, stage: number | 'alley' = 0, reverse = false, laps = LAPS) {
     this.practice = practice
-    this.alley = !practice && stage === 'alley'
-    this.stage = this.alley ? stages.length : !practice && typeof stage === 'number' && stages[stage] ? stage : 0
+    const id = stage === 'alley' ? alleyStage : stage
+    this.stage = !practice && raceStages[id] ? id : 0
+    this.alley = this.stage === alleyStage
     this.laps = this.alley ? 1 : laps
     this.reverse = reverse && !practice
     const layout = this.alley ? alleyLayout : layouts[this.stage]
@@ -535,7 +536,7 @@ export class Course {
   }
 
   get event() {
-    return this.alley ? alleyCat : stages[this.stage]
+    return raceStages[this.stage]
   }
   get vegas() {
     return this.event.weather === 'Night'

@@ -1,8 +1,8 @@
 import { clamp } from './math.ts'
-import { stages, type Weather } from './stages.ts'
+import { alleyStage, montroseStage, raceStages, stages, type Weather } from './stages.ts'
 
 import { equipment, part, playable, points, prizes, roster } from './lineup.ts'
-import { categories, freshSeasons, loadSeasons, schedule, type Bike } from './season.ts'
+import { categories, circuit, freshSeasons, loadSeasons, schedule, type Bike } from './season.ts'
 export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
 
 // Bonus races have their own records and prize money. Keep existing
@@ -12,11 +12,21 @@ export const cupSize = 6
 export const trainingStage = -1
 export const startingCourses = 2
 
-// The six scored Cup rounds and the additional venues make one pass. Keep the
-// order of venues when changing direction, including on the way back.
-export function nextCourse(stage: number, reverse: boolean) {
-  const next = (stage + 1) % stages.length
-  return { stage: next, reverse: next === 0 ? !reverse : reverse }
+// Keep Montrose as the original Cup bonus. The other courses follow the
+// season itinerary, including the unscored lap after CrossVegas.
+export const stageOrder: readonly number[] = [
+  ...circuit.slice(0, cupSize),
+  montroseStage,
+  ...circuit.slice(cupSize),
+  alleyStage,
+]
+export function clearsNeeded(p: Profile, stage: number) {
+  return Math.max(0, stageOrder.indexOf(stage) + 1 - p.unlocked)
+}
+
+export function nextCourse(stage: number, reverse: boolean, allowReverse: boolean) {
+  const next = stageOrder[(stageOrder.indexOf(stage) + 1) % stageOrder.length]
+  return { stage: next, reverse: allowReverse && (next === 0 ? !reverse : reverse) }
 }
 export const weatherCycle: Weather[] = stages.map((stage) => stage.weather)
 export const defaults = {
@@ -39,12 +49,16 @@ export function freshProgress() {
     trainingSeen: false,
     races: 0,
     unlocked: startingCourses,
-    cleared: stages.map(() => false),
+    cleared: raceStages.map(() => false),
     round: 0,
     shopDue: false,
     next: undefined as ReturnType<typeof nextCourse> | undefined,
-    reverse: stages.map(() => false),
-    records: Array.from({ length: stages.length * 2 }, () => ({ lap: 0, race: 0 })),
+    reverse: raceStages.map(() => false),
+    records: Array.from({ length: raceStages.length * 2 }, () => ({ lap: 0, race: 0 })),
+    shortJingleRecords: [
+      { lap: 0, race: 0 },
+      { lap: 0, race: 0 },
+    ],
     costaBlancaRecords: [
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
@@ -91,11 +105,16 @@ export const accessModes = ['saved', 'locked', 'unlocked'] as const
 export type Access = (typeof accessModes)[number]
 const profileKey = (access: Access) => (access === 'saved' ? saveKey : saveKey + '.dev.' + access)
 
+// A completed season unlocks reverse stages for every rider, even without a Cat Up.
+export function canReverse(p: Profile, access: Access) {
+  return access === 'saved' ? p.seasons.records.length > 0 : access === 'unlocked'
+}
+
 // Each test profile has its own checkpoint, results and album. The
 // ordinary loader always enforces earned access, even on debug devices.
 export function applyAccess(p: Profile, access: Access) {
   if (access === 'saved') return
-  p.unlocked = access === 'locked' ? startingCourses : stages.length
+  p.unlocked = access === 'locked' ? startingCourses : stageOrder.length
   p.seasons.categoryLimit = access === 'locked' ? 0 : categories.length - 1
 }
 
@@ -123,23 +142,27 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // total race count. Keep any unfinished Cup, plus its existing points.
     const legacy = !Number.isInteger(v.round)
     p.round = legacy ? p.races % 3 : clamp(v.round, 0, cupSize - 1)
-    // Old saves resume their Cup with the rider's selected direction.
+    // Older saves could queue a reverse Cup before finishing a season.
+    const allowReverse = canReverse(p, access)
     const next = v.next
     if (
       typeof next?.reverse === 'boolean' &&
       Number.isInteger(next.stage) &&
-      (next.stage === p.round || (!p.round && next.stage >= cupSize && next.stage < stages.length))
+      (next.stage === p.round || (!p.round && next.stage >= cupSize && next.stage < raceStages.length))
     )
-      p.next = { stage: next.stage, reverse: next.reverse }
-    p.reverse = p.reverse.map((_, i) => v.reverse?.[i] === true)
+      p.next = { stage: next.stage, reverse: allowReverse && next.reverse }
+    if (allowReverse) p.reverse = p.reverse.map((_, i) => v.reverse?.[i] === true)
     // Keep old times in their original direction without setting a PB on
     // a replacement course. Unraced rounds in a checkpoint use today's route.
     const iowa = 2
     const hoogerheide = 8
     for (const run of [...p.seasons.records, p.seasons.active]) {
       if (!run) continue
-      const costa = run.results[schedule.indexOf(iowa)]
-      if (!v.costaBlancaRecords && costa) costa.retired = 'Costa Blanca'
+      const third = run.results[schedule.indexOf(iowa)]
+      if (third && !third.retired) {
+        if (!v.costaBlancaRecords) third.retired = 'Costa Blanca'
+        else if (!v.shortJingleRecords) third.retired = 'Jingle Cross (534 m)'
+      }
       // The series changed when CrossVegas gained its banked flyover.
       // Montrose remains course 6 with its own single-race best times.
       if (!v.vegasInfernoRecords) {
@@ -153,11 +176,13 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     }
     const archives = [
       [iowa, 'costaBlancaRecords'],
+      [iowa, 'shortJingleRecords'],
       [cupSize, 'shortBeachRecords'],
       [7, 'vegasInfernoRecords'],
       [hoogerheide, 'shortHoogerheideRecords'],
     ] as const
     for (const [stage, key] of archives) {
+      if (key === 'shortJingleRecords' && !v.costaBlancaRecords) continue
       for (const [direction, saved] of p[key].entries()) {
         const old = v[key] ? v[key][direction] : v.records?.[stage * 2 + direction]
         for (const kind of ['lap', 'race'] as const) {
@@ -177,15 +202,20 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // Earlier saves don't include finishing positions. Keep every course
     // with a recorded ride and the scheduled course, without inventing wins.
     if (Number.isInteger(v.unlocked)) {
-      p.unlocked = clamp(v.unlocked, startingCourses, stages.length)
-      p.cleared = p.cleared.map((_, i) => i < p.unlocked && v.cleared?.[i] === true)
+      p.unlocked = clamp(v.unlocked, startingCourses, stageOrder.length)
+      // The old eighth unlock was Vegas. Keep it accessible after moving
+      // Hoogerheide ahead of it, and keep fully open saves fully open.
+      if (v.records?.length === stages.length * 2 && p.unlocked >= 8)
+        p.unlocked = Math.min(p.unlocked + 1, stageOrder.length)
+      p.cleared = p.cleared.map((_, i) => !clearsNeeded(p, i) && v.cleared?.[i] === true)
     } else {
-      p.unlocked = Math.max(startingCourses, (p.next?.stage ?? p.round) + 1)
+      const retain = (stage: number) => (p.unlocked = Math.max(p.unlocked, stageOrder.indexOf(stage) + 1))
+      retain(p.next?.stage ?? p.round)
       p.records.forEach((record, i) => {
-        if (record.race || record.lap) p.unlocked = Math.max(p.unlocked, Math.floor(i / 2) + 1)
+        if (record.race || record.lap) retain(Math.floor(i / 2))
       })
       for (const [stage, key] of archives) {
-        if (p[key].some((r) => r.race || r.lap)) p.unlocked = Math.max(p.unlocked, stage + 1)
+        if (p[key].some((r) => r.race || r.lap)) retain(stage)
       }
     }
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
@@ -287,9 +317,15 @@ export function settle(
   // Each distinct venue earns one unlock, in either direction. Use the
   // finish order here, before a Cup finale switches to the standings.
   let unlockedStage: number | undefined
-  if (p.seasons.categoryLimit === undefined && rank >= 0 && rank < 3 && stage < p.unlocked && !p.cleared[stage]) {
+  if (
+    p.seasons.categoryLimit === undefined &&
+    rank >= 0 &&
+    rank < 3 &&
+    !clearsNeeded(p, stage) &&
+    !p.cleared[stage]
+  ) {
     p.cleared[stage] = true
-    if (p.unlocked < stages.length) unlockedStage = p.unlocked++
+    if (p.unlocked < stageOrder.length) unlockedStage = stageOrder[p.unlocked++]
   }
   if (!single) {
     if (!p.round) p.scores.fill(0)

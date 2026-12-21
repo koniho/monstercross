@@ -1,8 +1,8 @@
 # The World Cup races behind MonsterCross
 
-[Choose a stage](screenshots/circuit.webp) to ride it in either direction. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All six profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
+[Choose a stage](screenshots/circuit.webp) to race it on its own. Complete a season to unlock Reverse for all riders in **Stages**. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All nine elevation profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
 
-The [Montrose Cross race guide](montrose.md) covers Chicago, the first bonus course after the six Cup stages. [CrossVegas](../README.md#crossvegas) and [Hoogerheide](#hoogerheide-noord-brabant) complete the grid. In **Start Season**, Hoogerheide and CrossVegas are the final two scoring rounds.
+In **Stages**, the six Cup races lead to [Montrose Cross](montrose.md), [Hoogerheide](#hoogerheide-noord-brabant), [CrossVegas](../README.md#crossvegas) and one lap of [Alley Cat](../README.md#start-a-season). In **Start Season**, you go straight from Frostbite Pass to Hoogerheide and CrossVegas. Alley Cat closes the season after the points are settled.
 
 ## 01 · Cowbell County, Wisconsin
 
@@ -20,11 +20,11 @@ The dry tracks on the high side of the [off-camber hillside](screenshots/citadel
 
 ## 03 · Jingle Cross, Iowa City
 
-At the Johnson County Fairgrounds, World Cup riders climbed Mount Krumpit three times per lap. Even in September, the [organizers kept the Christmas theme](https://jinglecross2.com/index.php/world-cup/faq/). The game compresses the 3.1 km loop on the [2017 course map, page 75](https://johnson-county.granicus.com/DocumentViewer.php?file=johnson-county_c61b2341004125fd6d359879f6473a34.pdf&view=1#page=75) into a 534 m lap. [Jens Dekker’s course review](https://jensdekkerblog.wordpress.com/2022/09/16/cx-course-reviews-2021-2022-iowa-city/) describes the low steps and the sand inside the barn.
+At the Johnson County Fairgrounds, World Cup riders climbed Mount Krumpit three times per lap. Even in September, the [organizers kept the Christmas theme](https://jinglecross2.com/index.php/world-cup/faq/). The game compresses the 3.1 km loop on the [2017 course map, page 75](https://johnson-county.granicus.com/DocumentViewer.php?file=johnson-county_c61b2341004125fd6d359879f6473a34.pdf&view=1#page=75) into a 627 m lap. [Jens Dekker’s course review](https://jensdekkerblog.wordpress.com/2022/09/16/cx-course-reviews-2021-2022-iowa-city/) describes the low steps and the sand inside the barn.
 
 Start diagonally across the [north lawn](screenshots/jingle-start.webp). Swing right by the silos and turn left to line up for the two planks. Pass the double pit and climb the [Show Ring flyover](screenshots/jingle-show-ring.webp). Look for the brass bell at each sprint gate. Ride over the gold pad on that side with both wheels down for a burst of speed.
 
-Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). Run the left steps or pedal up the right side to the 12.2 m crest. After the plunge, keep left on the third climb to stay above the muddy rut. In reverse, the high line is on your right. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
+Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). The 72 m climb tops out 30 m above the starting grid. Run the final 25 steps on the left or pedal up the ramp on the right. After the 83 m descent, keep left on the third climb to stay above the muddy rut. In reverse, the high line is on your right. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
 
 ## 04 · Dune Patrol, Koksijde
 

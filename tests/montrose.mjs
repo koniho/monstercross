@@ -6,6 +6,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { afterSeason } from './finished-season.ts'
 
 await mkdir('playtest', { recursive: true })
 const server = await createServer({
@@ -32,6 +33,7 @@ try {
   const reverse = process.argv.includes('--reverse')
   await page.goto(server.resolvedUrls.local[0])
   await wait('title')
+  if (reverse) await page.evaluate((book) => (game.profile.seasons = book), afterSeason().seasons)
   await page.evaluate(() => {
     game.profile.unlocked = 9
   })
@@ -40,16 +42,12 @@ try {
   await key('t')
   await wait('stages')
   await key('ArrowDown')
-  assert.equal(await page.evaluate(() => game.pickedStage), 5)
+  assert.equal(await page.evaluate(() => game.pickedStage), 4)
   await key('ArrowDown')
   assert.equal(await page.evaluate(() => game.pickedStage), 0)
   await key('ArrowLeft')
   assert.equal(await page.evaluate(() => game.pickedStage), -1)
-  await key('ArrowLeft')
-  assert.equal(await page.evaluate(() => game.pickedStage), 8)
-  await key('ArrowLeft')
-  assert.equal(await page.evaluate(() => game.pickedStage), 7)
-  await key('ArrowLeft')
+  await key('ArrowDown')
   if (reverse) await key('Tab')
   await page.waitForTimeout(150)
   await snap('selector')
@@ -210,9 +208,9 @@ try {
   await key('Enter')
   await wait('race')
   const restart = await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.profile.round])
-  assert.deepEqual(restart, [7, reverse, 0])
+  assert.deepEqual(restart, [8, reverse, 0])
   assert.deepEqual(errors, [])
-  console.log('Continued to CrossVegas', reverse ? 'in reverse' : 'forward')
+  console.log('Continued to Hoogerheide', reverse ? 'in reverse' : 'forward')
 } finally {
   await browser?.close()
   await server.close()

@@ -1,6 +1,6 @@
 import type { Session } from '../game/session.ts'
 import { catUp, categories, scoreSeason } from '../game/season.ts'
-import { stages } from '../game/stages.ts'
+import { raceStages } from '../game/stages.ts'
 import { randomSource } from '../game/math.ts'
 import {
   type Ink,
@@ -152,7 +152,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
   const winner = lap.indexOf(Math.min(...lap))
   const best = duration(lap[0])
   const unlock = game.unranked ? undefined : game.result?.unlockedStage
-  const unlocked = unlock === undefined ? '' : stages[unlock].name
+  const unlocked = unlock === undefined ? '' : raceStages[unlock].name
   const stripe = foot + depth * 0.024
   g.poly([0, stripe, w, foot, w, h, 0, h], dark)
   g.line([0, stripe, w, foot], paper, depth * 0.032)

@@ -229,15 +229,23 @@ export const layouts: (Layout | undefined)[] = [
       [-12.7, -19.8, 6.2, 4.3],
       [-19, -23.8, 7.7, 3.9],
       [-24.6, -17.4, 6, 4.2],
-      [-24.6, -8.7, 2.3, 4.2],
-      // The steepest crest, then the fast chute down the back of the hill.
-      [-29.3, -4.8, 1.8, 3.85],
-      [-34.8, -10.3, 5.4, 4.1],
-      [-34.8, -19.8, 10.1, 4.3],
-      [-39.6, -26.1, 12.2, 4],
-      [-45.9, -23.8, 10.8, 3.9],
-      [-49.9, -15, 7.6, 4.4],
-      [-49.9, -4.8, 3.2, 4.7],
+      [-24.6, -10.6, 2.3, 4.2],
+      // Long approach up Krumpit's east shoulder. The last flight climbs
+      // out of the dogleg to the horseshoe at the top of the fairgrounds.
+      [-30.8, -5.1, 1.8, 3.85],
+      [-36.1, -11.4, 5.1, 4.1],
+      [-37.1, -25.8, 10.8, 4.5],
+      [-33.8, -38.6, 15.6, 4.5],
+      [-34.5, -51.2, 21.4, 4.2],
+      [-39.2, -62.3, 27.8, 4.25],
+      [-48.7, -66.6, 30, 4.35],
+      // Down the exposed west face, then sweep back towards the mud.
+      [-58.9, -62.1, 27.6, 4.3],
+      [-63.7, -51.1, 21.8, 4.5],
+      [-62.8, -38.4, 16.6, 4.7],
+      [-57.3, -28.2, 12.1, 4.6],
+      [-50.5, -19.4, 7.4, 4.5],
+      [-49.8, -8.3, 3.4, 4.7],
       // One last off-camber pass. The low line collects mud.
       [-50.7, 4, 1.2, 4.2],
       [-45.9, 9.5, 3, 3.9],
@@ -277,33 +285,33 @@ export const layouts: (Layout | undefined)[] = [
       [16, 'dirt'],
       [21, 'grass'],
       [25, 'dirt'],
-      [29, 'grass'],
-      [32, 'dirt'],
-      [34, 'grass'],
-      [40, 'dirt'],
-      [43, 'sand'],
-      [45, 'dirt'],
-      [48, 'grass'],
-      [53, 'dirt'],
-      [55, 'grass'],
-      [61, 'cobbles'],
+      [31, 'grass'],
+      [35, 'dirt'],
+      [40, 'grass'],
+      [46, 'dirt'],
+      [49, 'sand'],
+      [51, 'dirt'],
+      [54, 'grass'],
+      [59, 'dirt'],
+      [61, 'grass'],
+      [67, 'cobbles'],
     ],
     boards: 8,
     boardOffset: 3.5,
-    hill: { name: 'Mount Krumpit', start: 27, crest: 30, end: 34, stairs: 13 },
-    traverses: [[35, 39, 0.32]],
-    sandBarn: [44, 45],
+    hill: { name: 'Mount Krumpit', start: 27, crest: 33, end: 40, stairs: 22 },
+    traverses: [[41, 45, 0.32]],
+    sandBarn: [50, 51],
     launches: [
       [13, 0, -2.4],
       [22, 0, 2.4],
       [25, 0, -2.4],
-      [32, 7, 2.4],
-      [41, 0, 2.4],
-      [60, 0, 2.4],
+      [38, 5, 2.4],
+      [47, 0, 2.4],
+      [66, 0, 2.4],
     ],
     flyovers: [
-      { name: 'Show Ring', node: 19, under: 46, height: 5.4, climb: 11, table: 11, descent: 11 },
-      { name: 'North Gate', node: 51, height: 5.25, climb: 11, table: 8, descent: 11 },
+      { name: 'Show Ring', node: 19, under: 52, height: 5.4, climb: 11, table: 11, descent: 11 },
+      { name: 'North Gate', node: 57, height: 5.25, climb: 11, table: 8, descent: 11 },
     ],
   },
   {
@@ -752,6 +760,12 @@ export const alleyCat = {
   color: aqua,
   tip: 'Four cash drops. Oil makes you skid on the next turn.',
 } as const
+
+// Save files, the track renderer and the photo album all use these IDs.
+// Keep them independent of the order of cards and rounds.
+export const montroseStage = 6
+export const alleyStage = stages.length
+export const raceStages = [...stages, alleyCat] as const
 
 // Chicago streets use actual corners. Intermediate points only set elevation,
 // opening width or a landmark on the same straight block.

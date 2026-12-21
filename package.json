@@ -18,6 +18,7 @@
     "fastlane": "sh scripts/fastlane.sh",
     "preview": "vite preview",
     "play:phone": "npm run build && node scripts/phone.mjs",
+    "store:art": "node scripts/store-art.mjs",
     "test": "node --test tests/*.test.ts",
     "test:fastlane": "ruby tests/fastlane.rb",
     "test:browser": "node tests/browser.mjs",

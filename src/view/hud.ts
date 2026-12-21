@@ -7,6 +7,7 @@ import { notebook } from './notebook.ts'
 import { boardGap, plankPace } from '../game/barriers.ts'
 import * as T from 'three'
 import { bikeSlope } from '../game/course.ts'
+import { exitSight } from '../game/exitRoute.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
 import { roster, playable, equipment, part, price, bindingKeys, type Binding } from '../game/profile.ts'
 import { options, resetWarning, type Session } from '../game/session.ts'
@@ -277,8 +278,15 @@ export class Hud extends Ink {
       }
       if (game.race.phase === 'coast' && game.profile.motion) this.finishPanel()
       else if (game.race.training) {
-        const { coach } = game.race.training
+        const { coach, guideExit } = game.race.training
         const p = game.race.player
+        let exit
+        if (guideExit) {
+          const target = exitSight(p.position, p.side)
+          const feet = this.project(p.position, p.side, 0)
+          const toward = this.project(target.x, target.z, 0)
+          exit = { ...feet, angle: Math.atan2(toward.y - feet.y, toward.x - feet.x) }
+        }
         this.handupTokens(game.race)
         trainingHud(
           this,
@@ -288,6 +296,7 @@ export class Hud extends Ink {
           this.unit,
           this.project(coach.position, coach.side, 3.55 + coach.jump),
           this.project(p.position, p.side, 3.55 + p.jump),
+          exit,
         )
       } else this.raceUI(game.race)
       this.drinkRack(game.race)
@@ -1221,19 +1230,15 @@ export class Hud extends Ink {
     } else {
       this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
       this.button('next', nextButton, x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === equipment.length)
+      this.label(
+        pad ? 'D-pad   Select   /   B   Title screen' : '↑  ↓   Select   /   Esc   Title screen',
+        x + 318,
+        top + 761,
+        18,
+        muted,
+        'center',
+      )
     }
-    this.label(
-      game.input.usingTouch
-        ? 'Tap to buy'
-        : pad
-          ? 'D-pad   Select   /   B   Title screen'
-          : '↑  ↓   Select   /   Esc   Title screen',
-      x + 318,
-      top + 761,
-      18,
-      muted,
-      'center',
-    )
     if (game.season) {
       this.button('records', 'Standings', page + 40, top + 172, 251, 65, pad ? 'RB' : 'Tab')
     }

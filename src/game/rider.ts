@@ -79,6 +79,7 @@ export function newRider(id: number, position: number, side: number, reaction: n
     launched: false,
     wobble: 0,
     crash: 0,
+    carrySlide: false,
     sandFallTime: 0,
     sandTime: 0,
     sandGrip: 0,

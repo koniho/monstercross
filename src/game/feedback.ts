@@ -106,9 +106,10 @@ export class Feedback {
         break
       case 'crash':
         this.drinkAge = undefined
-        pop(race.player.sandFallTime ? 'ATE SAND!' : 'OOF!', pink, 0.92, 4)
-        this.rumble = race.player.sandFallTime ? 0.08 : 0.24
-        this.impact = race.player.sandFallTime ? 0 : 0.13
+        if (race.player.carrySlide) head('TOO FAST TO CARRY!', 'BRAKE FIRST', gold, 6, 1.8)
+        else pop(race.player.sandFallTime ? 'ATE SAND!' : 'OOF!', pink, 0.92, 4)
+        this.rumble = race.player.sandFallTime || race.player.carrySlide ? 0.08 : 0.24
+        this.impact = race.player.sandFallTime || race.player.carrySlide ? 0 : 0.13
         break
       case 'bump':
         if (value > 6) {

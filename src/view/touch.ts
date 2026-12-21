@@ -1,15 +1,27 @@
 import type { Session } from '../game/session.ts'
+import type { TouchGuide } from '../game/coach.ts'
 import { clamp } from '../game/math.ts'
-import { unsafeCarry } from '../game/physics.ts'
-import { dark, gold, paper, pink, teal } from '../palette.ts'
+import { aqua, dark, gold, paper, pink, teal } from '../palette.ts'
 import { steeringProjection } from './camera.ts'
-import { controls } from './art.ts'
+import { boostIcon } from './art.ts'
 import './touch.css'
 
 type Control = 'stick' | 'hop' | 'carry' | 'brake'
 type Finger = { id: number; x: number; y: number; travel: number; lastX: number; lastY: number }
 
 const hopLabel = 'Tap to hop. Hold to sprint.'
+
+function actionLabel(word: string | Text, hint?: string) {
+  const label = document.createElement('span')
+  label.className = 'action-label'
+  label.append(word)
+  if (hint) {
+    const gesture = document.createElement('small')
+    gesture.textContent = hint
+    label.append(gesture)
+  }
+  return label
+}
 
 // Capture each finger on first contact. A long drag can leave the artwork
 // without releasing the pedal or brushing another control.
@@ -19,10 +31,12 @@ export class TouchPad {
   private game: Session
   private lens = steeringProjection({ height: 1 })
   private retry?: number
+  private guide?: TouchGuide
   private brake = this.button('brake', 'Brake. Hold to slow down.')
   private stick = this.button('stick', 'Pedal. Drag in the direction you want to ride.')
   private carry = this.button('carry', 'Carry. Hold to run, release to remount.')
   private hop = this.button('hop', hopLabel)
+  private hopWord = document.createTextNode('Hop')
   private knob = document.createElement('span')
   private rack = document.createElement('span')
   private cans = document.createElement('span')
@@ -31,7 +45,7 @@ export class TouchPad {
     this.game = game
     const root = this.root
     root.className = 'touch-pad'
-    for (const [key, color] of Object.entries({ ink: dark, paper, gold, pink, teal }))
+    for (const [key, color] of Object.entries({ ink: dark, paper, gold, pink, teal, aqua }))
       document.body.style.setProperty('--' + key, color)
     root.hidden = true
     this.knob.className = 'knob'
@@ -39,11 +53,11 @@ export class TouchPad {
     const gauge = document.createElement('span')
     gauge.className = 'steering'
     this.stick.append(gauge, this.knob)
-    this.brake.append(controls.brake)
-    this.carry.append(controls.carry)
+    this.brake.append(actionLabel('Brake'))
+    this.carry.append(actionLabel('Carry', 'Hold'))
     this.rack.className = 'rack'
-    this.rack.append(controls.boost, this.cans)
-    this.hop.append(controls.hop, controls.sprint, this.rack)
+    this.rack.append(boostIcon, this.cans)
+    this.hop.append(actionLabel(this.hopWord, 'Hold to sprint'), this.rack)
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(this.carry, this.hop, this.brake)
@@ -167,16 +181,19 @@ export class TouchPad {
       this.root.hidden = !show
       if (!show) this.clear()
     }
+    const guide = show && g.race.training ? g.coachPrompt?.guide : undefined
+    if (this.guide !== guide) {
+      this.guide = guide
+      this.root.classList.toggle('coaching', !!guide)
+      this.stick.classList.toggle('guided', guide === 'stick' || guide === 'turn')
+      this.brake.classList.toggle('guided', guide === 'brake' || guide === 'turn')
+      this.hop.classList.toggle('guided', guide === 'hop' || guide === 'boost' || guide === 'sand')
+      this.hop.classList.toggle('swipe-guide', guide === 'boost')
+      this.carry.classList.toggle('guided', guide === 'carry' || guide === 'release' || guide === 'sand')
+      this.carry.classList.toggle('release-guide', guide === 'release')
+    }
     if (!show) return
     const p = g.race.player
-    const risky = unsafeCarry(g.race, p)
-    if (risky !== this.carry.classList.contains('unsafe')) {
-      this.carry.classList.toggle('unsafe', risky)
-      this.carry.setAttribute(
-        'aria-label',
-        risky ? 'Too fast to carry. Brake first.' : 'Carry. Hold to run, release to remount.',
-      )
-    }
     const count = '×' + p.cans
     if (this.cans.textContent !== count) {
       this.cans.textContent = count
@@ -184,6 +201,9 @@ export class TouchPad {
       this.hop.setAttribute('aria-label', hopLabel + ' ' + boost)
     }
     this.rack.classList.toggle('empty', !p.cans)
-    this.hop.classList.toggle('sprinting', p.sprint)
+    if (p.sprint !== this.hop.classList.contains('sprinting')) {
+      this.hop.classList.toggle('sprinting', p.sprint)
+      this.hopWord.data = p.sprint ? 'Sprint' : 'Hop'
+    }
   }
 }

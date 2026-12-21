@@ -5,6 +5,7 @@ import { bikeSlope, bikeRoll, type Frame } from '../game/course.ts'
 import { foothold, trackWidth } from '../game/stride.ts'
 import { riderScale } from '../game/barriers.ts'
 import { tumblePose } from './tumble.ts'
+import { carrySlidePose } from './slide.ts'
 import { stopWeight } from './stop.ts'
 import { clamp, randomSource, TAU } from '../game/math.ts'
 import type { Race } from '../game/race.ts'
@@ -229,6 +230,8 @@ export class Effects extends T.Group {
           this.burst(race, r, sprayColors.sand, 16, 0.86, 'dust', ground)
           break
         }
+        // A missed dismount scuffs along the ground, without a frontal impact.
+        if (r.carrySlide) break
         this.burst(race, r, impact, 23, 1.12, 'spark')
         this.burst(race, r, sprayColors[r.surface], 24, 1.18, 'splash')
         break
@@ -372,6 +375,15 @@ export class Effects extends T.Group {
     const track = this.trailClock > 0.048
     if (track) this.trailClock = 0
     for (const r of race.riders) {
+      if (r.carrySlide && r.crash) {
+        const slide = motion && track && carrySlidePose(r)
+        if (slide && slide.fall > 0.25) {
+          const f = course.frame(r.position, r.side)
+          const ground = foothold(course, r, f, (slide.hipZ * riderScale) / trackWidth, slide.hipX * riderScale)
+          this.burst(race, r, sprayColors[r.surface], 2, 0.52, 'dust', ground)
+        }
+        continue
+      }
       if (r.speed < 4 || r.jump || r.finish || r.carry) continue
       const spray = r.surface === 'mud' || r.surface === 'water' || r.surface === 'sand'
       const charge = r.boost || r.remount

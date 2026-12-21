@@ -3,11 +3,7 @@ import atlasURL from '../art/couriers.webp'
 import sprintURL from '../art/sprint.webp'
 import drinkURL from '../art/crossed-heart.webp'
 import chargeURL from '../art/charge.webp'
-import carryURL from '../art/controls/carry.svg?inline'
-import hopURL from '../art/controls/hop.svg?inline'
-import sprintIcon from '../art/controls/sprint.svg?inline'
 import boostURL from '../art/controls/boost.svg?inline'
-import brakeURL from '../art/controls/brake.svg?inline'
 import { randomSource } from '../game/math.ts'
 
 export const grimRider = new Image()
@@ -18,22 +14,10 @@ export const chargeFaces = new Image()
 export const mascot = 8
 export const wear = document.createElement('canvas')
 
-// Use the same stamps on the live controls and the phone's illustrated key.
-function stamp(src: string) {
-  const image = new Image()
-  image.alt = ''
-  image.draggable = false
-  image.src = src
-  return image
-}
-
-export const controls = {
-  carry: stamp(carryURL),
-  hop: stamp(hopURL),
-  sprint: stamp(sprintIcon),
-  boost: stamp(boostURL),
-  brake: stamp(brakeURL),
-}
+export const boostIcon = new Image()
+boostIcon.alt = ''
+boostIcon.draggable = false
+boostIcon.src = boostURL
 
 export async function loadArt() {
   grimRider.src = grimRiderURL
@@ -63,8 +47,6 @@ export async function loadArt() {
     }
   }
   await Promise.all(
-    [grimRider, portraits, sprintFaces, canArt, chargeFaces, ...Object.values(controls)].map((image) =>
-      image.decode(),
-    ),
+    [grimRider, portraits, sprintFaces, canArt, chargeFaces, boostIcon].map((image) => image.decode()),
   )
 }

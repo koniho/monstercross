@@ -10,7 +10,7 @@ const classes = [
 ] as const
 export const categories = classes.map((c) => c.name)
 // Course IDs are stable for Courses records. They needn't be in series order.
-const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
+export const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
 export const finalStage = circuit[circuit.length - 1]
 export const catUp = circuit.length * points[2] // Average third or better across the eight scoring races.
 export const seasonLaps = (category: number) => classes[category].laps
@@ -35,7 +35,7 @@ export interface Entry {
   reverse: boolean
 }
 export interface Finish {
-  retired?: 'Costa Blanca' | 'Montrose Cross' | 'Vegas Inferno' | 'Hoogerheide (524 m)'
+  retired?: 'Costa Blanca' | 'Jingle Cross (534 m)' | 'Montrose Cross' | 'Vegas Inferno' | 'Hoogerheide (524 m)'
   // Rider zero is always the human. Times are indexed by race ID, not place.
   order: number[]
   times: number[]

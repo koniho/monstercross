@@ -388,6 +388,7 @@ export class Race {
     r.oil = false
     r.stride = r.hurdle = undefined
     r.overBars = r.barImpact = r.barThrow = r.sandFallTime = 0
+    r.carrySlide = false
     r.staminaAtFall = undefined
     r.staminaPickup = undefined
     r.stairCarry = r.carry = r.sprint = false

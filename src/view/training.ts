@@ -20,7 +20,7 @@ function speak(
   clearance: number,
 ) {
   const { c } = g
-  const { title, tip, beat } = coachLine(game)
+  const { title, tip, beat } = game.coachPrompt ?? coachLine(game)
   const tall = h > w
   const safeWidth = w - g.safeLeft - g.safeRight
   const width = Math.min(tall ? w - 116 : safeWidth * 0.46, 555 * scale)
@@ -61,7 +61,33 @@ function speak(
   c.restore()
 }
 
-export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: number, coach: Point, rider: Point) {
+function exitSign(g: Ink, at: Point & { angle: number }, scale: number, w: number, touch: boolean) {
+  const { c } = g
+  // Follow the bike, but keep the word upright as the arrow turns.
+  c.save()
+  // In the full-field view either thumb can cover a corner of the turf.
+  const x = touch ? clamp(at.x, g.safeLeft + w * 0.26 + 84 * scale, w * 0.8 - g.safeRight - 84 * scale) : at.x
+  c.translate(x, at.y + 78 * scale)
+  c.scale(scale, scale)
+  g.plate(-43, -23, 112, 46, gold, pink, 9, 5, 5)
+  g.text('Exit', 22, 0, 38, dark, 'center', titleFont, 66)
+  c.translate(-40, 0)
+  g.circle(0, 0, 33, dark, paper, 4)
+  c.rotate(at.angle)
+  g.poly([-22, -6, 0, -7, -4, -21, 25, 0, -4, 21, 0, 7, -22, 6], gold)
+  c.restore()
+}
+
+export function trainingHud(
+  g: Ink,
+  game: Session,
+  w: number,
+  h: number,
+  unit: number,
+  coach: Point,
+  rider: Point,
+  exit?: Point & { angle: number },
+) {
   const { race, input } = game
   const training = race.training!,
     r = race.player
@@ -75,11 +101,27 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     : 1
   const margin = (touch && !tall && unit < 0.44 ? 11 : 18) * scale
   const keyH = Math.max(69 * scale, touch ? 44 / unit : 0)
-  const drillW = (touch ? 224 : 252) * scale
+  // Leave room for the starter shortcut without covering Mika or the stick.
+  const compact = touch && game.introTraining && !tall
+  const drillW = (compact ? 156 : touch ? 224 : 252) * scale
   const edge = margin + g.safeLeft
   const hot = g.hit('drills', edge, margin, drillW, keyH)
-  g.plate(edge, margin, drillW, keyH, hot && !touch ? gold : paper, teal, 10 * scale, 5 * scale, 3 * scale)
-  let left = edge + 17 * scale
+  const guide = touch && game.coachPrompt?.guide
+  const opacity = g.c.globalAlpha
+  if (guide && guide !== 'drills') g.c.globalAlpha = opacity * 0.56
+  g.plate(
+    edge,
+    margin,
+    drillW,
+    keyH,
+    (hot && !touch) || guide === 'drills' ? gold : paper,
+    teal,
+    10 * scale,
+    5 * scale,
+    3 * scale,
+  )
+  const inset = (compact ? 11 : 17) * scale
+  let left = edge + inset
   if (!touch) {
     g.key(
       pad ? 'RB' : Object.values(input.bindings).includes('KeyT') ? 'Tab' : 'T',
@@ -93,43 +135,59 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     left += 49 * scale
   }
   const midY = margin + keyH / 2
-  g.text('Drills', left, midY, 38 * scale, dark, 'left', titleFont, drillW * 0.34)
+  g.text('Drills', left, midY, 38 * scale, dark, 'left', titleFont, drillW * (compact ? 0.44 : 0.34))
   g.label(
     training.done.size + ' / ' + drills.length,
-    edge + drillW - 17 * scale,
+    edge + drillW - inset,
     midY,
     29 * scale,
     dark,
     'right',
-    drillW * 0.29,
+    drillW * (compact ? 0.35 : 0.29),
   )
-  const retryX = tall ? edge + drillW + 21 * scale : edge
-  const retryY = tall ? margin : margin + keyH + 15 * scale
-  const retryW = touch ? 143 * scale : 157 * scale
+  const retryX = compact ? edge + drillW + 14 * scale : tall ? edge + drillW + 21 * scale : edge
+  const retryY = tall || compact ? margin : margin + keyH + 15 * scale
+  const retryW = (compact ? 88 : touch ? 143 : 157) * scale
   const replay = g.hit('restart', retryX, retryY, retryW, keyH)
-  g.plate(retryX, retryY, retryW, keyH, replay && !touch ? shade : dark, pink, 10 * scale, 5 * scale, 3 * scale)
+  const retry = guide === 'retry'
+  g.c.globalAlpha = guide && !retry ? opacity * 0.56 : opacity
+  g.plate(
+    retryX,
+    retryY,
+    retryW,
+    keyH,
+    retry ? gold : replay && !touch ? shade : dark,
+    pink,
+    10 * scale,
+    5 * scale,
+    3 * scale,
+  )
   if (!touch) g.key(pad ? 'LB' : 'R', retryX + 34 * scale, retryY + keyH / 2, 42 * scale, 34 * scale)
   g.text(
     'Retry',
     retryX + retryW / 2 + (touch ? 0 : 22 * scale),
     retryY + keyH / 2,
     33 * scale,
-    paper,
+    retry ? dark : paper,
     'center',
     titleFont,
-    85 * scale,
+    (compact ? 65 : 85) * scale,
   )
-  if (game.introTraining)
+  g.c.globalAlpha = opacity
+  if (game.introTraining) {
+    if (guide) g.c.globalAlpha = opacity * 0.7
     g.button(
       'riders',
       'Start season',
       edge,
       retryY + keyH + 15 * scale,
-      348 * scale,
+      compact ? 188 * scale : 348 * scale,
       keyH,
       pad ? 'RS' : 'Enter',
-      true,
+      !touch || !!exit,
     )
+    g.c.globalAlpha = opacity
+  }
   const clearance = margin + keyH + margin
   const mapW = tall ? 150 * scale : Math.min((touch ? 217 : 198) * scale, w * 0.175)
   if (game.profile.motion) {
@@ -139,6 +197,7 @@ export function trainingHud(g: Ink, game: Session, w: number, h: number, unit: n
     g.hit('drills', x - mapW * 0.5, y - mapW * 0.32, mapW, mapW * 0.64)
   }
   speak(g, game, w, h, scale, coach, rider, clearance)
+  if (exit) exitSign(g, exit, scale, w, touch)
   effortMeter(g, r, touch ? w / 2 : 158, tall ? h * 0.695 : h - margin - g.safeBottom, scale, game.profile.motion)
 }
 

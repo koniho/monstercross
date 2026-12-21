@@ -77,6 +77,7 @@ test('Carry is never a free downhill brake. A keyboard or touch lift at speed ca
       frames(24)
       assert.equal(r.carry, slow)
       assert.equal(!!r.crash, !slow)
+      assert.equal(r.carrySlide, !slow)
       if (!slow) {
         assert.equal(r.overBars, 0)
         assert.equal(r.stamina, 0.7)

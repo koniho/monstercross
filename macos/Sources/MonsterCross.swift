@@ -29,6 +29,11 @@ private struct GameView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: "window.monsterCrossMac = true",
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        ))
         #if DEBUG
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.monsterCrossMacDebug = true",

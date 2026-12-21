@@ -18,6 +18,8 @@ import {
   type Access,
   type Profile,
   buy,
+  canReverse,
+  clearsNeeded,
   cupSize,
   defaults,
   equipment,
@@ -30,6 +32,7 @@ import {
   roster,
   saveProfile,
   settle,
+  stageOrder,
   startingCourses,
   trainingStage,
   validBinding,
@@ -37,7 +40,8 @@ import {
   type Binding,
   type Result,
 } from './profile.ts'
-import { stages } from './stages.ts'
+import { navigateStages } from './selection.ts'
+import { alleyStage, raceStages, stages } from './stages.ts'
 import {
   categories,
   catUp,
@@ -55,7 +59,6 @@ import {
   seasonLaps,
   stockBike,
   type Checkpoint,
-  type Entry,
   type Season,
 } from './season.ts'
 import { clamp, smooth, wrap } from './math.ts'
@@ -221,7 +224,6 @@ export class Session {
   invitation: string[] = []
   seasonPicker = false
   riderRow: 'rider' | 'category' = 'rider'
-  private seasonReverse = false
   private prepared?: Course
   category = 0
   private readonly stock = stockBike()
@@ -250,7 +252,7 @@ export class Session {
   onCue: (event: Cue) => void = () => {}
   onMenu: (name: Sound) => void = () => {}
   onScreenChange: () => void = () => {}
-  private coachSaid = ''
+  coachPrompt?: ReturnType<typeof coachLine>
   private buffer = 0
   private edited = false
   private testOnly = false
@@ -258,9 +260,7 @@ export class Session {
   private pausedFrom: Screen = 'race'
   waitingForPedal = false
 
-  private readonly desktop: boolean
-
-  constructor(devBuild = false, nativeMobile = false) {
+  constructor(devBuild = false) {
     this.devBuild = devBuild
     this.access = devBuild ? savedAccess() : 'saved'
     this.profile = loadProfile(this.access)
@@ -268,7 +268,6 @@ export class Session {
     this.riderIndex = this.profile.avatar
     this.race = new Race(this.county, this.profile, undefined, 'title')
     this.input = new Input(this.profile)
-    this.desktop = !nativeMobile && !this.input.usingTouch
     this.input.tabSelects = true
     this.input.command = (key, binding) => this.command(key, binding)
     window.addEventListener('blur', () => this.blur())
@@ -280,7 +279,6 @@ export class Session {
   get firstPlay() {
     const p = this.profile
     return (
-      this.desktop &&
       !p.trainingSeen &&
       !p.races &&
       !p.shopDue &&
@@ -323,23 +321,27 @@ export class Session {
     if (this.practiceLap) return this.race.course.stage
     if (this.season) {
       const stop = schedule[this.seasonSlot]
-      return stop === 'alley' ? stages.length : stop
+      return stop === 'alley' ? alleyStage : stop
     }
     const p = this.profile
     const next = this.single ?? this.scheduled
-    if (next < p.unlocked) return next
+    if (!clearsNeeded(p, next)) return next
     // The Cup waits at its locked stop. Offer the most recent uncleared
     // venue in the shop so a replay can't add the same Cup points twice.
-    for (let i = p.unlocked - 1; i >= 0; --i) if (!p.cleared[i]) return i
+    for (let i = p.unlocked - 1; i >= 0; --i) if (!p.cleared[stageOrder[i]]) return stageOrder[i]
     return 0
   }
   get locked() {
-    return this.pickedStage >= this.profile.unlocked
+    return clearsNeeded(this.profile, this.pickedStage) > 0
+  }
+  get reverseUnlocked() {
+    return canReverse(this.profile, this.access)
   }
   get reverse() {
     if (this.practiceLap) return this.race.course.reverse
     if (this.season) return this.season.reverse
-    if ((this.single ?? this.scheduled) >= this.profile.unlocked) return this.profile.reverse[this.stageIndex]
+    if (!this.reverseUnlocked) return false
+    if (clearsNeeded(this.profile, this.single ?? this.scheduled)) return this.profile.reverse[this.stageIndex]
     const direction = this.single === undefined ? this.profile.next?.reverse : this.singleReverse
     return direction ?? this.profile.reverse[this.stageIndex]
   }
@@ -359,7 +361,7 @@ export class Session {
     if (this.practiceLap) return 'Practice lap'
     if (this.season)
       return categories[this.season.category] + '  /  ' + (this.scoring ? this.seasonRound : 'Unsanctioned')
-    return this.single !== undefined || this.scheduled >= this.profile.unlocked
+    return this.single !== undefined || clearsNeeded(this.profile, this.scheduled)
       ? 'Single race'
       : this.scoring
         ? 'Monster Cup  /  Stage ' + (this.profile.round + 1) + ' of ' + cupSize
@@ -375,9 +377,8 @@ export class Session {
   }
   get event() {
     if (this.practiceLap) return this.race.course.event
-    return this.season ? eventAt(this.seasonSlot) : stages[this.stageIndex]
+    return this.season ? eventAt(this.seasonSlot) : raceStages[this.stageIndex]
   }
-  readonly stageColumns = 5
   get deskOpacity() {
     return smooth(this.albumProgress / 0.34)
   }
@@ -483,10 +484,13 @@ export class Session {
       this.announce('Resume season. Left or right to change. J or K to select.')
     else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
-      this.coachSaid = ''
+      this.coachPrompt = undefined
       this.announce(
-        'Training field with Coach Mika. T for drills. R to retry.' +
-          (this.introTraining ? ' Enter to start a season.' : ''),
+        this.input.usingTouch
+          ? 'Training field with Coach Mika. Tap Drills or Retry.' +
+              (this.introTraining ? ' Tap Start Season to pick a rider.' : '')
+          : 'Training field with Coach Mika. T for drills. R to retry.' +
+              (this.introTraining ? ' Enter to start a season.' : ''),
       )
     } else if (screen === 'race')
       this.announce(this.race.phase === 'ready' ? 'Wait for the whistle' : 'Racing, lap ' + this.race.lap)
@@ -515,7 +519,7 @@ export class Session {
               categories[this.category] +
               '. ' +
               (this.riderRow === 'rider' ? 'Rider' : 'Category') +
-              ' row. Up or down moves between rows. Left or right changes selection. Tab reverses the circuit. J or K to start.'
+              ' row. Up or down moves between rows. Left or right changes selection. T for Stages. J or K to start.'
             : '. Left or right changes rider.'),
       )
     } else if (screen === 'podium') {
@@ -526,7 +530,7 @@ export class Session {
           this.race.place +
           ' of 8. ' +
           (!this.testOnly && this.result?.unlockedStage !== undefined
-            ? stages[this.result.unlockedStage].name + ' unlocked. '
+            ? raceStages[this.result.unlockedStage].name + ' unlocked. '
             : '') +
           (this.autoShop
             ? (this.seasonOver ? 'Season results in ' : 'Bike shop opens in ') + resultsSeconds + ' seconds. '
@@ -810,19 +814,12 @@ export class Session {
         if (back) return this.act('back')
         if (select || accept) return this.act('confirmStage')
         if (key === 'Tab' || key === 'PadX') return this.act('direction')
-        if (step) {
-          const cols = this.stageColumns
-          const i = this.pickedStage
-          const next = wrap(i + 1 + step * (vertical ? cols : 1), stages.length + 1) - 1
-          this.act('selectStage', next)
-        }
+        if (step) this.act('selectStage', navigateStages(this.pickedStage, step, vertical))
         break
       }
       case 'riders':
-        if (this.seasonPicker && key === 'Tab') return this.act('direction')
-        if (back || key === 'Tab') this.act('title')
+        if (back || (!this.seasonPicker && key === 'Tab')) this.act('title')
         else if (select || accept) this.act(this.seasonPicker ? 'startSeason' : 'stages')
-        else if (this.seasonPicker && (key === 'PadRB' || key === 'PadLB')) this.act('direction')
         else if (step) this.movePicker(step, vertical)
         break
       case 'pause':
@@ -859,8 +856,8 @@ export class Session {
     }
   }
 
-  private launchSeason(entry: Entry) {
-    this.season = enterSeason(this.profile.seasons, entry)
+  private launchSeason(avatar: number, category: number) {
+    this.season = enterSeason(this.profile.seasons, { avatar, category, reverse: false })
     void this.album.clearSeason()
     this.continueSeason(this.season)
   }
@@ -972,7 +969,7 @@ export class Session {
         const { run } = this.sheet
         const category = run.category + Number(action === 'catUp')
         if (category > highestCategory(p.seasons, run.avatar)) return
-        this.launchSeason({ ...run, category })
+        this.launchSeason(run.avatar, category)
         return
       }
       case 'category':
@@ -998,11 +995,11 @@ export class Session {
           this.show('replace')
           break
         }
-        this.launchSeason({ avatar: this.riderIndex, category: this.category, reverse: this.reversed })
+        this.launchSeason(this.riderIndex, this.category)
         return
       case 'replaceSeason':
         if (this.screen !== 'replace' || !this.seasonPicker) return
-        this.launchSeason({ avatar: this.riderIndex, category: this.category, reverse: this.reversed })
+        this.launchSeason(this.riderIndex, this.category)
         return
       case 'cancelReplace':
         if (this.screen !== 'replace') return
@@ -1103,12 +1100,11 @@ export class Session {
         return
       case 'stages':
         if (this.screen !== 'riders') return
-        this.seasonReverse = this.reversed
         this.show('stages')
         this.act('selectStage', this.linkedStage ?? this.stageIndex)
         break
       case 'selectStage':
-        if (this.screen !== 'stages' || index === undefined || (index !== trainingStage && !stages[index])) return
+        if (this.screen !== 'stages' || index === undefined || (index !== trainingStage && !raceStages[index])) return
         this.pickedStage = index
         if (index === trainingStage) {
           this.reversed = false
@@ -1117,12 +1113,12 @@ export class Session {
         }
         if (this.locked) {
           this.reversed = false
-          this.announce(stages[index].name + ' locked.')
+          this.announce(raceStages[index].name + ' locked.')
           return
         }
-        this.reversed = index === this.stageIndex ? this.reverse : p.reverse[index]
+        this.reversed = this.reverseUnlocked && (index === this.stageIndex ? this.reverse : p.reverse[index])
         this.announce(
-          stages[index].name +
+          raceStages[index].name +
             (this.reversed ? ' reverse' : ' forward') +
             ', ' +
             (this.pickedMode === 'Cup stage' ? this.pickedMode : this.pickedMode.toLowerCase()) +
@@ -1134,12 +1130,12 @@ export class Session {
         )
         return
       case 'direction':
-        if (this.seasonPicker && this.screen === 'riders') {
-          this.reversed = !this.reversed
-          this.announce(this.reversed ? 'Reverse' : 'Forward')
-          break
-        }
         if (this.screen !== 'stages' || this.locked || this.pickedStage === trainingStage) return
+        if (!this.reverseUnlocked) {
+          this.onMenu('deny')
+          this.announce('Finish a season to unlock Reverse.')
+          return
+        }
         this.reversed = !this.reversed
         this.announce(this.reversed ? 'Reverse' : 'Forward')
         break
@@ -1315,7 +1311,7 @@ export class Session {
           this.announce('Settings. Dev panel.')
           break
         }
-        if (this.screen === 'stages' && this.seasonPicker) this.reversed = this.seasonReverse
+        if (this.screen === 'stages') this.reversed = false
         this.show(this.screen === 'stages' ? 'riders' : this.previous)
         break
       case 'shop':
@@ -1570,17 +1566,17 @@ export class Session {
         if (event.kind === 'lap') this.announce('Lap ' + race.lap + ' of ' + race.course.laps)
         if (event.kind === 'last') this.announce('Bell lap! Last lap, ' + race.lap + ' of ' + race.course.laps)
         if (event.kind === 'finish') this.announce('Finished in place ' + race.place)
+        if (event.kind === 'crash' && race.player.carrySlide && !race.training)
+          this.announce('Too fast to carry! Brake first.')
       }
       this.onCue(event)
       this.feedback.fire(event, race)
     }
     if (race.training) {
-      const { title, tip } = coachLine(this)
-      const words = title + ' ' + tip
-      if (words !== this.coachSaid) {
-        this.coachSaid = words
-        this.announce('Coach Mika. ' + words)
-      }
+      const previous = this.coachPrompt
+      this.coachPrompt = coachLine(this)
+      const { title, tip } = this.coachPrompt
+      if (title !== previous?.title || tip !== previous.tip) this.announce('Coach Mika. ' + title + ' ' + tip)
     }
     this.haptics.update(race, this.input.usingTouch && this.profile.haptics && !document.hidden)
     race.events.length = 0
@@ -1616,7 +1612,7 @@ export class Session {
         this.show('podium')
         return
       }
-      const waitingForUnlock = this.scheduled >= this.profile.unlocked
+      const waitingForUnlock = clearsNeeded(this.profile, this.scheduled) > 0
       this.result = settle(
         this.testOnly ? structuredClone(this.profile) : this.profile,
         race.results,
@@ -1629,13 +1625,13 @@ export class Session {
       )
       if (!this.testOnly) {
         this.profile.shopDue = true
-        const next = nextCourse(race.course.stage, race.course.reverse)
+        const next = nextCourse(race.course.stage, race.course.reverse, this.reverseUnlocked)
         // Direct links and off-schedule races keep their own running
         // order without displacing a saved Cup.
         if (waitingForUnlock) {
           this.single = this.singleReverse = undefined
         } else if (this.single !== undefined) {
-          this.single = next.stage < this.profile.unlocked ? next.stage : race.course.stage
+          this.single = clearsNeeded(this.profile, next.stage) ? race.course.stage : next.stage
           this.singleReverse = next.reverse
         } else this.profile.next = next
         this.save()

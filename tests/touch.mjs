@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { afterSeason } from './finished-season.ts'
 
 await mkdir('playtest', { recursive: true })
 const server = await createServer({
@@ -63,11 +64,17 @@ try {
     )
     await page.touchscreen.tap(x, y)
   }
-  async function start() {
+  async function start(firstPlay = false) {
     await wait('title')
     await tap('play')
     await wait('opening')
     await tap('riders') // Skip the rest of the title exit with a second tap.
+    if (firstPlay) {
+      await wait('race')
+      assert.ok(await page.evaluate(() => game.introTraining && !game.season))
+      await snap('first-ride')
+      await tap('riders')
+    }
     await wait('riders')
   }
   const fingers = new Map()
@@ -128,6 +135,15 @@ try {
             r.x > innerWidth * 0.65 &&
             (i === 0 || r.top > actions[i - 1].bottom),
         )
+      const labels = [...document.querySelectorAll('.touch-pad .action-label')]
+      const legible =
+        labels.length === 3 &&
+        labels.every(
+          (el) =>
+            el.scrollWidth <= el.clientWidth + 1 &&
+            el.offsetHeight <= el.parentElement.clientHeight &&
+            el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1,
+        )
       const track = [0, 5, 9].map((ds) => {
         const f = course.frame(player.position + ds, ds ? 0 : player.side)
         const pt = stage.project(f.x, f.y, f.z)
@@ -144,11 +160,12 @@ try {
         metres: Math.min(innerWidth, innerHeight) / stage.scale,
         track,
         targets,
+        legible,
         column,
       }
     })
     const { x, y } = view.track[0]
-    assert.ok(view.column, JSON.stringify(view))
+    assert.ok(view.column && view.legible, JSON.stringify(view))
     assert.ok(view.targets && view.metres <= 34 && view.metres >= 15.99, JSON.stringify(view))
     assert.ok(x >= 0.3 && x <= 0.7 && y > 0.27 && y < 0.66, JSON.stringify(view))
     assert.ok(
@@ -196,7 +213,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [game.screen, !!game.resetChoice]), ['controls', false])
   await swipe()
   await wait('title')
-  await start()
+  await start(true)
   await tap('stages')
   await wait('stages')
   // If the browser takes over the edge, its Back action must move through
@@ -215,7 +232,8 @@ try {
   await page.waitForFunction(() => !hud.hits.some((h) => h.action === 'confirmStage' || h.action === 'direction'))
   await snap('locked')
   await tap('selectStage', 1)
-  await tap('direction')
+  await page.waitForFunction(() => hud.hits.some((h) => h.action === 'confirmStage'))
+  assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'direction') && !game.reversed))
   await snap('stages')
   await swipe(4, 135, 29) // Short pull
   await swipe(4, 135, 75, 115) // Vertical pull
@@ -282,42 +300,50 @@ try {
   assert.equal(await page.evaluate(() => game.race.player.cans), 1)
   assert.ok(await page.locator('.touch-pad .rack').isVisible())
   const action = page.locator('[data-control="hop"]')
-  assert.deepEqual(await page.locator('.touch-pad .actions button').allTextContents(), ['', '×1', ''])
-  const icons = page.locator('.touch-pad .actions button > img:visible')
-  assert.equal(await icons.count(), 3)
-  assert.ok(await icons.evaluateAll((images) => images.every((image) => image.naturalWidth > 0 && image.alt === '')))
-  assert.ok(await action.locator('img').first().isVisible())
+  const labels = page.locator('.touch-pad .action-label')
+  const words = () => labels.evaluateAll((els) => els.map((el) => el.firstChild.data))
+  assert.deepEqual(await words(), ['Carry', 'Hop', 'Brake'])
+  assert.deepEqual(await labels.locator('small:visible').allTextContents(), ['Hold', 'Hold to sprint'])
+  const icons = page.locator('.touch-pad .actions img:visible')
+  assert.equal(await icons.count(), 1)
+  assert.ok(await icons.evaluate((image) => image.naturalWidth > 0 && image.alt === ''))
+  assert.equal(await action.locator('.rack').textContent(), '×1')
   assert.equal(await action.getAttribute('aria-label'), 'Tap to hop. Hold to sprint. Swipe up to boost. 1 left.')
   await until(() => !game.race.player.jump)
-  // Check the warning on the same piece of road, independently of
-  // where an unsteered boost would run into the tape on this device.
-  const warning = await page.evaluate(() => {
+  // Carry keeps its label, border and accessible name even at sprint speed.
+  const carryStates = await page.evaluate(() => {
     const rider = game.race.player
     const speed = rider.speed
     const control = document.querySelector('[data-control=carry]')
     const read = (v) => {
       rider.speed = v
       touchPad.update(stage.steeringLens)
-      return [control.classList.contains('unsafe'), control.getAttribute('aria-label')]
+      return {
+        label: control.innerText,
+        name: control.getAttribute('aria-label'),
+        border: getComputedStyle(control).borderColor,
+        overlay: getComputedStyle(control, '::after').content,
+      }
     }
     const states = [read(30), read(8)]
     read(speed)
     return states
   })
-  assert.deepEqual(warning, [
-    [true, 'Too fast to carry. Brake first.'],
-    [false, 'Carry. Hold to run, release to remount.'],
-  ])
+  assert.deepEqual(carryStates[0], carryStates[1])
+  assert.equal(carryStates[0].name, 'Carry. Hold to run, release to remount.')
+  assert.equal(carryStates[0].overlay, 'none')
   await down(2, 'hop')
   await until(() => game.race.player.sprint)
-  assert.ok(await action.locator('img').nth(1).isVisible())
+  assert.deepEqual(await words(), ['Carry', 'Sprint', 'Brake'])
+  assert.ok(await action.locator('small').isHidden())
   await lift(2)
   await until(() => !game.race.player.sprint)
   assert.equal(await page.evaluate(() => game.race.player.manualHop), false)
   await down(2, 'brake')
   await until(() => game.race.player.speed < 12)
   await lift(2)
-  assert.ok(!(await button('carry').evaluate((b) => b.classList.contains('unsafe'))))
+  assert.deepEqual(await words(), ['Carry', 'Hop', 'Brake'])
+  assert.ok(await action.locator('small').isVisible())
   await down(2, 'carry')
   await until(() => game.race.player.carry && game.race.player.stride)
   await lift(2)
@@ -336,7 +362,8 @@ try {
   await move(2, 0, -2.1)
   await until(() => game.race.player.boost > 0)
   assert.ok(await page.locator('.touch-pad .rack').isHidden(), 'Hide the spent boost count')
-  assert.equal(await action.locator('img:visible').count(), 1)
+  assert.equal(await icons.count(), 0)
+  assert.ok(await action.locator('small').isVisible())
   assert.equal(await action.getAttribute('aria-label'), 'Tap to hop. Hold to sprint. No boosts left.')
   assert.ok(await page.locator('[data-control="hop"]').isVisible(), 'Hop and sprint stay available')
   await snap('boost')
@@ -442,10 +469,11 @@ try {
   await tap('title')
   await wait('title')
   // Exercise a late stage with a returning player's save.
-  await page.evaluate(() => {
+  await page.evaluate((book) => {
     game.profile.unlocked = 9
+    game.profile.seasons = book
     game.save()
-  })
+  }, afterSeason().seasons)
   await snap('second-title')
   await tap('help')
   await wait('controls')

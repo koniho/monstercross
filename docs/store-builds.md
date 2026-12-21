@@ -26,6 +26,20 @@ These rebuild the game and include the music and artwork. They work without stor
 | `ios build` | `build/ios-simulator/Build/Products/Debug-iphonesimulator/App.app` |
 | `mac build` | `macos/build/Build/Products/Debug/MonsterCross.app` |
 
+## Store artwork and keywords
+
+Run `npm run store:art` with Chrome and FFmpeg installed. Set `CHROME_PATH` to use a different Chromium executable. The command renders the current title rider and game textures into opaque RGB files in `build/store-art/generated/`. It runs locally and leaves store listings untouched.
+
+| File | Placement | Size |
+| --- | --- | --- |
+| `MonsterCross-Header.png` | App Store product page | 3840 × 1646 |
+| `MonsterCross-Search.png` | App Store search results | 1920 × 1280 |
+| `MonsterCross-Feature.png` | Google Play feature graphic | 1024 × 500 |
+
+After changing the rider art, regenerate these files and check the cap and both hands in [Apple’s safe areas](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications). Check both pedals in the full images. Use the same header and search art for all six Apple localizations.
+
+The iPhone and Mac listings share the keyword lists in [fastlane/metadata/apple](../fastlane/metadata/apple). Each locale has a comma-separated `keywords.txt` with a [100-byte limit](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information). Check the saved values in App Store Connect when updating the listing.
+
 ## Google Play
 
 Version code `1` was used for the first internal draft. Google Play signs the builds it distributes. Fastlane signs each bundle with the separate MonsterCross upload key.

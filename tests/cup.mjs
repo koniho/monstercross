@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
-import { stages } from '../src/game/stages.ts'
+import { raceStages } from '../src/game/stages.ts'
+import { afterSeason } from './finished-season.ts'
 
 // Exercise the browser's input and session code. Drive all six stages
 // with synthetic Gamepad API samples, advancing the regular fixed steps.
@@ -59,6 +60,7 @@ try {
   }
   await page.goto(server.resolvedUrls.local[0])
   await wait('title')
+  await page.evaluate((book) => (game.profile.seasons = book), afterSeason().seasons)
   await page.keyboard.press('h')
   await page.evaluate(() => game.act('music'))
   await page.keyboard.press('m')
@@ -258,7 +260,7 @@ try {
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
   assert.deepEqual(
     saved.reverse,
-    stages.map((_, i) => i === 0),
+    raceStages.map((_, i) => i === 0),
   )
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
   assert.equal(saved.cash, cash)

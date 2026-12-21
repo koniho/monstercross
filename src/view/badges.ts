@@ -1,5 +1,43 @@
 import { dark, gold, paper, pink, teal, aqua, rose, type Ink } from './ink.ts'
 
+// Die-cut alley cat sticker. The split ear and the lightning bolt face
+// the same way as the rider's cap on the training patch.
+export function alleyBadge(g: Ink, x: number, y: number, size: number, beat: number, locked: boolean) {
+  const { c } = g
+  c.save()
+  c.translate(x, y)
+  c.scale(size / 120, size / 120)
+  c.rotate(-0.12 + 0.05 * beat)
+  const accent = locked ? '#8d8279' : pink
+  const glow = locked ? '#c6bcae' : teal
+  const face = locked ? '#554e4b' : dark
+  const eyes = locked ? paper : gold
+  g.circle(0, 2, 51, accent)
+  const cut = [
+    -42, -48, -15, -30, 13, -30, 43, -50, 41, -29, 34, -24, 41, -24, 38, -5, 46, 4, 39, 5, 46, 19, 32, 16, 35, 24, 10,
+    41, -4, 46, -27, 32, -36, 22, -32, 18, -47, 22, -40, 8, -48, 5, -39, -6,
+  ]
+  g.poly(cut, face, paper, 7)
+  for (const side of [-1, 1]) {
+    c.save()
+    c.scale(side, 1)
+    g.poly([22, -26, 36, -37, 32, -15], glow)
+    g.poly([5, 6, 29, -5, 25, 6, 17, 11, 9, 10], eyes)
+    g.poly([16, -1, 20, -2, 17, 9, 15, 10], face)
+    g.line([5, 19, 12, 23, 18, 19], paper, 2.5)
+    g.poly([13, 23, 8, 25, 12, 31], paper)
+    for (const dy of [0, 10]) {
+      const whisker = [25, 14 + dy * 0.42, 58, 8 + dy * 1.8]
+      g.line(whisker, face, 6)
+      g.line(whisker, paper, 2.5)
+    }
+    c.restore()
+  }
+  g.poly([-6, 12, 6, 12, 0, 19], accent)
+  g.poly([-1, -36, 14, -36, 2, -21, 12, -22, -9, -3, -4, -16, -13, -14], eyes)
+  c.restore()
+}
+
 // A chainring, a cracked skull and a backwards courier cap, printed as one patch.
 export function trainingBadge(g: Ink, x: number, y: number, size: number, beat: number) {
   const { c } = g

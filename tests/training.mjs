@@ -267,15 +267,29 @@ try {
     [844, 390, 'landscape'],
   ]) {
     const { page, tap, snap, screen, said } = await visit(w, h, name, name === 'wide' ? '?stage=training' : '')
+    const guided = async (...expected) => {
+      assert.deepEqual(
+        await page.locator('.touch-pad .guided').evaluateAll((nodes) => nodes.map((node) => node.dataset.control)),
+        expected,
+      )
+      await page.waitForFunction(
+        (cues) =>
+          [...document.querySelectorAll('.touch-pad button')].every((button) => {
+            const style = getComputedStyle(button)
+            const lit = !cues.length || cues.includes(button.dataset.control)
+            return style.pointerEvents === 'auto' && (lit ? style.opacity === '1' : Number(style.opacity) < 0.4)
+          }),
+        expected,
+      )
+    }
     if (name === 'landscape') {
       await tap('play')
       await tap('riders')
-      await tap('stages')
-      await tap('selectStage', -1)
-      await tap('confirmStage')
     }
     await screen('race')
     await said('Take it for a spin!')
+    assert.equal(await page.evaluate(() => game.introTraining), name === 'landscape')
+    await guided('stick')
     assert.match(await page.locator('#status').textContent(), /Hold Pedal/)
     const checkControls = async () => {
       // Training has no clock. Only the regular race has the timer tap target.
@@ -283,6 +297,7 @@ try {
       await page.goBack()
       await screen('pause')
       await page.waitForFunction(() => hud.hits.some((h) => h.action === 'resume'))
+      await guided()
       const paused = await page.evaluate(() => ({
         training: !!game.race.training,
         rows: hud.hits.map((h) => h.action),
@@ -320,6 +335,8 @@ try {
     assert.ok(mx + mw <= w && my >= 0 && my + mh <= h && mw >= 44 && mh >= 44)
     await page.touchscreen.tap(mx + mw / 2, my + mh / 2)
     await screen('drills')
+    await brakeButton.waitFor({ state: 'hidden' })
+    await guided()
     await snap('drills')
     assert.equal(await page.evaluate(() => hud.hits.filter((h) => h.action === 'drill').length), 14)
     const bounds = await page.evaluate(() =>
@@ -331,6 +348,7 @@ try {
     }
     await tap('drill', 13)
     await said('Feel the climb!')
+    await guided('stick')
     await snap('hill')
     const cdp = await page.context().newCDPSession(page)
     const button = async (key) =>
@@ -347,6 +365,7 @@ try {
     await touch('touchStart', stick)
     await touch('touchMove', upHill)
     await said('Look over the crest!')
+    await guided()
     await snap('summit')
     await said('Over the top!')
     await touch('touchStart', upHill, brake)
@@ -356,7 +375,7 @@ try {
     await tap('drills')
     await tap('drill', 12)
     await said('First bend goes right!')
-    assert.match(await page.locator('#status').textContent(), /Hold the bottom button/)
+    assert.match(await page.locator('#status').textContent(), /Hold Brake/)
     await snap('tape')
     await tap('drills')
     await tap('drill', 1)
@@ -428,6 +447,7 @@ try {
     await tap('drills')
     await tap('drill', 6)
     await said('Bike on your shoulder!')
+    await guided('carry')
     await touch('touchStart', await button('carry'))
     await page.waitForFunction(() => game.race.player.hurdle && game.race.player.jump > 0.75)
     await touch('touchEnd')
@@ -441,6 +461,7 @@ try {
     await tap('drills')
     await tap('drill', 9)
     await said('Cross the sand pit.')
+    await guided('carry', 'hop')
     await snap('sand')
     await touch('touchStart', base)
     await page.waitForFunction(() => game.race.player.surface === 'sand')
@@ -473,7 +494,8 @@ try {
     await tap('drills')
     await tap('drill', 4)
     await said('Get some air!')
-    assert.match(await page.locator('#status').textContent(), /Tap the middle button/)
+    await guided('hop')
+    assert.match(await page.locator('#status').textContent(), /Tap Hop/)
     const jump = await button('hop')
     await touch('touchStart', base)
     await page.waitForFunction(() => game.race.player.speed > 5)
@@ -485,7 +507,9 @@ try {
     await tap('drills')
     await tap('drill', 11)
     await said('Crack a Crossed Heart!')
-    assert.match(await page.locator('#status').textContent(), /Swipe up/)
+    await guided('hop')
+    assert.equal(await page.locator('[data-control=hop].swipe-guide').count(), 1)
+    assert.match(await page.locator('#status').textContent(), /Swipe up on Hop/)
     await touch('touchStart', jump)
     await touch('touchMove', { ...jump, y: jump.y - 100 })
     await touch('touchEnd')
@@ -493,16 +517,34 @@ try {
     assert.match(await rack.textContent(), /×1/)
     await checkControls()
     await brakeButton.waitFor({ state: 'visible' })
+    await page.evaluate(async () => {
+      const { drills } = await import('/src/game/training.ts')
+      for (const drill of drills) game.race.training.done.add(drill.id)
+    })
+    await said('Ride through the exit!')
+    await guided()
+    await snap('exit')
+    await tap('drills')
+    await tap('drill', 4)
+    await said('Get some air!')
+    await guided('hop')
     await tap('drills')
     await tap('title')
     await screen('title')
     await tap('play')
     await tap('riders')
+    // The direct link opened practice, so this is still the first Start Game.
+    if (name === 'wide') {
+      await screen('race')
+      await said('Take it for a spin!')
+      await tap('riders')
+    }
     await tap('stages')
     await tap('confirmStage')
     await screen('race')
     await brakeButton.waitFor({ state: 'visible' })
     assert.ok(await page.evaluate(() => !game.race.training && !hud.hits.some((h) => h.action === 'steering')))
+    await guided()
     await snap('race-screen')
     await checkControls()
     await brakeButton.waitFor({ state: 'visible', timeout: 2000 })

@@ -56,7 +56,6 @@ try {
     game.act('toggleMute')
     game.act('play')
     if (game.screen === 'opening') game.act('riders')
-    game.act('direction')
     game.act('startSeason')
     if (!game.season) throw new Error('Could not start World Cup from ' + game.screen)
   })
@@ -138,7 +137,7 @@ try {
     else assert.ok(frames.at(-1) >= 1.09 && frames.at(-1) < 1.25, 'Unexpected preload after ' + frames.at(-1))
     assert.deepEqual(
       await page.evaluate(() => [game.screen, game.race === previousRace, stage.course.stage, stage.course.reverse]),
-      [slot === 6 ? 'shop' : 'podium', true, expected, true],
+      [slot === 6 ? 'shop' : 'podium', true, expected, false],
     )
     if (slot !== 6) await page.evaluate(() => game.act('shop'))
     if (slot === 4) {
@@ -195,7 +194,7 @@ try {
     )
   }
   assert.deepEqual(errors, [])
-  console.log('Startup wheel, reverse World Cup, equipment, fast and resumed shops, bonus and final round passed.')
+  console.log('Startup wheel, World Cup, equipment, fast and resumed shops, bonus and final round passed.')
 } finally {
   await browser?.close()
   await server.close()

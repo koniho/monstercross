@@ -187,16 +187,34 @@
   opacity: 0.25;
   mask-image: linear-gradient(125deg, black, transparent 32% 68%, black);
 }
-.touch-pad .actions img {
-  pointer-events: none;
-  width: 93%;
-  height: 94%;
-  object-fit: contain;
+.touch-pad .action-label {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: calc(var(--button-height) * 0.02);
+  transform: skewX(4deg);
+  font-size: calc(var(--button-height) * 0.482);
+  white-space: nowrap;
 }
-.touch-pad [data-control='hop'] > img {
-  width: 73%;
-  flex-shrink: 1;
-  min-width: 0;
+.touch-pad .action-label small {
+  font:
+    800 min(var(--button-height) * 0.181, var(--button-width) * 0.103) / 1 'Barlow Condensed',
+    sans-serif;
+}
+.touch-pad [data-control='carry'] .action-label {
+  flex-direction: column-reverse;
+}
+.touch-pad [data-control='carry'] small {
+  font-size: calc(var(--button-height) * 0.195);
+  letter-spacing: 0.15em;
+  color: var(--aqua);
+}
+.touch-pad [data-control='hop'] .action-label {
+  margin: 0 auto;
+  font-size: calc(var(--button-height) * 0.544);
+}
+.touch-pad [data-control='hop'].sprinting .action-label {
+  font-size: min(var(--button-height) * 0.42, var(--button-width) * 0.22);
 }
 .touch-pad .rack {
   flex: 0 0 29%;
@@ -211,9 +229,9 @@
 .touch-pad .rack img {
   height: 62%;
   width: 100%;
+  object-fit: contain;
 }
-.touch-pad [data-control='hop']:not(.sprinting) > img:nth-child(2),
-.touch-pad [data-control='hop'].sprinting > img:first-child,
+.touch-pad .sprinting small,
 .touch-pad .rack.empty {
   display: none;
 }
@@ -241,19 +259,66 @@
   background: var(--ink);
   color: var(--paper);
 }
-.touch-pad [data-control='carry'].unsafe {
-  border-color: var(--pink);
-}
-.touch-pad [data-control='carry'].unsafe::after {
-  content: '';
-  position: absolute;
-  width: 116%;
-  height: 9%;
-  transform: rotate(-27deg);
-  background: var(--pink);
-  box-shadow: 0 0 0 2px var(--ink);
-  pointer-events: none;
-}
 .touch-pad [data-control='hop'].held.swiped .rack {
   transform: translateY(-3px);
+}
+
+/* Leave every control live. Keep a held stick readable while the other
+   hand learns a gesture, and bring a new cue up immediately. */
+.touch-pad.coaching button:not(.guided) {
+  opacity: 0.28;
+}
+.touch-pad.coaching button.held:not(.guided) {
+  opacity: 0.62;
+}
+/* Mika points from outside the hit area so the cue survives a thumb on
+   the control. */
+.touch-pad.coaching button.guided {
+  --point: 0deg;
+  --arrow: clamp(25px, 8vh, 40px);
+  overflow: visible;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 0 6px var(--gold),
+    0 0 0 8px var(--ink);
+}
+.touch-pad .guided::before {
+  border-radius: inherit;
+}
+.touch-pad button.guided::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: calc(50% - var(--arrow) / 2);
+  right: calc(100% + 10px);
+  width: var(--arrow);
+  height: var(--arrow);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M2 14L17 12 15 3 37 18 16 37 18 27 3 29Z' fill='%23ffcf00' stroke='%2317131c' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transform: rotate(var(--point));
+}
+.touch-pad button[data-control='stick'].guided {
+  --point: 180deg;
+}
+.touch-pad button[data-control='stick'].guided::after {
+  left: calc(100% + 10px);
+}
+.touch-pad button.guided.swipe-guide {
+  --point: -90deg;
+}
+.touch-pad button.guided.release-guide {
+  --point: 180deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .touch-pad.coaching button:not(.guided, .held) {
+    transition: opacity 0.14s ease-out;
+  }
+  .touch-pad button.guided::after {
+    animation: coach-point 0.52s ease-in-out infinite alternate;
+  }
+}
+@keyframes coach-point {
+  to {
+    transform: rotate(var(--point)) translateX(-6px);
+  }
 }

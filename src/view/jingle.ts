@@ -329,7 +329,6 @@ export function fairgrounds(
   stockBarn(b, 50, 31, -0.48, 0.91)
   stockBarn(b, 24, -53, 0.03, 1.27)
   stockBarn(b, 0, -55, -0.08, 1.15)
-  stockBarn(b, -28, -48, -0.15, 1.28)
   silo(b, 63, -34, 1.27)
   silo(b, 71, -34, 1.07)
   silo(b, 54, 20, 0.84)
@@ -355,8 +354,8 @@ export function fairgrounds(
   // A backlit tree line gives the hill a clear silhouette against the sky.
   const leaves = ['#ef8029', '#c33821', '#f9ba34', '#8c3428', '#b93e19', '#ed9e22']
   for (let i = 0; i < 111; i++) {
-    const x = i < 42 ? random() * 153 - 75 : i % 2 ? 59 + random() * 17 : -62 - random() * 21
-    const z = i < 42 ? -62 - random() * 16 : random() * 107 - 62
+    const x = i < 42 ? random() * 153 - 75 : i % 2 ? 59 + random() * 17 : -77 - random() * 14
+    const z = i < 42 ? (x < -22 ? -83 : -62) - random() * 16 : random() * 117 - 72
     if (z < -6 && z > -40 && x > 55 && x < 75) continue
     const h = groundAt(x, z)
     const size = 0.7 + random() * 1.09
@@ -376,7 +375,7 @@ export function fairgrounds(
   for (const [x, z, angle, count] of [
     [-55, 44, 0, 42],
     [1, 48, 0, 39],
-    [-59, 27, Math.PI / 2, 43],
+    [-61, 27, Math.PI / 2, 20],
   ]) {
     b.push(x, 0, z, 0, angle)
     for (let i = 0; i < count; i++) {
@@ -399,8 +398,11 @@ export function fairgrounds(
     [27, 1, 0.8],
     [50, -3, 1.1],
     [21, 23, 1.23],
-    [-30, -34, 1.2],
-    [-50, -32, 1],
+    [-36, -73, 1.2],
+    [-62, -72, 1],
+    [-71, -53, 1.1],
+    [-73, -40, 0.91],
+    [-24, -47, 0.88],
     [-17, -36, 1.3],
     [-38, -2, 0.68],
     [5, -45, 0.86],
@@ -414,7 +416,7 @@ export function fairgrounds(
   }
   // Painted timer boards and a row of stalls, facing the cameras.
   for (const [x, z, msg] of [
-    [-39, -34, 'MT KRUMPIT'],
+    [-49, -75, 'MT KRUMPIT'],
     [14, 21, 'DOUBLE PIT'],
     [14, -47, 'NORTH LAWN'],
   ] as const) {

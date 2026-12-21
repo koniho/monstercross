@@ -36,7 +36,9 @@ const file = html
     `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src data: blob:; media-src data: blob:">`,
   )
   .replace(style, () => '<style>' + inline + '</style>')
-  .replace(script, () => '<script type="module">' + code.replaceAll('</script', '<\\/script') + '</script>')
+  // Insert credits before inlining the game. Its bundled documents can
+  // contain a closing head tag of their own.
   .replace('</head>', () => '<script type="text/plain" id="credits">' + licenses + '</script>\n</head>')
+  .replace(script, () => '<script type="module">' + code.replaceAll('</script', '<\\/script') + '</script>')
 writeFileSync('dist/MonsterCross.html', file)
 console.log('Portable demo written to dist/MonsterCross.html')
