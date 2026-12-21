@@ -9,6 +9,7 @@ import { mix, randomSource, smooth } from './math.ts'
 import { contact, crossBoard, ride } from './physics.ts'
 import { racePressure, rideAI, rivals } from './ai.ts'
 import { part, roster, weatherCycle, type Profile } from './profile.ts'
+import { avatarFor } from './lineup.ts'
 import {
   available,
   CHASE_GAP,
@@ -140,7 +141,7 @@ export class Race {
       )
       // Switch complete looks, keeping the human's upgrades, points and
       // rivals' difficulty independent of their wardrobe.
-      r.avatar = id === 0 ? profile.avatar : id === profile.avatar ? 0 : id
+      r.avatar = avatarFor(id, profile.avatar)
       return r
     })
     this.player.freeRide = course.alley

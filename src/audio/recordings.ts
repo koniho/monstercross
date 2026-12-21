@@ -3,9 +3,14 @@
 import theme from './assets/Monstercross.mp3?inline'
 import race from './assets/Tire_Treads_and_Teeth.mp3?inline'
 import results from './assets/databend-liquid-dnb-jungle-gaming-549761.mp3?inline'
+import reunion from './assets/mfcc-ambient-ambient-music-479762.mp3?inline'
+import city from './assets/after-hours.mp3?inline'
 import rail from './assets/rail.mp3?inline'
 import field from './assets/field.mp3?inline'
 import banter from './assets/banter.mp3?inline'
+import chuckles from './assets/chuckles.mp3?inline'
+import gestures from './assets/gestures.mp3?inline'
+import chatter from './assets/chatter.mp3?inline'
 import heckles from './assets/heckles.mp3?inline'
 import clank from './assets/clank.mp3?inline'
 import lapBell from './assets/bell-lap.mp3?inline'
@@ -15,14 +20,34 @@ import whistle from './assets/whistle.wav?inline'
 import foley from './assets/foley.mp3?inline'
 import gasp from './assets/gasp.mp3?inline'
 
-const urls = { theme, race, results, rail, field, cheer, jeer, heckles, banter, clank, lapBell, whistle, gasp, foley }
+const urls = {
+  theme,
+  race,
+  results,
+  reunion,
+  city,
+  rail,
+  field,
+  cheer,
+  jeer,
+  heckles,
+  banter,
+  chuckles,
+  gestures,
+  chatter,
+  clank,
+  lapBell,
+  whistle,
+  gasp,
+  foley,
+}
 export type Recording = keyof typeof urls
 export type Recordings = Partial<Record<Recording, AudioBuffer>>
 
 // Trim the silent tails at playback, preserving the originals. The race
 // starts just before the first attack and wraps after 40 bars at 150 bpm.
-const loops = { theme: [0.054, 68.054], race: [0.054, 64.054], results: [0, 84.15] } as const
-export type LoopName = keyof typeof loops | 'rail' | 'field' | 'cheer' | 'jeer'
+const loops = { theme: [0.054, 68.054], race: [0.054, 64.054], results: [0, 84.15], reunion: [0, 51.71] } as const
+export type LoopName = keyof typeof loops | 'rail' | 'field' | 'cheer' | 'jeer' | 'city'
 const musical = (name: Recording): name is keyof typeof loops => Object.hasOwn(loops, name)
 
 export async function loadRecordings(sounds: Recordings) {
@@ -34,12 +59,21 @@ export async function loadRecordings(sounds: Recordings) {
     console.warn('Could not load MonsterCross audio', error)
     return
   }
+  // Keep the three mono reunion reels at their native sample rate. Expanding
+  // 136 seconds of short takes to 44.1 kHz would cost another 10 MiB.
+  let voices: OfflineAudioContext
+  try {
+    voices = new OfflineAudioContext(1, 1, 24000)
+  } catch {
+    voices = decoder
+  }
   await Promise.all(
     (Object.keys(urls) as Recording[]).map(async (name) => {
       try {
         const response = await fetch(urls[name])
         if (!response.ok) throw new Error(response.statusText)
-        const buffer = await decoder.decodeAudioData(await response.arrayBuffer())
+        const speech = name === 'chatter' || name === 'gestures' || name === 'chuckles'
+        const buffer = await (speech ? voices : decoder).decodeAudioData(await response.arrayBuffer())
         if (musical(name)) {
           // Soften the last few milliseconds of the tail at the loop splice.
           const end = Math.round(loops[name][1] * buffer.sampleRate)

@@ -1,6 +1,6 @@
 # MonsterCross sound
 
-The title and rider selection use **Monstercross**. Racing uses **Tire Treads and Teeth**. The post-ride summary and bike shop use **Liquid DnB Jungle Gaming** by Databend (`databend-liquid-dnb-jungle-gaming-549761.mp3`). All three recordings are embedded as supplied. The playback engine handles their loop points and fades.
+The title and rider selection use **Monstercross**. Racing uses **Tire Treads and Teeth**. The post-ride summary and bike shop use **Liquid DnB Jungle Gaming** by Databend (`databend-liquid-dnb-jungle-gaming-549761.mp3`). The riders’ reunion uses **Ambient Music** by MFCC (`mfcc-ambient-ambient-music-479762.mp3`). The game embeds all four recordings as supplied and handles loop points and fades during playback.
 
 ## Along the tape
 
@@ -24,5 +24,22 @@ The 49 English calls in `assets/heckles.mp3` were written for MonsterCross and r
 ## Starting grid
 
 The eight exchanges in `assets/banter.mp3` were written for the three fictional racers and rendered locally with the same Qwen3-TTS VoiceDesign model and MLX Audio. We used the dry takes without added echoes and placed each speaker across the grid over the wind and spectators. The [dialogue cue sheet](../game/banter.ts) gives the speaker, line, start time and length in seconds.
+
+## After the last points race
+
+The same local voice tools produced two short chuckles for each fictional rider in `assets/chuckles.mp3`. Each take occupies 1.32 seconds in roster order. The replies in `assets/gestures.mp3` run in three sets of eight, with a 0.96-second slot per rider. The first set cheers the high five and fist bump, the second grunts with the flex, and the third exhales during the brow wipe. [The reunion timeline](../game/celebration.ts) keeps each sound with its rider.
+
+We wrote six short conversations for the riders at the edges of the group and rendered both sides with the same local voice tools. Each line in `assets/chatter.mp3` has eight 0.96-second takes in roster order. They have softer highs and short reflections to put them a few steps farther away.
+
+| First rider | Friend |
+| --- | --- |
+| Nice line! | Pure luck. |
+| Where’s my glove? | In your pocket. |
+| You got that? | Every bit. |
+| You hungry? | I could eat. |
+| Did you see that? | I saw it. |
+| One more lap? | I’m good. |
+
+The street loop in `assets/after-hours.mp3` is an original stereo mix of synthesized distant engines, rolling tyres, footsteps and their reflections. It runs on the effects channel while the race crowds are silent. Web Audio synthesizes the high five and shoulder pats from short bursts of filtered noise.
 
 The game plays these voices as sound effects. The bike, drink, timber, shutter and paper sounds in `assets/foley.mp3` were synthesized for this game from filtered noise and damped impacts. The [cue sheet](mixer.ts) gives their offsets and lengths. Web Audio also generates the soft thud when a rider hits sand and the continuous tyre, wind and marsh sounds.

@@ -1,5 +1,6 @@
 import { clamp, randomSource } from '../game/math.ts'
-import type { Line } from '../game/banter.ts'
+import type { Exchange, Line } from '../game/banter.ts'
+import { chuckleTime, voiceTime } from '../game/celebration.ts'
 import { tabSnap } from '../game/feedback.ts'
 import type { Session, Sound } from '../game/session.ts'
 import type { Cue } from '../game/rider.ts'
@@ -45,6 +46,9 @@ function sandThud(ac: BaseAudioContext, noise: Float32Array) {
   return buffer
 }
 
+type Voice = { line: Line | number; voice: AudioBufferSourceNode; level: GainNode }
+type Take = { age: number; take: number; pan: number; cheer?: boolean }
+
 /** Recorded music, spectators and course sounds share the master compressor.
  * Music and effects have separate buses. */
 export class Mixer {
@@ -58,10 +62,14 @@ export class Mixer {
   private theme!: Loop
   private score!: Loop
   private results!: Loop
+  private reunion!: Loop
+  private city!: Loop
   private stands!: Stands
   private activeRace?: Race
   private lastUpdate = 0
-  private caller?: { line: Line; voice: AudioBufferSourceNode; level: GainNode }
+  private caller?: Voice
+  private reply?: Voice
+  private chatter?: Voice
   private ringing?: { at: number; level: GainNode; source: AudioBufferSourceNode; bus: GainNode }
   private nextChurn = 0
   private lastBump = 0
@@ -96,6 +104,8 @@ export class Mixer {
       this.theme = new Loop(ac, this.sounds, 'theme', this.music)
       this.score = new Loop(ac, this.sounds, 'race', this.music)
       this.results = new Loop(ac, this.sounds, 'results', this.music)
+      this.reunion = new Loop(ac, this.sounds, 'reunion', this.music)
+      this.city = new Loop(ac, this.sounds, 'city', this.effects)
       // Roll off the close-mic edge of the field, bikes and course cues.
       const outdoors = ac.createBiquadFilter()
       outdoors.type = 'lowpass'
@@ -216,8 +226,34 @@ export class Mixer {
         buzz.stop(at + 0.16)
         break
       }
+      case 'highFive':
+      case 'pat': {
+        // Fingertips land just before the cupped palms. A jacket muffles
+        // the same contact and takes the top end off the second tap.
+        const ac = this.ctx
+        const clap = name === 'highFive'
+        const hands = ac.createBufferSource()
+        hands.buffer = this.noise
+        const tone = ac.createBiquadFilter()
+        tone.type = 'bandpass'
+        tone.frequency.value = clap ? 1320 : 420
+        tone.Q.value = clap ? 0.72 : 0.9
+        const level = ac.createGain()
+        const at = ac.currentTime
+        level.gain.setValueAtTime(0, at)
+        level.gain.linearRampToValueAtTime(clap ? 0.39 : 0.18, at + 0.002)
+        level.gain.exponentialRampToValueAtTime(0.03, at + 0.009)
+        level.gain.linearRampToValueAtTime(clap ? 0.62 : 0.38, at + 0.013)
+        level.gain.exponentialRampToValueAtTime(0.0001, at + 0.14)
+        hands.connect(tone).connect(level).connect(this.effects)
+        hands.start(at, this.random(), 0.15)
+        break
+      }
       case 'paper':
-        this.sound('paper', 0.23)
+        // A print passed between hands should be quieter than turning
+        // an album page, especially against the gaps in the music.
+        if (this.game.screen === 'celebration') this.sound('paper', 0.058, 0.84)
+        else this.sound('paper', 0.23)
         break
       case 'shutter':
         this.sound('shutter', 0.31)
@@ -358,30 +394,51 @@ export class Mixer {
     }
   }
 
-  private banter(live: boolean) {
+  private syncVoice(
+    current: Voice | undefined,
+    cue: Exchange | Take | undefined,
+    reel: 'banter' | 'chuckles' | 'gestures' | 'chatter',
+  ) {
     const ac = this.ctx!
-    const exchange = live && ac.state === 'running' ? this.game.banter : undefined
-    if (this.caller && exchange?.line !== this.caller.line) {
-      this.caller.level.gain.setTargetAtTime(0, ac.currentTime, 0.012)
-      this.caller.voice.stop(ac.currentTime + 0.065)
-      this.caller = undefined
+    const line = cue && ('take' in cue ? cue.take : cue.line)
+    if (current) {
+      if (line === current.line) return current
+      current.level.gain.setTargetAtTime(0, ac.currentTime, 0.012)
+      current.voice.stop(ac.currentTime + 0.065)
     }
-    const buffer = this.sounds.banter
-    if (!buffer || !exchange || this.caller || exchange.age > 0.24) return
-    const { line } = exchange
-    const [id, , start, length] = line
+    const buffer = this.sounds[reel]
+    if (!buffer || !cue || line === undefined || cue.age > 0.24) return
     const voice = ac.createBufferSource()
     voice.buffer = buffer
     const level = ac.createGain()
-    // Dry, direct voices over the continuous field and trackside chatter.
-    // Place each speaker across the grid without a delayed return.
-    level.gain.value = 0.735
     const pan = ac.createStereoPanner()
-    const rider = this.game.race.riders.find((r) => r.avatar === id)
-    pan.pan.value = clamp(-(rider?.side ?? 0) * 0.118, -0.56, 0.56)
     voice.connect(level).connect(pan).connect(this.effects)
-    voice.start(ac.currentTime, start, length)
-    this.caller = { line, voice, level }
+    if ('take' in cue) {
+      const seconds = reel === 'chuckles' ? chuckleTime : voiceTime
+      if (reel === 'gestures') level.gain.value = cue.cheer ? 0.69 : 0.45
+      else level.gain.value = reel === 'chatter' ? 0.19 : 0.37
+      pan.pan.value = cue.pan
+      voice.start(ac.currentTime, cue.take * seconds, seconds)
+    } else {
+      const [id, , start, length] = cue.line
+      level.gain.value = 0.735
+      const rider = this.game.race.riders.find((r) => r.avatar === id)
+      pan.pan.value = clamp(-(rider?.side ?? 0) * 0.118, -0.56, 0.56)
+      voice.start(ac.currentTime, start, length)
+    }
+    return { line, voice, level }
+  }
+
+  private riderVoices(live: boolean) {
+    const audible = live && this.ctx!.state === 'running'
+    const party =
+      audible && this.game.screen === 'celebration' && this.game.profile.motion ? this.game.celebration : undefined
+    // All three voices follow the shot clock so skipping a print fades
+    // the previous conversation without waiting for a line to end.
+    const cue = party?.chuckle ?? (audible ? this.game.banter : undefined)
+    this.caller = this.syncVoice(this.caller, cue, party ? 'chuckles' : 'banter')
+    this.reply = this.syncVoice(this.reply, party?.voice, 'gestures')
+    this.chatter = this.syncVoice(this.chatter, party?.conversation?.line, 'chatter')
   }
 
   update() {
@@ -401,7 +458,7 @@ export class Mixer {
     const cues = this.track.cues.gain
     if (Math.abs(cues.value - Number(!frozen)) > 0.001) cues.setTargetAtTime(Number(!frozen), time, 0.012)
     if (!effects || screen !== 'race') this.silenceBell()
-    this.banter(live && p.sfx)
+    this.riderVoices(live && p.sfx)
     const riding = screen === 'race' || screen === 'grid'
     if (this.activeRace && (this.activeRace !== race || (!riding && !frozen))) {
       this.activeRace = undefined
@@ -409,13 +466,29 @@ export class Mixer {
       this.stands.stop(screen === 'podium' ? 1.4 : 0.1)
     }
     if (!this.activeRace && riding) this.menu('start')
-    // Keep one continuous loop for the prints and the shop.
+    // Keep the shop's place in the song. Only the quiet hangout at the
+    // podium gets its own music and a separate street ambience.
     const postRide = this.game.postRide
-    if (postRide) {
-      if (this.theme.playing) this.theme.stop(true, 0.42)
-      this.results.start()
-      this.results.level(0.235, 0.22)
-    } else if (this.results.playing) this.results.stop(true, 0.42)
+    if (postRide && this.theme.playing) this.theme.stop(true, 0.42)
+    if (postRide && this.game.celebration) {
+      if (this.results.playing) this.results.stop(false, 0.55)
+      this.reunion.start()
+      // The drums come in much louder than the keys. Keep the second
+      // half of a quiet exchange audible, even after skipping a print.
+      const at = this.reunion.position
+      const drums = at >= 15.1 && at < 44
+      const musicLevel = drums ? 0.094 : 0.129
+      this.reunion.level(drums && this.chatter ? 0.077 : musicLevel, 0.22)
+      this.city.start()
+      this.city.level(0.12, 0.38)
+    } else {
+      if (this.reunion.playing) this.reunion.stop(true, 0.48)
+      if (this.city.playing) this.city.stop(true, 0.55)
+      if (postRide) {
+        this.results.start()
+        this.results.level(0.235, 0.22)
+      } else if (this.results.playing) this.results.stop(true, 0.42)
+    }
     if (
       !postRide &&
       (screen === 'title' ||
@@ -429,7 +502,8 @@ export class Mixer {
       this.theme.level(screen === 'riders' ? 0.315 : this.caller ? 0.267 : 0.406, this.caller ? 0.048 : 0.11)
     }
     const canCall = live && p.sfx
-    this.stands.update(this.activeRace, frozen, canCall, time, dt)
+    // The riders have the venue to themselves after the final race.
+    this.stands.update(this.activeRace, frozen || !!this.game.celebration, canCall, time, dt)
     this.track.update(live && p.sfx && riding ? this.activeRace : undefined)
     if (!this.activeRace) return
 

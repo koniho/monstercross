@@ -39,6 +39,68 @@ async function visit(touch = false, blocked = false) {
   })
   return page
 }
+// Use a separate book for the contact sheets so none of these picks
+// affect the Palmarès or the race shots checked below.
+async function seasonPrints(page) {
+  const result = await page.evaluate(async () => {
+    const { Album } = await import('/src/game/album.ts')
+    const { Film } = await import('/src/game/photos.ts')
+    const album = new Album('season-prints-test')
+    const films = Array.from({ length: 8 }, () => new Film())
+    const ids = films.map((film) => film.id)
+    const image = document.createElement('canvas')
+    image.width = image.height = 16
+    for (const [slot, film] of films.entries()) {
+      // The first frame develops asynchronously after the finish.
+      film.developing = Promise.resolve().then(() =>
+        film.develop({
+          image,
+          seed: slot,
+          date: film.date,
+          score: slot + 1,
+          location: 'Finish',
+          course: 'Course ' + slot,
+          lap: 1,
+          reverse: false,
+        }),
+      )
+      album.retain(slot, film)
+    }
+    const seeds = async (rolls = ids) => (await album.seasonPrints(rolls)).map((p) => [p.seed, p.kept])
+    const unpicked = await seeds()
+    // Change a pick at the last second, just before the shop closes.
+    await album.keep(films[2], films[2].current, 2)
+    void album.keep(films[2], { ...films[2].current, seed: 28 }, 2)
+    const changed = await seeds()
+    const otherSeason = await seeds(ids.map((id) => id + '-different'))
+    for (const film of films) if (film !== films[2]) void album.keep(film, film.current, 3)
+    const all = await seeds()
+    await album.clearSeason()
+    const permanent = await seeds()
+    await album.clear()
+    return { unpicked, changed, otherSeason, all, permanent, reset: await seeds() }
+  })
+  assert.deepEqual(result.unpicked, [
+    [7, false],
+    [0, false],
+    [6, false],
+    [1, false],
+  ])
+  assert.deepEqual(result.changed, [
+    [28, true],
+    [0, false],
+    [7, false],
+    [1, false],
+  ])
+  assert.deepEqual(result.otherSeason, [])
+  assert.deepEqual(
+    result.all,
+    [0, 1, 28, 3, 4, 5, 6, 7].map((id) => [id, true]),
+  )
+  assert.deepEqual(result.permanent, result.all)
+  assert.deepEqual(result.reset, [])
+}
+
 async function screen(page, name) {
   try {
     await page.waitForFunction((name) => window.game?.screen === name, name, { timeout: 6000 })
@@ -233,6 +295,7 @@ try {
     args: ['--enable-gpu', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
   })
   const page = await visit()
+  await seasonPrints(page)
   const press = (k) => page.keyboard.press(k)
   await press('l')
   await screen(page, 'album')
@@ -516,6 +579,7 @@ try {
   console.log('Reset All cleared the stored album and a pending print, including after reload.')
   await page.close()
   const phone = await visit(true, true)
+  await seasonPrints(phone)
   await phone.evaluate(() => {
     game.profile.motion = false
   })

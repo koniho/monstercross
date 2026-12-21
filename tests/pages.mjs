@@ -494,8 +494,10 @@ try {
     await pick(275, 356, 'j')
     await status('Bike shop.')
     await pick(640, 342, 'Enter')
-    await status('Alley Cat. Sprout says')
-    assert.match(await printed('Sprout'), /SPROUT/)
+    await status('Season celebration at ')
+    await pick(764, 358, 'k')
+    await status('Alley Cat. NEEKO says')
+    assert.match(await printed('NEEKO'), /NEEKO/)
     await pick(578, 338, 'k')
     await status('Wait for the whistle')
     await status('Go! Pedal now.')
@@ -508,7 +510,7 @@ try {
     console.log(
       live ? 'Live' : 'Local',
       device,
-      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, Sprout’s invitation, Alley Cat and the Citadel, Jingle Cross, Montrose, CrossVegas, Hoogerheide and Blackwater race links.',
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, NEEKO’s invitation, Alley Cat and the Citadel, Jingle Cross, Montrose, CrossVegas, Hoogerheide and Blackwater race links.',
       loaded.size,
       'requests.',
     )

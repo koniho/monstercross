@@ -344,4 +344,8 @@ export class Rostrum extends T.Group {
     }
     for (const { x, y, rank } of poses) this.steps[rank].position.set(x, y, 0)
   }
+  dispose() {
+    for (const step of this.steps) step.geometry.dispose()
+    this.material.dispose()
+  }
 }

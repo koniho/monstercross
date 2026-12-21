@@ -116,7 +116,7 @@ export class TracksideCamera {
       renderer.setRenderTarget(null)
     }
     const pixels = new Uint8Array(size * size * 4)
-    void renderer
+    film.developing = renderer
       .readRenderTargetPixelsAsync(this.negative, 0, 0, size, size, pixels)
       .then(() => {
         const image = document.createElement('canvas')

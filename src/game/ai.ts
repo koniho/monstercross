@@ -197,7 +197,7 @@ export function rideAI(
   const gain = Math.max(1.34, (2 * r.speed) / (Math.max(3, Math.hypot(dx, dz)) * (2.65 + difficulty * 0.105)))
   keys.steer = clamp(gain * Math.sin(clamp(error, -1.53, 1.53)) * (late ? 0.18 : 1), -1, 1)
 
-  // Decide once per plank. Sprout prefers to dismount, and the rest can
+  // Decide once per plank. NEEKO prefers to dismount, and the rest can
   // miss their timing independently, including after a good first jump.
   const plan = course.alley ? board : r.lap * course.boards.length + course.boards.indexOf(board) + 1
   if (nearBoards < 18 && mind.plan !== plan) {

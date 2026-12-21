@@ -122,6 +122,7 @@ try {
     await action('Escape', 'title')
     await wait('title')
     await action('j', 'continueSeason')
+    const picks = []
     for (let slot = 0; slot < 9; ++slot) {
       await wait('race')
       if (slot === 8 || slot === 0) await snap('start-' + slot)
@@ -233,7 +234,15 @@ try {
         await page.waitForFunction(() => game.film.prints.length > 0, null, { timeout: 3500 })
         await snap('photographer')
         if (!mobile) await tunnel()
-      } else assert.equal(current.stage, slot === 6 ? 8 : slot)
+      } else {
+        assert.equal(current.stage, slot === 6 ? 8 : slot)
+        // Render some real exposures. The accelerated clock ordinarily
+        // passes both camera stations between animation frames.
+        if ([0, 2, 3, 5, 7].includes(slot)) {
+          await page.evaluate(() => rideToCamera())
+          await page.waitForFunction(() => !!game.film.current, null, { timeout: 3500 })
+        }
+      }
       await page.evaluate(() => finishSeasonRace())
       await wait('podium')
       if (slot === 8) assert.equal(await page.evaluate(() => game.film.current.course), 'Alley Cat')
@@ -243,6 +252,13 @@ try {
       assert.deepEqual(await recordCounts(), slot === 8 ? [-1, 1, 0] : [slot + 1, 0, 0])
       if (!slot || slot === 4 || slot === 6 || slot === 8) await snap('podium-' + slot)
       else await page.evaluate(() => game.update(0.3))
+      if (!mobile && (slot === 0 || slot === 7)) {
+        picks.push(await page.evaluate(() => game.film.current.seed))
+        await action('j', 'keep')
+        // The first shop reloads the entire page. Let IndexedDB commit
+        // that pick, then test an immediate exit on the final podium.
+        if (slot === 0) await page.waitForFunction(() => game.film.saved === game.film.current)
+      }
       await action('k', 'shop')
       if (slot === 8) break
       await wait('shop')
@@ -265,9 +281,27 @@ try {
       }
       await action('Enter', 'next')
       if (slot === 7) {
+        await wait('celebration')
+        await page.waitForFunction(() => game.celebration.prints.length === 4, null, { timeout: 4000 })
+        await snap('celebration')
+        assert.deepEqual(
+          await page.evaluate(() => game.celebration.prints.filter((p) => p.kept).map((p) => p.seed)),
+          picks,
+        )
+        assert.deepEqual(await recordCounts(), [8, 0, 0])
+        await page.evaluate(async () => {
+          const { firstPrint } = await import('/src/game/celebration.ts')
+          game.celebration.time = firstPrint + 1.28
+        })
+        await snap('passing-print')
+        await action('ArrowRight', 'flip', 1)
+        await page.waitForFunction(() => game.celebration.shot.index === 1)
+        await action('ArrowLeft', 'flip', -1)
+        await page.waitForFunction(() => game.celebration.shot.index === 0)
+        await action('j', 'next')
         await wait('invite')
         await page.waitForFunction(() => game.invitation.length && game.elapsed >= 0.35)
-        await snap('sprout')
+        await snap('neeko')
         assert.deepEqual(await recordCounts(), [8, 0, 0])
         await action('k', 'next')
       }
@@ -278,6 +312,16 @@ try {
     await snap('rivals')
     const saved = await page.evaluate(() => game.profile.seasons.records[0])
     assert.equal(saved.results.length, 9)
+    assert.ok(!('films' in saved) && !('celebrated' in saved))
+    assert.equal(
+      await page.evaluate(async () => {
+        await game.album.open()
+        const count = game.album.count
+        game.album.close()
+        return count
+      }),
+      picks.length,
+    )
     const status = await page.evaluate(() => [
       game.sheet.stats.scores[0],
       game.sheet.stats.place,

@@ -102,7 +102,11 @@ export class WinnerPendant extends T.Sprite {
     this.renderOrder = 10
     this.center.set(0.5, 0.97)
   }
-  pin(stage: number, sheet: HTMLImageElement, pose: ReturnType<typeof podiumPose>) {
+  pin(
+    stage: number,
+    sheet: HTMLImageElement,
+    pose: Pick<ReturnType<typeof podiumPose>, 'shoulders' | 'scale' | 'build' | 'beat' | 'time' | 'x' | 'y'>,
+  ) {
     this.visible = sheet.complete && sheet.naturalWidth > 0
     if (!this.visible) return
     if (stage !== this.stage) {

@@ -1,4 +1,4 @@
-import { equipment, playable, points, prizes, roster } from './lineup.ts'
+import { avatarFor, equipment, playable, points, prizes, roster } from './lineup.ts'
 import type { Race } from './race.ts'
 import type { Result } from './profile.ts'
 import { alleyCat, stages } from './stages.ts'
@@ -11,6 +11,7 @@ const classes = [
 export const categories = classes.map((c) => c.name)
 // Course IDs are stable for Courses records. They needn't be in series order.
 const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
+export const finalStage = circuit[circuit.length - 1]
 export const catUp = circuit.length * points[2] // Average third or better across the eight scoring races.
 export const seasonLaps = (category: number) => classes[category].laps
 // Vegas settles the points. Chicago closes the season with one unscored lap.
@@ -49,6 +50,9 @@ export interface Season extends Entry {
 export interface Checkpoint extends Season {
   bike: Bike
   shop: boolean
+  // Only the active run references the negatives. Never put images in localStorage.
+  films?: string[]
+  celebrated?: true
 }
 export interface RecordBook {
   alleyLast?: true
@@ -191,7 +195,7 @@ export function report(run: Season) {
         : undefined
       return {
         id,
-        avatar: id === run.avatar ? 0 : id,
+        avatar: avatarFor(id, run.avatar),
         wins,
         losses: rounds.length - wins,
         margin,
@@ -345,10 +349,20 @@ export function loadSeasons(saved: RecordBook | undefined, categoryLimit?: numbe
     Array.isArray(bike.levels) &&
     bike.levels.length === equipment.length - 1 &&
     bike.levels.every((l) => Number.isInteger(l) && l >= 0 && l <= 5)
-  )
-    book.active =
+  ) {
+    const active =
       !saved?.alleyLast && run.results.length > 4
         ? { ...run, earlyAlley: run.results[4], results: [...run.results.slice(0, 4), ...run.results.slice(5)] }
-        : run
+        : { ...run }
+    // Optional photo references must never invalidate a playable checkpoint.
+    // A season saved before the change can have gaps in its roll list.
+    if (active.celebrated !== true || active.results.length !== circuit.length) delete active.celebrated
+    if (!active.celebrated && Array.isArray(active.films)) {
+      active.films = active.films
+        .slice(0, active.results.length)
+        .map((id) => (typeof id === 'string' && id.length <= 64 ? id : ''))
+    } else delete active.films
+    book.active = active
+  }
   return book
 }

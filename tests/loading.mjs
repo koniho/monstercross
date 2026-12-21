@@ -182,6 +182,9 @@ try {
       game.act('next')
     }, slot === 0)
     if (slot === 7) {
+      await page.waitForFunction(() => game.screen === 'celebration' && game.elapsed > 0.2)
+      assert.ok(await page.evaluate(() => stage.venue === warmVenue && stage.downtown && !!stage.wacker))
+      await page.evaluate(() => game.act('next'))
       await page.waitForFunction(() => game.screen === 'invite')
       await page.evaluate(() => game.act('next'))
     }

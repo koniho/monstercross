@@ -1,4 +1,4 @@
-import { mix, TAU } from '../game/math.ts'
+import { mix, smooth, TAU } from '../game/math.ts'
 import type { FinishPose } from './finish.ts'
 import { roster } from '../game/profile.ts'
 import { Batch, type XYZ } from './batch.ts'
@@ -61,8 +61,8 @@ const styles = [
     sleeve: 1,
   },
   {
-    id: 'sprout',
-    hair: '#60e91e',
+    id: 'neeko',
+    hair: '#181521',
     shirt: '#312c34',
     pants: '#534552',
     shoes: '#8fd72f',
@@ -119,6 +119,39 @@ function mouth(b: Batch, beard: boolean, y: number, width: number, height: numbe
   b.part('mouth', color, x, y, 0, depth, Math.abs(height), width, height < 0 ? Math.PI : 0, 0, -pitch)
 }
 
+// Give the locks different lengths and phases. At rest they drape over
+// the shoulders. On the bike they stream behind the head like the mascot's.
+function neekoHair(b: Batch, hair: string, time: number, speed: number) {
+  const wind = smooth(speed / 16)
+  b.ball(hair, -0.089, 0.211, 0, 0.353, 0.221, 0.299, 0, 0, -0.15)
+  b.ball(hair, -0.24, 0.066, 0, 0.231, 0.314, 0.282)
+  b.part('lock', hair, -0.16, 0.115, 0, 0.195, 1.32, 0.217, 0, 0, mix(2.46, 1.66, wind))
+  for (const sign of sides) {
+    for (let i = 0; i < 4; i++) {
+      const phase = i * 2.07 + sign
+      const wave = 0.034 * Math.sin(3 * time + phase) + wind * 0.079 * Math.sin(6 * time + phase)
+      const sweep = mix(2.27 + i * 0.16, 1.58 + i * 0.052, wind) + wave
+      const spread = sign * (0.08 + i * 0.063) + wave * 0.47
+      const length = 1.31 + 0.19 * Math.cos(phase + sign * 0.8)
+      const tint = i === 1 ? '#332a35' : i === 3 ? '#27202b' : hair
+      b.part(
+        'lock',
+        tint,
+        -0.085 - i * 0.044,
+        0.283 - i * 0.114,
+        sign * (0.105 + 0.041 * i),
+        0.133 - i * 0.012,
+        length,
+        0.155 - 0.016 * i,
+        0,
+        spread,
+        sweep,
+      )
+    }
+    b.part('lock', '#2c2330', 0.14, 0.195, sign * 0.163, 0.075, 0.83, 0.104, 0, sign * 0.29, 1.91 - wind * 0.23)
+  }
+}
+
 export function face(
   b: Batch,
   id: number,
@@ -127,6 +160,7 @@ export function face(
   finish: FinishPose | undefined,
   sprint: boolean,
   shout: number,
+  { laugh = 0, speed = 0 } = {},
 ) {
   const { skin, color } = roster[id]
   const { hair, id: style } = styles[id]
@@ -138,7 +172,7 @@ export function face(
   const celebrate = reaction?.happy
   const y = beard ? -0.238 : -0.202
   if (reaction && (!reaction.angry || reaction.jaw > 0.24)) {
-    const open = 0.031 + 0.024 * reaction.amount * reaction.jaw
+    const open = 0.031 + 0.024 * reaction.amount * reaction.jaw + 0.018 * laugh
     const wide = reaction.tired ? 0.06 : celebrate ? 0.13 : 0.106
     const h = celebrate ? open : -open
     mouth(b, beard, y, wide, h)
@@ -150,7 +184,7 @@ export function face(
     mouth(b, beard, y - 0.001, 0.096, -0.013, enamel)
   } else {
     const smile = style === 'jett' || style === 'trackstand'
-    const open = shout > 0 ? 0.017 + shout * (0.034 + 0.018 * Math.sin(time * 32)) : style === 'sprout' ? 0.022 : 0.01
+    const open = shout > 0 ? 0.017 + shout * (0.034 + 0.018 * Math.sin(time * 32)) : style === 'neeko' ? 0.022 : 0.01
     mouth(b, beard, y, 0.093, smile ? open : -open)
   }
   if (style === 'trackstand' || style === 'diesel') {
@@ -183,9 +217,9 @@ export function face(
                   : style === 'lola'
                     ? 0.248
                     : 0.162)
-      const eye = reaction?.tired ? 0.49 + reaction.breath * 0.36 : 1
+      const eye = reaction?.tired ? 0.49 + reaction.breath * 0.36 : 1 - 0.97 * laugh
       const tense = sprint || reaction?.angry
-      b.ball(black, 0.001, 0, 0, 0.022, 0.01 + 0.014 * eye, 0.079, -lift)
+      b.ball(black, 0.001, 0, 0, 0.022, 0.01 + 0.014 * eye, 0.079, -lift + sign * laugh * 0.14)
       b.ball(chalk, 0.009, -0.003, 0, 0.02, 0.016 * eye, 0.064, -lift)
       b.ball(black, 0.025, -0.003, -sign * 0.015, 0.008, 0.019 * eye, 0.021)
       b.ball(black, 0.028, tense ? 0.032 : 0.049, 0, 0.028, tense ? 0.025 : 0.016, 0.092, -lift * 1.67)
@@ -209,14 +243,14 @@ export function face(
     if (style === 'trackstand' || style === 'jett' || style === 'lola') {
       const size = style === 'jett' ? 0.093 : 0.046
       b.part('rim', brass, -0.063, -0.163, sign * 0.26, size, size * 1.24, 0.141)
-    } else if (style === 'mika' || style === 'sprout') {
+    } else if (style === 'mika' || style === 'neeko') {
       b.ball(black, -0.056, -0.095, sign * 0.254, 0.043, 0.043, 0.018)
       b.ball(steel, -0.056, -0.095, sign * 0.27, 0.022, 0.022, 0.009)
     }
     if (style === 'trackstand' || style === 'mika') {
       b.part('ring', steel, 0.351, -0.117, sign * 0.032, 0.026, 0.026, 0.112, 0, -sign * 0.4)
     }
-    if (style === 'trackstand' || style === 'sprout' || style === 'diesel')
+    if (style === 'trackstand' || style === 'neeko' || style === 'diesel')
       for (let j = 0; j < 7; j++) {
         const x = 0.206 - j * 0.029
         b.box(
@@ -289,25 +323,8 @@ export function face(
     b.ball(black, 0.244, 0.009, 0, 0.164, 0.148, 0.367)
     b.ball('#ff901a', 0.272, 0.008, 0, 0.149, 0.122, 0.345)
     b.ball('#fff4a5', 0.311, 0.061, 0, 0.099, 0.038, 0.307)
-  } else if (style === 'sprout') {
-    b.ball('#5f4a43', -0.098, 0.17, 0, 0.374, 0.201, 0.29)
-    for (let j = 0; j < 7; j++) {
-      const a = 1.01 + j * 0.37
-      const r = 0.51 + Math.sin(j * 7.74) * 0.026
-      b.part(
-        'cone',
-        j % 2 ? color : '#59cc2c',
-        Math.cos(a) * r,
-        Math.sin(a) * r + 0.05,
-        0,
-        0.173,
-        0.58 - j * 0.033,
-        0.142,
-        0,
-        0,
-        a - 1.39,
-      )
-    }
+  } else if (style === 'neeko') {
+    neekoHair(b, hair, time, speed)
   } else if (curls) {
     const puff = style === 'lola'
     b.ball(hair, -0.124, 0.228, 0, 0.396, 0.252, 0.361)
@@ -372,7 +389,7 @@ export function jacket(b: Batch, id: number, hip: XYZ, shoulders: XYZ, detail: b
   b.push(...hip, Math.atan2(dz, Math.hypot(dx, dy)), 0, tilt)
   b.stretch(build, 1, build)
   b.part('coat', shirt, 0, 0, 0, thick, length, 0.291 * width)
-  const sleeveless = style === 'jett' || style === 'mika' || style === 'sprout'
+  const sleeveless = style === 'jett' || style === 'mika' || style === 'neeko'
   if (style === 'trackstand') {
     // The open flannel hangs free over a striped tee.
     b.ball(color, 0.104, length * 0.541, 0, 0.226, length * 0.511, 0.269)
@@ -420,7 +437,7 @@ export function jacket(b: Batch, id: number, hip: XYZ, shoulders: XYZ, detail: b
 
   // Tools ride low on the mechanic's belt. The punk has a patched vest
   // instead of a delivery bag. A different silhouette helps at race scale.
-  if (style === 'bonk' || style === 'sprout') {
+  if (style === 'bonk' || style === 'neeko') {
     const mechanic = style === 'bonk'
     b.part('tube', black, 0, 0.087, 0, thick + 0.032, 0.129, width * 0.392)
     if (mechanic) {
@@ -537,7 +554,16 @@ function tattoo(b: Batch, top: XYZ, elbow: XYZ, side: number, color: string) {
   b.ball('#203751', center[0], center[1], center[2] + 0.044 * side, 0.036)
 }
 
-export function sleeve(b: Batch, id: number, sign: number, top: XYZ, elbow: XYZ, hand: XYZ, detail: boolean) {
+export function sleeve(
+  b: Batch,
+  id: number,
+  sign: number,
+  top: XYZ,
+  elbow: XYZ,
+  hand: XYZ,
+  detail: boolean,
+  openHand = 0,
+) {
   const { shirt, sleeve, width, id: style } = styles[id]
   const { color, skin } = roster[id]
   const radius = 0.118 * width
@@ -570,8 +596,18 @@ export function sleeve(b: Batch, id: number, sign: number, top: XYZ, elbow: XYZ,
   }
   const glove = style === 'kit' ? color : style === 'bonk' ? skin : black
   b.beam(glove, mid(elbow, hand, 0.691), mid(elbow, hand, 0.85), radius * 0.636)
-  b.ball(glove, ...hand, 0.101, 0.074, 0.09)
-  b.ball(style === 'kit' ? color : skin, hand[0] + 0.064, hand[1] - 0.046, hand[2], 0.051, 0.054, 0.076)
+  b.ball(glove, ...hand, 0.101 - 0.021 * openHand, 0.074, 0.09 - 0.018 * openHand)
+  const curl = 1 - openHand
+  if (curl > 0.01)
+    b.ball(
+      style === 'kit' ? color : skin,
+      hand[0] + 0.064 * curl,
+      hand[1] - 0.046 * curl,
+      hand[2],
+      0.051 * curl,
+      0.054 * curl,
+      0.076 * curl,
+    )
 }
 
 export function trousers(

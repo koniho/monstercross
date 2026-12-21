@@ -1,5 +1,6 @@
 import { backSwipe, goBack } from './navigation.ts'
-import { categories } from '../game/season.ts'
+import { categories, finalStage } from '../game/season.ts'
+import { stages } from '../game/stages.ts'
 import { categoryPicker, replaceSeason, seasonSheet } from './season.ts'
 import { devPanel } from './developer.ts'
 import { notebook } from './notebook.ts'
@@ -203,7 +204,7 @@ export class Hud extends Ink {
           screen: game.screen,
           edge,
           hit: enable ? undefined : hit,
-          step: hit && game.screen === 'podium' && this.pointer[0] < hit.x + hit.w / 2 ? -1 : 1,
+          step: hit && game.screen !== 'album' && this.pointer[0] < hit.x + hit.w / 2 ? -1 : 1,
         }
         canvas.setPointerCapture(e.pointerId)
       } else if (hit && !enable) game.act(hit.action, hit.index)
@@ -249,6 +250,20 @@ export class Hud extends Ink {
     if (game.screen === 'riders') this.riders()
     if (game.screen === 'records') seasonSheet(this, game, w, h)
     if (game.screen === 'invite') invitation(this, game, w, h)
+    if (game.screen === 'celebration') {
+      const party = game.celebration!
+      const y = h - this.safeBottom - 99
+      if (party.shot.sharing && party.count > 1) {
+        this.hit('holdPrint', 0, 0, w, h)
+        for (const side of [-1, 1]) {
+          const x = this.safeLeft + (side < 0 ? 27 : 120)
+          const hot = this.hit('flip', x, y - 10, 88, 90, side)
+          this.plate(x, y, 83, 67, hot ? aqua : dark, teal, 10, 4, 3)
+          this.chevron(x + 41 - side * 10, y + 15, side * 21, 37, hot ? dark : paper)
+        }
+      }
+      this.button('next', 'Continue', w - this.safeRight - 289, y, 260, 69, game.input.usingPad ? 'A' : 'J/K')
+    }
     if (game.screen === 'replace') replaceSeason(this, game, w, h)
     if (game.screen === 'grid') {
       const p = this.project(game.race.player.position, game.race.player.side, 3.5)
@@ -1198,22 +1213,14 @@ export class Hud extends Ink {
       )
     })
     if (game.notice) this.text(game.notice, x + 324, top + 602, 24, dark, 'center', bodyFont, 647)
+    const nextButton = game.celebrationDue ? 'Celebrate' : 'NEXT RACE'
     if (game.input.usingTouch) {
       // The rows already buy on tap. Keep a way back to the title in landscape.
       this.button('title', 'Title', x + 2, top + 650, 245, 92)
-      this.button('next', 'NEXT RACE', x + 262, top + 650, 391, 92, '', true)
+      this.button('next', nextButton, x + 262, top + 650, 391, 92, '', true)
     } else {
       this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
-      this.button(
-        'next',
-        'NEXT RACE',
-        x + 262,
-        top + 662,
-        391,
-        72,
-        pad ? 'Y' : 'Enter',
-        selected === equipment.length,
-      )
+      this.button('next', nextButton, x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === equipment.length)
     }
     this.label(
       game.input.usingTouch
@@ -1229,6 +1236,11 @@ export class Hud extends Ink {
     )
     if (game.season) {
       this.button('records', 'Standings', page + 40, top + 172, 251, 65, pad ? 'RB' : 'Tab')
+    }
+    if (game.celebrationDue) {
+      this.label('Season wrap', center, top + 642, 27, aqua, 'center', 530)
+      this.text(stages[finalStage].name, center, top + 696, 54, paper, 'center', titleFont, 530)
+      return
     }
     const badge = game.season
       ? game.scoring

@@ -1,10 +1,30 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Matrix4, Raycaster, Vector3 } from 'three'
-import { roster } from '../src/game/profile.ts'
+import { alleyHost, roster } from '../src/game/lineup.ts'
 import { Batch } from '../src/view/batch.ts'
 import { face } from '../src/view/courier.ts'
 import { finishPose } from '../src/view/finish.ts'
+
+test('NEEKO’s hair hangs past the shoulder at rest and blows back while riding', () => {
+  const rig = new Batch(false)
+  for (const detail of [true, false]) {
+    const locks = (speed: number) => {
+      rig.begin()
+      face(rig, alleyHost, detail, 2.4, undefined, false, 0, { speed })
+      rig.end()
+      const hair = rig.instances('lock')!
+      hair.computeBoundingBox()
+      return hair.boundingBox!.min.clone()
+    }
+    const still = locks(0)
+    const racing = locks(16)
+    assert.ok(still.y < -1)
+    assert.ok(racing.x < still.x - 0.3 && racing.y > still.y + 0.4)
+    assert.deepEqual(locks(24), racing)
+  }
+  rig.dispose()
+})
 
 test('Teeth and tongue stay within the lip line through sprints and finish reactions', () => {
   const rig = new Batch(false)

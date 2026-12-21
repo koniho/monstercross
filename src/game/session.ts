@@ -1,5 +1,7 @@
 import { Album, coverLift, type Photograph } from './album.ts'
 import { Film } from './photos.ts'
+import { Celebration } from './celebration.ts'
+import { alleyHost } from './lineup.ts'
 import { banterAt } from './banter.ts'
 import { coachLine } from './coach.ts'
 import { TrainingField } from './field.ts'
@@ -71,6 +73,7 @@ export type Screen =
   | 'race'
   | 'pause'
   | 'podium'
+  | 'celebration'
   | 'invite'
   | 'album'
   | 'shop'
@@ -131,7 +134,18 @@ export interface UICommand {
   action: Action
   index?: number
 }
-export type Sound = 'navigate' | 'confirm' | 'deny' | 'shortfall' | 'spend' | 'start' | 'pause' | 'paper' | 'shutter'
+export type Sound =
+  | 'navigate'
+  | 'confirm'
+  | 'deny'
+  | 'shortfall'
+  | 'spend'
+  | 'start'
+  | 'pause'
+  | 'paper'
+  | 'shutter'
+  | 'highFive'
+  | 'pat'
 const racePause = ['resume', 'restart', 'help', 'title'] as const
 const trainingPause = ['resume', 'help', 'title'] as const
 const pickerKeys: Record<string, Binding> = { KeyW: 'pedal', KeyS: 'brake', KeyA: 'left', KeyD: 'right' }
@@ -203,6 +217,7 @@ export class Session {
   linkedStage?: number
   // A saved season can be parked while the player trains or plays the Cup.
   season?: Checkpoint
+  celebration?: Celebration
   invitation: string[] = []
   seasonPicker = false
   riderRow: 'rider' | 'category' = 'rider'
@@ -292,6 +307,9 @@ export class Session {
   get seasonOver() {
     return this.season?.results.length === schedule.length
   }
+  get celebrationDue() {
+    return !!this.season?.shop && !this.seasonOver && !this.season.celebrated && schedule[this.seasonSlot] === 'alley'
+  }
   get seasonSlot() {
     return this.season ? Math.min(this.season.results.length, schedule.length - 1) : 0
   }
@@ -375,6 +393,7 @@ export class Session {
     const base = this.screen === 'controls' ? this.previous : this.screen
     return (
       base === 'podium' ||
+      base === 'celebration' ||
       base === 'shop' ||
       base === 'invite' ||
       (base === 'records' && this.sheetMode !== 'archive')
@@ -519,10 +538,23 @@ export class Session {
               : 'K for the bike shop.') +
           (this.film.current ? ' Left and right to flip photos. J to save one.' : ''),
       )
+    } else if (screen === 'celebration') {
+      const party = this.celebration!
+      this.announce(
+        'Season celebration at ' +
+          stages[party.stage].name +
+          '. All eight riders sharing race photos. Left and right to flip. J or K to continue.',
+      )
     } else if (screen === 'invite') {
-      this.announce('Alley Cat. Sprout says, ' + this.invitation.join(' ') + ' J or K to race. Escape for the shop.')
+      this.announce(
+        `Alley Cat. ${roster[alleyHost].name} says, ${this.invitation.join(' ')} J or K to race. Escape for the shop.`,
+      )
     } else if (screen === 'shop') {
-      this.announce('Bike shop. Next race at ' + this.nextLabel + '. Enter to race. J or K to buy.')
+      this.announce(
+        this.celebrationDue
+          ? 'Bike shop. Enter for the season celebration. J or K to buy.'
+          : 'Bike shop. Next race at ' + this.nextLabel + '. Enter to race. J or K to buy.',
+      )
     } else if (screen === 'drills') this.announce('Choose a drill. Use arrows and J, or tap one. Escape to ride.')
     else this.announce(screen)
     this.onScreenChange()
@@ -748,7 +780,7 @@ export class Session {
     }
     const start = accept || key === 'PadA' || (key === 'Enter' && this.input.usingPad)
     if (this.screen === 'riders' && (key === 'KeyT' || key === 'PadX')) return this.act('stages')
-    if (step && !accept && this.screen !== 'title') this.onMenu('navigate')
+    if (step && !accept && this.screen !== 'title' && this.screen !== 'celebration') this.onMenu('navigate')
     switch (this.screen) {
       case 'title':
         if (start) this.act(this.profile.seasons.active && this.cursor === 0 ? 'continueSeason' : 'play')
@@ -809,6 +841,10 @@ export class Session {
           this.cursor = wrap(this.cursor + step, count)
         }
         break
+      case 'celebration':
+        if (back || select || accept) this.act('next')
+        else if (step) this.act('flip', step)
+        break
       case 'invite':
         if (back) this.act('shop')
         else if (select || accept) this.act('next')
@@ -825,6 +861,7 @@ export class Session {
 
   private launchSeason(entry: Entry) {
     this.season = enterSeason(this.profile.seasons, entry)
+    void this.album.clearSeason()
     this.continueSeason(this.season)
   }
 
@@ -837,6 +874,15 @@ export class Session {
     this.save()
     if (run.shop) this.act('shop')
     else this.begin()
+  }
+
+  private celebrate(run: Checkpoint) {
+    const party = new Celebration(run)
+    this.celebration = party
+    void this.album.seasonPrints(run.films ?? []).then((prints) => {
+      if (this.celebration === party) party.prints = prints
+    })
+    this.show('celebration')
   }
 
   private openSheet(mode: Session['sheetMode'], index = this.profile.seasons.records.length - 1) {
@@ -994,6 +1040,10 @@ export class Session {
         this.onMenu('paper')
         return
       case 'flip':
+        if (this.screen === 'celebration') {
+          this.celebration!.flip(index ?? 1)
+          this.onMenu('paper')
+        }
         if (this.screen === 'album' || this.screen === 'podium') this.turnPrint(index ?? 1)
         return
       case 'keep': {
@@ -1022,8 +1072,17 @@ export class Session {
         return
       case 'next':
         if (this.season) {
-          if (this.screen !== 'shop' && this.screen !== 'invite') return
-          if (this.screen === 'shop' && schedule[this.seasonSlot] === 'alley') {
+          if (this.screen !== 'shop' && this.screen !== 'invite' && this.screen !== 'celebration') return
+          if (this.screen === 'shop' && this.celebrationDue) return this.celebrate(this.season)
+          if (this.screen === 'celebration') {
+            this.celebration = undefined
+            this.season.celebrated = true
+            delete this.season.films
+            this.save()
+            void this.album.clearSeason()
+            if (this.seasonOver) return this.openSheet('final')
+          }
+          if (this.screen !== 'invite' && schedule[this.seasonSlot] === 'alley') {
             const place = scoreSeason(this.season).place
             this.invitation = [
               ...(place === 1
@@ -1174,6 +1233,7 @@ export class Session {
         return
       case 'title':
         this.season = undefined
+        this.celebration = undefined
         this.prepared = undefined
         this.seasonPicker = false
         this.sheet = undefined
@@ -1261,7 +1321,12 @@ export class Session {
       case 'shop':
         this.autoShop = false
         if (this.practiceLap) return this.act('title')
-        if (this.seasonOver) return this.openSheet('final')
+        // An old mid-season save can have ridden Chicago before Vegas.
+        // Celebrate the points once without offering the bonus twice.
+        if (this.seasonOver) {
+          if (this.season && !this.result?.single && !this.season.celebrated) return this.celebrate(this.season)
+          return this.openSheet('final')
+        }
         if (!this.season && p.shopDue) {
           p.shopDue = false
           this.save()
@@ -1448,6 +1513,10 @@ export class Session {
     if (this.frozen) return
     this.clock += dt
     this.feedback.age(dt)
+    if (this.screen === 'celebration') {
+      this.celebration!.advance(dt, this.profile.motion, this.onMenu)
+      return
+    }
     if (this.screen === 'album') {
       const last = this.albumProgress
       // One reversible timeline. Let the closed book travel first,
@@ -1536,7 +1605,13 @@ export class Session {
         return
       }
       if (this.season) {
+        const slot = this.season.results.length
         this.result = finishRound(this.profile.seasons, raceFinish(race))
+        if (schedule[slot] !== 'alley') {
+          const films = (this.season.films ??= [])
+          films[slot] = this.film.id
+          this.album.retain(slot, this.film)
+        }
         this.save()
         this.show('podium')
         return

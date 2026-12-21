@@ -83,24 +83,40 @@ try {
   await page.waitForFunction(() => hud.hits.some((h) => h.action === 'help'))
   assert.equal(await page.evaluate(() => Object.keys(mixer.sounds).length), 0)
   await page.evaluate(() => allowDecoding())
-  await page.waitForFunction(() => Object.keys(mixer.sounds).length === 14, undefined, { timeout: 8000 })
+  await page.waitForFunction(() => Object.keys(mixer.sounds).length === 19, undefined, { timeout: 8000 })
   assert.deepEqual(await page.evaluate(() => Object.keys(mixer.sounds).sort()), [
     'banter',
+    'chatter',
     'cheer',
+    'chuckles',
+    'city',
     'clank',
     'field',
     'foley',
     'gasp',
+    'gestures',
     'heckles',
     'jeer',
     'lapBell',
     'race',
     'rail',
     'results',
+    'reunion',
     'theme',
     'whistle',
   ])
   assert.ok(await page.evaluate(() => Math.abs(mixer.sounds.heckles.duration - 106.11) < 0.015))
+  assert.ok(await page.evaluate(() => Math.abs(mixer.sounds.chuckles.duration - 16 * 1.32) < 0.015))
+  assert.ok(await page.evaluate(() => Math.abs(mixer.sounds.gestures.duration - 24 * 0.96) < 0.015))
+  assert.ok(await page.evaluate(() => Math.abs(mixer.sounds.chatter.duration - 96 * 0.96) < 0.015))
+  assert.ok(
+    await page.evaluate(() =>
+      ['chatter', 'gestures', 'chuckles'].every((key) => {
+        const voice = mixer.sounds[key]
+        return voice.sampleRate === 24000 && voice.numberOfChannels === 1
+      }),
+    ),
+  )
   // No user input yet. Watch the same theme and ambience across screens.
   await page.waitForFunction(() => mixer.titlePosition > 0.8 && db() > -36, undefined, { timeout: 6000 })
   await page.evaluate(() => {
@@ -513,6 +529,95 @@ try {
     Math.round(terrain.bare.hz),
     Math.round(terrain.packed.hz),
   )
+  // End the points series with just the riders. Save the shop's place,
+  // check both depths of conversation, and cut a reply short on Continue.
+  await page.evaluate(async () => {
+    const { enterSeason, freshSeasons, finishRound } = await import('/src/game/season.ts')
+    game.act('title')
+    const book = (game.profile.seasons = freshSeasons())
+    const run = enterSeason(book, { avatar: 1, category: 0, reverse: false })
+    const order = [0, 1, 2, 3, 4, 5, 6, 7]
+    for (let i = 0; i < 8; i++) {
+      run.shop = false
+      finishRound(book, { order, times: order.map((id) => 60 + id), bestLap: 20, cash: 0 })
+    }
+    game.act('continueSeason')
+  })
+  await page.waitForFunction(() => mixer.results.playing && stage.downtown && stage.wacker)
+  await page.evaluate(() => {
+    window.wrapMusic = mixer.results.position
+    game.act('next')
+  })
+  await page.waitForFunction(() => game.screen === 'celebration' && game.elapsed > 0.4)
+  assert.ok(
+    await page.evaluate(
+      () =>
+        !mixer.results.playing &&
+        mixer.results.position >= wrapMusic &&
+        mixer.reunion.source?.buffer === mixer.sounds.reunion &&
+        mixer.city.source?.buffer === mixer.sounds.city &&
+        mixer.reunion.volume.gain.value > 0.07 &&
+        mixer.city.volume.gain.value > 0.04 &&
+        ['field', 'rail', 'cheer', 'jeer'].every((k) => mixer.stands[k].volume.gain.value < 0.001),
+    ),
+  )
+  await page.waitForFunction(() => mixer.reply?.voice.buffer === mixer.sounds.gestures)
+  assert.equal(await page.evaluate(() => mixer.reply.line), 16 + 2)
+  const sigh = await page.evaluate(() => mixer.reply.level.gain.value)
+  await page.evaluate(async () => {
+    const { highFiveAt } = await import('/src/game/celebration.ts')
+    window.song = mixer.reunion.source
+    window.street = mixer.city.source
+    game.celebration.time = highFiveAt - 0.14
+    game.profile.music = false
+  })
+  await page.waitForFunction(() => mixer.reply?.line === 1 && mixer.music.gain.value < 0.01)
+  assert.ok(await page.evaluate(() => mixer.effects.gain.value > 0.5))
+  assert.ok((await page.evaluate(() => mixer.reply.level.gain.value)) > 1.4 * sigh)
+  await page.evaluate(async () => {
+    const { firstPrint } = await import('/src/game/celebration.ts')
+    game.profile.music = true
+    game.celebration.time = firstPrint
+  })
+  await page.waitForFunction(() => mixer.chatter?.voice.buffer === mixer.sounds.chatter, null, { timeout: 2200 })
+  const question = await page.evaluate(() => mixer.chatter.line)
+  assert.ok((await page.evaluate(() => mixer.chatter.level.gain.value)) < 0.5 * sigh)
+  await page.waitForFunction((first) => mixer.chatter && mixer.chatter.line !== first, question, { timeout: 2400 })
+  assert.notEqual((await page.evaluate(() => mixer.chatter.line)) % 8, question % 8)
+  await page.evaluate(() => (game.profile.sfx = false))
+  await page.waitForFunction(() => !mixer.chatter && mixer.effects.gain.value < 0.01)
+  await page.evaluate(async () => {
+    const { firstPrint } = await import('/src/game/celebration.ts')
+    game.profile.sfx = true
+    game.celebration.time = firstPrint + 2.11
+  })
+  await page.waitForFunction(() => mixer.caller?.voice.buffer === mixer.sounds.chuckles, null, { timeout: 2500 })
+  assert.equal(await page.evaluate(() => mixer.caller.line), 2)
+  await page.waitForFunction(() => mixer.reply?.line === 8)
+  assert.ok(
+    await page.evaluate(
+      () => !mixer.chatter && mixer.caller && mixer.reunion.source === song && mixer.city.source === street,
+    ),
+  )
+  await page.evaluate(() => (game.profile.sfx = false))
+  await page.waitForFunction(() => !mixer.reply && !mixer.caller && mixer.effects.gain.value < 0.01)
+  assert.ok(await page.evaluate(() => mixer.music.gain.value > 0.9))
+  await page.evaluate(() => (game.profile.sfx = true))
+  await press('k')
+  // A keypress changes the screen before the next audio frame.
+  await page.waitForFunction(() => game.screen === 'invite' && mixer.results.playing)
+  assert.ok(
+    await page.evaluate(
+      () =>
+        !mixer.caller &&
+        !mixer.reply &&
+        !mixer.chatter &&
+        mixer.results.position >= wrapMusic &&
+        !mixer.reunion.playing &&
+        !mixer.city.playing,
+    ),
+  )
+  console.log('The reunion mixed side conversations, reactions and city sounds, then resumed the shop track.')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => localStorage.clear())
   await page.reload()

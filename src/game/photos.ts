@@ -133,6 +133,8 @@ export class Film {
   readonly id = this.started.toString(36) + '-' + Math.random().toString(36).slice(2)
   readonly date = printDate(new Date(this.started))
   readonly prints: RacePrint[] = []
+  // The GPU may still be reading back the last exposure at the finish.
+  developing?: Promise<void>
   private taken = 0
   private readonly stock = Math.floor(Math.random() * 0x100000000)
   selected = 0

@@ -6,6 +6,7 @@ import { Session } from './game/session.ts'
 import type { CapacitorGlobal } from '@capacitor/core'
 import { stages } from './game/stages.ts'
 import { Stage } from './view/stage.ts'
+import { Reunion } from './view/reunion.ts'
 import { FrameBudget } from './view/frameBudget.ts'
 import { TouchPad } from './view/touch.ts'
 import { downloadPrint } from './view/photos.ts'
@@ -126,6 +127,7 @@ async function start() {
   let then = performance.now(),
     revision = game.revision
   let readyLastFrame = false
+  let reunion: Reunion | undefined
   function frame(t: number) {
     const dt = Math.max(0, Math.min(0.15, (t - then) / 1000))
     then = t
@@ -161,6 +163,7 @@ async function start() {
       game.screen === 'replace' ||
       game.screen === 'riders' ||
       game.screen === 'podium' ||
+      game.screen === 'celebration' ||
       game.screen === 'album' ||
       game.screen === 'shop' ||
       between
@@ -181,6 +184,13 @@ async function start() {
       if (shutter) audio.menu('shutter')
     }
     touch.update(stage.steeringLens)
+    if (game.screen === 'celebration') {
+      reunion ??= new Reunion(game.celebration!)
+      reunion.draw(stage, game.profile.motion)
+    } else if (reunion && !game.celebration) {
+      reunion.dispose()
+      reunion = undefined
+    }
     // The results and photos sit in front of the riders. Elsewhere the
     // showcase is a cutout above the printed interface.
     const podium = game.underlay === 'podium'
@@ -193,6 +203,7 @@ async function start() {
     const ready =
       between &&
       (game.screen === 'shop' ||
+        game.screen === 'celebration' ||
         game.screen === 'invite' ||
         (podium && (!game.profile.motion || podiumRaise(game.elapsed) === 1)))
     if (ready && readyLastFrame) {

@@ -35,7 +35,7 @@ const rigs = [
   [-36, 16, -26, 14],
 ]
 
-function palm(b: Batch, x: number, y: number, z: number, size: number) {
+export function palm(b: Batch, x: number, y: number, z: number, size: number) {
   b.push(x, y, z, 0, x + z, 0.075 * Math.sin(x), size)
   b.part('taper', '#a16c5a', 0, 3.5, 0, 0.24, 7.4, 0.24)
   for (let i = 0; i < 14; i++)
@@ -137,7 +137,7 @@ function generator(
   glow.lamp([x, y + height, z], 5.9)
 }
 
-function marquee() {
+export function marquee() {
   return canvasTexture(1024, 512, (c) => {
     const trace = (color: string, weight: number) => {
       c.lineWidth = weight
@@ -256,7 +256,7 @@ function reels(c: CanvasRenderingContext2D, count: number) {
   }
 }
 
-function skyline(b: Batch, neon: Batch, glow: Burners) {
+export function skyline(b: Batch, neon: Batch, glow: Burners) {
   const random = randomSource(384)
   // The south faces are visible above the fire lane, the side faces
   // through the long lens at the finish and in the rider's prints.

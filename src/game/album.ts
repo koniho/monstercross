@@ -8,6 +8,7 @@ export const coverLift = 0.38
 type Entry = PrintInfo & { place?: number }
 type Negative = Entry & { data: Blob }
 export type Photograph = Entry & { image: HTMLCanvasElement | HTMLImageElement }
+export type SeasonPrint = Photograph & { kept: boolean }
 
 function openAlbum(name: string) {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -35,7 +36,7 @@ async function transaction<T>(name: string, write: boolean, operation: (store: I
   }
 }
 
-async function encode(print: RacePrint, place: number): Promise<Negative> {
+async function encode(print: RacePrint, place?: number): Promise<Negative> {
   const { image, course, location, reverse, lap, date, seed } = print
   const data = await new Promise<Blob>((resolve, reject) =>
     image.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Unable to encode photo'))), 'image/jpeg', 0.92),
@@ -96,9 +97,13 @@ export class Album {
     this.thumbnails.set(key, { ...photo, image })
   }
 
+  private async find(key: string): Promise<Negative | undefined> {
+    return this.memory.get(key) ?? transaction(this.database, false, (store) => store.get(key))
+  }
+
   private async read(key: string) {
-    const negative: Negative =
-      this.memory.get(key) ?? (await transaction(this.database, false, (store) => store.get(key)))
+    const negative = await this.find(key)
+    if (!negative) throw new Error('Missing print')
     return develop(negative)
   }
 
@@ -121,6 +126,73 @@ export class Album {
 
   private readonly memory = new Map<string, Negative>()
   private readonly pending = new Set<Promise<string>>()
+  // One spare exposure per scoring round. Keep these out of the player's book,
+  // including its cover, count, exports and date order. The film ID guards
+  // against a replaced season or a second tab occupying the same slot.
+  private readonly spares = new Map<number, { id: string; negative: Negative }>()
+  private writing = Promise.resolve()
+
+  retain(slot: number, film: Film) {
+    const id = film.id
+    this.writing = this.writing
+      .then(async () => {
+        await film.developing
+        const print = film.current
+        if (!print) return
+        const entry = { id, negative: await encode(print) }
+        try {
+          await transaction(this.database + '-season', true, (store) => store.put(entry, slot))
+          this.spares.delete(slot)
+        } catch {
+          // A private tab can still use in-memory negatives for the current run.
+          this.spares.set(slot, entry)
+        }
+      })
+      .catch(() => {}) // A missing exposure must not stop the queue.
+  }
+
+  clearSeason() {
+    const clear = this.writing.then(async () => {
+      this.spares.clear()
+      await transaction(this.database + '-season', true, (store) => store.clear())
+    })
+    this.writing = clear.catch(() => {})
+    return clear.then(
+      () => true,
+      () => false,
+    )
+  }
+
+  async seasonPrints(ids: string[]): Promise<SeasonPrint[]> {
+    // A rider can hit Save, Shop and Continue before the JPEG has finished
+    // encoding. Read by start ID, including a replacement pick from that roll.
+    await Promise.allSettled([this.writing, ...this.pending])
+    const frames: SeasonPrint[] = []
+    const missing: number[] = []
+    for (const [slot, id] of ids.entries()) {
+      if (!id) continue
+      try {
+        const saved = await this.find(id)
+        if (saved) frames.push({ ...(await develop(saved)), kept: true })
+        else missing.push(slot)
+      } catch {
+        missing.push(slot)
+      }
+    }
+    // Start with the rider's own choices, then alternate late and early
+    // rounds. A full set of picks is never shortened or padded.
+    while (frames.length < 4 && missing.length) {
+      const slot = frames.length % 2 ? missing.shift()! : missing.pop()!
+      try {
+        const entry =
+          this.spares.get(slot) ?? (await transaction(this.database + '-season', false, (store) => store.get(slot)))
+        if (entry?.id === ids[slot]) frames.push({ ...(await develop(entry.negative)), kept: false })
+      } catch {
+        // Move on if a spare was evicted or damaged.
+      }
+    }
+    return frames
+  }
   private keys: string[] = []
   private revision = 0
   index = 0
@@ -165,7 +237,7 @@ export class Album {
   async clear() {
     // A save can still be encoding after the player leaves the podium.
     // Let it finish before clearing both persistent and session-only prints.
-    await Promise.allSettled(this.pending)
+    const [cleared] = await Promise.all([this.clearSeason(), Promise.allSettled(this.pending)])
     this.close()
     this.memory.clear()
     this.cover = undefined
@@ -173,7 +245,7 @@ export class Album {
     this.error = ''
     try {
       await transaction(this.database, true, (store) => store.clear())
-      return true
+      return cleared
     } catch {
       return false
     }

@@ -470,7 +470,9 @@ export function cyclist(
   }
   const shout = calling ? Math.abs(glance) : 0
   b.push(...head, -rock, gaze, chin + shout * (0.25 + 0.069 * Math.sin(time * 15)), headSize)
-  face(b, r.avatar, detail, time, finish, !!spill || sprint > 0.5 || foot > 0.5 || brace > 0.5, shout)
+  face(b, r.avatar, detail, time, finish, !!spill || sprint > 0.5 || foot > 0.5 || brace > 0.5, shout, {
+    speed: r.speed,
+  })
   b.pop()
   for (const sign of sides) {
     const shoe = pedal(pedalPhase, sign)

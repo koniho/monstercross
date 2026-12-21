@@ -324,7 +324,12 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   game.act('continueSeason')
   for (let i = 1; i < schedule.length; i++) {
     game.act('next')
-    if (schedule[i] === 'alley') game.input.command('KeyJ')
+    if (schedule[i] === 'alley') {
+      assert.equal(game.screen, 'celebration')
+      game.input.command('KeyJ')
+      assert.equal(game.screen, 'invite')
+      game.input.command('KeyJ')
+    }
     assert.equal(game.race.course.laps, schedule[i] === 'alley' ? 1 : 4)
     finish(game)
     game.act('shop')
@@ -504,6 +509,52 @@ test('A season can stop at a shop or a start grid. Resume never pays twice or bo
   assert.deepEqual(after, legacy)
 })
 
+test('The last shop resumes with its own photos until the rider leaves the celebration for Chicago', (t) => {
+  environment(t, { ...freshProfile(), trainingSeen: true })
+  let game = new Session()
+  game.profile.motion = false
+  game.act('play')
+  game.act('startSeason')
+  const ids: string[] = []
+  for (let i = 0; i < 8; i++) {
+    if (i) game.act('next')
+    finish(game)
+    ids.push(game.film.id)
+    game.act('shop')
+  }
+  for (let visit = 0; visit < 2; visit++) {
+    game = new Session()
+    game.act('continueSeason')
+    assert.equal(game.screen, 'shop')
+    assert.ok(game.celebrationDue)
+    assert.deepEqual(game.season?.films, ids)
+    game.input.command('Enter')
+    assert.equal(game.screen, 'celebration')
+    game.update(2)
+    const at = game.celebration!.time
+    game.input.command('KeyH')
+    assert.equal(game.screen, 'controls')
+    game.update(8)
+    game.input.command('KeyH')
+    assert.equal(game.screen, 'celebration')
+    assert.equal(game.celebration!.time, at)
+    assert.ok(!game.profile.seasons.records.length)
+  }
+  game.input.command('Escape')
+  assert.equal(game.screen, 'invite')
+  game = new Session()
+  game.act('continueSeason')
+  assert.ok(!game.celebrationDue)
+  assert.equal(game.season?.films, undefined)
+  game.act('next')
+  assert.equal(game.screen, 'invite')
+  game.act('next')
+  finish(game)
+  assert.equal(game.profile.seasons.records.length, 1)
+  assert.ok(!('films' in game.profile.seasons.records[0]))
+  assert.ok(!('celebrated' in game.profile.seasons.records[0]))
+})
+
 test('A full season unlocks the next field for the chosen rider, and a rematch starts from scratch', async (t) => {
   environment(t)
   let game = new Session()
@@ -529,12 +580,24 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     game.act('buy', 2)
     game.input.command('Enter')
     if (slot === 7) {
+      assert.equal(game.screen, 'celebration')
+      assert.equal(game.celebration?.stage, event)
+      assert.equal(game.celebration?.place, 3)
+      assert.equal(game.celebration?.avatars[2], 3)
+      assert.ok(game.postRide && game.season?.shop)
+      assert.equal(game.profile.seasons.records.length, 0)
+      game.input.command('PadRight')
+      assert.ok(game.celebration?.shot.sharing)
+      game.input.command('PadA')
+      assert.equal(game.celebration, undefined)
+      assert.equal(game.season?.films, undefined)
       assert.equal(game.screen, 'invite')
       assert.match(game.invitation.join(' '), /Chicago/)
       assert.ok(game.postRide && game.season?.shop)
       game.input.command('PadB')
       assert.equal(game.screen, 'shop')
       game.input.command('Enter')
+      assert.equal(game.screen, 'invite')
       game.input.command('PadA')
     }
   }
@@ -591,7 +654,12 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     finish(game, 7)
     game.act('shop')
     if (i < 8) game.act('next')
-    if (i === 7) game.input.command('KeyK')
+    if (i === 7) {
+      assert.equal(game.celebration?.place, 8)
+      game.input.command('KeyK')
+      assert.equal(game.screen, 'invite')
+      game.input.command('KeyK')
+    }
   }
   assert.equal(game.screen, 'records')
   assert.equal(game.sheet?.stats.scores[0], 8)

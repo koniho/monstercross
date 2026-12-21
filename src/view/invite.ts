@@ -1,4 +1,5 @@
-import sproutURL from '../art/sprout-live.webp'
+import neekoURL from '../art/neeko-live.webp'
+import { alleyHost, roster } from '../game/lineup.ts'
 import { smooth } from '../game/math.ts'
 import type { Session } from '../game/session.ts'
 import { aqua, dark, gold, type Ink, paper, pink, teal, titleFont } from './ink.ts'
@@ -8,12 +9,12 @@ export function inviteArt() {
   if (!gig) {
     gig = new Image()
     gig.decoding = 'async'
-    gig.src = sproutURL
+    gig.src = neekoURL
   }
   return gig
 }
 
-// A gig flyer tucked into the bag at the last shop. Keep the button
+// A gig flyer from NEEKO after the group hangs out. Keep the button
 // fixed while the print lands so a touch always hits the visible target.
 export function invitation(g: Ink, game: Session, w: number, h: number) {
   const { c, safeLeft, safeRight, safeBottom } = g
@@ -39,13 +40,13 @@ export function invitation(g: Ink, game: Session, w: number, h: number) {
   g.rect(-344, -344, 682, 682, paper)
   g.rect(-337, -337, 668, 668, dark)
   if (art.complete && art.naturalWidth) c.drawImage(art, -331, -331, 656, 656)
-  else g.portrait(5, -331, -331, 656, 656, 0)
+  else g.portrait(alleyHost, -331, -331, 656, 656, 0)
   c.restore()
   c.save()
   c.translate(-414, 286)
   c.rotate(-0.095)
   g.plate(-143, -38, 286, 76, dark, pink, 11, 7, 4)
-  g.text('SPROUT', 0, -2, 62, gold, 'center')
+  g.text(roster[alleyHost].name, 0, -2, 62, gold, 'center')
   c.restore()
 
   c.save()

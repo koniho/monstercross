@@ -65,6 +65,26 @@ const body = (build: typeof contour) => ({
     false,
     true,
   ),
+  // Tapered wave from the hairline to a wispy tip. The same contour
+  // survives the half-density silhouette used for distant riders.
+  lock: build(
+    [
+      [0, 0.74, 0.82],
+      [0.08, 0.93, 0.97, 0.34],
+      [0.16, 1, 1, 0.47],
+      [0.26, 0.94, 0.97, 0.17],
+      [0.37, 0.87, 0.91, -0.37],
+      [0.46, 0.79, 0.82, -0.56],
+      [0.55, 0.72, 0.75, -0.31],
+      [0.66, 0.62, 0.64, 0.31],
+      [0.74, 0.51, 0.54, 0.48],
+      [0.82, 0.4, 0.44, 0.31],
+      [0.91, 0.27, 0.31, -0.23],
+      [0.96, 0.14, 0.19, -0.32],
+      [1, 0.025, 0.03, -0.15],
+    ],
+    8,
+  ),
   coat: build(
     [
       [0, 0.85, 1.04],
