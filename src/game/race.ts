@@ -385,7 +385,8 @@ export class Race {
   // blocking riders still racing, changing their official time or taking items.
   private rollOut(r: Rider) {
     const lane = this.results.indexOf(r.id) % 4
-    r.speed = mix(r.speed, 7 + 0.6 * lane, STEP * 2.5)
+    // The player's wheels and the tracking shot keep the pace set at the stripe.
+    if (r.id) r.speed = mix(r.speed, 7 + 0.6 * lane, STEP * 2.5)
     // Once their times are locked, let chasers brake into the winner's
     // slipstream. A sprinting finisher could otherwise ride straight
     // through the winner as the camera swings around to the front.

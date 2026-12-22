@@ -300,12 +300,14 @@ test('The finish camera shows the crossing for half a second before the longer v
     game.update(crossingFrame)
     assert.equal(race.phase, 'coast')
     const time = race.player.finish
+    const crossingSpeed = race.player.speed
     assert.equal(race.place, place)
     if (motion && place === 1) assert.ok(race.player.position - line < 0.1, 'First close-up skipped the stripe')
     let frames = 0
     let riding = 0
     while (game.screen === 'race' && frames < 360) {
       assert.equal(race.player.finish, time)
+      assert.equal(race.player.speed, crossingSpeed)
       assert.equal(race.finishShot, motion)
       if (motion && place === 1) {
         for (const r of race.riders.slice(1)) {

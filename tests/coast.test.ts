@@ -31,6 +31,41 @@ test('Releasing pedal holds the cranks as both wheels coast, including while bra
   }
 })
 
+test('Slow and sprint finishes keep their crossing speed and wheel rotation throughout the celebration', () => {
+  for (const speed of [4, 22]) {
+    const course = new Course()
+    const race = new Race(course, freshProfile(), 412)
+    race.riders.length = 1
+    race.phase = 'running'
+    race.time = 60
+    const r = race.player
+    Object.assign(r, {
+      launched: true,
+      speed,
+      side: 0,
+      position: course.length * course.laps - 0.01,
+      lap: course.laps - 1,
+      nextGate: course.gates.length,
+    })
+    const keys = neutral()
+    race.tick(keys)
+    assert.equal(race.phase, 'coast')
+    const { position, spin, speed: pace } = r
+    const time = race.time
+    const crank = crankAngle(r)
+    assert.ok(Math.abs(pace - speed) < 0.1)
+    while (race.phase === 'coast') {
+      race.tick(keys)
+      const distance = pace * (race.time - time)
+      assert.equal(r.speed, pace)
+      assert.equal(r.groundSpeed, pace)
+      assert.ok(Math.abs(r.position - position - distance) < 1e-6)
+      assert.ok(Math.abs((r.spin - spin) * 0.62 - distance) < 1e-6)
+      assert.ok(Math.abs(crankAngle(r) - crank) < 1e-6)
+    }
+  }
+})
+
 test('One sole rests on the actual ground at the whistle, in training and on a bank', () => {
   for (const course of [new Course(), new Course(false, 0, true), new TrainingField()]) {
     const race = new Race(course, freshProfile(), 824)
