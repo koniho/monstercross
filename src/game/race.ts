@@ -31,10 +31,11 @@ import {
 
 const launchWindow = 0.55
 
-// The finish camera runs on a slower clock. Keep the original wide
-// shot, then follow the rider for two more seconds of screen time.
+// The finish camera takes over on the stripe. Durations are screen
+// seconds, so the winner rides through before the celebration starts.
 export const FINISH_RATE = 0.409
-const coastTime = 0.58 + 2 * FINISH_RATE
+const rideThrough = 0.5
+const reactionSeconds = 3.42
 
 function supplies(course: Course, lap: number): Handup[] {
   if (course.practice) return []
@@ -98,6 +99,7 @@ export class Race {
   place = 1
   private passCooldown = 0
   private muted = false
+  private readonly animateFinish: boolean
 
   constructor(
     course: Course,
@@ -106,6 +108,7 @@ export class Race {
     view: 'race' | 'title' | { difficulty: number } = 'race',
   ) {
     this.course = course
+    this.animateFinish = profile.motion
     if (course.city) this.traffic = new Traffic(course.city, seed)
     this.adaptive = !course.practice && view !== 'title'
     if (this.adaptive) this.photographer = new Photographer(course, photoSpots(course))
@@ -160,6 +163,18 @@ export class Race {
 
   get player() {
     return this.riders[0]
+  }
+  get finishShot() {
+    return this.phase === 'coast' && this.animateFinish
+  }
+  // Negative while both hands stay on the bars in the crossing shot.
+  reactionTime(r: Rider) {
+    const delay = this.animateFinish && this.results[0] === r.id ? rideThrough : 0
+    return (this.time - r.finish) / FINISH_RATE - delay
+  }
+  private rolling(r: Rider) {
+    const extra = this.animateFinish && this.results[0] === r.id ? 1 : 0
+    return this.reactionTime(r) < reactionSeconds + extra
   }
   get items() {
     return this.supplies[this.lap - 1]
@@ -353,7 +368,7 @@ export class Race {
       this.phase = 'coast'
       this.emit('finish', 0, rank)
     }
-    if (this.phase === 'coast' && this.time - this.player.finish > coastTime && !this.muted) {
+    if (this.phase === 'coast' && !this.rolling(this.player) && !this.muted) {
       // Complete the trailing riders with real inputs and split times while
       // the finish panel opens. Only the live race can fire audiovisual cues.
       this.muted = true
@@ -371,12 +386,20 @@ export class Race {
   private rollOut(r: Rider) {
     const lane = this.results.indexOf(r.id) % 4
     r.speed = mix(r.speed, 7 + 0.6 * lane, STEP * 2.5)
+    // Once their times are locked, let chasers brake into the winner's
+    // slipstream. A sprinting finisher could otherwise ride straight
+    // through the winner as the camera swings around to the front.
+    if (r.id && this.finishShot && this.results[0] === 0) {
+      const gap = this.player.position - r.position
+      const pace = this.player.speed
+      r.speed = Math.min(r.speed, Math.max(0.72 * pace, pace + (gap - 4.5) * 3))
+    }
     r.groundSpeed = r.speed
     r.position += r.speed * STEP
     spinWheels(r, (r.speed * STEP) / 0.62, false, false)
     // Hold the finishing line through the photo instead of cutting across
     // other riders to reach a new lane as the road bends and narrows.
-    if (this.time - r.finish <= coastTime) r.side *= Math.exp(-0.49 * STEP)
+    if (this.rolling(r)) r.side *= Math.exp(-0.49 * STEP)
     else r.side = mix(r.side, (lane - 1.5) * 1.84, STEP * 2)
     r.lean *= 0.91
     r.yaw *= 0.91

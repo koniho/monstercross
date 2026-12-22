@@ -207,7 +207,7 @@ async function run(page, index, reverse = false, place = 1) {
     r.phase = 'done'
   }, place)
   await screen(page, 'podium')
-  await page.waitForFunction(() => hud.hits.some((hit) => hit.action === 'shop'))
+  await page.waitForFunction(() => hud.hits.some((hit) => hit.action === 'stages'))
   await page.waitForFunction(() => stage.showcase.stand.children.length === 3 && stage.showcase.pendant.visible)
   assert.ok(await page.evaluate(() => !hud.hits.some((hit) => hit.action === 'next')))
   // The schedule can already point at the next course when the results
@@ -379,7 +379,7 @@ try {
   })
   const at = await page.evaluate(() => mixer.results.elapsed)
   await press('k')
-  await screen(page, 'shop')
+  await screen(page, 'stages')
   await page.waitForFunction((at) => mixer.results.elapsed > at + 0.15, at, { timeout: 2500 })
   const sameMusic = async () =>
     assert.ok(
@@ -392,6 +392,9 @@ try {
         song,
       ),
     )
+  await sameMusic()
+  await press('k')
+  await screen(page, 'shop')
   await sameMusic()
   await press('h')
   await screen(page, 'controls')
@@ -593,7 +596,7 @@ try {
   assert.ok(
     await phone.evaluate(() =>
       hud.hits
-        .filter((h) => ['holdPrint', 'keep', 'shop'].includes(h.action))
+        .filter((h) => ['holdPrint', 'keep', 'stages'].includes(h.action))
         .every((h) => Math.min(h.w, h.h) * hud.unit >= 44),
     ),
   )
@@ -611,7 +614,9 @@ try {
   await tap(phone, 'keep')
   await phone.waitForFunction(() => game.film.saved && game.film.saveMessage.includes('session'))
   assert.ok(await phone.evaluate(() => !hud.hits.some((h) => ['album', 'photos', 'flip'].includes(h.action))))
-  await tap(phone, 'shop')
+  await tap(phone, 'stages')
+  await screen(phone, 'stages')
+  await tap(phone, 'confirmStage')
   await screen(phone, 'shop')
   await phone.waitForFunction(() => hud.hits.some((h) => h.action === 'next'))
   assert.ok(await phone.evaluate(() => !hud.hits.some((h) => h.action === 'stages')))
@@ -630,7 +635,9 @@ try {
   assert.ok(await phone.evaluate(() => game.result.cupOver && game.result.displayOrder[0] === 0))
   await tap(phone, 'keep')
   await phone.waitForFunction(() => game.film.saved)
-  await tap(phone, 'shop')
+  await tap(phone, 'stages')
+  await screen(phone, 'stages')
+  await tap(phone, 'confirmStage')
   await screen(phone, 'shop')
   await tap(phone, 'title')
   await screen(phone, 'title')

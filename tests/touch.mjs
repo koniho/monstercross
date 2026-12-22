@@ -618,7 +618,16 @@ try {
     ]),
     [0, 1, ride[1], true],
   )
-  await tap('shop')
+  await tap('stages')
+  await wait('stages')
+  assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.reversed, game.profile.shopDue]), [
+    5,
+    true,
+    true,
+  ])
+  await snap('return-to-stages')
+  await tap('selectStage', 6)
+  await tap('confirmStage')
   await wait('shop')
   await page.waitForTimeout(510)
   await snap('second-shop')

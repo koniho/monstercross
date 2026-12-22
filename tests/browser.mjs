@@ -315,10 +315,10 @@ try {
   await page.waitForFunction(() => game.race.player.crash > 0)
   await snap('tumble')
   await page.waitForFunction(() => game.race.phase === 'coast')
-  await page.waitForTimeout(450)
+  await page.waitForFunction(() => game.race.finishShot && game.race.reactionTime(game.race.player) >= 0.45)
   await snap('finish')
   const crossing = await page.evaluate(() => [game.race.place, game.race.player.finish])
-  await page.waitForFunction(() => game.race.time - game.race.player.finish >= 1.08)
+  await page.waitForFunction(() => game.race.reactionTime(game.race.player) >= 2.64)
   assert.deepEqual(await page.evaluate(() => [game.race.phase, game.race.place, game.race.player.finish]), [
     'coast',
     ...crossing,
@@ -357,6 +357,11 @@ try {
       summary.events.some(([v]) => event === v),
       'Missing ' + event,
     )
+  await press('k')
+  await waitFor('stages')
+  assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.profile.shopDue]), [0, true])
+  await snap('return-to-stages')
+  await press('ArrowRight')
   await press('k')
   await waitFor('shop')
   await page.waitForTimeout(220)

@@ -6,7 +6,7 @@ import * as T from 'three'
 import { Course, bikeSlope, bikeRoll, type Weather } from '../game/course.ts'
 import { clamp, mix, smooth } from '../game/math.ts'
 import type { Exchange } from '../game/banter.ts'
-import { FINISH_RATE, type Race } from '../game/race.ts'
+import type { Race } from '../game/race.ts'
 import { finishPose } from './finish.ts'
 import { Batch } from './batch.ts'
 import { Backstreets } from './backstreets.ts'
@@ -36,7 +36,7 @@ import { flyovers } from './flyover.ts'
 const victoryShots = {
   flap: { angle: 0.32, height: 3.73, fov: 21 },
   point: { angle: 1.25, height: 3.31, fov: 19 },
-  flex: { angle: 0.32, height: 3.42, fov: 21 },
+  flex: { angle: 0.12, height: 3.42, fov: 21 },
 }
 
 function sky() {
@@ -376,7 +376,7 @@ export class Stage {
     }
     const shot = film?.expose(race)
     const close = intro > 0.001
-    const finish = motion && race.phase === 'coast'
+    const finish = motion && race.finishShot
     this.surface?.mud.update(race.mud)
     this.pitch?.mud.update(race.mud)
     this.lighting(race.weather)
@@ -425,16 +425,21 @@ export class Stage {
           }
         }
       }
-      const elapsed = (race.time - r.finish) / FINISH_RATE
+      const elapsed = race.reactionTime(r)
       const near = this.nearCamera
       const side = Math.sign(this.photoAngle)
       const pose = finishPose(race.place, elapsed, side, r.avatar)
-      const push = smooth((elapsed - 0.97) / 1.65)
+      const flex = pose.gesture?.move === 'flex'
+      const push = smooth((elapsed - (flex ? 0.52 : 0.97)) / 1.65)
       const distance = ((pose.win ? 8.86 : 8.18) - 0.57 * push) * Math.max(1, 1.17 / near.aspect)
       // Stay broadside for the skyward point. See both arms of the wider
       // gestures from just off the front wheel as the pack fans out.
       const shot = pose.gesture && victoryShots[pose.gesture.move]
-      const swing = pose.gesture && pose.gesture.move !== 'point' ? smooth((elapsed - 0.34) / 1.53) : push
+      const swing = flex
+        ? smooth((elapsed - 0.15) / 1.16)
+        : pose.gesture?.move === 'flap'
+          ? smooth((elapsed - 0.34) / 1.53)
+          : push
       const angle = f.yaw + mix(this.photoAngle, side * (shot?.angle ?? 1.05), swing)
       const aim = mix(0.43, pose.win ? 0.09 : pose.tired ? 0.66 : 0.41, push)
       const closeY = shot?.height ?? (pose.win ? 3.42 : pose.tired ? 2.46 : 2.83)
@@ -580,7 +585,7 @@ export class Stage {
     exchange?: Exchange,
     site?: PhotoSpot,
   ) {
-    const finish = motion && race.phase === 'coast'
+    const finish = motion && race.finishShot
     const b = this.peloton,
       contact = this.contact
     b.quality = detail || race.training ? 'high' : this.quality
@@ -638,19 +643,15 @@ export class Stage {
         : speaker && listener && exchange && (speaker === r || listener === r)
           ? Math.sign((speaker === r ? listener : speaker).side - r.side) * exchange.strength
           : 0
+      const reaction = r.finish ? (motion ? race.reactionTime(r) : 1.98) : -1
       cyclist(
         b,
         r,
         motion ? time : 0,
         race.levels,
         !!race.training || (!r.id && this.inAlley) || (detail && (!site || !r.id)),
-        r.finish
-          ? finishPose(
-              race.results.indexOf(r.id) + 1,
-              motion ? (race.time - r.finish) / FINISH_RATE : 1.98,
-              finish ? Math.sign(this.photoAngle) : 1,
-              r.avatar,
-            )
+        reaction >= 0
+          ? finishPose(race.results.indexOf(r.id) + 1, reaction, finish ? Math.sign(this.photoAngle) : 1, r.avatar)
           : undefined,
         glance,
         speaker === r,

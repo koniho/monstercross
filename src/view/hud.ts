@@ -276,7 +276,7 @@ export class Hud extends Ink {
         const at = this.stage.project(flash.x, flash.y, flash.z)
         strobe(c, at.x / this.unit, at.y / this.unit, flash.strength)
       }
-      if (game.race.phase === 'coast' && game.profile.motion) this.finishPanel()
+      if (game.race.finishShot) this.finishPanel()
       else if (game.race.training) {
         const { coach, guideExit } = game.race.training
         const p = game.race.player
@@ -523,7 +523,7 @@ export class Hud extends Ink {
     const { game, W: w, H: h, c } = this
     const race = game.race
     const best = race.place === 1
-    const elapsed = race.time - race.player.finish
+    const elapsed = race.reactionTime(race.player)
     const close = race.riders.some(
       (other) => other.id && other.finish && Math.abs(other.finish - race.player.finish) < 0.16,
     )
@@ -535,6 +535,7 @@ export class Hud extends Ink {
     const frame = [11, 14, w - 15, 9, w - 8, h - 14, 15, h - 9]
     this.line(frame, dark, 22, true)
     this.line(frame, paper, 6, true)
+    if (elapsed < 0) return
     const scale = game.input.usingTouch && h > w ? 2.4 : 1
     c.save()
     c.scale(scale, scale)
@@ -552,9 +553,9 @@ export class Hud extends Ink {
     this.label(race.kit(0).name, w - 200, h - 98, 27, aqua, 'center')
     this.text(duration(race.player.finish), w - 200, h - 56, 48, paper, 'center')
     c.restore()
-    if (elapsed < 0.096) {
+    if (elapsed < 0.235) {
       c.save()
-      c.globalAlpha = (1 - elapsed / 0.096) * 0.43
+      c.globalAlpha = (1 - elapsed / 0.235) * 0.43
       this.rect(0, 0, w, h, paper)
       c.restore()
     }

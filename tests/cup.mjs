@@ -224,9 +224,13 @@ try {
     if (i === 5) assert.equal(score.scores[score.order[0]], Math.max(...score.scores))
     cash = score.total
     if (i === 5) {
-      // The automatic transition only goes as far as the shop.
-      await page.waitForFunction(() => game.screen === 'shop' && game.elapsed > 0, undefined, { timeout: 12500 })
-      assert.deepEqual(await page.evaluate(() => [game.race.course.stage, game.stageIndex]), [5, 6])
+      // The last Cup podium also returns to the picker. Move past the
+      // two remaining season cards and Alley Cat to pick Montrose.
+      await page.waitForFunction(() => game.screen === 'stages' && game.elapsed > 0, undefined, { timeout: 12500 })
+      assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.stageIndex]), [5, 6])
+      for (let j = 0; j < 4; j++) await tap(15)
+      await tap(0)
+      await wait('shop')
       await tap(3)
       await wait('race')
       assert.deepEqual(await page.evaluate(() => [game.race.course.stage, game.reverse, game.raceType]), [
@@ -236,7 +240,11 @@ try {
       ])
       break
     }
-    await tap(i === 1 ? 3 : 0) // Both Y and A take the rider to the shop.
+    await tap(i === 1 ? 3 : 0) // Both Y and A return to the stage picker.
+    await wait('stages')
+    assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.reversed]), [i, true])
+    await tap(15)
+    await tap(0)
     await wait('shop')
     if (i === 0) {
       if (cash >= 110) {
@@ -260,7 +268,7 @@ try {
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
   assert.deepEqual(
     saved.reverse,
-    raceStages.map((_, i) => i === 0),
+    raceStages.map((_, i) => i <= 6),
   )
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
   assert.equal(saved.cash, cash)

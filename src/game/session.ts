@@ -233,7 +233,7 @@ export class Session {
   sheet?: { run: Season; stats: ReturnType<typeof report>; best: ReturnType<typeof previousBest> }
   single?: number
   private singleReverse?: boolean
-  private autoShop = false
+  private autoAdvance = false
   pickedStage = 0
   reversed = false
   riderIndex: number
@@ -337,6 +337,13 @@ export class Session {
   get reverseUnlocked() {
     return canReverse(this.profile, this.access)
   }
+  stageDirection(index: number) {
+    if (!this.reverseUnlocked || index === trainingStage) return false
+    // A direct link can be ridden backwards without changing a saved
+    // direction. Keep that ride's map and record together on return.
+    if (this.race.phase === 'done' && this.race.course.stage === index) return this.race.course.reverse
+    return index === this.stageIndex ? this.reverse : this.profile.reverse[index]
+  }
   get reverse() {
     if (this.practiceLap) return this.race.course.reverse
     if (this.season) return this.season.reverse
@@ -370,8 +377,17 @@ export class Session {
   get nextLabel() {
     return this.event.name + (this.reverse ? '  /  Reverse' : '')
   }
+  get podiumAction() {
+    if (this.practiceLap) return 'title'
+    return this.season || this.unranked ? 'shop' : 'stages'
+  }
+  get podiumLabel() {
+    if (this.podiumAction === 'stages') return 'Stages'
+    if (this.podiumAction === 'title') return 'Title'
+    return this.seasonOver ? 'Season results' : 'Bike shop'
+  }
   get countdown() {
-    return this.autoShop && this.screen === 'podium'
+    return this.autoAdvance && this.screen === 'podium'
       ? Math.max(0, Math.ceil(resultsSeconds - this.elapsed))
       : undefined
   }
@@ -394,6 +410,7 @@ export class Session {
     const base = this.screen === 'controls' ? this.previous : this.screen
     return (
       base === 'podium' ||
+      (base === 'stages' && this.race.phase === 'done' && this.profile.shopDue) ||
       base === 'celebration' ||
       base === 'shop' ||
       base === 'invite' ||
@@ -432,7 +449,7 @@ export class Session {
     this.single = this.singleReverse = this.linkedStage = undefined
     this.riderIndex = p.avatar
     this.selection = this.pickedStage = this.category = 0
-    this.waitingForPedal = this.reversed = this.autoShop = false
+    this.waitingForPedal = this.reversed = this.autoAdvance = false
     try {
       localStorage.setItem(devKey, access)
       this.storage = access === 'saved' || saveProfile(p, access)
@@ -443,7 +460,7 @@ export class Session {
 
   private blur() {
     this.input.release()
-    if (this.screen === 'podium' || this.race.phase === 'coast') this.autoShop = false
+    if (this.screen === 'podium' || this.race.phase === 'coast') this.autoAdvance = false
     if (this.screen === 'grid' || this.screen === 'race') this.act('pause')
   }
 
@@ -532,14 +549,10 @@ export class Session {
           (!this.testOnly && this.result?.unlockedStage !== undefined
             ? raceStages[this.result.unlockedStage].name + ' unlocked. '
             : '') +
-          (this.autoShop
-            ? (this.seasonOver ? 'Season results in ' : 'Bike shop opens in ') + resultsSeconds + ' seconds. '
-            : '') +
-          (this.practiceLap
-            ? 'K to return to title.'
-            : this.seasonOver
-              ? 'K for the season results.'
-              : 'K for the bike shop.') +
+          (this.autoAdvance ? this.podiumLabel + ' in ' + resultsSeconds + ' seconds. ' : '') +
+          'K for ' +
+          this.podiumLabel +
+          '.' +
           (this.film.current ? ' Left and right to flip photos. J to save one.' : ''),
       )
     } else if (screen === 'celebration') {
@@ -583,7 +596,8 @@ export class Session {
     // A reload, a direct stage link or a stale Next action must still
     // honour the shop stop saved with the previous race's payout.
     const run = this.season
-    if (this.screen === 'podium' || (!practice && (run ? run.shop : this.profile.shopDue))) return this.act('shop')
+    if (this.screen === 'podium') return this.act(this.podiumAction)
+    if (!practice && (run ? run.shop : this.profile.shopDue)) return this.act('shop')
     this.feedback = new Feedback()
     this.result = undefined
     const selected = this.race.course
@@ -614,7 +628,7 @@ export class Session {
     this.buffer = 0
     this.waitingForPedal = false
     this.testOnly = this.edited || !!practice
-    this.autoShop = !this.testOnly
+    this.autoAdvance = !this.testOnly
     this.segment = 0
     this.editor = false
     this.debug = practice === true
@@ -643,7 +657,7 @@ export class Session {
     this.single = this.singleReverse = undefined
     this.selection = this.pickedStage = 0
     this.riderIndex = this.profile.avatar
-    this.reversed = this.autoShop = this.waitingForPedal = false
+    this.reversed = this.autoAdvance = this.waitingForPedal = false
     this.resetChoice = undefined
     this.act('title')
     this.note(!this.storage ? 'Reset for this session' : photosCleared ? 'Progress reset' : 'Photos may remain')
@@ -751,7 +765,7 @@ export class Session {
     if (this.screen === 'podium') {
       if (key === 'KeyJ' || key === 'PadRT') return this.act('keep')
       if (key === 'KeyK' || key === 'PadA' || (key === 'Enter' && this.input.usingPad) || back) {
-        if (this.elapsed > 0.25) this.act('shop')
+        if (this.elapsed > 0.25) this.act(this.podiumAction)
         return
       }
       if (step && this.film.current) this.act('flip', step)
@@ -1018,7 +1032,7 @@ export class Session {
         return
       }
       case 'holdPrint':
-        if (this.screen === 'podium') this.autoShop = false
+        if (this.screen === 'podium') this.autoAdvance = false
         return
       case 'album':
         if (this.screen !== 'title') return
@@ -1047,7 +1061,7 @@ export class Session {
         const film = this.film,
           print = film.current
         if (!print || film.saving || this.screen !== 'podium') return
-        this.autoShop = false
+        this.autoAdvance = false
         if (film.saved === print) return
         this.onMenu('paper')
         this.photoAt = this.clock
@@ -1098,11 +1112,17 @@ export class Session {
         }
         this.begin()
         return
-      case 'stages':
-        if (this.screen !== 'riders') return
+      case 'stages': {
+        const returning = this.screen === 'podium' && this.podiumAction === 'stages'
+        if (this.screen !== 'riders' && !returning) return
+        this.autoAdvance = false
+        // Keep the result in view for a rematch. The scheduled Cup stop
+        // stays separate until the player picks the next course.
+        const stage = returning ? this.race.course.stage : (this.linkedStage ?? this.stageIndex)
         this.show('stages')
-        this.act('selectStage', this.linkedStage ?? this.stageIndex)
+        this.act('selectStage', stage)
         break
+      }
       case 'selectStage':
         if (this.screen !== 'stages' || index === undefined || (index !== trainingStage && !raceStages[index])) return
         this.pickedStage = index
@@ -1116,7 +1136,7 @@ export class Session {
           this.announce(raceStages[index].name + ' locked.')
           return
         }
-        this.reversed = this.reverseUnlocked && (index === this.stageIndex ? this.reverse : p.reverse[index])
+        this.reversed = this.stageDirection(index)
         this.announce(
           raceStages[index].name +
             (this.reversed ? ' reverse' : ' forward') +
@@ -1126,7 +1146,8 @@ export class Session {
             preview(index).lapMetres +
             ' metres per lap. Peak ' +
             preview(index).peak +
-            ' metres above the start.',
+            ' metres above the start.' +
+            (p.shopDue ? ' Confirm for the bike shop.' : ''),
         )
         return
       case 'direction':
@@ -1271,7 +1292,7 @@ export class Session {
           this.pausedFrom = this.screen
           this.show('pause')
         }
-        if (this.screen === 'podium') this.autoShop = false
+        if (this.screen === 'podium') this.autoAdvance = false
         this.previous = this.screen
         this.show('controls')
         if (this.input.usingPad) this.cursor = bindingKeys.length
@@ -1315,7 +1336,8 @@ export class Session {
         this.show(this.screen === 'stages' ? 'riders' : this.previous)
         break
       case 'shop':
-        this.autoShop = false
+        if (this.screen === 'podium' && this.podiumAction !== 'shop') return this.act(this.podiumAction)
+        this.autoAdvance = false
         if (this.practiceLap) return this.act('title')
         // An old mid-season save can have ridden Chicago before Vegas.
         // Celebrate the points once without offering the bonus twice.
@@ -1412,7 +1434,7 @@ export class Session {
   }
 
   private turnPrint(step: number) {
-    this.autoShop = false
+    this.autoAdvance = false
     if ((this.screen === 'album' ? this.album.count : this.film.prints.length) < 2) return
     this.onMenu('paper')
     if (this.screen === 'album') {
@@ -1544,19 +1566,22 @@ export class Session {
     }
     if (this.screen === 'grid' && (!this.profile.motion || this.elapsed >= 0.68)) this.show('race')
     if (this.countdown === 0) {
-      this.act('shop')
+      this.act(this.podiumAction)
       return
     }
     if (this.screen !== 'race') return
     const race = this.race
-    // The score is locked at the stripe. Only the rollout is in slow motion.
-    this.buffer += Math.min(0.15, dt) * (race.phase === 'coast' && this.profile.motion ? FINISH_RATE : 1)
+    const finishing = race.finishShot
+    this.buffer += Math.min(0.15, dt) * (finishing ? FINISH_RATE : 1)
     while (this.buffer >= STEP) {
       this.buffer -= STEP
       const controls = this.input.read(race, STEP, frameMs)
       if (this.waitingForPedal && !controls.pedal && !controls.carry) continue
       this.waitingForPedal = false
       race.tick(controls)
+      // Show the actual winning tick before advancing the slow-motion
+      // shot. A late frame can otherwise spend the crossing off camera.
+      if (!finishing && race.finishShot && race.place === 1) this.buffer = 0
       if (race.training && throughExit(race.player)) return this.act(this.introTraining ? 'riders' : 'title')
       if (race.phase === 'done') break
     }
@@ -1581,7 +1606,7 @@ export class Session {
     this.haptics.update(race, this.input.usingTouch && this.profile.haptics && !document.hidden)
     race.events.length = 0
     if (race.phase === 'done') {
-      if (this.testOnly) this.autoShop = false
+      if (this.testOnly) this.autoAdvance = false
       if (this.practiceLap) {
         const { order } = raceFinish(race)
         this.result = {

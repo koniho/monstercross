@@ -162,9 +162,7 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
     const over = g.hit('selectStage', a, b, width, ht, i)
     const locked = clearsNeeded(game.profile, i) > 0
     const pickedColor = chosen ? gold : over ? teal : locked ? '#958d85' : dark
-    const flip =
-      game.reverseUnlocked &&
-      (chosen ? game.reversed : i === game.stageIndex ? game.reverse : game.profile.reverse[i])
+    const flip = chosen ? game.reversed : game.stageDirection(i)
     if (chosen) g.panel(a + 5, b + 8, width + 3, ht + 1, pink, 14, dark, 4)
     g.panel(a, b, width, ht, locked ? '#d4cbbd' : chosen || over ? shade : dark, 14, pickedColor, chosen ? 12 : 5)
     const beat = chosen && game.profile.motion ? Math.sin(game.clock * 5.4) : 0
@@ -217,7 +215,7 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   }
   const footer = y + height
   tear(g, w, h, footer + 4, false)
-  const status = practice ? 'Train' : 'Start race'
+  const status = practice ? 'Train' : game.profile.shopDue ? 'Bike shop' : 'Start race'
   if (timer) g.label(timer, x + 19, footer + 61, 30, paper, 'left', 548)
   const buttonY = footer + 23
   const buttonH = 74

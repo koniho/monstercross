@@ -208,7 +208,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
   const x = tall ? (w - width) / 2 : board.x
   const y = foot + depth * (tall ? 0.37 : 0.178)
   const size = depth * (tall ? 0.45 : 0.638)
-  const hot = g.hit('shop', x, foot + (tall ? depth * 0.315 : 0), width, depth * (tall ? 0.685 : 1))
+  const hot = g.hit(game.podiumAction, x, foot + (tall ? depth * 0.315 : 0), width, depth * (tall ? 0.685 : 1))
   const bg = hot ? paper : gold
   const cy = y + size * 0.5 - (hot ? 4 : 0)
   g.plate(x, cy - size / 2, width, size, bg, pink, size * 0.19, size * 0.078)
@@ -228,16 +228,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
     g.text(countdown + 's', clock, cy - size * 0.01, size * 0.412, bg, 'center', labelFont)
     right -= size * 0.9
   }
-  g.text(
-    game.practiceLap ? 'Title' : game.seasonOver ? 'Season results' : 'Bike shop',
-    (left + right) / 2,
-    cy,
-    size * 0.63,
-    dark,
-    'center',
-    titleFont,
-    right - left - size * 0.15,
-  )
+  g.text(game.podiumLabel, (left + right) / 2, cy, size * 0.63, dark, 'center', titleFont, right - left - size * 0.15)
 }
 
 export function results(g: Ink, game: Session, w: number, h: number) {

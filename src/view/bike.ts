@@ -607,7 +607,7 @@ export function cyclist(
     const gesture = finish?.gesture
     if (gesture && finish.lift && (gesture.move !== 'point' || sign !== finish.side)) {
       victoryArm(gesture, sign, finish.lift, arm, shoulder, elbow, hand)
-      sleeve(b, r.avatar, sign, shoulder, elbow, hand, detail, gesture.move === 'flap' ? finish.lift : 0)
+      sleeve(b, r.avatar, sign, shoulder, elbow, hand, detail, gesture.move === 'flex' ? 0 : finish.lift)
       if (detail) victoryHand(b, gesture, hand, sign, kit.skin, finish.lift)
     } else sleeve(b, r.avatar, sign, shoulder, elbow, hand, detail)
   }
