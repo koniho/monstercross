@@ -39,6 +39,11 @@ const victoryShots = {
   flex: { angle: 0.12, height: 3.42, fov: 21 },
 }
 
+// Weight the uphill side of the bike without rotating its heading.
+function counterLean(camber: number, yaw: number) {
+  return Math.atan(camber) * Math.cos(yaw) * 0.38
+}
+
 function sky() {
   const mesh = new T.Mesh(
     new T.SphereGeometry(240, 24, 20),
@@ -83,6 +88,7 @@ function sun() {
 }
 const projection = new T.Vector3()
 const lookAt = new T.Vector3()
+const finishTilt = new T.Euler()
 const titleDirection = new T.Vector3()
 const overhead = new T.Vector3(0, eyeY, eyeZ)
 const highDirection = overhead.clone().normalize()
@@ -444,15 +450,19 @@ export class Stage {
       const aim = mix(0.43, pose.win ? 0.09 : pose.tired ? 0.66 : 0.41, push)
       const closeY = shot?.height ?? (pose.win ? 3.42 : pose.tired ? 2.46 : 2.83)
       const height = mix(pose.win ? 2.36 : 2.04, closeY, push)
-      const targetX = f.x + Math.cos(f.yaw) * aim
-      const targetZ = f.z + Math.sin(f.yaw) * aim
+      // A sprint can carry the rider over the first flyover. Follow the
+      // torso through the climb and descent while keeping the horizon level.
+      finishTilt.set(counterLean(f.camber, r.yaw), -f.yaw - r.yaw, Math.atan(bikeSlope(f, r.yaw)), 'YZX')
+      lookAt.set(f.x, f.y, f.z).add(projection.set(aim, height, 0).applyEuler(finishTilt))
       this.fill.position.set(7 * Math.cos(angle), 3, 7 * Math.sin(angle))
-      near.position.set(
-        targetX + Math.cos(angle) * distance,
-        f.y + mix(3.08, height + (shot ? -0.74 : pose.tired ? -0.27 : 0.019), push),
-        targetZ + Math.sin(angle) * distance,
-      )
-      near.lookAt(targetX, f.y + height, targetZ)
+      near.position
+        .set(
+          Math.cos(angle) * distance,
+          mix(3.08 - height, shot ? -0.74 : pose.tired ? -0.27 : 0.019, push),
+          Math.sin(angle) * distance,
+        )
+        .add(lookAt)
+      near.lookAt(lookAt)
       near.fov = mix(39, shot?.fov ?? (pose.win ? 19 : 16.6), push)
       near.near = distance - mix(3.85, 1.86, push)
       near.far = 315
@@ -623,14 +633,12 @@ export class Stage {
       const support =
         spill && this.course.flightAt(r.position, r.side) ? tumblePlane(this.course, r, f, spill, slope) : undefined
       const tilt = support?.tilt ?? slope
-      // Weight the uphill side of the bike without rotating its heading.
-      const counterLean = r.carry || r.crash || r.jump ? 0 : Math.atan(f.camber) * Math.cos(r.yaw) * 0.38
       const riding = 1 - (support && spill ? spill.shoulder : smooth(r.onFoot))
       const steps = descentPose(this.course, r, f, tilt, motion)
       const surface = f.y + (steps?.height ?? support?.height ?? 0)
       const height = surface + r.jump + 0.049 * riding
       const pitch = tilt * riding + (steps?.pitch ?? 0)
-      const roll = counterLean * riding
+      const roll = r.carry || r.crash || r.jump ? 0 : counterLean(f.camber, r.yaw) * riding
       const coaching = race.training?.coach === r
       // A rider who catches the bike at a board needs one foot down.
       // A rider on the stairs lands directly into the running pose.

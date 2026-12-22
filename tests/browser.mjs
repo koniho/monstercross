@@ -314,7 +314,8 @@ try {
   await snap('final-lap')
   await page.waitForFunction(() => game.race.player.crash > 0)
   await snap('tumble')
-  await page.waitForFunction(() => game.race.phase === 'coast')
+  // A crash at the first ramp can leave almost the entire bell lap to ride.
+  await page.waitForFunction(() => game.race.phase === 'coast', undefined, { timeout: 45000 })
   await page.waitForFunction(() => game.race.finishShot && game.race.reactionTime(game.race.player) >= 0.45)
   await snap('finish')
   const crossing = await page.evaluate(() => [game.race.place, game.race.player.finish])
