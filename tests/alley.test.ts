@@ -7,6 +7,7 @@ import { Race } from '../src/game/race.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
 import { startHurdle } from '../src/game/stride.ts'
+import { kerbCarBody, kerbCars } from '../src/view/alley.ts'
 import { lots } from '../src/view/downtown.ts'
 import { steer, tapForBoard } from './steering.ts'
 
@@ -135,6 +136,37 @@ test('All building footprints leave the racing tape clear and each block has a s
     const main = cut.limits(s, 0, c.width(s), 0.76)
     assert.ok(branch.max + 5 < main.min || branch.min > main.max + 5)
     assert.ok(branch.max - branch.min > 3)
+  }
+})
+
+test('Cars parked at the kerb touch neither a building nor the racing tape nor each other', () => {
+  const footprints = kerbCars.map(({ x, z, angle }) => {
+    const cos = Math.abs(Math.cos(angle)),
+      sin = Math.abs(Math.sin(angle))
+    const { halfLength: l, halfWidth: w } = kerbCarBody
+    return { x, z, halfX: l * cos + w * sin, halfZ: l * sin + w * cos }
+  })
+  const course = new Course(false, 'alley')
+  for (const [i, car] of footprints.entries()) {
+    const gap = (x: number, z: number, halfX = 0, halfZ = 0) =>
+      Math.max(Math.abs(car.x - x) - car.halfX - halfX, Math.abs(car.z - z) - car.halfZ - halfZ)
+    const at = `car at ${car.x}, ${car.z}`
+    // The plinth stands 0.33 m proud of each wall.
+    for (const [x, z, w, d] of lots) assert.ok(gap(x, z, w / 2 + 0.33, d / 2 + 0.33) > 0.25, `${at} is in a building`)
+    for (const other of footprints.slice(i + 1))
+      assert.ok(gap(other.x, other.z, other.halfX, other.halfZ) > 0.25, `${at} is in another car`)
+    for (let s = 0; s < course.length; s += 0.25) {
+      const cut = course.shortcut(s)
+      const sides = [-course.width(s), 0, course.width(s)]
+      if (cut) {
+        const { near, far } = cut.band(s)
+        sides.push(cut.sign * near, cut.sign * far)
+      }
+      for (const side of sides) {
+        const p = course.frame(s, side)
+        assert.ok(gap(p.x, p.z) > 0.5, `${at} is on the course`)
+      }
+    }
   }
 })
 

@@ -230,6 +230,26 @@ function boat(b: Batch, x: number, z: number, dir: number) {
   b.pop()
 }
 
+// Every car fits the kerb between the tape and the building behind it.
+// The footprint includes the wheels and bumpers.
+export const kerbCarBody = { halfLength: 2.38, halfWidth: 1.08 }
+export const kerbCars: readonly { x: number; z: number; angle: number; paint: string }[] = [
+  ...[-24.5, -15.5, -12.5, 3.5, 9.5, 21.5, 24.5].map((x, i) => ({
+    x,
+    z: 185.3,
+    angle: Math.PI / 2,
+    paint: [red, yellow, '#6894c4', cream, ink, yellow, aqua][i],
+  })),
+  { x: 74, z: 149, angle: Math.PI / 2, paint: yellow },
+  { x: -120, z: 110, angle: Math.PI / 2, paint: cream },
+  { x: 206, z: -45.4, angle: 0, paint: red },
+  { x: 78, z: -55.5, angle: Math.PI, paint: cream },
+  { x: -194, z: -57, angle: Math.PI, paint: yellow },
+  { x: 21.4, z: -113, angle: Math.PI / 2, paint: aqua },
+  { x: 138, z: -118.5, angle: Math.PI, paint: yellow },
+  { x: -184, z: 70, angle: 0, paint: red },
+]
+
 function curbside(b: Batch, signs: Signs) {
   // A row of parked cabs, vans and bike racks below the Loop.
   const car = (x: number, z: number, angle: number, paint: string) => {
@@ -250,16 +270,7 @@ function curbside(b: Batch, signs: Signs) {
     }
     b.pop()
   }
-  for (const [i, x] of [-24.5, -15.5, -12.5, 3.5, 9.5, 21.5, 24.5].entries())
-    car(x, 185.3, Math.PI / 2, [red, yellow, '#6894c4', cream, ink, yellow, aqua][i])
-  car(74, 149, Math.PI / 2, yellow)
-  car(-120, 110, Math.PI / 2, cream)
-  car(206, -44, 0, red)
-  car(78, -72, Math.PI, cream)
-  car(-194, -57, Math.PI, yellow)
-  car(19, -113, Math.PI / 2, aqua)
-  car(138, -120, Math.PI, yellow)
-  car(-184, 70, 0, red)
+  for (const { x, z, angle, paint } of kerbCars) car(x, z, angle, paint)
   for (const side of [-1, 1]) {
     for (const x of [-27, 27]) {
       const z = 172 + side * 8
