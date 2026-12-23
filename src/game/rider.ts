@@ -52,6 +52,9 @@ export function newRider(id: number, position: number, side: number, reaction: n
     skid: 0,
     // Oil on the tyres lasts until the next loaded turn.
     oil: false,
+    // Mud sheds quickly from the treads, long before the kit dries.
+    tyreMud: 0,
+    mudTurn: 0,
     // Normalized tyre scrub drives both the sound and the track marks.
     scrub: 0,
     lean: 0,

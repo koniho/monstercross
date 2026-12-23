@@ -1,11 +1,12 @@
+import { choices, chooseLanguage, displayDate, languagePreference, languages, tr } from '../i18n/index.ts'
 import { Album, coverLift, type Photograph } from './album.ts'
 import { Film } from './photos.ts'
 import { Celebration } from './celebration.ts'
 import { alleyHost } from './lineup.ts'
 import { banterAt } from './banter.ts'
-import { coachLine } from './coach.ts'
+import { coachLine, welcomeLine } from './coach.ts'
 import { TrainingField } from './field.ts'
-import { drills, throughExit } from './training.ts'
+import { throughExit } from './training.ts'
 import { Course, surfaces, type Surface } from './course.ts'
 import { preview } from './preview.ts'
 import { Feedback } from './feedback.ts'
@@ -71,6 +72,7 @@ export type Screen =
   | 'records'
   | 'replace'
   | 'riders'
+  | 'welcome'
   | 'stages'
   | 'grid'
   | 'race'
@@ -81,8 +83,10 @@ export type Screen =
   | 'album'
   | 'shop'
   | 'controls'
-  | 'drills'
 export type Action =
+  | 'language'
+  | 'chooseLanguage'
+  | 'closeLanguage'
   | 'play'
   | 'continueSeason'
   | 'startSeason'
@@ -102,6 +106,7 @@ export type Action =
   | 'title'
   | 'pause'
   | 'shop'
+  | 'celebrate'
   | 'holdPrint'
   | 'album'
   | 'closePhotos'
@@ -112,8 +117,6 @@ export type Action =
   | 'next'
   | 'practice'
   | 'training'
-  | 'drills'
-  | 'drill'
   | 'toggleMute'
   | 'fullscreen'
   | 'privacy'
@@ -153,7 +156,7 @@ const racePause = ['resume', 'restart', 'help', 'title'] as const
 const trainingPause = ['resume', 'help', 'title'] as const
 const pickerKeys: Record<string, Binding> = { KeyW: 'pedal', KeyS: 'brake', KeyA: 'left', KeyD: 'right' }
 export const options = ['sfx', 'music'] as const
-const settings = [...options, 'defaults', 'resetAll'] as const
+const settings = [...options, 'language', 'defaults', 'resetAll'] as const
 const devKey = 'monstercross.dev.access'
 export const devLabels = [
   'My save',
@@ -186,6 +189,16 @@ export class Session {
   readonly devBuild: boolean
   access: Access
   devPanel = false
+  languageCursor?: number
+
+  get languageRow() {
+    return bindingKeys.length + options.length
+  }
+
+  private announceLanguage() {
+    const code = choices[this.languageCursor!]
+    this.announce(tr('Choose language') + '. ' + (code === 'auto' ? tr('Automatic') : languages[code]))
+  }
   private readonly profiles = new Map<Access, { profile: Profile; album: Album }>()
   readonly haptics = new TouchHaptics()
   county = new Course()
@@ -291,6 +304,9 @@ export class Session {
   get introTraining() {
     return this.seasonPicker && !!this.race.training
   }
+  get trainingKeyboard() {
+    return this.introTraining && !this.input.usingTouch && !this.input.usingPad
+  }
   get pauseRows() {
     return this.race.training ? trainingPause : racePause
   }
@@ -304,9 +320,6 @@ export class Session {
   }
   get seasonOver() {
     return this.season?.results.length === schedule.length
-  }
-  get celebrationDue() {
-    return !!this.season?.shop && !this.seasonOver && !this.season.celebrated && schedule[this.seasonSlot] === 'alley'
   }
   get seasonSlot() {
     return this.season ? Math.min(this.season.results.length, schedule.length - 1) : 0
@@ -365,26 +378,33 @@ export class Session {
     return this.pickedStage === this.profile.next?.stage ? 'Bonus race' : 'Single race'
   }
   get raceType() {
-    if (this.practiceLap) return 'Practice lap'
+    if (this.practiceLap) return tr('Practice lap')
     if (this.season)
-      return categories[this.season.category] + '  /  ' + (this.scoring ? this.seasonRound : 'Unsanctioned')
+      return tr(categories[this.season.category]) + '  /  ' + (this.scoring ? this.seasonRound : tr('Unsanctioned'))
     return this.single !== undefined || clearsNeeded(this.profile, this.scheduled)
-      ? 'Single race'
+      ? tr('Single race')
       : this.scoring
-        ? 'Monster Cup  /  Stage ' + (this.profile.round + 1) + ' of ' + cupSize
-        : 'Bonus race'
+        ? tr('Monster Cup  /  Stage {n} of {total}', { n: this.profile.round + 1, total: cupSize })
+        : tr('Bonus race')
   }
   get nextLabel() {
-    return this.event.name + (this.reverse ? '  /  Reverse' : '')
+    return this.event.name + (this.reverse ? '  /  ' + tr('Reverse') : '')
+  }
+  // Finish and resume use the same destination. The last sanctioned
+  // result points at the bonus slot, while the bonus itself is a single.
+  private get seasonBreak() {
+    return this.season?.shop && !this.result?.single && schedule[this.seasonSlot] === 'alley' ? 'celebrate' : 'shop'
   }
   get podiumAction() {
     if (this.practiceLap) return 'title'
-    return this.season || this.unranked ? 'shop' : 'stages'
+    if (this.season) return this.seasonBreak
+    return this.unranked ? 'shop' : 'stages'
   }
   get podiumLabel() {
-    if (this.podiumAction === 'stages') return 'Stages'
-    if (this.podiumAction === 'title') return 'Title'
-    return this.seasonOver ? 'Season results' : 'Bike shop'
+    if (this.podiumAction === 'stages') return tr('Stages')
+    if (this.podiumAction === 'title') return tr('Title')
+    if (this.podiumAction === 'celebrate') return tr('Celebrate')
+    return this.seasonOver ? tr('Season results') : tr('Bike shop')
   }
   get countdown() {
     return this.autoAdvance && this.screen === 'podium'
@@ -404,7 +424,9 @@ export class Session {
     return this.screen === 'album' && this.deskOpacity < 1 ? 'title' : this.screen
   }
   get banter() {
-    return this.screen === 'title' ? banterAt(this.titleTime, this.elapsed) : undefined
+    return this.screen === 'title' && this.languageCursor === undefined
+      ? banterAt(this.titleTime, this.elapsed)
+      : undefined
   }
   get postRide() {
     const base = this.screen === 'controls' ? this.previous : this.screen
@@ -418,7 +440,7 @@ export class Session {
     )
   }
   get frozen() {
-    return this.screen === 'pause' || this.screen === 'controls' || this.screen === 'drills'
+    return this.screen === 'pause' || this.screen === 'controls'
   }
   get intro() {
     if (
@@ -482,12 +504,12 @@ export class Session {
     // since we returned so it skips exchanges that began inside the book.
     if (screen !== 'album') this.elapsed = 0
     this.screen = screen
+    this.languageCursor = undefined
     this.devPanel = false
     this.shortfall = undefined
     this.input.racing = screen === 'race' || screen === 'grid'
-    this.input.menuKeys = screen === 'opening' || screen === 'riders' ? pickerKeys : undefined
+    this.input.menuKeys = screen === 'opening' || screen === 'riders' || screen === 'welcome' ? pickerKeys : undefined
     this.input.tabSelects =
-      (screen === 'race' && !!this.race.training) ||
       screen === 'title' ||
       screen === 'opening' ||
       screen === 'records' ||
@@ -498,82 +520,91 @@ export class Session {
     this.resetChoice = undefined
     this.remap()
     if (screen === 'title' && this.profile.seasons.active)
-      this.announce('Resume season. Left or right to change. J or K to select.')
+      this.announce(tr('Resume season. Left or right to change. J or K to select.'))
     else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
       this.coachPrompt = undefined
       this.announce(
-        this.input.usingTouch
-          ? 'Training field with Coach Mika. Tap Drills or Retry.' +
-              (this.introTraining ? ' Tap Start Season to pick a rider.' : '')
-          : 'Training field with Coach Mika. T for drills. R to retry.' +
-              (this.introTraining ? ' Enter to start a season.' : ''),
+        tr('Training field with Coach Mika.') +
+          (this.introTraining ? ' ' + tr('Choose Start Season when ready.') : ''),
       )
     } else if (screen === 'race')
-      this.announce(this.race.phase === 'ready' ? 'Wait for the whistle' : 'Racing, lap ' + this.race.lap)
+      this.announce(
+        this.race.phase === 'ready' ? tr('Wait for the whistle') : tr('Racing, lap {lap}', { lap: this.race.lap }),
+      )
     else if (screen === 'records') {
       const row = this.sheet
       this.announce(
         row
-          ? roster[row.run.avatar].name +
-              ', ' +
-              categories[row.run.category] +
-              '. Place ' +
-              row.stats.place +
-              ' with ' +
-              row.stats.scores[0] +
-              ' points. Tab for rivals.'
-          : 'No completed seasons yet.',
+          ? tr('{rider}, {category}. Place {place} with {points} points. Tab for rivals.', {
+              rider: roster[row.run.avatar].name,
+              category: tr(categories[row.run.category]),
+              place: row.stats.place,
+              points: row.stats.scores[0],
+            })
+          : tr('No completed seasons yet.'),
       )
-    } else if (screen === 'replace') this.announce('Replace your unfinished season? Cancel selected.')
-    else if (screen === 'opening') this.announce('MonsterCross. Press J to skip the intro.')
+    } else if (screen === 'replace') this.announce(tr('Replace your unfinished season? Cancel selected.'))
+    else if (screen === 'opening') this.announce(tr('MonsterCross. Press J to skip the intro.'))
     else if (screen === 'riders') {
+      const rider = roster[this.riderIndex].name
       this.announce(
-        'Choose a rider. ' +
-          roster[this.riderIndex].name +
-          (this.seasonPicker
-            ? '. ' +
-              categories[this.category] +
-              '. ' +
-              (this.riderRow === 'rider' ? 'Rider' : 'Category') +
-              ' row. Up or down moves between rows. Left or right changes selection. T for Stages. J or K to start.'
-            : '. Left or right changes rider.'),
+        this.seasonPicker
+          ? tr(
+              'Choose a rider. {rider}. {category}. {row} row. Up or down moves between rows. Left or right changes selection. T for Stages. J or K to continue.',
+              {
+                rider,
+                category: tr(categories[this.category]),
+                row: tr(this.riderRow === 'rider' ? 'Rider' : 'Category'),
+              },
+            )
+          : tr('Choose a rider. {rider}. Left or right changes rider.', { rider }),
       )
+    } else if (screen === 'welcome') {
+      const selection = this.input.usingTouch
+        ? tr('Tap Train or Race.')
+        : tr('Train selected. Left or right to change. {key} to select.', {
+            key: this.input.usingPad ? 'A' : tr('J or K'),
+          })
+      this.announce(tr('Coach Mika') + '. ' + welcomeLine(this.riderIndex).join(' ') + ' ' + selection)
     } else if (screen === 'podium') {
       this.photoAt = this.clock
       this.photoSlide = undefined
-      this.announce(
-        'Place ' +
-          this.race.place +
-          ' of 8. ' +
-          (!this.testOnly && this.result?.unlockedStage !== undefined
-            ? raceStages[this.result.unlockedStage].name + ' unlocked. '
-            : '') +
-          (this.autoAdvance ? this.podiumLabel + ' in ' + resultsSeconds + ' seconds. ' : '') +
-          'K for ' +
-          this.podiumLabel +
-          '.' +
-          (this.film.current ? ' Left and right to flip photos. J to save one.' : ''),
-      )
+      const lines = [tr('Place {place} of 8.', { place: this.race.place })]
+      if (!this.testOnly && this.result?.unlockedStage !== undefined)
+        lines.push(tr('{stage} unlocked.', { stage: raceStages[this.result.unlockedStage].name }))
+      const action = this.podiumLabel
+      if (this.autoAdvance) lines.push(tr('{action} in {seconds} seconds.', { action, seconds: resultsSeconds }))
+      lines.push(tr('K for {action}.', { action }))
+      if (this.film.current) lines.push(tr('Left and right to flip photos. J to save one.'))
+      this.announce(lines.join(' '))
     } else if (screen === 'celebration') {
-      const party = this.celebration!
       this.announce(
-        'Season celebration at ' +
-          stages[party.stage].name +
-          '. All eight riders sharing race photos. Left and right to flip. J or K to continue.',
+        tr(
+          'Season celebration at {stage}. All eight riders sharing race photos. Left and right to flip. J or K to continue.',
+          { stage: stages[this.celebration!.stage].name },
+        ),
       )
     } else if (screen === 'invite') {
       this.announce(
-        `Alley Cat. ${roster[alleyHost].name} says, ${this.invitation.join(' ')} J or K to race. Escape for the shop.`,
+        tr('Alley Cat. {name} says, {line} J or K to race. Escape to save and return to the title.', {
+          name: roster[alleyHost].name,
+          line: this.invitation.map((line) => tr(line)).join(' '),
+        }),
       )
     } else if (screen === 'shop') {
-      this.announce(
-        this.celebrationDue
-          ? 'Bike shop. Enter for the season celebration. J or K to buy.'
-          : 'Bike shop. Next race at ' + this.nextLabel + '. Enter to race. J or K to buy.',
-      )
-    } else if (screen === 'drills') this.announce('Choose a drill. Use arrows and J, or tap one. Escape to ride.')
-    else this.announce(screen)
+      this.announce(tr('Bike shop. Next race at {stage}. Enter to race. J or K to buy.', { stage: this.nextLabel }))
+    } else {
+      const labels = {
+        title: 'Title',
+        controls: 'Controls',
+        grid: 'Race grid',
+        stages: 'Stages',
+        pause: 'Pause',
+        album: 'Photo album',
+      }
+      this.announce(tr(labels[screen]).toLowerCase())
+    }
     this.onScreenChange()
   }
   // A local playtest has its own stock bike and never settles a season round.
@@ -581,8 +612,8 @@ export class Session {
     if (this.screen !== 'title' || (stage !== 'alley' && (!this.devBuild || !stages[stage]))) return
     this.begin(new Course(false, stage, reverse, 1))
   }
-  // The route is known at the podium. Hold off making a Race until the
-  // rider has spent this round's prize money and leaves the shop.
+  // Preload at the podium but wait to make a Race until the rider
+  // leaves the shop or accepts the Alley Cat invitation.
   seasonCourse() {
     if (!this.season || this.seasonOver) return
     return (this.prepared ??= new Course(
@@ -594,10 +625,10 @@ export class Session {
   }
   private begin(practice: boolean | 'training' | Course = false) {
     // A reload, a direct stage link or a stale Next action must still
-    // honour the shop stop saved with the previous race's payout.
+    // honour the break saved with the previous race's payout.
     const run = this.season
     if (this.screen === 'podium') return this.act(this.podiumAction)
-    if (!practice && (run ? run.shop : this.profile.shopDue)) return this.act('shop')
+    if (!practice && (run ? run.shop : this.profile.shopDue)) return this.act(this.seasonBreak)
     this.feedback = new Feedback()
     this.result = undefined
     const selected = this.race.course
@@ -633,7 +664,7 @@ export class Session {
     this.editor = false
     this.debug = practice === true
     this.show(course.practice ? 'race' : 'grid')
-    if (run) this.announce(this.raceType + '. ' + course.event.name + '. ' + course.event.tip)
+    if (run) this.announce(this.raceType + '. ' + course.event.name + '. ' + tr(course.event.tip))
     this.onMenu('start')
   }
 
@@ -644,7 +675,7 @@ export class Session {
 
   private async resetAll() {
     this.resetChoice = 'resetting'
-    this.announce('Resetting progress and Palmarès.')
+    this.announce(tr('Resetting progress and Palmarès.'))
     const photosCleared = await this.album.clear()
     Object.assign(this.profile, freshProgress())
     applyAccess(this.profile, this.access)
@@ -660,7 +691,9 @@ export class Session {
     this.reversed = this.autoAdvance = this.waitingForPedal = false
     this.resetChoice = undefined
     this.act('title')
-    this.note(!this.storage ? 'Reset for this session' : photosCleared ? 'Progress reset' : 'Photos may remain')
+    this.note(
+      !this.storage ? tr('Reset for this session') : photosCleared ? tr('Progress reset') : tr('Photos may remain'),
+    )
     this.noticeTime = this.storage && photosCleared ? 2 : 5
     this.announce(this.notice)
   }
@@ -670,7 +703,7 @@ export class Session {
       if (key !== 'Escape') {
         if (!validBinding(key)) {
           this.swapWith = undefined
-          this.note(key === 'KeyL' ? 'That key is for menus only' : 'Choose another letter, number or Shift')
+          this.note(key === 'KeyL' ? tr('That key is for menus only') : tr('Choose another letter, number or Shift'))
           this.onMenu('deny')
           return
         }
@@ -699,12 +732,32 @@ export class Session {
       key === 'ArrowDown' || key === 'ArrowRight' || key === 'PadRight' || binding === 'brake' || binding === 'right'
     const step = Number(down) - Number(up)
     const vertical = key === 'ArrowUp' || key === 'ArrowDown' || binding === 'pedal' || binding === 'brake'
+    if (this.languageCursor !== undefined) {
+      if (back || key === 'KeyH' || (key === 'KeyI' && !binding) || key === 'PadLB') return this.act('closeLanguage')
+      if (select || accept) return this.act('chooseLanguage', this.languageCursor)
+      if (step) {
+        const at = this.languageCursor
+        const next = at + step * 2
+        this.languageCursor = !vertical
+          ? wrap(at + step, choices.length)
+          : !at
+            ? up
+              ? choices.length - 1
+              : 1
+            : next < 1 || next >= choices.length
+              ? 0
+              : next
+        this.announceLanguage()
+        this.onMenu('navigate')
+      }
+      return
+    }
     if (this.devPanel) {
       if (back || key === 'KeyH') return this.act('back')
       if (select || accept) return this.act('devChoose', this.cursor)
       if (step) {
         this.cursor = wrap(this.cursor + step, devLabels.length)
-        this.announce(devLabels[this.cursor])
+        this.announce(tr(devLabels[this.cursor]))
         this.onMenu('navigate')
       }
       return
@@ -715,42 +768,25 @@ export class Session {
       if (select || accept) return this.act(this.resetChoice)
       if (step) {
         this.resetChoice = this.resetChoice === 'cancelReset' ? 'confirmReset' : 'cancelReset'
-        this.announce(this.resetChoice === 'cancelReset' ? 'Cancel' : 'Reset all. This cannot be undone.')
+        this.announce(this.resetChoice === 'cancelReset' ? tr('Cancel') : tr('Reset all. This cannot be undone.'))
         this.onMenu('navigate')
       }
       return
     }
+    if ((this.screen === 'title' || this.screen === 'controls') && ((key === 'KeyI' && !binding) || key === 'PadLB'))
+      return this.act('language')
     if (key === 'KeyM') return this.act('toggleMute')
     if (key === 'KeyF') return this.act('fullscreen')
-    if (key === 'KeyH' && this.screen !== 'album' && this.screen !== 'drills')
-      return this.act(this.screen === 'controls' ? 'back' : 'help')
+    if (key === 'KeyH' && this.screen !== 'album') return this.act(this.screen === 'controls' ? 'back' : 'help')
     if (key === 'Backquote' && !this.race.training) {
       this.debug = !this.debug
       return
     }
     if (key === 'F2') return this.act('practice')
     if (this.debug && this.screen === 'race' && this.tune(key)) return
-    if (
-      key === 'KeyR' &&
-      ((this.screen === 'pause' && !this.race.training) || this.screen === 'grid' || this.screen === 'race')
-    )
-      return this.act('restart')
-    if (this.screen === 'drills') {
-      if (back || key === 'KeyT' || key === 'PadRB') return this.act('resume')
-      if (accept || select) return this.act('drill', this.cursor)
-      if (step) {
-        this.cursor = wrap(this.cursor + (vertical ? 2 : 1) * step, drills.length)
-        this.announce(drills[this.cursor].label)
-        this.onMenu('navigate')
-      }
-      return
-    }
     if (this.screen === 'race' || this.screen === 'grid') {
       if (this.introTraining && (key === 'PadRS' || (key === 'Enter' && !this.input.usingPad)))
-        return this.act('riders')
-      if (this.race.training && key === 'PadLB') return this.act('restart')
-      if (this.race.training && ((key === 'KeyT' && !binding) || key === 'PadRB' || key === 'Tab'))
-        return this.act('drills')
+        return this.act('startSeason')
       if (key === 'Escape' || key === 'KeyP') this.act('pause')
       return
     }
@@ -814,7 +850,7 @@ export class Session {
         ) {
           this.cursor = 1 - this.cursor
           this.onMenu('navigate')
-          this.announce(this.cursor ? 'Start season' : 'Resume season')
+          this.announce(this.cursor ? tr('Start season') : tr('Resume season'))
         } else if (key === 'Tab' || key === 'PadX') this.act('riders')
         break
       case 'opening':
@@ -822,7 +858,7 @@ export class Session {
         if (start || key === 'Tab' || key === 'PadX') return this.act('riders')
         if (!step) return
         this.act('riders')
-        if (!this.introTraining) this.movePicker(step, vertical)
+        this.movePicker(step, vertical)
         break
       case 'stages': {
         if (back) return this.act('back')
@@ -835,6 +871,14 @@ export class Session {
         if (back || (!this.seasonPicker && key === 'Tab')) this.act('title')
         else if (select || accept) this.act(this.seasonPicker ? 'startSeason' : 'stages')
         else if (step) this.movePicker(step, vertical)
+        break
+      case 'welcome':
+        if (back) this.act('back')
+        else if (select || accept) this.act(this.cursor ? 'startSeason' : 'training')
+        else if (step) {
+          this.cursor = 1 - this.cursor
+          this.announce(this.cursor ? tr('Race. Start your season.') : tr('Train with Mika.'))
+        }
         break
       case 'pause':
         if (back) this.act('resume')
@@ -857,7 +901,7 @@ export class Session {
         else if (step) this.act('flip', step)
         break
       case 'invite':
-        if (back) this.act('shop')
+        if (back) this.act('title')
         else if (select || accept) this.act('next')
         break
       case 'shop':
@@ -883,8 +927,7 @@ export class Session {
     this.profile.avatar = this.riderIndex = run.avatar
     this.single = this.singleReverse = this.linkedStage = undefined
     this.save()
-    if (run.shop) this.act('shop')
-    else this.begin()
+    this.begin()
   }
 
   private celebrate(run: Checkpoint) {
@@ -894,6 +937,20 @@ export class Session {
       if (this.celebration === party) party.prints = prints
     })
     this.show('celebration')
+  }
+
+  private offerAlley(run: Checkpoint) {
+    const place = scoreSeason(run).place
+    this.invitation = [
+      ...(place === 1
+        ? ['Nice trophy.', 'Does it double as a bike lock?']
+        : place <= 3
+          ? ['Miss the podium already?', 'I’ve got three milk crates.']
+          : ['Eight races on closed roads.', 'Adorable.']),
+      'Race me in Chicago.',
+    ]
+    this.show('invite')
+    this.onMenu('paper')
   }
 
   private openSheet(mode: Session['sheetMode'], index = this.profile.seasons.records.length - 1) {
@@ -916,8 +973,8 @@ export class Session {
       this.riderRow = step < 0 ? 'rider' : 'category'
       this.announce(
         this.riderRow === 'rider'
-          ? 'Rider. ' + roster[this.riderIndex].name
-          : 'Category. ' + categories[this.category],
+          ? tr('Rider. {rider}', { rider: roster[this.riderIndex].name })
+          : tr('Category. {category}', { category: tr(categories[this.category]) }),
       )
       return
     }
@@ -933,6 +990,20 @@ export class Session {
     const p = this.profile
     if (this.resetChoice === 'resetting') return
     if (this.resetChoice && action !== 'cancelReset' && action !== 'confirmReset') return
+    if (this.languageCursor !== undefined) {
+      if (action !== 'chooseLanguage' && action !== 'closeLanguage' && action !== 'back') return
+      const choice = index === undefined ? undefined : choices[index]
+      if (action === 'chooseLanguage' && !choice) return
+      this.languageCursor = undefined
+      this.input.consume()
+      if (choice && action === 'chooseLanguage') {
+        if (!chooseLanguage(choice)) this.note(tr('Language saved for this session'))
+        this.announce(tr('Language') + '. ' + (choice === 'auto' ? tr('Automatic') : languages[choice]))
+        this.onMenu('confirm')
+      } else this.onMenu('navigate')
+      this.onScreenChange()
+      return
+    }
     if (this.devPanel && action !== 'devChoose' && action !== 'back') return
     // A queued pointer press from the previous screen can't act through
     // the moving cover. Back can reverse it before it has landed.
@@ -941,6 +1012,15 @@ export class Session {
       if (action !== 'closePhotos' && action !== 'flip' && action !== 'download') return
     }
     switch (action) {
+      case 'language':
+        if (this.screen !== 'title' && this.screen !== 'controls') return
+        this.input.consume()
+        this.remap()
+        this.languageCursor = choices.indexOf(languagePreference())
+        this.announceLanguage()
+        this.onScreenChange()
+        this.onMenu('navigate')
+        return
       case 'privacy':
         if (this.screen === 'controls') this.privacyPolicy?.()
         return
@@ -950,7 +1030,7 @@ export class Session {
         else
           void document.documentElement.requestFullscreen?.().catch(() => {
             if (this.fullscreenHelp) this.fullscreenHelp()
-            else this.note('Fullscreen unavailable')
+            else this.note(tr('Fullscreen unavailable'))
           })
         return
       case 'records':
@@ -967,7 +1047,7 @@ export class Session {
         if (this.screen !== 'records' || !this.sheet) return
         this.showRivals = !this.showRivals
         this.onMenu('paper')
-        this.announce(this.showRivals ? 'Season standings and head to head' : 'Race history')
+        this.announce(this.showRivals ? tr('Season standings and head to head') : tr('Race history'))
         return
       case 'leaveRecords':
         if (this.screen !== 'records') return
@@ -991,20 +1071,31 @@ export class Session {
         this.riderRow = 'category'
         if (index > this.maxCategory) {
           this.onMenu('deny')
-          this.note(catUp + ' points in ' + categories[index - 1] + ' to unlock')
+          this.note(
+            tr('{count} points in {category} to unlock', { count: catUp, category: tr(categories[index - 1]) }),
+          )
           this.announce(this.notice)
           return
         }
         this.notice = ''
         this.category = index
-        this.announce(categories[index])
+        this.announce(tr(categories[index]))
         return
       case 'continueSeason':
         if (!p.seasons.active || (this.screen !== 'title' && this.screen !== 'records')) return
         this.continueSeason(p.seasons.active)
         return
       case 'startSeason':
-        if (this.screen !== 'riders' || !this.seasonPicker) return
+        if (!this.seasonPicker) return
+        if (this.screen === 'riders' && this.firstPlay) {
+          this.notice = ''
+          this.show('welcome')
+          break
+        }
+        if (this.screen === 'welcome') p.trainingSeen = true
+        // Pedaling out of the field shouldn't count as a false start.
+        else if (this.screen === 'race' && this.introTraining) this.input.resetTrainingKeys()
+        else if (this.screen !== 'riders') return
         if (p.seasons.active) {
           this.show('replace')
           break
@@ -1070,42 +1161,33 @@ export class Session {
           .then((message) => {
             if (!message) return
             film.saveMessage = message
-            if (this.film === film && this.screen === 'podium') this.announce(message)
+            if (this.film === film && this.screen === 'podium') this.announce(tr(message))
             if (this.film === film && this.screen === 'album') this.openAlbum()
           })
           .catch(() => {
             film.saveMessage = 'Could not save. Try again.'
+            if (this.film === film && this.screen === 'podium') this.announce(tr(film.saveMessage))
           })
         return
       }
       case 'download':
         if (this.screen === 'album' && this.album.current && !this.album.loading) this.onDownload(this.album.current)
         return
+      case 'celebrate':
+        if (!this.season || this.seasonBreak !== 'celebrate') return
+        this.autoAdvance = false
+        return this.season.celebrated ? this.offerAlley(this.season) : this.celebrate(this.season)
       case 'next':
         if (this.season) {
           if (this.screen !== 'shop' && this.screen !== 'invite' && this.screen !== 'celebration') return
-          if (this.screen === 'shop' && this.celebrationDue) return this.celebrate(this.season)
           if (this.screen === 'celebration') {
             this.celebration = undefined
             this.season.celebrated = true
             delete this.season.films
             this.save()
             void this.album.clearSeason()
-            if (this.seasonOver) return this.openSheet('final')
-          }
-          if (this.screen !== 'invite' && schedule[this.seasonSlot] === 'alley') {
-            const place = scoreSeason(this.season).place
-            this.invitation = [
-              ...(place === 1
-                ? ['Nice trophy.', 'Does it double as a bike lock?']
-                : place <= 3
-                  ? ['Miss the podium already?', 'I’ve got three milk crates.']
-                  : ['Eight races on closed roads.', 'Adorable.']),
-              'Race me in Chicago.',
-            ]
-            this.show('invite')
-            this.onMenu('paper')
-            return
+            // Older seasons may already have ridden Chicago before Vegas.
+            return this.seasonOver ? this.openSheet('final') : this.offerAlley(this.season)
           }
           this.season.shop = false
           this.save()
@@ -1128,37 +1210,35 @@ export class Session {
         this.pickedStage = index
         if (index === trainingStage) {
           this.reversed = false
-          this.announce('Get trained. Practice in the open field.')
+          this.announce(tr('Get trained. Practice in the open field.'))
           return
         }
         if (this.locked) {
           this.reversed = false
-          this.announce(raceStages[index].name + ' locked.')
+          this.announce(tr('{stage} locked.', { stage: raceStages[index].name }))
           return
         }
         this.reversed = this.stageDirection(index)
+        const track = preview(index)
         this.announce(
-          raceStages[index].name +
-            (this.reversed ? ' reverse' : ' forward') +
-            ', ' +
-            (this.pickedMode === 'Cup stage' ? this.pickedMode : this.pickedMode.toLowerCase()) +
-            '. ' +
-            preview(index).lapMetres +
-            ' metres per lap. Peak ' +
-            preview(index).peak +
-            ' metres above the start.' +
-            (p.shopDue ? ' Confirm for the bike shop.' : ''),
+          tr('{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.', {
+            stage: raceStages[index].name,
+            direction: tr(this.reversed ? 'Reverse' : 'Forward').toLowerCase(),
+            mode: this.pickedMode === 'Cup stage' ? tr(this.pickedMode) : tr(this.pickedMode).toLowerCase(),
+            length: track.lapMetres,
+            height: track.peak,
+          }) + (p.shopDue ? ' ' + tr('Confirm for the bike shop.') : ''),
         )
         return
       case 'direction':
         if (this.screen !== 'stages' || this.locked || this.pickedStage === trainingStage) return
         if (!this.reverseUnlocked) {
           this.onMenu('deny')
-          this.announce('Finish a season to unlock Reverse.')
+          this.announce(tr('Finish a season to unlock Reverse.'))
           return
         }
         this.reversed = !this.reversed
-        this.announce(this.reversed ? 'Reverse' : 'Forward')
+        this.announce(tr(this.reversed ? 'Reverse' : 'Forward'))
         break
       case 'confirmStage':
         if (this.screen !== 'stages') return
@@ -1183,16 +1263,7 @@ export class Session {
         return
       case 'riders': {
         if (this.season) return
-        const fromField = this.screen === 'race' && this.introTraining
-        if (fromField) this.act('title')
-        this.seasonPicker = fromField || (this.screen === 'opening' && this.linkedStage === undefined)
-        if (this.seasonPicker && this.firstPlay) {
-          // Visiting the field is enough. It never creates a season checkpoint.
-          p.trainingSeen = true
-          this.save()
-          this.begin('training')
-          return
-        }
+        this.seasonPicker = this.screen === 'opening' && this.linkedStage === undefined
         this.titleTime = this.titlePosition() ?? this.titleTime
         this.riderIndex = p.avatar
         this.riderRow = 'rider'
@@ -1211,7 +1282,7 @@ export class Session {
           if (index !== this.riderIndex) this.chosenTime = 0
           this.riderIndex = index
           if (this.seasonPicker) this.category = Math.min(this.category, this.maxCategory)
-          this.announce(roster[index].name + (this.seasonPicker ? ', ' + categories[this.category] : ''))
+          this.announce(roster[index].name + (this.seasonPicker ? ', ' + tr(categories[this.category]) : ''))
         }
         return
       case 'practice':
@@ -1219,32 +1290,16 @@ export class Session {
         this.begin(true)
         return
       case 'training':
-        if (this.screen === 'title') this.begin('training')
+        if (this.screen === 'welcome') {
+          // Keep the chosen kit, but don't start a season until the rider leaves the field.
+          p.avatar = this.riderIndex
+          p.trainingSeen = true
+          this.save()
+        } else if (this.screen !== 'title') return
+        this.begin('training')
         return
-      case 'drills':
-        if (!this.race.training || (this.screen !== 'race' && this.screen !== 'pause')) return
-        this.pausedFrom = 'race'
-        this.show('drills')
-        this.cursor = Math.max(
-          0,
-          drills.findIndex((d) => d.id === this.race.training!.station),
-        )
-        this.onMenu('paper')
-        return
-      case 'drill':
       case 'restart':
-        if (this.race.training) {
-          const { training } = this.race
-          const focus = action === 'restart' ? training.station : drills[index ?? -1]?.id
-          this.race.lineUp(focus)
-          this.feedback = new Feedback()
-          this.waitingForPedal = false
-          this.buffer = 0
-          this.show('race')
-          this.onMenu('confirm')
-          return
-        }
-        if (action !== 'restart') return
+        if (this.screen !== 'pause' || this.race.training) return
         if (this.practiceLap) this.begin(this.race.course)
         else this.begin(this.race.course.practice)
         return
@@ -1282,7 +1337,7 @@ export class Session {
           !player.crash &&
           player.speed > 0 &&
           course.surface(player.position, player.side) === 'sand'
-        if (this.waitingForPedal) this.announce('Pedal or carry to resume.')
+        if (this.waitingForPedal) this.announce(tr('Pedal or carry to resume.'))
         break
       }
       case 'help':
@@ -1302,7 +1357,9 @@ export class Session {
         this.devPanel = true
         this.cursor = accessModes.indexOf(this.access)
         this.announce(
-          'Dev panel. ' + devLabels[this.cursor] + ' active. Choose a save or ride an Alley Cat practice lap.',
+          tr('Dev panel. {mode} active. Choose a save or ride an Alley Cat practice lap.', {
+            mode: tr(devLabels[this.cursor]),
+          }),
         )
         break
       case 'devChoose': {
@@ -1320,7 +1377,11 @@ export class Session {
         this.act('title')
         if (!access) this.practiceRoute('alley', index === 4)
         else {
-          this.note(access === 'saved' ? 'My save' : 'Dev  /  ' + access)
+          this.note(
+            access === 'saved'
+              ? tr('My save')
+              : 'Dev  /  ' + tr(access === 'locked' ? 'Locked' : 'Unlocked').toLowerCase(),
+          )
           this.announce(this.notice)
         }
         return
@@ -1328,23 +1389,19 @@ export class Session {
       case 'back':
         if (this.devPanel) {
           this.devPanel = false
-          this.cursor = bindingKeys.length + settings.length
-          this.announce('Settings. Dev panel.')
+          this.cursor = bindingKeys.length + settings.length + Number(!!this.privacyPolicy)
+          this.announce(tr('Settings. Dev panel.'))
           break
         }
         if (this.screen === 'stages') this.reversed = false
-        this.show(this.screen === 'stages' ? 'riders' : this.previous)
+        this.show(this.screen === 'stages' || this.screen === 'welcome' ? 'riders' : this.previous)
         break
       case 'shop':
         if (this.screen === 'podium' && this.podiumAction !== 'shop') return this.act(this.podiumAction)
         this.autoAdvance = false
         if (this.practiceLap) return this.act('title')
-        // An old mid-season save can have ridden Chicago before Vegas.
-        // Celebrate the points once without offering the bonus twice.
-        if (this.seasonOver) {
-          if (this.season && !this.result?.single && !this.season.celebrated) return this.celebrate(this.season)
-          return this.openSheet('final')
-        }
+        if (this.seasonOver) return this.openSheet('final')
+        if (this.seasonBreak === 'celebrate') return this.act('celebrate')
         if (!this.season && p.shopDue) {
           p.shopDue = false
           this.save()
@@ -1353,27 +1410,30 @@ export class Session {
         this.show('shop')
         break
       case 'buy':
+        if (this.screen !== 'shop') return
         if (index !== undefined) this.selection = index
         this.shortfall = undefined
         if (buy(this.bike, this.selection)) {
           this.save()
           this.onMenu('spend')
           this.note(
-            this.selection === part.drink ? 'Crossed Heart packed!' : equipment[this.selection].name + ' upgraded!',
+            this.selection === part.drink
+              ? tr('Crossed Heart packed!')
+              : tr('{item} upgraded!', { item: tr(equipment[this.selection].name) }),
           )
         } else if (price(this.bike, this.selection) === Infinity) {
           this.onMenu('deny')
-          this.note('Maxed out')
+          this.note(tr('Maxed out'))
         } else {
           this.notice = ''
           this.shortfall = { slot: this.selection, remaining: 0.2 }
           this.onMenu('shortfall')
-          this.announce('Insufficient funds for ' + equipment[this.selection].name)
+          this.announce(tr('Insufficient funds for {item}', { item: tr(equipment[this.selection].name) }))
         }
         return
       case 'remap':
         if (this.input.usingPad) {
-          this.note('Select a key with the keyboard')
+          this.note(tr('Select a key with the keyboard'))
           return
         }
         this.cursor = index!
@@ -1383,7 +1443,9 @@ export class Session {
         if (this.screen !== 'controls') return
         this.remap()
         this.resetChoice = 'cancelReset'
-        this.announce('Reset all? ' + resetWarning.join(' ') + ' Cancel selected.')
+        this.announce(
+          tr('Reset all?') + ' ' + resetWarning.map((line) => tr(line)).join(' ') + ' ' + tr('Cancel selected.'),
+        )
         break
       case 'confirmReset':
         if (this.resetChoice && this.screen === 'controls') void this.resetAll()
@@ -1391,7 +1453,7 @@ export class Session {
       case 'cancelReset':
         if (!this.resetChoice || this.screen !== 'controls') return
         this.resetChoice = undefined
-        this.note('Reset cancelled')
+        this.note(tr('Reset cancelled'))
         this.announce(this.notice)
         break
       case 'defaults':
@@ -1402,14 +1464,14 @@ export class Session {
       case 'toggleMute':
         p.muted = !p.muted
         this.save()
-        if (this.screen === 'title') this.announce(p.muted ? 'Sound off' : 'Sound on')
-        else this.note(p.muted ? 'Sound off' : 'Sound on')
+        if (this.screen === 'title') this.announce(p.muted ? tr('Sound off') : tr('Sound on'))
+        else this.note(p.muted ? tr('Sound off') : tr('Sound on'))
         break
       case 'haptics':
         if (!this.haptics.available) return
         p.haptics = !p.haptics
         this.save()
-        this.announce(p.haptics ? 'Haptics on' : 'Haptics off')
+        this.announce(p.haptics ? tr('Haptics on') : tr('Haptics off'))
         break
       case 'sfx':
       case 'music':
@@ -1461,25 +1523,22 @@ export class Session {
     const photo = gallery ? this.album.current : this.film.current
     const i = gallery ? this.album.index : this.film.selected
     const n = gallery ? this.album.count : this.film.prints.length
-    this.announce(
-      photo
-        ? 'Photo ' +
-            (i + 1) +
-            ' of ' +
-            n +
-            '. ' +
-            photo.course +
-            ', lap ' +
-            photo.lap +
-            '. ' +
-            photo.date +
-            (gallery
-              ? '. ' + this.album.note + ' Enter to download. Escape to return.'
-              : this.seasonOver
-                ? '. J to save this photo. K for season results.'
-                : '. J to save this photo. K for the bike shop.')
-        : this.album.error || 'Album empty. Finish a race to keep one photo.',
-    )
+    if (!photo) return this.announce(tr(this.album.error || 'Album empty. Finish a race to keep one photo.'))
+    const info = tr('Photo {n} of {count}. {course}, lap {lap}. {date}.', {
+      n: i + 1,
+      count: n,
+      course: photo.course,
+      lap: photo.lap,
+      date: displayDate(photo.date),
+    })
+    const instructions = gallery
+      ? tr(this.album.note) + ' ' + tr('Enter to download. Escape to return.')
+      : tr(
+          this.seasonOver
+            ? 'J to save this photo. K for season results.'
+            : 'J to save this photo. K for the bike shop.',
+        )
+    this.announce(info + ' ' + instructions)
   }
 
   private tune(key: string) {
@@ -1582,17 +1641,19 @@ export class Session {
       // Show the actual winning tick before advancing the slow-motion
       // shot. A late frame can otherwise spend the crossing off camera.
       if (!finishing && race.finishShot && race.place === 1) this.buffer = 0
-      if (race.training && throughExit(race.player)) return this.act(this.introTraining ? 'riders' : 'title')
+      if (race.training && throughExit(race.player)) return this.act(this.introTraining ? 'startSeason' : 'title')
       if (race.phase === 'done') break
     }
     for (const event of race.events) {
       if (!event.rider) {
-        if (event.kind === 'go') this.announce('Go! Pedal now.')
-        if (event.kind === 'lap') this.announce('Lap ' + race.lap + ' of ' + race.course.laps)
-        if (event.kind === 'last') this.announce('Bell lap! Last lap, ' + race.lap + ' of ' + race.course.laps)
-        if (event.kind === 'finish') this.announce('Finished in place ' + race.place)
+        if (event.kind === 'go') this.announce(tr('Go! Pedal now.'))
+        if (event.kind === 'lap')
+          this.announce(tr('Lap {lap} of {total}', { lap: race.lap, total: race.course.laps }))
+        if (event.kind === 'last')
+          this.announce(tr('Bell lap! Last lap, {lap} of {total}', { lap: race.lap, total: race.course.laps }))
+        if (event.kind === 'finish') this.announce(tr('Finished in place {place}', { place: race.place }))
         if (event.kind === 'crash' && race.player.carrySlide && !race.training)
-          this.announce('Too fast to carry! Brake first.')
+          this.announce(tr('Too fast to carry! Brake first.'))
       }
       this.onCue(event)
       this.feedback.fire(event, race)
@@ -1601,7 +1662,8 @@ export class Session {
       const previous = this.coachPrompt
       this.coachPrompt = coachLine(this)
       const { title, tip } = this.coachPrompt
-      if (title !== previous?.title || tip !== previous.tip) this.announce('Coach Mika. ' + title + ' ' + tip)
+      if (title !== previous?.title || tip !== previous.tip)
+        this.announce(tr('Coach Mika') + '. ' + title + ' ' + tip)
     }
     this.haptics.update(race, this.input.usingTouch && this.profile.haptics && !document.hidden)
     race.events.length = 0

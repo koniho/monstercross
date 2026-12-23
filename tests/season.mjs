@@ -85,10 +85,6 @@ try {
     await action('j', 'play')
     await wait('opening')
     await action('k', 'riders')
-    await wait('race')
-    assert.ok(await page.evaluate(() => game.introTraining && !game.season && !game.reverseUnlocked))
-    await snap('first-ride')
-    await action('Enter', 'riders')
     await wait('riders')
     await action('ArrowRight', 'pick', 1)
     await snap('riders')
@@ -100,6 +96,17 @@ try {
     await action('Escape', 'back')
     await wait('riders')
     await action('j', 'startSeason')
+    await wait('welcome')
+    await snap('welcome')
+    await action('j', 'training')
+    await wait('race')
+    assert.ok(
+      await page.evaluate(
+        () => game.introTraining && !game.season && !game.reverseUnlocked && game.race.player.avatar === 1,
+      ),
+    )
+    await snap('first-ride')
+    await action('Enter', 'startSeason')
     await wait('race')
     assert.deepEqual(
       await page.evaluate(() => [game.race.player.avatar, game.race.course.reverse, game.race.course.laps]),
@@ -253,8 +260,12 @@ try {
       assert.equal(result[0], 8)
       console.log(mobile ? 'phone' : 'desktop', current.name, 'place', result[1])
       assert.deepEqual(await recordCounts(), slot === 8 ? [-1, 1, 0] : [slot + 1, 0, 0])
-      if (!slot || slot === 4 || slot === 6 || slot === 8) await snap('podium-' + slot)
+      if (!slot || slot === 4 || slot >= 6) await snap('podium-' + slot)
       else await page.evaluate(() => game.update(0.3))
+      if (slot === 7) {
+        assert.equal(await page.evaluate(() => game.podiumLabel), 'Celebrate')
+        assert.ok(await page.evaluate(() => !hud.hits.some((hit) => hit.action === 'shop' || hit.action === 'buy')))
+      }
       if (!mobile && (slot === 0 || slot === 7)) {
         picks.push(await page.evaluate(() => game.film.current.seed))
         await action('j', 'keep')
@@ -262,9 +273,9 @@ try {
         // that pick, then test an immediate exit on the final podium.
         if (slot === 0) await page.waitForFunction(() => game.film.saved === game.film.current)
       }
-      await action('k', 'shop')
+      await action('k', slot === 7 ? 'celebrate' : 'shop')
       if (slot === 8) break
-      await wait('shop')
+      if (slot !== 7) await wait('shop')
       if (slot === 0) {
         if (await page.evaluate(() => game.bike.cash >= 110)) await action('j', 'buy', 0)
         const bike = await page.evaluate(() => structuredClone(game.bike))
@@ -282,7 +293,6 @@ try {
         await action('Escape', 'leaveRecords')
         await wait('shop')
       }
-      await action('Enter', 'next')
       if (slot === 7) {
         await wait('celebration')
         await page.waitForFunction(() => game.celebration.prints.length === 4, null, { timeout: 4000 })
@@ -307,7 +317,7 @@ try {
         await snap('neeko')
         assert.deepEqual(await recordCounts(), [8, 0, 0])
         await action('k', 'next')
-      }
+      } else await action('Enter', 'next')
     }
     await wait('records')
     await snap('final')

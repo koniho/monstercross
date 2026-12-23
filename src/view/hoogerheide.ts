@@ -1,4 +1,5 @@
 import type { Course } from '../game/course.ts'
+import { tr } from '../i18n/index.ts'
 import { randomSource, TAU } from '../game/math.ts'
 import { brabantPoint, brabantYaw } from '../game/stages.ts'
 import type { Batch } from './batch.ts'
@@ -190,7 +191,7 @@ export function hoogerheide(
     b.box(ink, 0, 2.87, 0, 4.83, 0.47, 4.51)
     for (let j = -1; j <= 1; j++) b.part('ring', ink, 0.82, 1.34, 1.34 * j, 0.61, 0.61, 0.61, 0, Math.PI / 2)
     b.pop()
-    if (i === 1) signs.put('PITS', [x, 4.52 + y, z], brabantYaw - Math.PI / 2, 4.64, 1.44, ink, cream, -1.11)
+    if (i === 1) signs.put(tr('PITS'), [x, 4.52 + y, z], brabantYaw - Math.PI / 2, 4.64, 1.44, ink, cream, -1.11)
   }
   // Landmark the two wide hairpins and the low edges of the descent.
   for (const [east, south, angle, checks] of [

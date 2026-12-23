@@ -1,26 +1,27 @@
-import { turnsStart, TurnPractice } from './turns.ts'
-import { betweenExitPosts, fence, fieldExit, planks, practiceHill, sandPit } from './field.ts'
+import { TurnPractice } from './turns.ts'
+import { betweenExitPosts, fieldExit, fieldStart, planks, practiceHill, sandPit } from './field.ts'
 import { wheelReach } from './barriers.ts'
-import { isRunning, newRider, STEP, type Controls, type Cue, type Handup, type Rider } from './rider.ts'
+import { isRunning, newRider, STEP, type Controls, type Cue, type Rider } from './rider.ts'
 
 export const drills = [
-  { id: 'pedal', label: 'Pedal & start', x: -22, z: 8 },
-  { id: 'steer', label: 'Steer', x: -42, z: 18 },
-  { id: 'brake', label: 'Brake', x: -34, z: 0 },
-  { id: 'sprint', label: 'Sprint', x: -35, z: 8 },
-  { id: 'hop', label: 'Bunny hop', x: -29, z: -8 },
-  { id: 'skid', label: 'Skid', x: -29, z: -8 },
-  { id: 'carry', label: 'Carry & remount', x: -4, z: 0 },
-  { id: 'plank', label: 'Single plank', x: -14, z: 0 },
-  { id: 'double', label: 'Double planks', x: -26, z: -16 },
-  { id: 'sand', label: 'Sand pit', x: -13, z: 18 },
-  { id: 'handup', label: 'Handups', x: -45, z: -30 },
-  { id: 'boost', label: 'Crossed Heart', x: -36, z: 8 },
-  { id: 'turns', label: 'Taped turns', x: turnsStart.x - 7, z: turnsStart.z },
-  { id: 'hill', label: 'Hill & descent', x: practiceHill.x, z: fence.z - 3 },
+  { id: 'pedal', label: 'Pedal & start' },
+  { id: 'steer', label: 'Steer' },
+  { id: 'brake', label: 'Brake' },
+  { id: 'sprint', label: 'Sprint' },
+  { id: 'hop', label: 'Bunny hop' },
+  { id: 'skid', label: 'Skid' },
+  { id: 'carry', label: 'Carry & remount' },
+  { id: 'plank', label: 'Single plank' },
+  { id: 'double', label: 'Double planks' },
+  { id: 'sand', label: 'Sand pit' },
+  { id: 'handup', label: 'Handups' },
+  { id: 'boost', label: 'Crossed Heart' },
+  { id: 'turns', label: 'Taped turns' },
+  { id: 'hill', label: 'Hill & descent' },
 ] as const
 
 export type Drill = (typeof drills)[number]['id']
+export const coachAvatar = 2
 
 // Count the leading wheel crossing outwards, never a ride along the handup fence.
 export function throughExit(r: Rider) {
@@ -36,9 +37,16 @@ export function throughExit(r: Rider) {
 export class Training {
   readonly turns = new TurnPractice()
   readonly done = new Set<Drill>()
-  readonly coach = newRider(1, 0, 0, 0)
-  station?: Drill
-  focus?: Drill
+  readonly coach: Rider = {
+    ...newRider(1, fieldStart.x - 9, fieldStart.z - 9, 0),
+    yaw: 0.18,
+    travelYaw: 0.18,
+    footDab: 1,
+    avatar: coachAvatar,
+    launched: true,
+    freeRide: true,
+    surface: 'grass',
+  }
   last?: Drill
   celebrate = 0
   private sandEntry?: number
@@ -47,9 +55,11 @@ export class Training {
   private run = 0
   private hillEntry = 0
   private overCrest = false
-  // A rider can still pick and practise any drill after finishing the set.
+  get nextDrill() {
+    return drills.find((d) => !this.done.has(d.id))?.id
+  }
   get guideExit() {
-    return this.done.size === drills.length && !this.focus
+    return this.done.size === drills.length
   }
   get readyToMount() {
     return this.run > 1.6
@@ -57,52 +67,23 @@ export class Training {
   private turning = 0
   private slowing = 0
   private refill = 0
-  retry = 0
 
-  reset(r: Rider, items: Handup[], focus?: Drill) {
-    const spot = drills.find((d) => d.id === focus) ?? drills[0]
-    this.station = this.focus = focus
-    this.turns.reset()
-    this.hillEntry = 0
-    this.overCrest = false
-    // Mika parks once per setup. She can watch the approach without
-    // following the rider through it, even when they double back.
-    const north = Math.max(-fence.z + 2, spot.z - 9)
-    Object.assign(this.coach, newRider(1, spot.x - (focus === 'handup' ? 11 : 9), north, 0), {
-      yaw: 0.18,
-      travelYaw: 0.18,
-      footDab: 1,
-      avatar: 2,
-      launched: true,
-      freeRide: true,
-      surface: 'grass',
-    })
-    this.sandEntry = this.first = this.last = undefined
-    this.celebrate = this.run = this.turning = this.slowing = this.refill = 0
-    this.retry++
-    const yaw = focus === 'hill' ? -Math.PI / 2 : 0
-    Object.assign(r, newRider(0, spot.x, spot.z, 0), {
-      yaw,
-      travelYaw: yaw,
-      avatar: r.avatar,
-      skills: r.skills,
-      freeRide: true,
-      launched: true,
-      cans: 2,
-      surface: 'grass',
-    })
-    for (const item of items) item.taken = item.cooldown = 0
+  constructor(r: Rider) {
+    r.position = fieldStart.x
+    r.side = fieldStart.z
+    r.freeRide = r.launched = true
+    r.cans = 2
+    r.surface = 'grass'
   }
 
   private mark(id: Drill) {
-    if (this.done.has(id) && this.focus !== id) return
+    if (this.done.has(id)) return
     this.done.add(id)
     // A boost can complete the sprint or remount drill a moment later.
-    // Award both, but let Mika finish calling the selected drill.
-    if (this.celebrate && this.station && this.last === this.station) return
+    // Award both and let Mika finish calling the boost.
+    if (this.celebrate && this.last === 'boost' && (id === 'sprint' || id === 'carry')) return
     this.last = id
     this.celebrate = 1.25
-    if (this.focus === id) this.focus = undefined
   }
 
   tick(r: Rider, input: Controls, previousSpeed: number, events: Cue[], start: number) {

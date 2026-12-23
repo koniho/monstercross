@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { paper, gold, pink, aqua } from '../palette.ts'
 import type { Cue, HandupKind } from './rider.ts'
 import type { Race } from './race.ts'
@@ -9,7 +10,15 @@ export const itemText: Record<HandupKind, string> = {
   donut: 'SUGAR RUSH!',
   bell: 'COWBELL!',
 }
-export type Flash = { text: string; sub: string; color: string; age: number; duration: number; priority: number }
+export type Flash = {
+  kind?: Cue['kind']
+  text: string
+  sub: string
+  color: string
+  age: number
+  duration: number
+  priority: number
+}
 // One shot per can spent. Gate boosts share the speed effect only.
 export const tabSnap = 0.16
 export const drinkSeconds = 1.15
@@ -39,7 +48,7 @@ export class Feedback {
     if (rider && kind !== 'holeshot') return
     const head = (text: string, sub = '', color = gold, priority = 2, duration = 1.16) => {
       if (!this.header || this.header.priority <= priority)
-        this.header = { text, sub, color, age: 0, duration, priority }
+        this.header = { kind, text, sub, color, age: 0, duration, priority }
     }
     const pop = (text: string, color = paper, duration = 0.76, priority = 2) => {
       if (!this.pop || this.pop.priority <= priority) this.pop = { text, sub: '', color, age: 0, duration, priority }
@@ -48,110 +57,110 @@ export class Feedback {
       case 'cash': {
         if (!race.course.alley) return pop(itemText.cash, aqua, 0.89, 3)
         const count = race.courierDrops()
-        pop('DROP ' + count + ' / ' + race.items.length + '  +$' + value, aqua, 1, 4)
+        pop(tr('DROP {count} / {total}  +${cash}', { count, total: race.items.length, cash: value }), aqua, 1, 4)
         if (count === race.items.length) this.confetti = 0.85
         break
       }
       case 'go':
-        head('GO!', '', gold, 5, 0.64)
+        head(tr('GO!'), '', gold, 5, 0.64)
         this.impact = 0.11
         break
       case 'perfect':
-        pop('PERFECT!', gold, 0.92, 4)
+        pop(tr('PERFECT!'), gold, 0.92, 4)
         break
       case 'good':
-        pop('GOOD START!')
+        pop(tr('GOOD START!'))
         break
       case 'late':
-        pop('MISSED PEDAL!', paper, 0.81, 2)
+        pop(tr('MISSED PEDAL!'), paper, 0.81, 2)
         break
       case 'holeshot':
         head(
-          rider ? race.name(rider) + ' gets it!' : 'HOLESHOT!',
-          rider ? 'HOLESHOT  +$' + value : 'FIRST CORNER  +$' + value,
+          rider ? tr('{rider} gets it!', { rider: race.name(rider) }) : tr('HOLESHOT!'),
+          tr(rider ? 'HOLESHOT  +${cash}' : 'FIRST CORNER  +${cash}', { cash: value }),
           rider ? aqua : gold,
           4,
         )
         if (!rider) this.confetti = 0.45
         break
       case 'sprint':
-        if (!this.sprintDelay) pop('FULL GAS!', gold, 0.69, 1)
+        if (!this.sprintDelay) pop(tr('FULL GAS!'), gold, 0.69, 1)
         this.sprintDelay = 6
         break
       case 'boost':
-        if (value) pop('GATE BOOST!', gold, 0.87, 3)
+        if (value) pop(tr('GATE BOOST!'), gold, 0.87, 3)
         else this.drinkAge = 0
         this.impact = 0.13
         this.rumble = 0.105
         break
       case 'draft':
-        if (!this.draftDelay && race.time > 3) pop('DRAFT!', aqua, 0.6, 1)
+        if (!this.draftDelay && race.time > 3) pop(tr('DRAFT!'), aqua, 0.6, 1)
         this.draftDelay = 5
         break
       case 'pass':
-        if (value === 1) head('IN THE LEAD!', '', gold, 1, 0.87)
-        else if (race.lap === race.course.laps) pop('PASS!', paper, 0.63, 1)
+        if (value === 1) head(tr('IN THE LEAD!'), '', gold, 1, 0.87)
+        else if (race.lap === race.course.laps) pop(tr('PASS!'), paper, 0.63, 1)
         break
       case 'skid':
-        pop('SKID!', aqua, 0.54, 2)
+        pop(tr('SKID!'), aqua, 0.54, 2)
         this.rumble = Math.max(this.rumble, 0.04 + value * 0.06)
         break
       case 'clean':
         if (value) {
-          pop('JACKPOT!  +$' + value, gold, 1.35, 4)
+          pop(tr('JACKPOT!  +${cash}', { cash: value }), gold, 1.35, 4)
           this.confetti = 0.7
         } else if (race.course.vegas) {
           pop(race.player.cleanThisLap + ' / 3', gold, 0.46, 3)
-        } else pop('CLEAN HOP!', gold, 0.45, 3)
+        } else pop(tr('CLEAN HOP!'), gold, 0.45, 3)
         break
       case 'crash':
         this.drinkAge = undefined
-        if (race.player.carrySlide) head('TOO FAST TO CARRY!', 'BRAKE FIRST', gold, 6, 1.8)
-        else pop(race.player.sandFallTime ? 'ATE SAND!' : 'OOF!', pink, 0.92, 4)
+        if (race.player.carrySlide) head(tr('TOO FAST TO CARRY!'), tr('BRAKE FIRST'), gold, 6, 1.8)
+        else pop(race.player.sandFallTime ? tr('ATE SAND!') : tr('OOF!'), pink, 0.92, 4)
         this.rumble = race.player.sandFallTime || race.player.carrySlide ? 0.08 : 0.24
         this.impact = race.player.sandFallTime || race.player.carrySlide ? 0 : 0.13
         break
       case 'bump':
         if (value > 6) {
-          pop('BAM!', gold, 0.44, 1)
+          pop(tr('BAM!'), gold, 0.44, 1)
           this.rumble = 0.085
         }
         break
       case 'check':
-        pop('SHOULDER CHECK!', gold, 0.62, 2)
+        pop(tr('SHOULDER CHECK!'), gold, 0.62, 2)
         this.rumble = 0.076
         this.impact = 0.064
         break
       case 'bog':
-        pop('SPLOSH!', paper, 0.41, 1)
+        pop(tr('SPLOSH!'), paper, 0.41, 1)
         this.rumble = 0.068
         break
       case 'rail':
-        pop('SKRRRT!', paper, 0.55, 1)
+        pop(tr('SKRRRT!'), paper, 0.55, 1)
         this.rumble = 0.06
         break
       case 'carry':
-        if (!race.player.pivoting) pop('RUN!', gold, 0.36, 1)
+        if (!race.player.pivoting) pop(tr('RUN!'), gold, 0.36, 1)
         break
       case 'mount':
         if (value) {
-          pop('FLYING REMOUNT!', gold, 0.82, 3)
+          pop(tr('FLYING REMOUNT!'), gold, 0.82, 3)
           this.impact = 0.093
           this.rumble = 0.057
         }
         break
       case 'air':
-        pop('MONSTER AIR!', gold)
+        pop(tr('MONSTER AIR!'), gold)
         break
       case 'lap':
-        head('LAP ' + race.lap + '!', value.toFixed(2) + ' SEC', paper)
+        head(tr('LAP {lap}!', { lap: race.lap }), tr('{time} SEC', { time: value.toFixed(2) }), paper)
         break
       case 'last':
-        head('BELL LAP!', '', gold, 5, 1.68)
+        head(tr('BELL LAP!'), '', gold, 5, 1.68)
         break
       case 'finish':
         this.drinkAge = undefined
-        head(value === 1 ? 'WINNER!' : 'FINISH!', '', gold, 9, 1.85)
+        head(value === 1 ? tr('WINNER!') : tr('FINISH!'), '', gold, 9, 1.85)
         this.confetti = 1.5
         break
       case 'win':
@@ -161,7 +170,7 @@ export class Feedback {
         this.confetti = 1.4
         break
       default:
-        if (kind in itemText) pop(itemText[kind as HandupKind], gold, 0.89, 3)
+        if (kind in itemText) pop(tr(itemText[kind as HandupKind]), gold, 0.89, 3)
     }
   }
 }

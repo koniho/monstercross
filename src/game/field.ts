@@ -6,6 +6,7 @@ import type { Handup, Rider } from './rider.ts'
 // are metres east and south of the centre spot. There is no racing line.
 export const sideline = 12
 export const fence = { x: 66, z: 32 }
+export const fieldStart = { x: -22, z: 8 }
 export const fieldExit = { x: 20, z: -fence.z, half: 6 }
 export function betweenExitPosts(x: number) {
   return Math.abs(x - fieldExit.x) < fieldExit.half - 0.4

@@ -139,7 +139,7 @@ try {
       await page.evaluate(() => [game.screen, game.race === previousRace, stage.course.stage, stage.course.reverse]),
       [slot === 6 ? 'shop' : 'podium', true, expected, false],
     )
-    if (slot !== 6) await page.evaluate(() => game.act('shop'))
+    if (slot !== 6) await page.evaluate(() => game.act(game.podiumAction))
     if (slot === 4) {
       // Leave during preparation, then ride a different practice lap.
       // A stale job must never replace it or consume the saved shop.
@@ -170,6 +170,7 @@ try {
       assert.equal(await page.evaluate(() => stage.course.stage), expected)
     }
     if (slot === 7) {
+      await page.waitForFunction(() => game.screen === 'celebration')
       assert.ok(await page.evaluate(() => stage.downtown && stage.wacker && stage.course.laps === 1))
       await page.evaluate(() => game.act('help'))
       await page.waitForFunction(() => game.screen === 'controls' && game.elapsed > 0.2)
@@ -178,7 +179,7 @@ try {
     await page.evaluate((buy) => {
       window.warmVenue = stage.venue
       if (buy) game.act('buy', 0)
-      game.act('next')
+      if (game.screen === 'shop') game.act('next')
     }, slot === 0)
     if (slot === 7) {
       await page.waitForFunction(() => game.screen === 'celebration' && game.elapsed > 0.2)

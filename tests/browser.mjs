@@ -182,7 +182,12 @@ try {
   await page.waitForTimeout(250)
   assert.equal(await page.evaluate(() => game.race.waiting), held)
   await press('r')
+  assert.equal(await page.evaluate(() => game.screen), 'pause')
+  assert.equal(await page.evaluate(() => game.race.waiting), held)
+  await press('ArrowDown')
+  await press('Enter')
   await waitFor('race')
+  assert.equal(await page.evaluate(() => game.race.launch), undefined)
   // The tape should scrub speed and preserve the launch heading. The
   // first bend still needs steering to make progress at race pace.
   await page.waitForFunction(() => game.race.phase === 'running')
@@ -204,8 +209,15 @@ try {
   await up('ArrowLeft')
   assert.ok(await page.evaluate(() => game.race.player.speed > 4))
   await up('ArrowUp')
+  const ridingAt = await page.evaluate(() => game.race.time)
   await press('r')
+  assert.ok(await page.evaluate((at) => game.screen === 'race' && game.race.time >= at, ridingAt))
+  await press('Escape')
+  await waitFor('pause')
+  await press('ArrowDown')
+  await press('Enter')
   await waitFor('race')
+  assert.equal(await page.evaluate(() => game.race.phase), 'ready')
   await page.evaluate(() => {
     window.trace = { frames: [], events: [] }
     const loop = (t) => {

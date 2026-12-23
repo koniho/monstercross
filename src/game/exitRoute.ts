@@ -5,13 +5,16 @@ import { clamp } from './math.ts'
 // A metre grid is enough to lead a beginner around the planks, hairpins
 // and sand without asking for another hop. Build it only on the last drill.
 const width = fence.x * 2 + 1
-const cell = (x: number, z: number) => (Math.round(z) + fence.z) * width + Math.round(x) + fence.x
+// Continue the route through the gate. Even at the line the arrow should
+// keep pointing out of the field, with room to ride past the posts.
+const north = fieldExit.z - 6
+const cell = (x: number, z: number) => (Math.round(z) - north) * width + Math.round(x) + fence.x
 const xOf = (i: number) => (i % width) - fence.x
-const zOf = (i: number) => Math.floor(i / width) - fence.z
-const approach = cell(fieldExit.x, fieldExit.z + 3)
+const zOf = (i: number) => Math.floor(i / width) + north
+const goal = cell(fieldExit.x, north)
 
 function routes() {
-  const next = new Int16Array(width * (fence.z * 2 + 1))
+  const next = new Int16Array(width * (fence.z - north + 1))
   const block = (x: number, z: number, w: number, h: number) => {
     for (let row = Math.ceil(z - h); row <= z + h; row++)
       next.fill(-1, cell(Math.ceil(x - w), row), cell(Math.floor(x + w), row) + 1)
@@ -22,8 +25,8 @@ function routes() {
   const { start, end, z, half } = sandPit
   block((start + end) / 2, z, (end - start) / 2 + 1, half + 1)
 
-  const queue = [approach]
-  next[approach] = approach
+  const queue = [goal]
+  next[goal] = goal
   const steps = [1, -1, width, -width]
   // Flood out from the gate. Each visited cell points one step back.
   function fill(inset: number, includeHazards: boolean) {
@@ -31,7 +34,8 @@ function routes() {
       for (const step of steps) {
         const n = queue[i] + step
         if (next[n] > 0 || (!includeHazards && next[n] === -1)) continue
-        if (Math.abs(xOf(n)) > fence.x - inset || Math.abs(zOf(n)) > fence.z - inset) continue
+        if (n < 0 || Math.abs(xOf(n)) > fence.x - inset || zOf(n) > fence.z - inset) continue
+        if (zOf(n) < fieldExit.z + inset && Math.abs(xOf(n) - fieldExit.x) > fieldExit.half - inset) continue
         next[n] = queue[i]
         queue.push(n)
       }
@@ -48,22 +52,22 @@ function routes() {
 let field: ReturnType<typeof routes> | undefined
 
 function exitTarget(x: number, z: number) {
-  if (betweenExitPosts(x) && z < fieldExit.z + 9) return { x: fieldExit.x, z: fieldExit.z - 4 }
+  // At either post the nearest grid cell can round onto the fence.
+  if (betweenExitPosts(x) && z < fieldExit.z + 9) return { x: fieldExit.x, z: north }
   const { grass, next } = (field ??= routes())
-  const from = cell(x, clamp(z, -fence.z + 1, fence.z - 1))
-  let target = next[from]
-  // Look as far down the route as the rider can see along clear ground.
-  // This keeps the pointer steady along long diagonals.
-  while (target !== approach && grass[target] > 0) {
-    const n = next[target]
+  function clear(n: number) {
     const dx = xOf(n) - x
     const dz = zOf(n) - z
     const count = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 2)
-    let i = 1
-    while (i < count && grass[cell(x + (dx * i) / count, z + (dz * i) / count)] >= 0) i++
-    if (i < count) break
-    target = n
+    for (let i = 1; i < count; i++) if (grass[cell(x + (dx * i) / count, z + (dz * i) / count)] <= 0) return false
+    return true
   }
+  // Aim straight through the opening whenever possible. Otherwise look
+  // along the detour as far as the next stretch of clear ground allows.
+  if (clear(goal)) return { x: fieldExit.x, z: north }
+  const from = cell(x, clamp(z, fieldExit.z + 1, fence.z - 1))
+  let target = next[from]
+  while (target !== goal && grass[target] > 0 && clear(next[target])) target = next[target]
   return { x: xOf(target), z: zOf(target) }
 }
 

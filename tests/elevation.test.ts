@@ -58,11 +58,14 @@ test('Jingle Cross keeps three hill passes, the low mud line and the sand barn i
     near(summit.y, 30, 0.01)
     assert.ok(crest - base > 70 && valley - crest > 70)
     assert.ok(summit.y - c.height(base) > 28)
-    assert.equal(treads(c.runUps.find((run) => run.crest === crest)!).count, 25)
     for (let s = base + 0.5; s < valley - 0.5; s += 0.5) {
       const slope = c.frame(s).slope
       assert.ok(Math.abs(slope) < 0.65)
       if (Math.abs(crest - s) > 0.5) assert.equal(slope > 0, s < crest)
+      for (const side of [-c.width(s), 0, c.width(s)]) {
+        assert.equal(c.flightAt(s, side), undefined)
+        assert.equal(c.shoulderZone(s, side), false)
+      }
     }
     assert.ok(c.sandBarn)
     const { start, end } = c.sandBarn
@@ -217,7 +220,7 @@ test('The Wall, Sand Ladder, High Roller and Stairway to Heaven span both lanes.
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
     assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 2, 1][c.stage])
-    assert.equal(c.runUps.length, [2, 2, 3, 2, 0, 2, 0, 1, 2][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 2, 2, 0, 2, 0, 1, 2][c.stage])
     for (const run of c.runUps) {
       const middle = (run.foot + run.crest) / 2
       assert.ok(run.crest - run.foot >= 10)

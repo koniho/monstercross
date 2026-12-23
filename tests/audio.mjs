@@ -306,7 +306,11 @@ try {
   })
   await page.waitForTimeout(220)
   assert.ok(await page.evaluate(() => mixer.music.gain.value > 0.95 && mixer.effects.gain.value < 0.001))
-  await press('r')
+  await press('Escape')
+  await page.waitForFunction(() => game.screen === 'pause')
+  await press('ArrowDown')
+  await press('Enter')
+  await page.waitForFunction(() => game.screen === 'race' && game.race.phase === 'ready')
   await page.waitForFunction(() => game.race.phase === 'running')
   assert.ok(await page.evaluate(() => mixer.score.playing && mixer.score.position < 0.4))
   assert.equal(await page.evaluate(() => played.filter((x) => x.name === 'whistle').length), 1)
@@ -342,7 +346,11 @@ try {
   await page.evaluate(() => {
     Object.assign(game.race.player, { position: game.race.course.length * 0.44, speed: 0, side: 0 })
   })
-  await page.waitForFunction(() => mixer.track.bells.gain.value < 0.19, undefined, { timeout: 2000 })
+  await page.waitForFunction(
+    () => mixer.track.bells.gain.value < 0.19 && mixer.track.bellTone.frequency.value < 4100,
+    undefined,
+    { timeout: 2000 },
+  )
   await page.evaluate(() => toStripe([1]))
   await page.waitForFunction(() => bells().length === 1, undefined, { timeout: 3000 })
   assert.ok(await page.evaluate(() => game.race.lap === 1 && !game.feedback.header?.text.includes('BELL')))
@@ -529,7 +537,7 @@ try {
     Math.round(terrain.bare.hz),
     Math.round(terrain.packed.hz),
   )
-  // End the points series with just the riders. Save the shop's place,
+  // End the points series with just the riders. Save the results track's place,
   // check both depths of conversation, and cut a reply short on Continue.
   await page.evaluate(async () => {
     const { enterSeason, freshSeasons, finishRound } = await import('/src/game/season.ts')
@@ -541,14 +549,12 @@ try {
       run.shop = false
       finishRound(book, { order, times: order.map((id) => 60 + id), bestLap: 20, cash: 0 })
     }
+    window.wrapMusic = mixer.results.position
     game.act('continueSeason')
   })
-  await page.waitForFunction(() => mixer.results.playing && stage.downtown && stage.wacker)
-  await page.evaluate(() => {
-    window.wrapMusic = mixer.results.position
-    game.act('next')
-  })
-  await page.waitForFunction(() => game.screen === 'celebration' && game.elapsed > 0.4)
+  await page.waitForFunction(
+    () => game.screen === 'celebration' && game.elapsed > 0.4 && stage.downtown && stage.wacker,
+  )
   assert.ok(
     await page.evaluate(
       () =>
@@ -617,7 +623,9 @@ try {
         !mixer.city.playing,
     ),
   )
-  console.log('The reunion mixed side conversations, reactions and city sounds, then resumed the shop track.')
+  console.log(
+    'The reunion mixed side conversations, reactions and city sounds. The results track resumed at the invitation.',
+  )
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => localStorage.clear())
   await page.reload()
@@ -664,12 +672,14 @@ try {
         .map((h) => [(h.x + h.w / 2) * hud.unit, (h.y + h.h / 2) * hud.unit]),
     )
     assert.equal(speakers.length, 1, 'Only the speaker icon should have a sound hit area')
-    if (method === 'click') await page.mouse.click(995, 43)
+    // Activate audio on the background, clear of both the album and the globe.
+    if (method === 'click') await page.mouse.click(640, 43)
     else if (method === 'speaker') await page.mouse.click(...speakers[0])
     else await press('j')
     await page.waitForFunction(() => !game.soundBlocked && mixer.titlePosition > 0.2 && db() > -38)
     assert.equal(await page.evaluate(() => game.profile.muted), false)
     assert.equal(await page.evaluate(() => game.screen), method === 'j' ? 'opening' : 'title')
+    assert.equal(await page.evaluate(() => game.languageCursor), undefined)
     if (method === 'click') {
       // Open before Bonk speaks and return just as Trackstand would reply.
       await page.evaluate(() => {

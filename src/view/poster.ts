@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { smooth, mix } from '../game/math.ts'
 import { categories, roundAt } from '../game/season.ts'
 import { roster } from '../game/profile.ts'
@@ -102,7 +103,7 @@ function tag(g: Ink, game: Session, x: number, y: number, span: number) {
   g.portrait(id, -350, -76, 133, 130, 6, true)
   g.panel(-371, 32, 176, 40, roster[id].color, 8, dark, 5)
   g.label(roster[id].name, -283, 51, 30, id === 1 ? stock : dark, 'center', 156)
-  g.text(words.toUpperCase(), 62, -14, 40, dark, 'center', flyerFont, 517)
+  g.text(tr(words).toUpperCase(), 62, -14, 40, dark, 'center', flyerFont, 517)
   c.restore()
 }
 
@@ -126,7 +127,7 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   g.panel(1, 8, rw - 5, 62, pink, 12, dark, 3)
   g.panel(4, 1, rw - 4, 64, recordFace, 12, stock, 3)
   const wordX = (rw - (touch ? 0 : 41)) / 2
-  g.text('RECORDS', wordX, 31, 32, recordInk, 'center', flyerFont, wordX * 2 - 32)
+  g.text(tr('RECORDS'), wordX, 31, 32, recordInk, 'center', flyerFont, wordX * 2 - 32)
   if (!touch) g.key(game.input.usingPad ? 'RB' : 'R', rw - 34, 31, 32, 32, recordInk, recordFace)
   c.restore()
   const hot = g.hit('album', x, y, span * scale, 73 * scale) && !touch
@@ -150,8 +151,8 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   }
   const left = cover ? 65 : 16
   const right = span - (touch ? 19 : 58)
-  g.text('PALMARÈS', (left + right) / 2, 22, 32, text, 'center', flyerFont, right - left)
-  g.label('Photo album', (left + right) / 2, 49, 21, hot ? dark : aqua, 'center', right - left)
+  g.text(tr('PALMARÈS'), (left + right) / 2, 22, 32, text, 'center', flyerFont, right - left)
+  g.label(tr('Photo album'), (left + right) / 2, 49, 21, hot ? dark : aqua, 'center', right - left)
   if (!touch) g.key(game.input.usingPad ? 'LT' : 'L', span - 34, 31, 32, 32, text, face)
   c.restore()
 }
@@ -186,7 +187,7 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
         g.chevron(side * width * 0.382, -height * 0.17, side * height * 0.14, height * 0.34, dark)
     }
     g.text(
-      resume ? 'RESUME SEASON' : game.firstPlay ? 'START GAME' : 'START SEASON',
+      resume ? tr('RESUME SEASON') : game.firstPlay ? tr('START GAME') : tr('START SEASON'),
       0,
       resume ? -height * 0.138 : 0,
       height * (active ? 0.492 : 0.61),
@@ -197,7 +198,11 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
     )
     if (resume)
       g.label(
-        roster[active.avatar].name + '  /  ' + categories[active.category] + '  /  ' + roundAt(active.results.length),
+        roster[active.avatar].name +
+          '  /  ' +
+          tr(categories[active.category]) +
+          '  /  ' +
+          roundAt(active.results.length),
         0,
         height * 0.228,
         height * 0.241,

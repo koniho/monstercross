@@ -2,13 +2,36 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Course } from '../src/game/course.ts'
 import { lowerWacker, riverStreets } from '../src/game/stages.ts'
-import { preview } from '../src/game/preview.ts'
+import { preview, previewArrow } from '../src/game/preview.ts'
 import { Race } from '../src/game/race.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { neutral, STEP } from '../src/game/rider.ts'
 import { startHurdle } from '../src/game/stride.ts'
 import { lots } from '../src/view/downtown.ts'
 import { steer, tapForBoard } from './steering.ts'
+
+test('Alley Cat picker arrows follow lap distance through the city and across the stripe in both directions', () => {
+  const map = preview('alley')
+  const frames = 720
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    const step = (course.length * map.scale) / frames
+    let prev = previewArrow(map, 0, reverse)
+    for (let i = 1; i <= frames + 1; i++) {
+      const arrow = previewArrow(map, i / frames, reverse)
+      const f = course.frame((course.length * i) / frames)
+      const x = (f.x - map.centerX) * map.scale
+      const y = (f.z - map.centerZ) * map.scale
+      assert.ok(Math.hypot(arrow.x - x, arrow.y - y) < 0.05)
+      assert.ok(Math.cos(arrow.angle - f.yaw) > 0.7)
+      // A square corner shortens the chord, but never stalls or jumps a block.
+      const moved = Math.hypot(arrow.x - prev.x, arrow.y - prev.y)
+      assert.ok(moved > step * 0.65 && moved < step * 1.05)
+      assert.ok(Math.cos(arrow.angle - prev.angle) > 0.9)
+      prev = arrow
+    }
+  }
+})
 
 test('The map, both bridge decks and every shortcut line up in either direction', () => {
   const fwd = new Course(false, 'alley')

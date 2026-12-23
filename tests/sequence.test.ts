@@ -108,24 +108,35 @@ test('A locked category cannot change the rider or start a harder season', (t) =
   assert.equal(game.season?.avatar, 1)
 })
 
-test('Paused Training skips restart, while Retry still lines up a live drill', (t) => {
+test('Training keeps position and progress through R, LB, pause and Controls', (t) => {
   environment(t)
   const game = new Session()
   game.act('training')
-  const attempt = game.race.training!.retry
+  const race = game.race
+  race.player.position += 5
+  race.training!.done.add('pedal')
+  const position = race.player.position
+  function checkRide() {
+    game.input.command('KeyR')
+    game.input.command('PadLB')
+    game.act('restart')
+    assert.equal(game.race, race)
+    assert.equal(race.player.position, position)
+    assert.ok(race.training!.done.has('pedal'))
+  }
+  checkRide()
+  assert.equal(game.screen, 'race')
   game.input.command('Escape')
   assert.deepEqual(game.pauseRows, ['resume', 'help', 'title'])
-  game.input.command('KeyR')
+  checkRide()
   assert.equal(game.screen, 'pause')
-  assert.equal(game.race.training!.retry, attempt)
   game.input.command('ArrowDown')
   game.input.command('PadA')
   assert.equal(game.screen, 'controls')
   game.input.command('Escape')
   game.input.command('KeyJ')
   assert.equal(game.screen, 'race')
-  game.input.command('KeyR')
-  assert.equal(game.race.training!.retry, attempt + 1)
+  checkRide()
   game.input.command('Escape')
   game.input.command('ArrowUp')
   game.input.command('KeyK')
@@ -146,50 +157,78 @@ test('A stalled audio device cannot trap the rider on the opening animation', (t
 })
 
 function rideThroughExit(game: Session) {
+  const intro = game.introTraining
   const saved = localStorage.getItem(saveKey)
   Object.assign(game.race.player, { position: fieldExit.x, side: fieldExit.z + 10, yaw: -Math.PI / 2 })
   game.input.read = () => ({ ...neutral(), pedal: true })
   for (let i = 0; i < 180 && game.screen === 'race'; i++) game.update(1 / 60)
   assert.ok(!game.race.training && !game.result)
-  assert.equal(localStorage.getItem(saveKey), saved)
+  if (intro) {
+    assert.equal(game.screen, 'grid')
+    assert.equal(new Session().profile.seasons.active?.avatar, game.riderIndex)
+  } else assert.equal(localStorage.getItem(saveKey), saved)
 }
 
-test('The Training gate works on the first ride, then from a chosen drill without completing it', (t) => {
+test('The Training gate works on the first ride and in free practice without completing any drills', (t) => {
   environment(t)
   const intro = new Session()
   intro.profile.motion = false
   intro.act('play')
-  assert.ok(intro.introTraining && !intro.race.training!.done.size)
-  rideThroughExit(intro)
   assert.equal(intro.screen, 'riders')
-  assert.ok(intro.seasonPicker && !intro.profile.seasons.active)
+  intro.act('pick', 1)
+  intro.act('startSeason')
+  assert.equal(intro.screen, 'welcome')
+  intro.act('training')
+  assert.ok(intro.introTraining && !intro.race.training!.done.size)
+  assert.equal(intro.race.player.avatar, 1)
+  assert.ok(!intro.profile.seasons.active)
+  rideThroughExit(intro)
+  assert.equal(intro.season?.avatar, 1)
 
   const practice = new Session()
   assert.ok(!practice.firstPlay)
   practice.act('training')
-  practice.act('drills')
-  practice.act('drill', 1)
+  const r = practice.race.player
+  r.position += 7
+  const x = r.position
+  for (const key of ['KeyT', 'Tab', 'PadRB']) {
+    practice.input.command(key)
+    assert.equal(practice.screen, 'race')
+    assert.equal(r.position, x)
+    assert.equal(practice.race.player, r)
+  }
   practice.act('pause')
   practice.act('resume')
   rideThroughExit(practice)
   assert.equal(practice.screen, 'title')
 })
 
-test('First desktop play enters Training once and Reset All restores it', async (t) => {
-  environment(t)
+test('Desktop first play picks a rider before Mika, remembers Training and offers the choice again after reset', async (t) => {
+  const window = environment(t)
   const game = new Session()
   game.act('play')
   game.input.command('Escape')
   assert.ok(game.firstPlay)
   game.input.command('KeyK')
   game.update(2.3)
-  assert.equal(game.screen, 'race')
-  assert.ok(game.introTraining)
-  assert.equal(game.profile.seasons.active, undefined)
-  game.input.command('Enter')
   assert.equal(game.screen, 'riders')
-  assert.ok(game.seasonPicker && !game.race.training)
+  game.input.command('ArrowLeft')
+  game.input.command('KeyK')
+  assert.equal(game.screen, 'welcome')
+  assert.ok(game.firstPlay && new Session().firstPlay)
+  game.input.command('Escape')
+  assert.equal(game.screen, 'riders')
+  assert.equal(game.riderIndex, 3)
+  game.input.command('KeyJ')
+  game.input.command('KeyK')
+  assert.ok(game.introTraining && game.trainingKeyboard)
+  assert.equal(game.race.player.avatar, 3)
   assert.equal(game.profile.seasons.active, undefined)
+  window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyW' }))
+  game.input.command('Enter')
+  assert.equal(game.screen, 'grid')
+  assert.equal(game.season?.avatar, 3)
+  assert.ok(!game.trainingKeyboard && !game.race.training && !game.input.read(game.race, 1 / 60).pedal)
   const reloaded = new Session()
   reloaded.profile.motion = false
   reloaded.act('play')
@@ -204,12 +243,14 @@ test('First desktop play enters Training once and Reset All restores it', async 
   assert.equal(reloaded.screen, 'title')
   assert.ok(new Session().firstPlay)
   reloaded.act('play')
-  assert.ok(reloaded.introTraining)
-  reloaded.act('riders')
   assert.equal(reloaded.screen, 'riders')
-  reloaded.act('startSeason')
+  reloaded.input.command('KeyJ')
+  assert.equal(reloaded.screen, 'welcome')
+  window.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyD' }))
+  reloaded.input.command('KeyK')
+  assert.equal(reloaded.screen, 'grid')
   assert.equal(reloaded.race.course.stage, 0)
-  assert.ok(reloaded.season)
+  assert.ok(reloaded.season && !reloaded.race.training && !new Session().firstPlay)
 })
 
 test('First touch play goes to Mika, then either way out leads to season entry', (t) => {
@@ -221,22 +262,31 @@ test('First touch play goes to Mika, then either way out leads to season entry',
     assert.ok(game.input.usingTouch && game.firstPlay)
     game.profile.motion = false
     game.act('play')
-    assert.ok(game.introTraining && !game.season)
-    if (ride) rideThroughExit(game)
-    else game.act('riders')
     assert.equal(game.screen, 'riders')
-    assert.ok(game.seasonPicker && !game.race.training && !new Session().firstPlay)
+    game.act('pick', 1)
+    game.act('startSeason')
+    assert.equal(game.screen, 'welcome')
+    game.act('training')
+    assert.ok(game.introTraining && !game.trainingKeyboard && !game.season)
+    if (ride) rideThroughExit(game)
+    else game.act('startSeason')
+    assert.equal(game.screen, 'grid')
+    assert.equal(game.race.player.avatar, 1)
+    assert.ok(!game.race.training && !new Session().firstPlay)
   }
 })
 
 test('Returning players with races skip introductory Training on desktop and touch', (t) => {
-  const window = environment(t, { ...freshProfile(), races: 1 })
+  const window = environment(t)
   for (const matches of [true, false]) {
+    localStorage.setItem(saveKey, JSON.stringify({ ...freshProfile(), races: 1 }))
     window.matchMedia = () => ({ matches })
     const game = new Session()
     game.profile.motion = false
     game.act('play')
     assert.ok(game.screen === 'riders' && game.seasonPicker)
+    game.act('startSeason')
+    assert.equal(game.screen, 'grid')
   }
 })
 function finish(game: Session, rank = 0) {
@@ -422,13 +472,12 @@ test('Dev access switches profiles without forging promotions, replacing a real 
   assert.equal(game.profile.seasons.active?.category, 2)
   game.act('continueSeason')
   for (let i = 1; i < schedule.length; i++) {
-    game.act('next')
     if (schedule[i] === 'alley') {
       assert.equal(game.screen, 'celebration')
       game.input.command('KeyJ')
       assert.equal(game.screen, 'invite')
       game.input.command('KeyJ')
-    }
+    } else game.act('next')
     assert.equal(game.race.course.laps, schedule[i] === 'alley' ? 1 : 4)
     finish(game)
     game.act('shop')
@@ -491,7 +540,16 @@ test('Jingle Cross preview is a single non-scoring dev lap with no unlock or sho
     game.practiceRoute(2, reverse)
     assert.ok(game.practiceLap && game.unranked)
     assert.deepEqual(game.bike, stockBike())
-    game.act('restart')
+    const beforeRestart = game.race
+    game.input.command('KeyR')
+    assert.equal(game.race, beforeRestart)
+    game.input.command('Escape')
+    game.input.command('KeyR')
+    assert.equal(game.screen, 'pause')
+    assert.equal(game.race, beforeRestart)
+    game.input.command('ArrowDown')
+    game.input.command('Enter')
+    assert.notEqual(game.race, beforeRestart)
     assert.equal(game.race.course.event.name, 'Jingle Cross')
     assert.equal(game.race.course.reverse, reverse)
     assert.equal(game.race.course.laps, 1)
@@ -524,6 +582,7 @@ test('A local city practice lap leaves the active season, Cup shop, upgrades and
     game.practiceRoute('alley', reverse)
     assert.equal(game.unranked, true)
     assert.deepEqual(game.bike, stockBike())
+    game.act('pause')
     game.act('restart')
     assert.equal(game.race.course.alley, true)
     assert.equal(game.race.course.reverse, reverse)
@@ -608,7 +667,7 @@ test('A season can stop at a shop or a start grid. Resume never pays twice or bo
   assert.deepEqual(after, legacy)
 })
 
-test('The last shop resumes with its own photos until the rider leaves the celebration for Chicago', (t) => {
+test('CrossVegas goes straight to the reunion. Resume keeps the photos until the invitation, then returns there', (t) => {
   environment(t, { ...freshProfile(), trainingSeen: true })
   let game = new Session()
   game.profile.motion = false
@@ -619,16 +678,20 @@ test('The last shop resumes with its own photos until the rider leaves the celeb
     if (i) game.act('next')
     finish(game)
     ids.push(game.film.id)
-    game.act('shop')
+    assert.equal(game.podiumLabel, i === 7 ? 'Celebrate' : 'Bike shop')
+    game.update(0.3)
+    game.input.command('KeyK')
+    assert.equal(game.screen, i === 7 ? 'celebration' : 'shop')
   }
+  const bike = structuredClone(game.bike)
+  game.act('buy', 0)
+  assert.deepEqual(game.bike, bike)
   for (let visit = 0; visit < 2; visit++) {
     game = new Session()
     game.act('continueSeason')
-    assert.equal(game.screen, 'shop')
-    assert.ok(game.celebrationDue)
-    assert.deepEqual(game.season?.films, ids)
-    game.input.command('Enter')
     assert.equal(game.screen, 'celebration')
+    assert.deepEqual(game.bike, bike)
+    assert.deepEqual(game.season?.films, ids)
     game.update(2)
     const at = game.celebration!.time
     game.input.command('KeyH')
@@ -643,15 +706,34 @@ test('The last shop resumes with its own photos until the rider leaves the celeb
   assert.equal(game.screen, 'invite')
   game = new Session()
   game.act('continueSeason')
-  assert.ok(!game.celebrationDue)
   assert.equal(game.season?.films, undefined)
-  game.act('next')
   assert.equal(game.screen, 'invite')
   game.act('next')
+  assert.equal(game.screen, 'grid')
+  assert.deepEqual(game.bike, bike)
   finish(game)
   assert.equal(game.profile.seasons.records.length, 1)
   assert.ok(!('films' in game.profile.seasons.records[0]))
   assert.ok(!('celebrated' in game.profile.seasons.records[0]))
+})
+
+test('A save that already raced Chicago goes from the CrossVegas celebration to results', (t) => {
+  const profile = afterSeason()
+  const previous = profile.seasons.records.pop()!
+  const run = enterSeason(profile.seasons, { avatar: previous.avatar, category: 0, reverse: false })
+  run.earlyAlley = previous.results.at(-1)
+  run.results = previous.results.slice(0, circuit.length - 1)
+  environment(t, profile)
+  const game = new Session()
+  game.act('continueSeason')
+  assert.equal(game.race.course.stage, circuit.at(-1))
+  finish(game)
+  game.act(game.podiumAction)
+  assert.equal(game.screen, 'celebration')
+  game.act('next')
+  assert.equal(game.screen, 'records')
+  assert.equal(game.profile.seasons.records.length, 1)
+  assert.deepEqual(game.profile.seasons.records[0].results.at(-1), run.earlyAlley)
 })
 
 test('A full season unlocks the next field for the chosen rider, and a rematch starts from scratch', async (t) => {
@@ -659,14 +741,18 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
   let game = new Session()
   game.input.command('PadA')
   game.input.command('PadA')
-  assert.ok(game.introTraining)
-  game.input.command('PadRS')
+  assert.equal(game.screen, 'riders')
   game.input.command('PadLeft')
   assert.equal(game.riderIndex, 3)
   game.act('category', 2)
   assert.equal(game.category, 0)
   game.input.command('PadRB')
   game.input.command('PadA')
+  assert.equal(game.screen, 'welcome')
+  game.input.command('PadA')
+  assert.ok(game.introTraining)
+  assert.equal(game.race.player.avatar, 3)
+  game.input.command('PadRS')
   for (const [slot, event] of schedule.entries()) {
     assert.equal(game.race.course.stage, event === 'alley' ? stages.length : event)
     assert.equal(game.race.course.reverse, false)
@@ -676,9 +762,6 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
     finish(game, event === 'alley' ? 7 : 2)
     game.update(8.1)
     if (slot === 8) break
-    assert.equal(game.screen, 'shop')
-    game.act('buy', 2)
-    game.input.command('Enter')
     if (slot === 7) {
       assert.equal(game.screen, 'celebration')
       assert.equal(game.celebration?.stage, event)
@@ -695,10 +778,14 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
       assert.match(game.invitation.join(' '), /Chicago/)
       assert.ok(game.postRide && game.season?.shop)
       game.input.command('PadB')
-      assert.equal(game.screen, 'shop')
-      game.input.command('Enter')
+      assert.equal(game.screen, 'title')
+      game.input.command('PadA')
       assert.equal(game.screen, 'invite')
       game.input.command('PadA')
+    } else {
+      assert.equal(game.screen, 'shop')
+      game.act('buy', 2)
+      game.input.command('Enter')
     }
   }
   assert.equal(game.screen, 'records')
@@ -753,8 +840,8 @@ test('A full season unlocks the next field for the chosen rider, and a rematch s
   assert.equal(book.records.length, 1)
   for (let i = 0; i < 9; i++) {
     finish(game, 7)
-    game.act('shop')
-    if (i < 8) game.act('next')
+    game.act(game.podiumAction)
+    if (i < 7) game.act('next')
     if (i === 7) {
       assert.equal(game.celebration?.place, 8)
       game.input.command('KeyK')

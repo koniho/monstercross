@@ -1,6 +1,7 @@
+import { tr } from '../i18n/index.ts'
+import { languageButton, languageMenu } from './language.ts'
 import { backSwipe, goBack } from './navigation.ts'
-import { categories, finalStage } from '../game/season.ts'
-import { stages } from '../game/stages.ts'
+import { categories } from '../game/season.ts'
 import { categoryPicker, replaceSeason, seasonSheet } from './season.ts'
 import { devPanel } from './developer.ts'
 import { notebook } from './notebook.ts'
@@ -49,7 +50,7 @@ import { phoneHelp } from './mobile.ts'
 import { weatherFX } from './weather.ts'
 import { pulse } from './opening.ts'
 import { poster } from './poster.ts'
-import { drillMenu, trainingHud } from './training.ts'
+import { trainingHud, trainingKeyHeight, trainingWelcome } from './training.ts'
 import { results } from './results.ts'
 import { invitation } from './invite.ts'
 
@@ -249,6 +250,7 @@ export class Hud extends Ink {
     if (base === 'title' || base === 'opening') this.title()
     if (game.screen === 'stages') circuit(this, game, w, h)
     if (game.screen === 'riders') this.riders()
+    if (game.screen === 'welcome') trainingWelcome(this, game, w, h, this.unit)
     if (game.screen === 'records') seasonSheet(this, game, w, h)
     if (game.screen === 'invite') invitation(this, game, w, h)
     if (game.screen === 'celebration') {
@@ -263,7 +265,7 @@ export class Hud extends Ink {
           this.chevron(x + 41 - side * 10, y + 15, side * 21, 37, hot ? dark : paper)
         }
       }
-      this.button('next', 'Continue', w - this.safeRight - 289, y, 260, 69, game.input.usingPad ? 'A' : 'J/K')
+      this.button('next', tr('Continue'), w - this.safeRight - 289, y, 260, 69, game.input.usingPad ? 'A' : 'J/K')
     }
     if (game.screen === 'replace') replaceSeason(this, game, w, h)
     if (game.screen === 'grid') {
@@ -299,13 +301,22 @@ export class Hud extends Ink {
           exit,
         )
       } else this.raceUI(game.race)
+      // The first ride uses the bottom corners for the keyboard. Lift the
+      // whole drink animation with its rack, including the can's starting point.
+      if (game.trainingKeyboard) {
+        c.save()
+        c.translate(-this.safeRight, -trainingKeyHeight - this.safeBottom)
+        c.beginPath()
+        c.rect(0, 0, w, h)
+        c.clip()
+      }
       this.drinkRack(game.race)
       const age = game.feedback.drinkAge
       if (age !== undefined && !game.race.player.finish && !game.race.player.crash) {
         drinkInset(this, game.race.player.avatar, age, game.profile.motion, game.input.usingTouch, w, h)
       }
+      if (game.trainingKeyboard) c.restore()
     }
-    if (game.screen === 'drills') drillMenu(this, game, w, h)
     if (game.screen === 'pause') this.pause()
     if (game.screen === 'controls') {
       if (game.devPanel) devPanel(this, game, w, h)
@@ -332,7 +343,8 @@ export class Hud extends Ink {
       this.plate(w / 2 - 132 * k, top, 264 * k, 42 * k, dark, teal, 9, 4, 2)
       this.label(game.notice, w / 2, top + 20 * k, 22 * k, paper, 'center', 238 * k)
     }
-    if (!game.storage) this.label('Storage blocked • This session only', w / 2, 10, 16, pink, 'center')
+    if (game.languageCursor !== undefined) languageMenu(this, game, w, h)
+    if (!game.storage) this.label(tr('Storage blocked • This session only'), w / 2, 10, 16, pink, 'center')
     c.save()
     c.globalCompositeOperation = 'source-atop'
     if (game.screen === 'title') c.globalAlpha = 0.77
@@ -367,6 +379,7 @@ export class Hud extends Ink {
       import.meta.env.MODE === 'native' || (touch && !document.fullscreenEnabled && !this.game.fullscreenHelp)
         ? items.slice(0, 2)
         : items
+    languageButton(this, this.game, w - (touch ? 14 * scale : 26) - (available.length * 68 + 98) * scale, top, scale)
     available.forEach((action, i) => {
       const x = w - (touch ? 14 * scale : 26) - (available.length - i) * 68 * scale
       const over = this.hit(
@@ -403,13 +416,13 @@ export class Hud extends Ink {
       this.c.restore()
       if (over && !touch) {
         const label = {
-          help: 'Controls  [H]',
-          toggleMute: blocked ? 'Enable sound' : 'Sound  [M]',
-          fullscreen: 'Full screen  [F]',
+          help: tr('Controls  [H]'),
+          toggleMute: blocked ? tr('Enable sound') : tr('Sound  [M]'),
+          fullscreen: tr('Full screen  [F]'),
         }[action]
         const pos = Math.min(w - 168, x + u - 71)
         this.panel(pos, 84, 148, 32)
-        this.label(label, pos + 74, 99, 17, paper, 'center')
+        this.label(label, pos + 74, 99, 17, paper, 'center', 134)
       }
     })
   }
@@ -421,7 +434,15 @@ export class Hud extends Ink {
       this.titleTools()
       if (game.access !== 'saved' && !game.notice) {
         this.plate(w / 2 - 139, 27, 278, 48, dark, pink)
-        this.label('DEV  /  ' + game.access.toUpperCase(), w / 2, 50, 30, aqua, 'center')
+        this.label(
+          'DEV  /  ' + tr(game.access === 'locked' ? 'Locked' : 'Unlocked').toUpperCase(),
+          w / 2,
+          50,
+          30,
+          aqua,
+          'center',
+          253,
+        )
       }
     }
   }
@@ -444,8 +465,8 @@ export class Hud extends Ink {
     const enter = game.profile.motion ? smooth(game.elapsed / 0.24) : 1
     const choose = game.profile.motion ? 1 - smooth(game.chosenTime / 0.26) : 0
     const c = this.c
-    this.headline('PICK YOUR RIDER', x + 4, y + 51 - beat * 3, 61 + beat * 2, 466)
-    this.button('title', 'BACK', x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
+    this.headline(tr('PICK YOUR RIDER'), x + 4, y + 51 - beat * 3, 61 + beat * 2, 466)
+    this.button('title', tr('BACK'), x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
     this.checkers(x + 7, y + 113, 58, 11, pink)
     for (const [i, id] of playable.entries()) {
       const a = x + 106 + 220 * i,
@@ -504,9 +525,9 @@ export class Hud extends Ink {
       c.scale(-1, 1)
       this.chevron(0, 0, 15, 28, pink)
       c.restore()
-      if (pad) this.label('D-pad', a, v, 23, dark, 'center', 126)
+      if (pad) this.label(tr('D-pad'), a, v, 23, dark, 'center', 126)
     }
-    this.button('stages', 'Choose a stage', x + 98, row, 461, 87, '', true)
+    this.button('stages', tr('Choose a stage'), x + 98, row, 461, 87, '', true)
   }
 
   private marker(x: number, y: number, full = false) {
@@ -516,7 +537,7 @@ export class Hud extends Ink {
     this.c.scale(s, s)
     this.poly([-11, -11, 11, -11, 0, 0], gold, dark, 5)
     this.plate(-27, -35, 56, 24, gold, pink, 5, 3, 4)
-    this.text('YOU', 0, -23, 21, dark, 'center')
+    this.text(tr('YOU'), 0, -23, 21, dark, 'center')
     this.c.restore()
   }
   private finishPanel() {
@@ -541,9 +562,18 @@ export class Hud extends Ink {
     c.scale(scale, scale)
     this.plate(9, 31, 425, 109, dark, teal, 26)
     this.checkers(43, 55, 6, 17, paper)
-    this.text(best ? 'VICTORY!' : ordinal(race.place) + ' PLACE', 177, 84, 73, gold, 'left', flyerFont, 223)
+    this.text(
+      best ? tr('VICTORY!') : tr('{place} PLACE', { place: ordinal(race.place) }),
+      177,
+      84,
+      73,
+      gold,
+      'left',
+      flyerFont,
+      223,
+    )
     this.panel(4, 135, 324, 43, pink, 15, dark, 6)
-    this.label(close ? 'PHOTO FINISH!' : race.course.event.name, 160, 155, 29, dark, 'center')
+    this.label(close ? tr('PHOTO FINISH!') : race.course.event.name, 160, 155, 29, dark, 'center')
     c.restore()
     c.save()
     c.translate(w, h)
@@ -609,8 +639,9 @@ export class Hud extends Ink {
     if (slide === 1 || (!p.cans && !lifting)) return
     const footer = this.H - 80 + 90 * slide
     const t = game.profile.motion ? game.clock : 0
-    this.plate(w - 319, footer, 346, 84, dark, pink, 16, 6, 3)
-    this.key(input.label('boost'), w - 257, footer + 42, 74, 34, gold)
+    const rackWidth = game.trainingKeyboard ? 235 : 319
+    this.plate(w - rackWidth, footer, rackWidth + 27, 84, dark, pink, 16, 6, 3)
+    if (!game.trainingKeyboard) this.key(input.label('boost'), w - 257, footer + 42, 74, 34, gold)
     if (!lifting) this.can(w - 188, footer + 41, 66 + (p.boost ? 5 * Math.sin(21 * t) : 0), 0.21)
     this.label('Crossed Heart', w - 156, footer + 21, 21, paper, 'left', 145)
     for (let i = 0; i < Math.max(3, p.cans); i++) stamp(this, w - 142 + i * 29, footer + 52, 29, i < p.cans)
@@ -698,7 +729,7 @@ export class Hud extends Ink {
       if (below) {
         this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)
         this.poly([player.x - 9, foot.y + 18, player.x, foot.y + 10, player.x + 9, foot.y + 18], gold, dark, 3)
-        this.text('YOU', player.x, foot.y + 29, 21, dark, 'center')
+        this.text(tr('YOU'), player.x, foot.y + 29, 21, dark, 'center')
       } else this.marker(player.x, markerY)
       c.restore()
     }
@@ -723,9 +754,9 @@ export class Hud extends Ink {
     this.panel(209, 18, 94, 81, teal, 15)
     this.panel(70, 18, 112, 81, gold, 15)
     this.portrait(p.crash ? mascot : p.avatar, 7, 14, 90, 89, 10)
-    this.text(practice ? 'TEST' : ordinal(race.place), 131, 56, 56, dark, 'center', titleFont, 75)
-    this.text(practice ? 'LAP' : '/ 8', 194, 59, 24, paper, 'center')
-    this.label(race.course.alley ? 'DROPS' : 'LAP', 257, 36, 18, dark, 'center')
+    this.text(practice ? tr('TEST') : ordinal(race.place), 131, 56, 56, dark, 'center', titleFont, 75)
+    this.text(practice ? tr('LAP') : '/ 8', 194, 59, 24, paper, 'center', titleFont, 42)
+    this.label(race.course.alley ? tr('DROPS') : tr('LAP'), 257, 36, 18, dark, 'center', 76)
     const progress = race.course.alley
       ? race.courierDrops() + ' / ' + race.items.length
       : race.lap + ' / ' + race.course.laps
@@ -749,12 +780,12 @@ export class Hud extends Ink {
       this.poly([339, 82, 344, 105, 322, 105], dark)
       this.circle(333, 106, 11, dark)
       this.circle(329, 108, 4, aqua)
-      this.text('OIL!', 391, 102, 37, dark, 'center', titleFont)
+      this.text(tr('OIL!'), 391, 102, 37, dark, 'center', titleFont)
     }
-    const bellBanner = game.feedback.header?.text === 'BELL LAP!'
+    const bellBanner = game.feedback.header?.kind === 'last'
     if (!practice && race.lap === race.course.laps && race.course.laps > 1 && !p.finish && !bellBanner) {
       this.panel(302, 71, 149, 32, gold, 7, dark, 4)
-      this.label('BELL LAP', 389, 86, 22, dark, 'center')
+      this.label(tr('BELL LAP'), 389, 86, 22, dark, 'center')
       this.circle(328, 87, 16, dark)
       lapBell(this, 328, 87, 25, 0.19 * Math.sin(t * 6))
     }
@@ -783,7 +814,7 @@ export class Hud extends Ink {
     if (now && game.feedback.drinkAge !== undefined && motion) {
       // The drink owns the inset, but keep the timed remount cue above its gauge.
       this.panel(w / 2 - 76, bottom - 133, 152, 37, gold, 8, dark, 4)
-      this.text('RELEASE!', w / 2, bottom - 114, 32, dark, 'center', titleFont, 133)
+      this.text(tr('RELEASE!'), w / 2, bottom - 114, 32, dark, 'center', titleFont, 133)
     }
     if (handup || shoulderPanel(game)) {
       const frame = racePanel(game, w, h, handup)
@@ -814,17 +845,17 @@ export class Hud extends Ink {
       ink.line(panel, paper, 4, true)
       const tag = handup
         ? p.reach
-          ? 'GOT IT!'
+          ? tr('GOT IT!')
           : handup.chase
-            ? 'CHASE!'
-            : 'HANDUP!'
+            ? tr('CHASE!')
+            : tr('HANDUP!')
         : p.remount
-          ? 'NAILED IT!'
+          ? tr('NAILED IT!')
           : now
-            ? 'RELEASE!'
+            ? tr('RELEASE!')
             : p.carry
-              ? 'SHOULDER!'
-              : 'REMOUNT!'
+              ? tr('SHOULDER!')
+              : tr('REMOUNT!')
       ctx.translate(150, 8)
       ctx.rotate(0.054)
       ink.panel(-19, -18, 201, 39, now ? gold : handup?.chase ? aqua : pink, 12, dark, 4)
@@ -889,19 +920,19 @@ export class Hud extends Ink {
       if (!touch || (Math.abs(cx - point.x) < 95 && Math.abs(cy - point.y) < 70))
         this.poly([cx + 35, cy - 14, cx + 53, cy - 14, point.x - 19, point.y + 9], bg, dark, 4)
       this.panel(cx - 75, cy - 18, 150, 36, bg, 9, dark, 4)
-      this.label(slow ? 'Brake!' : 'Tap ' + key + '!', cx, cy - 1, 24, dark, 'center', 134)
+      this.label(slow ? tr('Brake!') : tr('Tap {key}!', { key }), cx, cy - 1, 24, dark, 'center', 134)
     }
     c.save()
     // Leave the clock clear even at the peak of the 1.21× title pop.
     c.translate(Math.max(0, 470 * statusScale + 292 - w / 2), 0)
     if (game.waitingForPedal) {
       this.panel(w / 2 - 179, 19, 358, 56, dark, 10)
-      this.label('Pedal or carry to resume', w / 2, 46, 29, paper, 'center', 330)
+      this.label(tr('Pedal or carry to resume'), w / 2, 46, 29, paper, 'center', 330)
     } else if (ready) {
       const bad = race.launch === 'early'
       this.plate(w / 2 - 207, 20, 414, bad ? 75 : 60, dark, bad ? pink : teal, 13, 6, 3)
       this.text(
-        bad ? 'FALSE START!' : 'READY...',
+        bad ? tr('FALSE START!') : tr('READY...'),
         w / 2,
         bad ? 45 : 50,
         42,
@@ -910,13 +941,13 @@ export class Hud extends Ink {
         flyerFont,
         360,
       )
-      if (bad) this.label('Keep pedaling', w / 2, 78, 20, paper, 'center')
+      if (bad) this.label(tr('Keep pedaling'), w / 2, 78, 20, paper, 'center')
       else if (game.season || race.course.alley) {
         const alley = race.course.alley
         this.panel(w / 2 - 241, 98, 482, 42, alley ? gold : paper, 9, dark, 5)
         this.label(
           alley
-            ? 'Alley Cat   /   4 cash drops   /   No points'
+            ? tr('Alley Cat   /   4 cash drops   /   No points')
             : game.seasonRound + '   /   ' + race.course.event.name,
           w / 2,
           118,
@@ -928,13 +959,14 @@ export class Hud extends Ink {
       }
     } else if (game.feedback.header) {
       const flash = game.feedback.header
-      const badge = flash.sub.includes('HOLESHOT')
-        ? race.riders[race.holeshot].avatar
-        : flash.text === 'WINNER!' || flash.text === 'HOLESHOT!'
-          ? p.avatar
-          : bellBanner
-            ? mascot
-            : -1
+      const badge =
+        flash.kind === 'holeshot'
+          ? race.riders[race.holeshot].avatar
+          : flash.kind === 'finish' && race.place === 1
+            ? p.avatar
+            : bellBanner
+              ? mascot
+              : -1
       flare(this, flash, w / 2 - (badge < 0 ? 0 : 50), 72, true, motion)
       if (badge >= 0) {
         const k = motion ? Math.min(1, flash.age * 8, (flash.duration - flash.age) * 9) : 1
@@ -949,9 +981,9 @@ export class Hud extends Ink {
         c.restore()
       }
     } else if (!p.launched && race.time > 0.54) {
-      this.text('PEDAL!', w / 2, 62, 63, gold, 'center', flyerFont, 381, 9)
+      this.text(tr('PEDAL!'), w / 2, 62, 63, gold, 'center', flyerFont, 381, 9)
     } else if (game.unranked) {
-      this.label('PRACTICE', w / 2, 48, 19, paper, 'center')
+      this.label(tr('PRACTICE'), w / 2, 48, 19, paper, 'center')
     }
     c.restore()
   }
@@ -960,19 +992,19 @@ export class Hud extends Ink {
     this.rect(0, 0, w, h, dark + 'be')
     const rows = game.pauseRows
     const labels = {
-      resume: 'Resume',
-      restart: 'Restart',
-      help: 'Controls',
-      title: game.race.training ? 'Title' : game.season ? 'Save & quit' : 'Quit to grid',
+      resume: tr('Resume'),
+      restart: tr('Restart'),
+      help: tr('Controls'),
+      title: game.race.training ? tr('Title') : game.season ? tr('Save & quit') : tr('Quit to grid'),
     }
     if (game.season) {
       this.panel(w / 2 - 270, h / 2 + 327, 540, 41, dark, 6)
-      this.label('Save & quit restarts this race on return', w / 2, h / 2 + 347, 25, paper, 'center', 500)
+      this.label(tr('Save & quit restarts this race on return'), w / 2, h / 2 + 347, 25, paper, 'center', 500)
     }
     if (game.input.usingTouch) {
       const y = h / 2 + 80 - (rows.length * 115) / 2
       this.plate(w / 2 - 259, y - 147, 518, 119, paper, pink, 18, 7)
-      this.headline('PAUSED', w / 2, y - 88, 98, 469, 'center')
+      this.headline(tr('PAUSED'), w / 2, y - 88, 98, 469, 'center')
       rows.forEach((act, i) =>
         this.button(act, labels[act], w / 2 - 241, y + i * 115, 482, 99, '', i === game.cursor),
       )
@@ -980,10 +1012,10 @@ export class Hud extends Ink {
     }
     const y = h / 2 + 44 - (rows.length * 79) / 2
     this.plate(w / 2 - 215, y - 139, 430, 113, paper, pink, 20)
-    this.headline('PAUSED', w / 2, y - 83, 94, 385, 'center')
+    this.headline(tr('PAUSED'), w / 2, y - 83, 94, 385, 'center')
     rows.forEach((act, i) => this.button(act, labels[act], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor))
     this.label(
-      game.input.usingPad ? 'D-pad   Select       A   Confirm' : '↑  ↓   Select       J / K   Confirm',
+      game.input.usingPad ? tr('D-pad   Select       A   Confirm') : tr('↑  ↓   Select       J / K   Confirm'),
       w / 2,
       y + rows.length * 79 + 23,
       20,
@@ -1002,16 +1034,16 @@ export class Hud extends Ink {
     this.plate(x - 420 * k, y - 227 * k, 840 * k, 454 * k, paper, pink, 20 * k, 10 * k, 6 * k)
     this.checkers(x - 364 * k, y - 195 * k, 56, 13 * k, teal)
     if (game.resetChoice === 'resetting') {
-      this.headline('RESETTING...', x, y, 62 * k, 700 * k, 'center')
+      this.headline(tr('RESETTING...'), x, y, 62 * k, 700 * k, 'center')
       return
     }
-    this.headline('RESET ALL?', x, y - 119 * k, 68 * k, 700 * k, 'center')
+    this.headline(tr('RESET ALL?'), x, y - 119 * k, 68 * k, 700 * k, 'center')
     resetWarning.forEach((line, i) => {
-      this.text(line, x, y + (i * 41 - 48) * k, 31 * k, dark, 'center', bodyFont, 734 * k)
+      this.text(tr(line), x, y + (i * 41 - 48) * k, 31 * k, dark, 'center', bodyFont, 734 * k)
     })
     this.button(
       'cancelReset',
-      'Cancel',
+      tr('Cancel'),
       x - 361 * k,
       y + 85 * k,
       345 * k,
@@ -1021,7 +1053,7 @@ export class Hud extends Ink {
     )
     this.button(
       'confirmReset',
-      'Reset All',
+      tr('Reset All'),
       x + 16 * k,
       y + 85 * k,
       345 * k,
@@ -1040,34 +1072,35 @@ export class Hud extends Ink {
       y = h / 2 - 353
     this.rect(0, 0, w, h, dark + 'cf')
     this.plate(x - 42, y - 6, 1159, 717, paper, pink, 25, 9, 5)
-    this.headline('HOW TO RACE', x + 5, y + 48, 64, 600)
+    this.headline(tr('HOW TO RACE'), x + 5, y + 48, 64, game.devBuild ? 370 : 595)
+    languageButton(this, game, x + (game.devBuild ? 388 : 657), y + 20, 1, true)
     if (game.devBuild)
       this.button(
         'devPanel',
-        'Dev panel',
+        tr('Dev panel'),
         x + 555,
         y + 20,
         258,
         49,
         '',
-        game.cursor === bindingKeys.length + options.length + 2 + Number(!!game.privacyPolicy),
+        game.cursor === game.languageRow + 3 + Number(!!game.privacyPolicy),
       )
-    else this.checkers(x + 466, y + 29, 26, 12, pink)
-    this.button('back', 'BACK', x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
+
+    this.button('back', tr('BACK'), x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
     const controls: Record<Binding, string> = {
-      pedal: 'Pedal',
-      brake: 'Brake',
-      left: 'Steer left',
-      right: 'Steer right',
-      sprint: 'Tap to hop / hold to sprint',
+      pedal: tr('Pedal'),
+      brake: tr('Brake'),
+      left: tr('Steer left'),
+      right: tr('Steer right'),
+      sprint: tr('Tap to hop / hold to sprint'),
       boost: 'Crossed Heart',
-      carry: 'Hold to carry / slow first',
+      carry: tr('Hold to carry / slow first'),
     }
     const conflict = game.swapWith
     const assigned = conflict && keyName(p.bindings[conflict])
-    this.label('Action', x + 21, y + 118, 21, dark)
-    this.label('Key', x + 302, y + 118, 21, dark, 'center')
-    this.label('Pad', x + 420, y + 118, 21, dark, 'center')
+    this.label(tr('Action'), x + 21, y + 118, 21, dark)
+    this.label(tr('Key'), x + 302, y + 118, 21, dark, 'center')
+    this.label(tr('Pad'), x + 420, y + 118, 21, dark, 'center')
     bindingKeys.forEach((k, i) => {
       const row = y + 142 + i * 53
       const selected = this.hit('remap', x, row, 478, 52, i) || game.cursor === i
@@ -1077,7 +1110,7 @@ export class Hud extends Ink {
       const direct = keyName(p.bindings[k])
       const key = k === 'boost' ? boostChord(p.bindings) + ' / ' + direct : direct
       this.key(
-        game.rebind === k ? (assigned ? assigned + '?' : 'Press key') : key,
+        game.rebind === k ? (assigned ? assigned + '?' : tr('Press key')) : key,
         x + 302,
         row + 22,
         112,
@@ -1087,83 +1120,64 @@ export class Hud extends Ink {
       )
       this.label(padNames[k], x + 420, row + 23, 21, selected ? dark : aqua, 'center')
     })
-    this.label('Arrow keys always work. Select a key to change it.', x + 8, y + 542, 18, dark)
-    this.button(
-      'defaults',
-      'RESET KEYS',
-      x + 5,
-      y + 566,
-      198,
-      48,
-      '',
-      game.cursor === bindingKeys.length + options.length,
-    )
-    this.button(
-      'resetAll',
-      'RESET ALL',
-      x + 218,
-      y + 566,
-      257,
-      48,
-      '',
-      game.cursor === bindingKeys.length + options.length + 1,
-    )
+    this.label(tr('Arrow keys always work. Select a key to change it.'), x + 8, y + 542, 18, dark, 'left', 470)
+    this.button('defaults', tr('RESET KEYS'), x + 5, y + 566, 198, 48, '', game.cursor === game.languageRow + 1)
+    this.button('resetAll', tr('RESET ALL'), x + 218, y + 566, 257, 48, '', game.cursor === game.languageRow + 2)
     if (game.privacyPolicy)
-      this.button(
-        'privacy',
-        'Privacy Policy',
-        x + 5,
-        y + 636,
-        470,
-        48,
-        '',
-        game.cursor === bindingKeys.length + options.length + 2,
-      )
-    this.label('Tips from the pit', x + 550, y + 118, 24, dark)
+      this.button('privacy', tr('Privacy Policy'), x + 5, y + 636, 470, 48, '', game.cursor === game.languageRow + 3)
+    this.label(tr('Tips from the pit'), x + 550, y + 118, 24, dark)
+    const key = pad ? 'A' : game.input.label('sprint').toUpperCase()
+    const carry = game.input.label('carry').toUpperCase()
     const tips = [
-      'At GO, press ' + (pad ? 'A' : game.input.label('sprint').toUpperCase()) + ' or pedal. Keep pedaling.',
-      'Turn each bend. Let go to hold your heading.',
-      'Twist in the air to skid on landing.',
-      'Press ' + game.input.label('boost').toUpperCase() + ' to boost on foot or on the bike.',
-      'Brake, then tap ' +
-        (pad ? 'A or Y' : game.input.label('sprint').toUpperCase() + ' or Space') +
-        ' per plank. Or hold ' +
-        game.input.label('carry').toUpperCase() +
-        ' to run.',
-      'Hold ' + game.input.label('carry').toUpperCase() + ' on the left steps. Release on yellow.',
-      'Ride up to a hand. Extra offers open if you trail.',
+      tr('At GO, press {key} or pedal. Keep pedaling.', { key }),
+      tr('Turn each bend. Let go to hold your heading.'),
+      tr('Twist in the air to skid on landing.'),
+      tr('Press {boost} to boost on foot or on the bike.', { boost: game.input.label('boost').toUpperCase() }),
+      tr('Brake, then tap {key} or {alt} per plank. Or hold {carry} to run.', {
+        key,
+        alt: pad ? 'Y' : 'Space',
+        carry,
+      }),
+      tr('Hold {carry} on the left steps. Release on yellow.', { carry }),
+      tr('Ride up to a hand. Extra offers open if you trail.'),
     ]
     tips.forEach((text, i) => {
       this.chevron(x + 548, y + 150 + i * 29, 13, 15, pink)
       this.text(text, x + 571, y + 156 + i * 29, 20, dark, 'left', bodyFont, 476)
     })
-    this.label(p.muted ? 'Options   /   M to unmute' : 'Options', x + 550, y + 368, 24, dark)
-    const names = { sfx: 'Sound effects', music: 'Music' }
+    this.label(p.muted ? tr('Options   /   M to unmute') : tr('Options'), x + 550, y + 368, 24, dark)
+    const names = { sfx: tr('Sound effects'), music: tr('Music') }
     options.forEach((act, i) => {
       const row = y + 398 + i * 109
       const selected = this.hit(act, x + 537, row, 521, 100) || game.cursor === bindingKeys.length + i
       this.panel(x + 537, row, 521, 97, selected ? gold : dark, 10)
-      this.label(names[act], x + 564, row + 47, 31, selected ? dark : paper)
-      this.label(p[act] ? 'ON' : 'OFF', x + 1033, row + 47, 31, selected ? dark : p[act] ? aqua : muted, 'right')
+      this.label(names[act], x + 564, row + 47, 31, selected ? dark : paper, 'left', 307)
+      this.label(
+        p[act] ? tr('ON') : tr('OFF'),
+        x + 1033,
+        row + 47,
+        31,
+        selected ? dark : p[act] ? aqua : muted,
+        'right',
+        135,
+      )
     })
     const swap =
       conflict && assigned
-        ? assigned +
-          ' is bound to ' +
-          controls[conflict] +
-          '. Press ' +
-          assigned +
-          ' again to swap, or Esc to cancel.'
+        ? tr('{key} is bound to {action}. Press {key} again to swap, or Esc to cancel.', {
+            key: assigned,
+            action: controls[conflict],
+          })
         : ''
     this.panel(x, y + 636, 1072, 48, swap ? gold : teal, 10)
     this.label(
       swap ||
         game.notice ||
         (game.rebind
-          ? 'Press a new key  /  Esc to cancel'
+          ? tr('Press a new key  /  Esc to cancel')
           : pad
-            ? 'D-pad   Select     /     A   Confirm     /     B   Back'
-            : 'Space   Hop     /     Esc   Pause or back     /     R   Restart     /     M   Sound     /     F   Full screen'),
+            ? tr('D-pad   Select     /     A   Confirm     /     B   Back')
+            : tr('Space   Hop     /     Esc   Pause or back     /     M   Sound     /     F   Full screen')),
       w / 2,
       y + 661,
       21,
@@ -1185,10 +1199,10 @@ export class Hud extends Ink {
     splitFlyer(this, w, h, x, center, cy - 8, 426)
     tear(this, w, h, top + 632)
     this.portrait(game.profile.avatar, page + 494, top + 12, 126, 126, 6, true)
-    this.headline('BIKE SHOP', page + 33, top + 78, 91, 435)
+    this.headline(tr('BIKE SHOP'), page + 33, top + 78, 91, 435)
     this.plate(page + 33, top + 596, 593, 137, dark, teal, 21)
     this.plate(x, top + 16, 656, 64, teal, pink, 11)
-    this.label('Balance', x + 23, top + 46, 28, dark)
+    this.label(tr('Balance'), x + 23, top + 46, 28, dark)
     this.text(money(profile.cash), x + 625, top + 47, 49, dark, 'right')
     const selected = game.selection
     if (selected === part.drink) {
@@ -1208,13 +1222,13 @@ export class Hud extends Ink {
       }
       const currency = price(profile, i)
       const amount = profile.levels[i] ?? profile.cans
-      this.text(item.name, x + 23, y + 41, 36, hot ? dark : paper, 'left', titleFont, 208)
+      this.text(tr(item.name), x + 23, y + 41, 36, hot ? dark : paper, 'left', titleFont, 208)
       if (i === part.drink) this.can(x + 247, y + 41, 62, 0.18)
       for (let l = 0; l < (i === part.drink ? 3 : 5); ++l) {
         this.panel(x + 274 + l * 32, y + 27, 27, 30, l < amount ? (hot ? dark : teal) : hot ? paper : empty, 5)
       }
       this.label(
-        currency === Infinity ? 'MAX' : money(currency),
+        currency === Infinity ? tr('MAX') : money(currency),
         x + 613,
         y + 41,
         34,
@@ -1223,16 +1237,16 @@ export class Hud extends Ink {
       )
     })
     if (game.notice) this.text(game.notice, x + 324, top + 602, 24, dark, 'center', bodyFont, 647)
-    const nextButton = game.celebrationDue ? 'Celebrate' : 'NEXT RACE'
+    const nextButton = tr('NEXT RACE')
     if (game.input.usingTouch) {
       // The rows already buy on tap. Keep a way back to the title in landscape.
-      this.button('title', 'Title', x + 2, top + 650, 245, 92)
+      this.button('title', tr('Title'), x + 2, top + 650, 245, 92)
       this.button('next', nextButton, x + 262, top + 650, 391, 92, '', true)
     } else {
-      this.button('buy', 'BUY', x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
+      this.button('buy', tr('BUY'), x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
       this.button('next', nextButton, x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === equipment.length)
       this.label(
-        pad ? 'D-pad   Select   /   B   Title screen' : '↑  ↓   Select   /   Esc   Title screen',
+        pad ? tr('D-pad   Select   /   B   Title screen') : tr('↑  ↓   Select   /   Esc   Title screen'),
         x + 318,
         top + 761,
         18,
@@ -1241,19 +1255,10 @@ export class Hud extends Ink {
       )
     }
     if (game.season) {
-      this.button('records', 'Standings', page + 40, top + 172, 251, 65, pad ? 'RB' : 'Tab')
+      this.button('records', tr('Standings'), page + 40, top + 172, 251, 65, pad ? 'RB' : 'Tab')
     }
-    if (game.celebrationDue) {
-      this.label('Season wrap', center, top + 642, 27, aqua, 'center', 530)
-      this.text(stages[finalStage].name, center, top + 696, 54, paper, 'center', titleFont, 530)
-      return
-    }
-    const badge = game.season
-      ? game.scoring
-        ? categories[game.season.category] + '  /  ' + game.seasonRound
-        : 'Unsanctioned   /   4 cash drops'
-      : 'Next'
-    this.label(badge + (game.reverse ? '  /  Reverse' : ''), center, top + 642, 27, aqua, 'center', 530)
+    const badge = game.season ? tr(categories[game.season.category]) + '  /  ' + game.seasonRound : tr('Next')
+    this.label(badge + (game.reverse ? '  /  ' + tr('Reverse') : ''), center, top + 642, 27, aqua, 'center', 530)
     this.text(game.event.name, center, top + 696, 54, paper, 'center', titleFont, 530)
   }
 
@@ -1315,7 +1320,7 @@ export class Hud extends Ink {
       'F2 TEST OVAL   F3 LINES   F4 CONTACT   F6 WEATHER',
       game.editor
         ? '[ / ]   SECTOR ' + game.segment + '     \\   PAINT  ' + course.segments[game.segment].surface
-        : 'F7 SURFACES    R RESTART     ` HIDE',
+        : 'F7 SURFACES     ` HIDE',
     ]
     this.rect(14, h - 234, 430, 123, dark + 'ed')
     rows.forEach((s, i) => this.label(s, 27, h - 215 + 28 * i, 18, i === 0 ? gold : paper))

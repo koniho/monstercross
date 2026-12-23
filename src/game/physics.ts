@@ -97,6 +97,7 @@ function crash(p: Physics, r: Rider, cause?: 'stairs' | 'plank' | 'dog' | 'door'
   r.slip *= 0.3
   r.scrub = r.skid = r.boost = r.wobble = r.launch = r.queuedHop = r.footDab = 0
   r.oil = false
+  r.tyreMud = r.mudTurn = 0
   r.remount = r.queuedBoost = r.stepsRun = r.bogRun = r.onFoot = r.check = 0
   r.carryTimer = r.pivotWindow = r.hurdlePrep = 0
   r.mountQueued = false
@@ -368,6 +369,14 @@ function groundDirection(r: Rider, heading: number) {
   return r.skid ? heading + residual : heading
 }
 
+// The bike points into the bend but momentum carries it wide. Straightening
+// the bars lets groundDirection catch the slide before the timer runs out.
+function skidWide(p: Physics, r: Rider, heading: number, turn: number, severity: number) {
+  r.skid = 0.32 + 1.06 * severity
+  r.travelYaw = heading - Math.sign(turn) * (0.06 + 0.3 * severity)
+  p.emit('skid', r.id, 0.4 + 0.6 * severity)
+}
+
 function touchDown(p: Physics, r: Rider, heading: number, wheels: number) {
   const angle = Math.abs(signed(r.travelYaw - heading, TAU))
   if (r.crash || r.speed < 4 || angle < 0.17) return
@@ -522,7 +531,11 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const alley = course.alley ? course.shortcut(street) : undefined
   const tunnelOil =
     course.lower && street > course.lower.entry && street < course.lower.exit && course.city!.onOil(street, r.side)
-  if (rolling && !r.jump && !r.crash && !r.oil && (tunnelOil || alley?.onOil(frame.x, frame.z))) r.oil = true
+  const grounded = rolling && !r.jump && !r.crash
+  if (grounded && !r.oil && (tunnelOil || alley?.onOil(frame.x, frame.z))) r.oil = true
+  if (grounded && surface === 'mud') r.tyreMud = 1
+  else if (grounded && surface === 'water') r.tyreMud = 0
+  else r.tyreMud = Math.max(0, r.tyreMud - dt / 1.25)
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
   // Keep pedalling with a quiet front wheel to carry momentum. Tires
@@ -531,7 +544,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     surface === 'sand' && input.pedal && !input.brake && !running && !r.jump && !r.crash
       ? r.skills * (1 - smooth((Math.abs(r.steer) - 0.22) / 0.55))
       : 0
-  let roll = terrain.roll + (soft ? wheels * 0.027 : 0) + (affinity ? 0.055 : 0) + sandSkill * 0.013
+  const tread = surface === 'mud' ? 0.005 : soft ? 0.027 : 0
+  let roll = terrain.roll + wheels * tread + (affinity ? 0.055 : 0) + sandSkill * 0.013
   let grip = terrain.grip * (1 + wheels * 0.048) * (wet ? 1 - terrain.wetLoss : 1)
   if (r.jump > 0) {
     grip *= 0.6
@@ -625,27 +639,39 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
   if (turn) r.yaw = course.field || freeCity ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
+  // Let a turn unload before breaking loose again. A left-right switchback
+  // can lose grip on both sides, but one long bend gives one recoverable skid.
+  if (!r.tyreMud || Math.abs(turn) < 0.3) r.mudTurn = 0
+  const canSkid = grounded && !r.skid
   // Line corrections between spills don't spend the skid. Break loose
   // once at the exit, with a shorter slide for a rider who braked early.
   // Reuse landing skids so countersteering can catch the back wheel.
   if (
     r.oil &&
     !tunnelOil &&
-    rolling &&
-    !r.jump &&
-    !r.crash &&
-    !r.skid &&
+    canSkid &&
     speed > 3 &&
     Math.abs(turn) > 0.65 &&
     (!alley ||
       (Math.cos(r.yaw) < 0 ? street <= alley.enter + 14 : street >= alley.leave - 14) ||
       Math.abs(Math.sin(frame.yaw + r.yaw - alley.yaw)) > 0.5)
   ) {
-    const severity = smooth((speed - 5) / 17)
     r.oil = false
-    r.skid = 0.32 + 1.06 * severity
-    r.travelYaw = frame.yaw + r.yaw - Math.sign(turn) * (0.06 + 0.3 * severity)
-    p.emit('skid', r.id, 0.4 + 0.6 * severity)
+    skidWide(p, r, frame.yaw + r.yaw, turn, smooth((speed - 5) / 17))
+  } else if (canSkid && r.tyreMud && !r.carry && !r.blocked && speed > 7 && r.mudTurn !== Math.sign(turn)) {
+    // Lateral acceleration loads the tyre. A firm rut holds a faster
+    // line, while a sprint through fresh mud breaks away earlier.
+    const loose = (r.tyreMud * (1 - 0.8 * smooth(groove / 0.75))) / (1 + wheels * 0.05)
+    const cornerLoad = speed * Math.abs(turn) * loose * (r.sprint ? 1.16 : 1)
+    const threshold = wet ? 8.5 : 10
+    if (Math.abs(turn) > 0.48 && cornerLoad > threshold) {
+      r.mudTurn = Math.sign(turn)
+      // A small correction past the limit kicks the wheel out less
+      // than cranking the bars at the same speed.
+      const push = 0.5 + 0.5 * smooth((cornerLoad - threshold) / 12)
+      const severity = push * loose * smooth((speed - 6) / 12) * (r.sprint ? 0.86 : 0.68)
+      skidWide(p, r, frame.yaw + r.yaw, turn, severity)
+    }
   }
   // Let the tyre rasp and throw grit just as the front starts to push.
   // Braking also leaves a lighter mark on the approach.
@@ -679,7 +705,10 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const ease = course.mountain && uphill ? smooth(grade / 0.125) : 0
   const power = spec.pace * (r.id ? 0.938 + p.difficulty * 0.017 - caution * (1 - ease) : 1)
   const cruise = cruiseSpeed * power
-  const sprintBonus = spec.specialty === 'sprint' ? 4 : 3.45
+  // Extra power spins the rear tyre in soft mud. Even a fully upgraded
+  // bike benefits more from a packed line than from holding sprint.
+  const sprintBonus = surface === 'mud' ? 1.1 : spec.specialty === 'sprint' ? 4 : 3.45
+  const drivePace = surface === 'mud' ? Math.sqrt(pace) : pace
   let target =
     (cruise +
       (r.sprint ? sprintBonus : 0) +
@@ -688,7 +717,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       (r.launch ? 3.4 : 0) +
       (r.remount ? 6.2 : 0)) *
     roll *
-    pace
+    drivePace
   target *= 1 - corner * 0.15
   target -= edge * 1.42 + (r.wobble ? 3 : 0)
   if (!r.jump && slope < 0) {
@@ -713,9 +742,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
         (affinity ? 0.76 : 0) +
         (r.powering ? 1 : 0)) *
       (wet ? 0.92 : 1)
-    const drive = 16.1 + (r.boost ? 4.3 : 0) + (affinity ? 1 : 0)
+    const drive = 14.2 + (r.boost ? 3.2 : 0) + (affinity ? 1 : 0)
     const rut = course.bogs.length > 1 ? Math.min(12.2, plow + 3.8 * r.balance) : Math.min(10.8, plow)
-    target = mix(rut, drive, float) * Math.sqrt(pace)
+    target = mix(rut, drive, float) * drivePace
     if (r.remount && course.bogs.length > 1) target = Math.max(target, 17.25)
   } else {
     r.balance = 0

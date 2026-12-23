@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type { PodiumLayout } from './podium.ts'
 import { tape } from './binding.ts'
 import type { Session } from '../game/session.ts'
@@ -54,7 +55,8 @@ export function downloadPrint(photo: Photograph) {
   const link = document.createElement('a')
   link.href = canvas.toDataURL('image/png')
   link.download =
-    [photo.course, photo.date, photo.location, 'Lap ' + photo.lap].join('-').replaceAll(' ', '-') + '.png'
+    [photo.course, photo.date, photo.location, tr('Lap {n}', { n: photo.lap })].join('-').replaceAll(' ', '-') +
+    '.png'
   link.click()
 }
 
@@ -138,7 +140,7 @@ function save(g: Ink, game: Session, x: number, y: number, w: number, h: number)
   const bg = saved ? teal : hot ? paper : gold
   g.plate(x, y, w, h, bg, pink, h * 0.19, h * 0.076)
   let left = x + h * 0.2
-  const label = film.saving ? 'Saving…' : saved ? 'Saved' : film.saved ? 'Swap pick' : 'Save photo'
+  const label = tr(film.saving ? 'Saving…' : saved ? 'Saved' : film.saved ? 'Swap pick' : 'Save photo')
   if (saved) {
     g.line(
       [left + h * 0.085, y + h * 0.51, left + h * 0.22, y + h * 0.64, left + h * 0.48, y + h * 0.29],
@@ -152,9 +154,9 @@ function save(g: Ink, game: Session, x: number, y: number, w: number, h: number)
   }
   const right = x + w - h * 0.23
   g.text(label, (left + right) / 2, y + h * 0.5, h * 0.57, dark, 'center', titleFont, right - left)
-  if (film.saveMessage.startsWith('Could') || (saved && film.saveMessage.includes('session'))) {
+  if (film.saveMessage === 'Could not save. Try again.' || (saved && film.saveMessage === 'Kept for this session')) {
     g.panel(x, y - h * 0.44, w, h * 0.48, dark)
-    g.label(film.saveMessage, x + w / 2, y - h * 0.2, h * 0.317, paper, 'center', w * 0.93)
+    g.label(tr(film.saveMessage), x + w / 2, y - h * 0.2, h * 0.317, paper, 'center', w * 0.93)
   }
 }
 

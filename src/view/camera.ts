@@ -221,15 +221,12 @@ export class RaceCamera {
   private bank = 0
   private blend = 1
   private barrierSize = { width: 0, height: 0 }
-  private retry = 0
   private lastStreet = 0
   private backtrack = 0
   private follow: View = { x: 0, z: 0, height: 0 }
 
   update(race: Race, aspect: number, touch: boolean, automatic: boolean, dt: number, motion: boolean): View {
-    const retry = race.training?.retry ?? 0
-    const changed = this.race !== race || aspect !== this.aspect || touch !== this.touch || retry !== this.retry
-    this.retry = retry
+    const changed = this.race !== race || aspect !== this.aspect || touch !== this.touch
     const cut = changed || !motion || (dt === 0 && this.automatic !== automatic)
     if (this.race !== race) this.barrierSize = barrierSize(race)
     this.race = race

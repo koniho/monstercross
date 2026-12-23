@@ -90,8 +90,8 @@ test('Fast and slow bounds land on level treads without folding the hips or stre
 test('The last grounded toe pushes off, both boots clear the plank, and the leading foot takes the landing', () => {
   const c = new TrainingField()
   const race = new Race(c, freshProfile(), 91)
-  race.lineUp('carry')
   const r = race.player
+  Object.assign(r, { position: -4, side: 0 })
   const run = { ...neutral(), carry: true }
   for (let tick = 0; tick < 240 && !r.hurdle; tick++) race.tick(run)
   const h = r.hurdle

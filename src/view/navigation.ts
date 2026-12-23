@@ -8,9 +8,10 @@ export function backSwipe(dx: number, dy: number, width: number) {
   return dx >= Math.max(48, Math.min(76, width * 0.07)) && dx > Math.abs(dy) * 1.5
 }
 
+const onTitle = (game: Session) => game.screen === 'title' && game.languageCursor === undefined
+
 export function goBack(game: Session) {
-  if (game.input.blocked || game.screen === 'title' || document.hidden || document.querySelector('dialog[open]'))
-    return
+  if (game.input.blocked || onTitle(game) || document.hidden || document.querySelector('dialog[open]')) return
   game.input.release()
   // Reuse Escape, including dismissing confirmations and the mandatory shop.
   game.input.command('Escape')
@@ -56,7 +57,7 @@ export function pauseOnBack(game: Session) {
     // A visit to the title can be brief (e.g. Dev panel → practice).
     // Finish removing the old entry before arming Back for the new ride.
     if (returning) return
-    if (game.screen === 'title') {
+    if (onTitle(game)) {
       if (armed && history.state?.monsterCrossRide) {
         returning = true
         history.back()
@@ -76,7 +77,7 @@ export function pauseOnBack(game: Session) {
     armed = Boolean(history.state?.monsterCrossRide)
     if (returning) {
       returning = false
-      if (game.screen !== 'title') sync()
+      if (!onTitle(game)) sync()
       return
     }
     if (wasArmed && !armed) {
@@ -87,6 +88,6 @@ export function pauseOnBack(game: Session) {
   game.onScreenChange = sync
   // Also cover a keyboard or gamepad user switching to the touch pad.
   window.addEventListener('pointerup', (event) => {
-    if (event.pointerType === 'touch' && !armed && game.screen !== 'title') sync()
+    if (event.pointerType === 'touch' && !armed && !onTitle(game)) sync()
   })
 }

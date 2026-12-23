@@ -93,10 +93,92 @@ test('Only rolling tyres mark the mud. Walking, airborne wheels and crashes leav
     }
     assert.ok(r.position > at + 0.8)
     const rolling = mode === 'player' || mode === 'rival' || mode === 'lifting'
+    assert.equal(r.tyreMud > 0, rolling, mode)
     assert.equal(field.mud.revision > 0, rolling, mode)
     assert.equal(field.mud.strength(at + 1, 1.8) > 0.3, rolling, mode)
     assert.equal(field.mud.strength(at + 1, 0), 0)
     assert.equal(r.balance, 0, 'no grip from current pass')
+  }
+})
+
+test('Blackwater limits sprinting even with a full bike, but a packed racing line still pays', () => {
+  const first = swamp.segments.find((s) => s.surface === 'mud')!.start
+  function speed(level: number, sprint: boolean, packed = false) {
+    const field = race()
+    field.levels.fill(level)
+    if (packed) field.mud.depth.fill(255)
+    const r = Object.assign(field.player, { position: first, side: 0, launched: true, speed: 17 })
+    for (let i = 0; i < 1 / STEP; i++) ride(field, r, { ...neutral(), pedal: true, sprint, steer: steer(field) })
+    assert.ok(r.surface === 'mud' && !swamp.inBog(r.position) && !r.blocked)
+    return r.speed
+  }
+  for (const level of [0, 5]) {
+    const cruise = speed(level, false)
+    const sprint = speed(level, true)
+    assert.ok(sprint > cruise && sprint < cruise + 1.5 && sprint < 16)
+    assert.ok(speed(level, false, true) > sprint)
+  }
+})
+
+test('Fast turns slide wide in loose mud. Gentle steering, early braking and a rut protect the line', () => {
+  const first = swamp.segments.find((s) => s.surface === 'mud')!.start
+  function bend(speed: number, turn: number, { packed = false, sprint = false, brake = false } = {}) {
+    const field = race()
+    if (packed) field.mud.depth.fill(255)
+    const r = Object.assign(field.player, { position: first + 1, side: 0, speed, launched: true })
+    if (brake) {
+      for (let i = 0; i < 0.55 / STEP && r.speed > 7; i++) ride(field, r, { ...neutral(), brake: true })
+      assert.ok(r.speed <= 7)
+    }
+    let longest = 0
+    for (let i = 0; i < 0.4 / STEP; i++) {
+      ride(field, r, { ...neutral(), pedal: !brake, brake, sprint, steer: turn })
+      longest = Math.max(longest, r.skid)
+    }
+    assert.ok(!r.crash && !r.oil)
+    assert.equal(field.events.filter((e) => e.kind === 'skid').length, longest ? 1 : 0)
+    return longest
+  }
+  assert.equal(bend(15, 0.1), 0)
+  assert.equal(bend(15, 1, { brake: true }), 0)
+  assert.equal(bend(15, 0.36, { packed: true }), 0)
+  const moderate = bend(15, 0.36)
+  const fast = bend(15, 1)
+  assert.ok(moderate > 0 && fast > moderate)
+  assert.ok(fast > bend(11, 1))
+  assert.ok(bend(15, 1, { sprint: true }) > fast)
+})
+
+test('Mud carries into the next turn in either direction, then wears off or washes off in water', () => {
+  function exitBend(turn: number, dirty: boolean) {
+    const field = race()
+    const r = Object.assign(field.player, {
+      position: dirty ? end - 0.2 : end + 0.1,
+      speed: 15,
+      launched: true,
+      side: 0,
+    })
+    for (let i = 0; i < 0.4 / STEP; i++) ride(field, r, { ...neutral(), pedal: true, steer: turn })
+    assert.equal(r.surface, 'cobbles')
+    assert.equal(r.skid > 0, dirty)
+    assert.equal(field.events.filter((e) => e.kind === 'skid').length, dirty ? 1 : 0)
+    return r.side * turn
+  }
+  for (const turn of [-1, 1]) assert.ok(exitBend(turn, false) - exitBend(turn, true) > 1)
+
+  for (const water of [false, true]) {
+    const field = race()
+    const exit = water ? swamp.segments.find((s) => s.surface === 'water')!.start : swamp.bogs.at(-1)!.end
+    const r = Object.assign(field.player, { position: exit - 0.1, speed: 14, launched: true, side: 0 })
+    const pedal = { ...neutral(), pedal: true }
+    ride(field, r, pedal)
+    assert.equal(r.tyreMud, 1)
+    ride(field, r, pedal)
+    assert.equal(r.tyreMud === 0, water)
+    if (!water) for (let i = 0; i < 1.3 / STEP; i++) ride(field, r, pedal)
+    assert.equal(r.tyreMud, 0)
+    for (let i = 0; i < 0.2 / STEP; i++) ride(field, r, { ...pedal, steer: 1 })
+    assert.ok(!r.skid && !field.events.some((e) => e.kind === 'skid'))
   }
 })
 

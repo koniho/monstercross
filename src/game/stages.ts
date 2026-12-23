@@ -38,7 +38,7 @@ export const stages = [
     region: 'Dendermonde',
     weather: 'Mist',
     color: aqua,
-    tip: 'Race the swamp. Remount on yellow.',
+    tip: 'Brake before muddy turns. Remount on yellow.',
   },
   {
     name: 'Frostbite Pass',
@@ -223,15 +223,14 @@ export const layouts: (Layout | undefined)[] = [
       [3.2, 19, 0, 4.3],
       [3.2, 9.5, 0, 4],
       [3.2, 0.8, 0, 4.2],
-      // Ride the first spur. Dip back down to the foot of the big run-up.
+      // Ride the first spur. Dip back down to the foot of the main climb.
       [0.8, -5.5, 0, 4.7],
       [-8.7, -10.3, 2.7, 4.7],
       [-12.7, -19.8, 6.2, 4.3],
       [-19, -23.8, 7.7, 3.9],
       [-24.6, -17.4, 6, 4.2],
       [-24.6, -10.6, 2.3, 4.2],
-      // Long approach up Krumpit's east shoulder. The last flight climbs
-      // out of the dogleg to the horseshoe at the top of the fairgrounds.
+      // Climb Krumpit's east shoulder, then ride the grassy horseshoe.
       [-30.8, -5.1, 1.8, 3.85],
       [-36.1, -11.4, 5.1, 4.1],
       [-37.1, -25.8, 10.8, 4.5],
@@ -298,7 +297,7 @@ export const layouts: (Layout | undefined)[] = [
     ],
     boards: 8,
     boardOffset: 3.5,
-    hill: { name: 'Mount Krumpit', start: 27, crest: 33, end: 40, stairs: 22 },
+    hill: { name: 'Mount Krumpit', start: 27, crest: 33, end: 40 },
     traverses: [[41, 45, 0.32]],
     sandBarn: [50, 51],
     launches: [

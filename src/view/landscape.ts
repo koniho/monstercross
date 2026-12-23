@@ -1,3 +1,4 @@
+import { onLanguageChange, tr } from '../i18n/index.ts'
 const apple =
   /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
@@ -12,7 +13,33 @@ export function fullscreenGuide() {
   )
     return
   const guide = document.querySelector<HTMLDialogElement>('#fullscreen-help')!
-  if (!/iPhone/.test(navigator.userAgent)) document.getElementById('fullscreen-title')!.textContent = 'Full screen'
+  // Translate complete sentences, keeping only the emphasized iOS button
+  // names in bold. Never interpret a translation as HTML.
+  const steps = Array.from(guide.querySelectorAll('li,p,button'), (node) => {
+    const source = Array.from(node.childNodes, (child) =>
+      child.nodeName === 'STRONG' ? '*' + child.textContent + '*' : child.textContent,
+    ).join('')
+    return { node, source }
+  })
+  function localize() {
+    document.getElementById('fullscreen-title')!.textContent = tr(
+      /iPhone/.test(navigator.userAgent) ? 'Full screen on iPhone' : 'Full screen',
+    )
+    for (const { node, source } of steps) {
+      node.replaceChildren(
+        ...tr(source)
+          .split('*')
+          .map((part, i) => {
+            if (!(i % 2)) return part
+            const button = document.createElement('strong')
+            button.textContent = part
+            return button
+          }),
+      )
+    }
+  }
+  localize()
+  onLanguageChange(localize)
   guide.addEventListener('keydown', (e) => e.stopPropagation())
   matchMedia('(orientation: portrait)').addEventListener('change', (event) => {
     if (event.matches && guide.open) guide.close()
@@ -26,9 +53,18 @@ export function landscapePrompt() {
   const button = document.querySelector<HTMLButtonElement>('#landscape')!
   const rotate = document.getElementById('rotate')!
   const help = document.getElementById('rotation-help')!
-  if (apple) help.textContent = 'In Control Center, turn off Portrait Orientation Lock.'
-  else if (/Android/.test(navigator.userAgent))
-    help.textContent = 'If the screen stays upright, turn on Auto-rotate in Quick Settings.'
+  const instruction = apple
+    ? 'In Control Center, turn off Portrait Orientation Lock.'
+    : /Android/.test(navigator.userAgent)
+      ? 'If the screen stays upright, turn on Auto-rotate in Quick Settings.'
+      : 'If the screen stays upright, turn off portrait lock.'
+  function localize() {
+    rotate.textContent = tr('Rotate to landscape')
+    button.textContent = tr('Play in landscape')
+    help.textContent = tr(instruction)
+  }
+  localize()
+  onLanguageChange(localize)
   if (!navigator.maxTouchPoints || !document.fullscreenEnabled || typeof screen.orientation?.lock !== 'function')
     return
 

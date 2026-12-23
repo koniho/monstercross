@@ -17,14 +17,15 @@ const inline = read(css).replace(/url\(["']?([^'")]+)\.(woff2?)["']?\)/g, (_, pa
   return 'url("data:font/' + type + ';base64,' + font + '")'
 })
 const licenses = read('THIRD-PARTY.txt')
-// The hosted entry resolves each image relative to its own module URL.
+// The hosted entry resolves images and language packs relative to its own module URL.
 // An absolute data URL works in the same expression in the standalone file.
 const assets = join('dist', dirname(js))
 let code = read(js)
-for (const name of readdirSync(assets).filter((file) => file.endsWith('.webp'))) {
-  if (!code.includes(name)) throw new Error('Missing image reference in the entry module: ' + name)
+for (const name of readdirSync(assets).filter((file) => /\.(webp|mp3)$/.test(file))) {
+  if (!code.includes(name)) throw new Error('Missing asset reference in the entry module: ' + name)
   const data = readFileSync(join(assets, name)).toString('base64')
-  code = code.replaceAll(name, () => 'data:image/webp;base64,' + data)
+  const mime = name.endsWith('.mp3') ? 'audio/mpeg' : 'image/webp'
+  code = code.replaceAll(name, () => 'data:' + mime + ';base64,' + data)
 }
 const file = html
   // Home Screen installation is for the hosted game. Keep the local file self-contained.

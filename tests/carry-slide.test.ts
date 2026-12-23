@@ -12,7 +12,6 @@ import { carrySlidePose } from '../src/view/slide.ts'
 function slide(speed: number, surface: Surface = 'grass', yaw = 0) {
   const course = new TrainingField()
   const race = new Race(course, freshProfile(), 719)
-  race.lineUp('steer')
   // Compare materials on the same level patch away from tape or planks.
   course.surface = () => surface
   course.snowPack = () => 0

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { fence, sideline } from '../game/field.ts'
 import { crossing } from '../game/photographer.ts'
 import { photoSpots, nearRail } from '../game/photos.ts'
@@ -293,7 +294,7 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
     ink,
     yellow,
   )
-  signs.put('FINISH', [start.x, 6.15, start.z], half - heading, 14.95, 1.24, ink, chalk, -half)
+  signs.put(tr('FINISH'), [start.x, 6.15, start.z], half - heading, 14.95, 1.24, ink, chalk, -half)
 }
 
 const metal = '#a5b2bc'
@@ -544,7 +545,7 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     if (course.beach) {
       for (const [i, x] of [-20, -7, -1, 5, 20].entries())
         tent(b, x, 40.5, i % 2 ? flags[0] : i === 2 ? ink : chalk, 0.045 * (i - 2))
-      signs.put('PIT CREW', [-1, 2.1, 43.1], 0, 5.11, 1.08, ink, yellow, -0.67)
+      signs.put(tr('PIT CREW'), [-1, 2.1, 43.1], 0, 5.11, 1.08, ink, yellow, -0.67)
     }
     for (const side of [-1, 1]) {
       const f = course.frame(side * 13)
@@ -699,10 +700,10 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     }
   }
   for (const [s, side, msg] of [
-    [-11, -1, 'FULL GAS!'],
-    [-4, -1, course.stage ? course.event.region.toUpperCase() : 'COWBELL'],
+    [-11, -1, tr('FULL GAS!')],
+    [-4, -1, course.stage ? course.event.region.toUpperCase() : tr('COWBELL')],
     [76, -1, 'CROSSED HEART'],
-    [244, 1, 'BUNNY UP!'],
+    [244, 1, tr('BUNNY UP!')],
     [234, 1, 'CX CLUB'],
     [178, 1, 'BONK’S WAFFLES'],
   ] as const) {

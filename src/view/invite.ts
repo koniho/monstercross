@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import neekoURL from '../art/neeko-live.webp'
 import { alleyHost, roster } from '../game/lineup.ts'
 import { smooth } from '../game/math.ts'
@@ -53,7 +54,7 @@ export function invitation(g: Ink, game: Session, w: number, h: number) {
   c.translate(350, -218)
   c.rotate(-0.05)
   g.panel(-225, -130, 450, 52, dark)
-  g.label('Chicago   /   Unsanctioned', 0, -106, 33, aqua, 'center')
+  g.label(tr('Chicago   /   Unsanctioned'), 0, -106, 33, aqua, 'center', 595)
   g.checkers(-304, -128, 4, 16, dark)
   g.checkers(241, -128, 4, 16, dark)
   g.headline('AlLeY CaT', 0, 18, 157, 662, 'center')
@@ -68,13 +69,13 @@ export function invitation(g: Ink, game: Session, w: number, h: number) {
   c.restore()
   g.poly(balloon, dark, paper, 6)
   for (const [i, line] of game.invitation.entries()) {
-    g.text(line, 0, [-76, -9, 76][i], i === 2 ? 66 : 52, i === 2 ? gold : paper, 'center', titleFont, 591)
+    g.text(tr(line), 0, [-76, -9, 76][i], i === 2 ? 66 : 52, i === 2 ? gold : paper, 'center', titleFont, 591)
   }
   c.restore()
 
   g.button(
     'next',
-    'I’m in!',
+    tr('I’m in!'),
     cx + 108 * scale,
     cy + 237 * scale,
     460 * scale,

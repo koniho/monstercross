@@ -24,7 +24,7 @@ At the Johnson County Fairgrounds, World Cup riders climbed Mount Krumpit three 
 
 Start diagonally across the [north lawn](screenshots/jingle-start.webp). Swing right by the silos and turn left to line up for the two planks. Pass the double pit and climb the [Show Ring flyover](screenshots/jingle-show-ring.webp). Look for the brass bell at each sprint gate. Ride over the gold pad on that side with both wheels down for a burst of speed.
 
-Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). The 72 m climb tops out 30 m above the starting grid. Run the final 25 steps on the left or pedal up the ramp on the right. After the 83 m descent, keep left on the third climb to stay above the muddy rut. In reverse, the high line is on your right. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
+Use the first climb to set up for [Mount Krumpit](screenshots/jingle-krumpit.webp). The 72 m climb tops out 30 m above the starting grid. Stay on the bike and use the full width of the grassy horseshoe at the summit. After the 83 m descent, keep left on the third climb to stay above the muddy rut. In reverse, the high line is on your right. Save a sprint for the [sand barn](screenshots/jingle-sand-barn.webp). You’ll come out under the Show Ring deck, cross North Gate and weave through the lawn turns to the finish.
 
 ## 04 · Dune Patrol, Koksijde
 

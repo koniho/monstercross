@@ -22,11 +22,6 @@ export class MudTracks {
     this.depth = new Uint8Array(this.rows * this.columns)
   }
 
-  clear() {
-    this.depth.fill(0)
-    this.revision++
-  }
-
   // Cross each sample once per pass, interpolating the actual tyre path.
   // Neither waiting in place nor moving slowly can build extra depth.
   roll(from: number, side: number, to: number, nextSide: number) {

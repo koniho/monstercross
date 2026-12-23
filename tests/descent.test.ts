@@ -36,7 +36,7 @@ test('Reversing the lap preserves the physical width and position of every fligh
       flights++
     }
   }
-  assert.equal(flights, 28)
+  assert.equal(flights, 26)
 })
 
 test('A full flight rattles both wheels on the left and centre too, with no forced dismount', () => {
@@ -60,7 +60,7 @@ test('A full flight rattles both wheels on the left and centre too, with no forc
   }
 })
 
-test('Riding all 28 descents keeps speed and rolls the tyres over the edges without a forced dismount', () => {
+test('Riding every stair descent keeps speed and rolls the tyres over the edges without a forced dismount', () => {
   for (const c of courses)
     for (const { descent: flight, name } of c.runUps) {
       const race = new Race(c, freshProfile(), 3)

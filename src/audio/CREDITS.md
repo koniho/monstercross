@@ -43,3 +43,9 @@ We wrote six short conversations for the riders at the edges of the group and re
 The street loop in `assets/after-hours.mp3` is an original stereo mix of synthesized distant engines, rolling tyres, footsteps and their reflections. It runs on the effects channel while the race crowds are silent. Web Audio synthesizes the high five and shoulder pats from short bursts of filtered noise.
 
 The game plays these voices as sound effects. The bike, drink, timber, shutter and paper sounds in `assets/foley.mp3` were synthesized for this game from filtered noise and damped impacts. The [cue sheet](mixer.ts) gives their offsets and lengths. Web Audio also generates the soft thud when a rider hits sand and the continuous tyre, wind and marsh sounds.
+
+## Localized voices
+
+The German, Spanish, French, Italian and Dutch recordings in `assets/de`, `assets/es`, `assets/fr`, `assets/it` and `assets/nl` use the same cue times as the original English tracks. Each language has 16 starting grid lines, 49 spectator calls, eight victory cheers and 96 reunion lines. All five use the original wordless chuckles, grunts and exhales.
+
+We rendered the voices locally with [MLX Audio](https://github.com/Blaizzy/mlx-audio). [Qwen3-TTS VoiceDesign](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-4bit) produced the German, Spanish, French and Italian voices. [Chatterbox Multilingual V3](https://huggingface.co/mlx-community/chatterbox-multilingual-v3) by [Resemble AI](https://huggingface.co/ResembleAI/chatterbox) produced the Dutch voices and selected starting grid lines in the other languages. Its voice references came from the fictional riders and spectators recorded for the English game. Only the finished audio ships with the game.

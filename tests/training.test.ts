@@ -13,31 +13,36 @@ import { TouchControls } from '../src/touch.ts'
 import { RaceCamera, raceLens, screenOffset, steeringProjection, vertical } from '../src/view/camera.ts'
 import { boardGap } from '../src/game/barriers.ts'
 import { carryLimit } from '../src/game/physics.ts'
+import { approach, coachApproach } from './training-field.ts'
 
-function field(station?: Drill) {
+function field(drill?: Drill) {
   const course = new TrainingField()
   const race = new Race(course, freshProfile(), 93)
   const r = race.player,
     t = race.training!,
     c = t.coach
-  const start = (name?: Drill) => {
-    t.reset(r, race.items, name)
-    race.events.length = 0
-  }
-  if (station) start(station)
+  if (drill) approach(race, drill)
   function ride(seconds: number, controls: Partial<Controls> = { pedal: true }) {
     const input = { ...neutral(), ...controls }
     for (let i = 0; i < Math.round(seconds / STEP); i++) race.tick(input)
   }
-  return { r, t, c, race, course, ride, start }
+  return { r, t, c, race, course, ride }
 }
 
-test('Mobile guidance follows the current drill, speed and whistle and stays out of keyboard play', () => {
+function guidance(drill: Drill, touch: boolean, speed = 0) {
   const { race, r } = field()
-  const input = { usingTouch: true, usingPad: false, label: () => '-', hopLead: 0, hopPending: false }
-  const session = { race, input, profile: freshProfile() } as unknown as Session
+  coachApproach(race, drill)
+  // Keep the high-speed dismount check clear of the approaching plank.
+  if (drill === 'carry') r.side = 8
+  r.speed = speed
+  const input = { usingTouch: touch, usingPad: false, label: () => '-', hopLead: 0, hopPending: false }
+  const session = { race, input, profile: freshProfile(), trainingKeyboard: !touch } as unknown as Session
+  return { race, r, input, session, line: () => coachLine(session) }
+}
+
+test('Mobile guidance follows the current drill and speed and stays out of keyboard play', () => {
   const expected: Record<Drill, ReturnType<typeof coachLine>['guide']> = {
-    pedal: undefined,
+    pedal: 'stick',
     steer: 'stick',
     brake: 'stick',
     sprint: 'hop',
@@ -53,38 +58,62 @@ test('Mobile guidance follows the current drill, speed and whistle and stays out
     hill: 'stick',
   }
   for (const { id } of drills) {
-    race.lineUp(id)
+    const { input, line } = guidance(id, true)
+    assert.equal(line().guide, expected[id], id)
     input.usingTouch = false
-    assert.equal(coachLine(session).guide, undefined, id)
-    input.usingTouch = true
-    assert.equal(coachLine(session).guide, expected[id], id)
+    assert.equal(line().guide, undefined, id)
   }
-  race.lineUp('pedal')
-  race.phase = 'running'
-  assert.equal(coachLine(session).guide, 'stick')
-  race.lineUp('brake')
-  r.speed = 6
-  assert.equal(coachLine(session).guide, 'brake')
-  race.lineUp('turns')
-  r.speed = 6
-  assert.equal(coachLine(session).guide, 'turn')
-  race.lineUp('carry')
+  assert.equal(guidance('brake', true, 6).line().guide, 'brake')
+  assert.equal(guidance('turns', true, 6).line().guide, 'turn')
+  const { race, r, line } = guidance('carry', true)
   r.speed = carryLimit(race, r) + 1
-  assert.equal(coachLine(session).guide, 'brake')
+  assert.equal(line().guide, 'brake')
   race.tick({ ...neutral(), carry: true })
-  assert.match(coachLine(session).tip, /Brake first/)
-  assert.equal(coachLine(session).guide, undefined)
-  race.lineUp('carry')
-  assert.equal(coachLine(session).guide, 'carry')
-  race.lineUp('sand')
-  r.speed = carryLimit(race, r) + 1
-  assert.equal(coachLine(session).guide, 'hop')
-  r.exhausted = true
-  assert.equal(coachLine(session).guide, 'brake')
+  assert.match(line().tip, /Brake first/)
+  assert.equal(line().guide, undefined)
+  const sand = guidance('sand', true)
+  sand.r.speed = carryLimit(sand.race, sand.r) + 1
+  assert.equal(sand.line().guide, 'hop')
+  sand.r.exhausted = true
+  assert.equal(sand.line().guide, 'brake')
 })
 
-test('Mika directs the rider to the exit after the last drill, including a replay', () => {
-  const { t, r, race, start, ride } = field('hill')
+test('First-ride keyboard cues follow the action needed now, including timing and safe dismounts', () => {
+  const expected: Record<Drill, ReturnType<typeof coachLine>['keys']> = {
+    pedal: ['pedal'],
+    steer: ['left', 'right'],
+    brake: ['pedal'],
+    sprint: ['sprint'],
+    hop: ['jump'],
+    skid: ['pedal'],
+    carry: ['carry'],
+    plank: ['pedal'],
+    double: ['pedal'],
+    sand: ['sprint', 'carry'],
+    handup: ['pedal'],
+    boost: ['sprint', 'carry'],
+    turns: ['pedal'],
+    hill: ['pedal'],
+  }
+  for (const { id } of drills) {
+    const { session, line } = guidance(id, false)
+    assert.deepEqual(line().keys, expected[id], id)
+    assert.equal(line().guide, undefined)
+    assert.equal(coachLine({ ...session, trainingKeyboard: false } as Session).keys, undefined)
+  }
+  assert.deepEqual(guidance('turns', false, 6).line().keys, ['brake', 'right'])
+  const skid = guidance('skid', false, 6)
+  assert.deepEqual(skid.line().keys, ['jump'])
+  skid.r.manualHop = true
+  skid.r.jump = 1
+  assert.deepEqual(skid.line().keys, ['left', 'right'])
+  const { race, r, line } = guidance('carry', false)
+  r.speed = carryLimit(race, r) + 1
+  assert.deepEqual(line().keys, ['brake'])
+})
+
+test('Mika keeps pointing to the exit after the last drill, even if the rider keeps practicing', () => {
+  const { t, r, race, ride } = field('hill')
   const input = { usingTouch: true, usingPad: false, label: () => '-' }
   const session = { race, input, profile: freshProfile(), introTraining: true } as unknown as Session
   for (const { id } of drills) if (id !== 'hill') t.done.add(id)
@@ -93,19 +122,34 @@ test('Mika directs the rider to the exit after the last drill, including a repla
   assert.ok(t.guideExit && t.celebrate)
   assert.match(coachLine(session).tip, /arrow to the exit/)
   ride(1.5, { brake: true })
-  assert.match(coachLine(session).tip, /pick your rider/)
+  assert.match(coachLine(session).tip, /start your season/)
   const practice = { ...session, introTraining: false } as Session
   // Contextual calls for the tents or the hill must not hide the way out.
   Object.assign(r, { position: -23, side: -29 })
   assert.match(coachLine(practice).title, /exit/i)
   assert.match(coachLine(practice).tip, /title/)
   assert.equal(coachLine(practice).guide, undefined)
-  start('brake')
-  assert.ok(!t.guideExit)
   ride(0.85)
-  assert.equal(coachLine(practice).guide, 'brake')
   ride(0.18, { brake: true })
   assert.ok(t.guideExit)
+  assert.match(coachLine(practice).title, /exit/i)
+})
+
+test('The exit pointer aims past the gate on a clear approach and never flips back at a post', () => {
+  for (const sign of [-1, 1]) {
+    for (const [offset, distance] of [
+      [8, 22],
+      [4, 3],
+      [5.55, 0.2],
+    ]) {
+      const x = fieldExit.x + sign * offset
+      const z = fieldExit.z + distance
+      const aim = exitSight(x, z)
+      assert.ok(aim.z < z)
+      const intercept = z + ((fieldExit.x - x) * (aim.z - z)) / (aim.x - x)
+      assert.ok(intercept < fieldExit.z - 3, [x, z, intercept].join(', '))
+    }
+  }
 })
 
 test('Following the exit pointer with the stick gets around the tape and planks without a jump', () => {
@@ -115,6 +159,8 @@ test('Following the exit pointer with the stick gets around the tape and planks 
     [53, 3, 0],
     [45, -11, Math.PI],
     [21, 30, 0],
+    [5, -29, 0],
+    [31, -29, Math.PI],
   ]) {
     const { r, course, race } = field()
     Object.assign(r, { position, side, yaw, travelYaw: yaw })
@@ -239,53 +285,36 @@ test('The field has no line, laps, race clock limit or payout. Only the coach co
   assert.deepEqual(race.results, [])
 })
 
-test('Pedal & start reuses the race whistle, false start and reaction windows without gating free riding', () => {
-  const { r, race, ride } = field()
-  assert.equal(race.phase, 'running')
-  for (const [delay, rating] of [
-    [-0.3, 'early'],
-    [0.11, 'perfect'],
-    [0.33, 'good'],
-    [0.65, 'late'],
-  ]) {
-    race.lineUp('pedal')
-    assert.equal(race.phase, 'ready')
-    ride(race.whistle + delay, {})
-    ride(0.08)
-    assert.equal(race.launch, rating)
-    if (rating === 'early') {
-      assert.ok(!r.launched && !r.speed)
-      ride(0.8)
-    }
-    assert.ok(r.launched && r.speed > 0)
-    assert.equal(race.events.filter((e) => e.kind === 'go').length, 1)
-  }
-  race.lineUp('brake')
+test('Training starts with the first pedal stroke and no race whistle or false start', () => {
+  const { r, race, ride, t } = field()
   assert.equal(race.phase, 'running')
   assert.ok(r.launched && !race.launch && !race.time)
+  ride(STEP)
+  assert.ok(r.speed > 0)
+  ride(race.whistle + 0.2)
+  assert.ok(t.done.has('pedal'))
+  assert.equal(race.launch, undefined)
+  assert.ok(!race.events.some((e) => e.kind === 'go' || e.kind === 'early'))
 })
 
-test('Every drill starts with Mika parked on grass, clear of the run-in and visible on the left', () => {
-  const { r, c, race, course, start } = field()
-  for (const drill of drills) {
-    start(drill.id)
-    assert.equal(course.surface(c.position, c.side), 'grass')
-    assert.ok(Math.hypot(c.position - r.position, c.side - r.side) >= 10, drill.id)
-    for (const [w, h] of [
-      [1440, 810],
-      [844, 390],
-      [568, 320],
-      [1024, 950],
-    ]) {
-      const view = new RaceCamera().update(race, w / h, w !== 1440, true, 1 / 60, true)
-      if (w === 844 || w === 568) assert.ok(view.height >= 16 && view.height < 19)
-      const here = course.frame(r.position, r.side)
-      for (const y of [0, 3.55]) {
-        const pt = screenOffset(view, here, { ...course.frame(c.position, c.side), y })
-        const x = 0.5 + pt.x / ((view.height * w) / h)
-        const z = 0.5 + pt.y / view.height
-        assert.ok(x > 0.045 && x < 0.44 && z > 0.2 && z < 0.82, [drill.id, w, x, z].join(' '))
-      }
+test('Mika starts on grass, clear of the rider and visible on the left', () => {
+  const { r, c, race, course } = field()
+  assert.equal(course.surface(c.position, c.side), 'grass')
+  assert.ok(Math.hypot(c.position - r.position, c.side - r.side) >= 10)
+  for (const [w, h] of [
+    [1440, 810],
+    [844, 390],
+    [568, 320],
+    [1024, 950],
+  ]) {
+    const view = new RaceCamera().update(race, w / h, w !== 1440, true, 1 / 60, true)
+    if (w === 844 || w === 568) assert.ok(view.height >= 16 && view.height < 19)
+    const here = course.frame(r.position, r.side)
+    for (const y of [0, 3.55]) {
+      const pt = screenOffset(view, here, { ...course.frame(c.position, c.side), y })
+      const x = 0.5 + pt.x / ((view.height * w) / h)
+      const z = 0.5 + pt.y / view.height
+      assert.ok(x > 0.045 && x < 0.44 && z > 0.2 && z < 0.82, [w, x, z].join(' '))
     }
   }
 })
@@ -332,7 +361,7 @@ test('Training looks diagonally down the practice lanes and eases back to a fixe
 test('Either approach to the hill slows a stock bike, opens the view and leaves room to brake', () => {
   for (const reverse of [false, true])
     for (const phone of [false, true]) {
-      const { r, race, t, ride, course, start } = field('hill')
+      const { r, race, t, ride, course } = field('hill')
       const camera = new RaceCamera()
       const frame = () => camera.update(race, phone ? 844 / 390 : 16 / 9, phone, true, 1 / 60, true)
       if (reverse) {
@@ -366,13 +395,12 @@ test('Either approach to the hill slows a stock bike, opens the view and leaves 
       }
       assert.ok(peak > practiceHill.height - 0.01)
       assert.ok(approach > 14 && climb < approach * 0.65 && downhill > approach + 2)
-      assert.ok(t.done.has('hill') && !t.focus)
+      assert.ok(t.done.has('hill'))
       ride(0.8, { brake: true })
       assert.ok(!r.blocked && !r.speed && !r.crash)
-      start('hill')
-      const retry = frame()
-      assert.equal(retry.pitch, initial.pitch)
-      assert.equal(retry.height, initial.height)
+      for (let i = 0; i < 120; i++) view = frame()
+      assert.ok(Math.abs(view.pitch! - initial.pitch!) < 0.01)
+      assert.ok(Math.abs(view.height - initial.height) < 0.2)
     }
 })
 
@@ -410,15 +438,14 @@ test('Starting at the summit, cutting across or carrying over it does not finish
     if (mode === 'summit') r.side = 0
     if (mode === 'side') r.position += 8
     ride(6, { pedal: true, carry: mode === 'carry' })
-    assert.ok(!t.done.has('hill') && t.focus === 'hill')
+    assert.ok(!t.done.has('hill'))
   }
 })
 
 test('Screen steering aims at a point on the ground throughout the camera change', () => {
-  const { r, race, course, start } = field('hop')
   for (const frames of [0, 13, 30]) {
     for (let i = 0; i < 8; i++) {
-      start('hop')
+      const { r, race, course } = field('hop')
       const camera = new RaceCamera()
       let view = camera.update(race, 390 / 844, true, true, 1 / 60, true)
       for (let n = 0; n < frames; n++) view = camera.update(race, 390 / 844, true, false, 1 / 60, true)
@@ -441,21 +468,17 @@ test('Screen steering aims at a point on the ground throughout the camera change
 })
 
 test('Mika watches from one spot across sprints, jumps, carries, tight turns and stops', () => {
-  const { r, c, ride, start } = field()
-  for (const drill of drills) {
-    start(drill.id)
-    const parked = structuredClone(c)
-    assert.equal(c.footDab, 1)
+  const { c, ride } = field()
+  const parked = structuredClone(c)
+  assert.equal(c.footDab, 1)
+  for (let i = 0; i < 4; i++) {
     ride(1.1, { pedal: true, sprint: true })
     ride(STEP, { pedal: true, jump: true })
     ride(1, { pedal: true, steer: 1 })
     ride(0.85, { carry: true, steer: -1 })
     ride(1.4, { brake: true })
     ride(4, {})
-    assert.deepEqual(c, parked, drill.id)
-    start(drill.id)
     assert.deepEqual(c, parked)
-    assert.equal(r.position, drill.x)
   }
 })
 
@@ -490,27 +513,26 @@ test('Riding the hairpins in either direction clears the drill without relying o
 })
 
 test('Going straight into the first bend scrubs speed, never steers, and earns no shortcut', () => {
-  const { r, ride, t, race, start } = field('turns')
+  const { r, ride, t, race } = field('turns')
   ride(5)
   assert.equal(r.blocked, onTape)
   assert.equal(r.yaw, 0)
   assert.ok(r.position < Math.max(...turnTape[0].map((p) => p.x)))
   assert.equal(race.events.filter((e) => e.kind === 'rail').length, 1)
   assert.equal(t.done.has('turns'), false)
-  start('turns')
-  assert.equal(t.turns.direction, 0)
-  ride(6, { pedal: true, carry: true })
-  assert.equal(t.turns.direction, 0)
-  assert.equal(t.done.has('turns'), false)
+  const onFoot = field('turns')
+  onFoot.ride(6, { pedal: true, carry: true })
+  assert.equal(onFoot.t.turns.direction, 0)
+  assert.equal(onFoot.t.done.has('turns'), false)
 })
 
 test('All Training skills have a playable run-in and are awarded for doing the actions', () => {
   const run = field()
-  const { start, t, r, ride, race } = run
+  const { t, r, ride, race } = run
+  assert.equal(drills.length, 14)
   for (const drill of drills) {
-    start(drill.id)
-    assert.equal(t.focus, drill.id)
-    assert.equal(t.station, drill.id)
+    // Isolate the run-ins while keeping one continuous drill record.
+    Object.assign(r, field(drill.id).r)
     ride(0.25, {})
     assert.equal(t.done.has(drill.id), false, drill.id)
     switch (drill.id) {
@@ -574,17 +596,10 @@ test('All Training skills have a playable run-in and are awarded for doing the a
       t.done.has(drill.id),
       drill.id + ' ' + JSON.stringify([r.position, r.speed, r.surface, r.carry, race.events.map((e) => e.kind)]),
     )
-    assert.equal(t.focus, undefined)
   }
   assert.equal(t.done.size, drills.length)
-  start('brake')
-  assert.equal(t.done.size, drills.length)
-  assert.equal(r.speed, 0)
-  assert.equal(t.focus, 'brake')
-  ride(0.85)
-  ride(0.18, { brake: true })
-  assert.equal(t.focus, undefined)
-  assert.equal(t.last, 'brake')
+  assert.ok(t.guideExit)
+  assert.equal(t.nextDrill, undefined)
 })
 
 test('A carried hop locks the incoming line through the landing, even on a diagonal or in reverse', () => {
@@ -653,9 +668,10 @@ test('Carrying over both practice planks gives the rider two bounds while Mika s
 
 test('The front tread meets the plank in both directions. The ends stay open and carrying works.', () => {
   for (const dx of [1, -1]) {
-    const { r, race, t, ride, course, start } = field('plank')
+    const { r, race, t, ride, course } = field('plank')
     function approach(z: number) {
-      start('plank')
+      Object.assign(r, field('plank').r)
+      race.events.length = 0
       r.yaw = r.travelYaw = dx > 0 ? 0 : Math.PI
       r.position = planks[0].x - 21 * dx
       r.side = z
@@ -681,6 +697,24 @@ test('The front tread meets the plank in both directions. The ends stay open and
       assert.ok(!t.done.has('plank'))
     }
   }
+})
+
+test('After a plank crash Mika cues the pedal and the rider rolls on from the impact', () => {
+  const { race, r, ride, t } = field('plank')
+  for (let i = 0; i < 3 / STEP && !r.crash; i++) ride(STEP)
+  assert.ok(r.crash && r.boardHit && t.done.has('pedal'))
+  const input = { usingTouch: false, usingPad: false, label: () => '-' }
+  const session = { race, input, profile: freshProfile(), trainingKeyboard: true } as unknown as Session
+  assert.deepEqual(coachLine(session).keys, ['pedal'])
+  input.usingTouch = true
+  assert.equal(coachLine(session).guide, 'stick')
+  assert.doesNotMatch(coachLine(session).tip, /retry|restart|\bLB\b/i)
+  const impact = r.position
+  ride(r.crash + 0.1)
+  assert.ok(!r.crash && r.speed > 0 && r.position >= impact && r.position < planks[0].x)
+  ride(1)
+  assert.ok(r.position > planks[0].x && !r.boardHit)
+  assert.ok(t.done.has('pedal') && !t.done.has('plank'))
 })
 
 test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap, Space, touch or gamepad', () => {
@@ -715,17 +749,16 @@ test('Responding to both of Mika’s calls clears the pair with a 75 ms key tap,
 })
 
 test('Screen input points the rider on all eight bearings, without an instant turn or a brake on the downstroke', () => {
-  const { race, r, start } = field()
   const thumb = new TouchControls()
   const lens = steeringProjection({ height: 1 })
-  const tick = () => {
-    const input = neutral()
-    thumb.apply(input, STEP, r.yaw)
-    assert.ok(input.pedal && !input.brake)
-    race.tick(input)
-  }
   for (let i = 0; i < 8; i++) {
-    start('hop')
+    const { race, r } = field('hop')
+    const tick = () => {
+      const input = neutral()
+      thumb.apply(input, STEP, r.yaw)
+      assert.ok(input.pedal && !input.brake)
+      race.tick(input)
+    }
     const target = (i * Math.PI) / 4
     const base = target - 1.38
     r.yaw = r.travelYaw = base
@@ -752,7 +785,7 @@ test('Screen input points the rider on all eight bearings, without an instant tu
   assert.ok(thumb.steer < -0.9)
 })
 
-test('Mika acknowledges the selected boost even when the same effort completes the sprint', () => {
+test('Mika acknowledges a boost even when the same effort completes the sprint', () => {
   const { t, ride } = field('boost')
   ride(0.08, { pedal: true, sprint: true })
   ride(STEP, { pedal: true, sprint: true, boost: true })
@@ -786,20 +819,20 @@ test('An on-foot Crossed Heart gains ground through the sand and counts in Train
 })
 
 test('Coasting in sand crashes. Sprinting all the way across counts either way.', () => {
-  const { r, ride, t, start } = field('sand')
+  const { r, ride, t } = field('sand')
   ride(1.6)
   assert.equal(r.surface, 'sand')
   ride(0.53, {})
   assert.ok(r.crash || r.sandFallTime)
   assert.ok(!t.done.has('sand'))
   for (const dx of [1, -1]) {
-    start('sand')
+    const { r, ride, t } = field('sand')
     r.position = dx === 1 ? sandPit.start - 14 : sandPit.end + 14
     r.yaw = r.travelYaw = dx === 1 ? 0 : Math.PI
     r.side = sandPit.z
     ride(1.35)
     ride(5, { pedal: true, sprint: true })
-    assert.ok(t.done.has('sand') && !t.focus)
+    assert.ok(t.done.has('sand'))
   }
 })
 

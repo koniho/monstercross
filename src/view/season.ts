@@ -1,3 +1,4 @@
+import { displayDate, tr } from '../i18n/index.ts'
 import { points, prizes, roster } from '../game/profile.ts'
 import { categories, catUp, eventAt, highestCategory, roundAt, schedule, promoted } from '../game/season.ts'
 import { printDate } from '../game/photos.ts'
@@ -24,8 +25,9 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
   const { usingPad: pad, usingTouch: touch } = game.input
   const max = game.maxCategory
   const focus = touch || game.riderRow === 'category'
-  g.label('Category', x + 6, y + 415, 26, dark)
-  const goal = game.category === categories.length - 1 ? 'Win the World Cup' : catUp + ' pts to Cat Up'
+  g.label(tr('Category'), x + 6, y + 415, 26, dark)
+  const goal =
+    game.category === categories.length - 1 ? tr('Win the World Cup') : tr('{count} pts to Cat Up', { count: catUp })
   g.label(game.notice || goal, x + 651, y + 415, 25, dark, 'right', 482)
   categories.forEach((name, i) => {
     const a = x + 6 + 220 * i
@@ -53,10 +55,10 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
       g.rect(a + 14, y + 475, 24, 19, fg)
       g.circle(a + 26, y + 483, 3, paper)
     }
-    g.text(name, a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
+    g.text(tr(name), a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
   })
-  g.button('stages', 'Stages', x + 2, y + 604, 270, 88, pad ? 'X' : 'T')
-  g.button('startSeason', 'Race!', x + 290, y + 604, 368, 88, pad ? 'A' : 'J', true)
+  g.button('stages', tr('Stages'), x + 2, y + 604, 270, 88, pad ? 'X' : 'T')
+  g.button('startSeason', game.firstPlay ? tr('Next') : tr('Race!'), x + 290, y + 604, 368, 88, pad ? 'A' : 'J', true)
 }
 
 export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
@@ -67,19 +69,19 @@ export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
   g.dots(0, 0, w, h, shade, 17, 5)
   g.plate(cx - 487, cy - 220, 974, 440, paper, pink, 26, 15)
   g.checkers(cx - 387, cy - 178, 70, 11, teal)
-  g.headline('REPLACE SEASON?', cx, cy - 80, 78, 797, 'center')
+  g.headline(tr('REPLACE SEASON?'), cx, cy - 80, 78, 797, 'center')
   g.label(
-    roster[run.avatar].name + '  /  ' + categories[run.category] + '  /  ' + roundAt(run.results.length),
+    roster[run.avatar].name + '  /  ' + tr(categories[run.category]) + '  /  ' + roundAt(run.results.length),
     cx,
     cy - 6,
     36,
     dark,
     'center',
   )
-  g.label('You’ll lose this unfinished season and its bike.', cx, cy + 39, 27, dark, 'center')
+  g.label(tr('You’ll lose this unfinished season and its bike.'), cx, cy + 39, 27, dark, 'center', 790)
   g.button(
     'cancelReplace',
-    'Keep season',
+    tr('Keep season'),
     cx - 390,
     cy + 83,
     376,
@@ -87,11 +89,12 @@ export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
     game.input.usingPad ? 'B' : 'Esc',
     !game.cursor,
   )
-  g.button('replaceSeason', 'Replace', cx + 10, cy + 83, 370, 90, '', !!game.cursor)
+  g.button('replaceSeason', tr('Replace'), cx + 10, cy + 83, 370, 90, '', !!game.cursor)
 }
 
 type Sheet = NonNullable<Session['sheet']>
-const playerName = (sheet: Sheet, id: number) => (id === 0 ? 'You' : roster[id === sheet.run.avatar ? 0 : id].name)
+const playerName = (sheet: Sheet, id: number) =>
+  id === 0 ? tr('You') : roster[id === sheet.run.avatar ? 0 : id].name
 
 // The stamped result is always the season total. The time belongs to this
 // particular race and is never combined across courses.
@@ -99,7 +102,7 @@ function log(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   const { run } = sheet
   const cols = [0.095, 0.59, 0.768, 0.943].map((n) => x + n * w)
   g.rect(x, y, w, 43, dark)
-  for (const [i, name] of ['Race', 'Place', 'Time', 'Points'].entries())
+  for (const [i, name] of [tr('Race'), tr('Place'), tr('Time'), tr('Points')].entries())
     g.label(name, cols[i], y + 20, 25, aqua, i ? 'right' : 'left')
   schedule.forEach((stage, i) => {
     const row = run.results[i] ?? (stage === 'alley' ? run.earlyAlley : undefined)
@@ -113,7 +116,7 @@ function log(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
     g.text(row?.retired ?? eventAt(i).name, cols[0], cy, 30, ink, 'left', titleFont, bonus ? w * 0.16 : w * 0.381)
     if (bonus)
       g.label(
-        row ? money(row.cash + prizes[row.order.indexOf(0)]) + ' cash' : 'Cash only',
+        row ? tr('{amount} cash', { amount: money(row.cash + prizes[row.order.indexOf(0)]) }) : tr('Cash only'),
         x + w * 0.264,
         cy,
         23,
@@ -122,7 +125,7 @@ function log(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
         w * 0.2,
       )
     if (!row) {
-      g.label(next ? 'Next up' : bonus ? 'Unsanctioned' : '—', cols[3], cy, 24, ink, 'right', w * 0.39)
+      g.label(next ? tr('Next up') : bonus ? tr('Unsanctioned') : '—', cols[3], cy, 24, ink, 'right', w * 0.39)
       return
     }
     const place = row.order.indexOf(0)
@@ -137,7 +140,7 @@ function standings(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   const { run, stats } = sheet
   g.rect(x, y, w, 43, dark)
   const cols = [0.146, 0.525, 0.665, 0.839, 0.957].map((n) => x + n * w)
-  for (const [i, name] of ['Rider', 'W – L', 'Win %', 'Avg gap', 'Pts'].entries())
+  for (const [i, name] of [tr('Rider'), tr('W – L'), tr('Win %'), tr('Avg gap'), tr('Pts')].entries())
     g.label(name, cols[i], y + 20, 25, aqua, i ? 'right' : 'left')
   stats.order.forEach((id, i) => {
     const opp = stats.rivals.find((r) => r.id === id)
@@ -166,14 +169,14 @@ function standings(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
 function trend(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   const { stats } = sheet
   g.panel(x, y, w, 52, teal, 9, dark, 4)
-  g.text('Points per race', x + 20, y + 26, 36, dark, 'left', titleFont, w * 0.55)
+  g.text(tr('Points per race'), x + 20, y + 26, 36, dark, 'left', titleFont, w * 0.55)
   const best = sheet.best
   if (best) {
     g.line([x + w * 0.625, y + 25, x + w * 0.665, y + 25], dark, 4)
     g.line([x + w * 0.675, y + 25, x + w * 0.715, y + 25], dark, 4)
   }
   g.label(
-    best ? 'Best ' + best.total + ' pts' : stats.rounds.length + ' / 8',
+    best ? tr('Best {count} pts', { count: best.total }) : stats.rounds.length + ' / 8',
     x + w - 24,
     y + 25,
     26,
@@ -221,9 +224,12 @@ function duel(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
     g.label(
       eventAt(target.slot).name +
         '  /  ' +
-        target.time.toFixed(2) +
-        's faster for ' +
-        (target.goal ?? '+' + target.gain + (target.gain === 1 ? ' pt' : ' pts')),
+        tr('{time}s faster for {goal}', {
+          time: target.time.toFixed(2),
+          goal: target.goal
+            ? tr(target.goal)
+            : '+' + tr(target.gain === 1 ? '{count} pt' : '{count} pts', { count: target.gain }),
+        }),
       x + w / 2,
       y + 125,
       27,
@@ -234,11 +240,17 @@ function duel(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
   }
   if (target) y -= 13
   g.portrait(avatar, x + 24, y + 21, target ? 89 : 103, target ? 89 : 103, 7)
-  g.label('Closest rival', x + 146, y + (target ? 38 : 26), 22, aqua)
+  g.label(tr('Closest rival'), x + 146, y + (target ? 38 : 26), 22, aqua)
   g.text(roster[avatar].name, x + 146, y + 71, 46, paper, 'left', titleFont, w * 0.38)
-  g.label(wins + ' W   /   ' + losses + ' L', x + 146, y + (target ? 99 : 114), target ? 22 : 26, paper)
   g.label(
-    gap === 0 ? 'Tied' : Math.abs(gap) + (Math.abs(gap) === 1 ? ' pt' : ' pts'),
+    tr('{wins} W   /   {losses} L', { wins, losses }),
+    x + 146,
+    y + (target ? 99 : 114),
+    target ? 22 : 26,
+    paper,
+  )
+  g.label(
+    gap === 0 ? tr('Tied') : tr(Math.abs(gap) === 1 ? '{count} pt' : '{count} pts', { count: Math.abs(gap) }),
     x + w - 29,
     y + 61,
     34,
@@ -246,7 +258,7 @@ function duel(g: Ink, sheet: Sheet, x: number, y: number, w: number) {
     'right',
     w * 0.24,
   )
-  if (gap) g.label(gap > 0 ? 'Behind you' : 'Ahead of you', x + w - 29, y + 99, 22, paper, 'right', w * 0.25)
+  if (gap) g.label(gap > 0 ? tr('Behind you') : tr('Ahead of you'), x + w - 29, y + 99, 22, paper, 'right', w * 0.25)
 }
 
 function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number, locked: boolean) {
@@ -255,7 +267,7 @@ function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number, locked: 
   g.portrait(run.avatar, x + 24, y + 13, 84, 83, 6, true)
   g.text(roster[run.avatar].name, x + 126, y + 39, 47, paper, 'left', titleFont, w * 0.164)
   g.label(
-    categories[run.category] + (run.reverse ? '  /  Reverse' : ''),
+    tr(categories[run.category]) + (run.reverse ? '  /  ' + tr('Reverse') : ''),
     x + 126,
     y + 81,
     24,
@@ -264,10 +276,10 @@ function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number, locked: 
     w * 0.163,
   )
   const cells = [
-    ['Place', ordinal(stats.place)],
-    ['Points', String(stats.scores[0])],
-    ['Wins', String(stats.wins)],
-    ['Podiums', String(stats.podiums)],
+    [tr('Place'), ordinal(stats.place)],
+    [tr('Points'), String(stats.scores[0])],
+    [tr('Wins'), String(stats.wins)],
+    [tr('Podiums'), String(stats.podiums)],
   ]
   for (const [i, [label, value]] of cells.entries()) {
     const cx = x + w * (0.355 + 0.105 * i)
@@ -283,29 +295,38 @@ function summary(g: Ink, sheet: Sheet, x: number, y: number, w: number, locked: 
   const gap = stats.scores[stats.order[0]] - stats.scores[0]
   const title = finalClass
     ? won
-      ? 'Leading'
+      ? tr('Leading')
       : gap
-        ? gap + (gap === 1 ? ' pt back' : ' pts back')
+        ? tr(gap === 1 ? '{count} pt back' : '{count} pts back', { count: gap })
         : done
-          ? 'Lost on tie'
-          : 'Tied on points'
+          ? tr('Lost on tie')
+          : tr('Tied on points')
     : left > 0
-      ? left + (left === 1 ? ' pt ' : ' pts ') + (done ? 'short' : 'to go')
+      ? tr(
+          done
+            ? left === 1
+              ? '{count} pt short'
+              : '{count} pts short'
+            : left === 1
+              ? '{count} pt to go'
+              : '{count} pts to go',
+          { count: left },
+        )
       : done && !locked
-        ? 'Cat Up!'
-        : 'Target hit!'
+        ? tr('Cat Up!')
+        : tr('Target hit!')
   const sub = locked
-    ? 'Dev  /  Locked'
+    ? tr('Dev  /  Locked')
     : finalClass
-      ? 'World Cup'
+      ? tr('World Cup')
       : won
-        ? categories[run.category + 1] + ' unlocked'
-        : catUp + ' pts to Cat Up'
+        ? tr('{category} unlocked', { category: tr(categories[run.category + 1]) })
+        : tr('{count} pts to Cat Up', { count: catUp })
   g.c.save()
   g.c.translate(cx, y + 54)
   g.c.rotate(-0.036)
   g.plate(-w * 0.121, -42, w * 0.242, 85, won || (left <= 0 && !finalClass) ? gold : aqua, pink, 10, 5, 4)
-  g.text(done && finalClass && won ? 'Champion!' : title, 0, -13, 41, dark, 'center', flyerFont, w * 0.209)
+  g.text(done && finalClass && won ? tr('Champion!') : title, 0, -13, 41, dark, 'center', flyerFont, w * 0.209)
   g.label(sub, 0, 22, 23, dark, 'center', w * 0.207)
   g.c.restore()
 }
@@ -344,16 +365,16 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
   tear(g, w, h, foot - 26)
   if (!sheet) {
     g.checkers(w / 2 - 362, h / 2 - 208, 52, 14, pink)
-    g.headline('SEASON RECORDS', w / 2, h / 2 - 74, 113, width * 0.79, 'center')
-    g.label('Finish a season to put your name on the sheet.', w / 2, h / 2 + 33, 37, dark, 'center')
+    g.headline(tr('SEASON RECORDS'), w / 2, h / 2 - 74, 113, width * 0.79, 'center')
+    g.label(tr('Finish a season to put your name on the sheet.'), w / 2, h / 2 + 33, 37, dark, 'center', w * 0.88)
     g.checkers(w / 2 - 362, h / 2 + 111, 52, 14, teal)
   } else {
     const { run } = sheet
     const date = profile.seasons.records[recordIndex]?.completed
-    const title = archive ? 'SEASON RECORDS' : live ? 'STANDINGS' : 'SEASON RESULTS'
+    const title = archive ? tr('SEASON RECORDS') : live ? tr('STANDINGS') : tr('SEASON RESULTS')
     g.headline(title, x + 8, top + 60, 74, width * 0.48)
     if (archive) pages(g, game, x + width * 0.612, top + 61)
-    const stamp = live ? 'In progress' : printDate(new Date(date))
+    const stamp = live ? tr('In progress') : displayDate(printDate(new Date(date)))
     g.panel(x + width * 0.754, top + 32, width * 0.243, 60, gold, 11, dark, 5)
     g.label(stamp, x + width * 0.875, top + 60, 32, dark, 'center', width * 0.217)
     summary(g, sheet, x, top + 118, width, game.access === 'locked')
@@ -367,25 +388,33 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
     trend(g, sheet, a, cy, b)
     duel(g, sheet, a, cy + 254, b)
     if (!live && !profile.seasons.active && highestCategory(profile.seasons, run.avatar) > run.category)
-      g.button('catUp', categories[run.category + 1], x + width * 0.472, foot, width * 0.211, 83, pad ? 'RB' : 'K')
+      g.button(
+        'catUp',
+        tr(categories[run.category + 1]),
+        x + width * 0.472,
+        foot,
+        width * 0.211,
+        83,
+        pad ? 'RB' : 'K',
+      )
   }
   const mainX = x + width * 0.697
   const buttonWidth = width * 0.303
   const active = profile.seasons.active
-  if (!live) g.button('leaveRecords', 'Title', x, foot, width * 0.18, 83, pad ? 'B' : 'Esc')
+  if (!live) g.button('leaveRecords', tr('Title'), x, foot, width * 0.18, 83, pad ? 'B' : 'Esc')
   if (sheet)
     g.button(
       'rivals',
-      game.showRivals ? 'Race log' : 'Head to head',
+      game.showRivals ? tr('Race log') : tr('Head to head'),
       live ? x : x + width * 0.196,
       foot,
       width * 0.26,
       83,
       pad ? 'X' : 'Tab',
     )
-  if (live) g.button('leaveRecords', 'Bike shop', mainX, foot, buttonWidth, 83, key, true)
-  else if (active) g.button('continueSeason', 'Resume season', mainX, foot, buttonWidth, 83, key, true)
+  if (live) g.button('leaveRecords', tr('Bike shop'), mainX, foot, buttonWidth, 83, key, true)
+  else if (active) g.button('continueSeason', tr('Resume season'), mainX, foot, buttonWidth, 83, key, true)
   else if (!sheet)
-    g.button('play', game.firstPlay ? 'Start game' : 'Start season', mainX, foot, buttonWidth, 83, key, true)
-  else g.button('rematch', 'Run it back', mainX, foot, buttonWidth, 83, key, true)
+    g.button('play', game.firstPlay ? tr('Start game') : tr('Start season'), mainX, foot, buttonWidth, 83, key, true)
+  else g.button('rematch', tr('Run it back'), mainX, foot, buttonWidth, 83, key, true)
 }

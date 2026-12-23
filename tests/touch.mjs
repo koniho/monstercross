@@ -69,13 +69,15 @@ try {
     await tap('play')
     await wait('opening')
     await tap('riders') // Skip the rest of the title exit with a second tap.
-    if (firstPlay) {
-      await wait('race')
-      assert.ok(await page.evaluate(() => game.introTraining && !game.season))
-      await snap('first-ride')
-      await tap('riders')
-    }
     await wait('riders')
+    if (firstPlay) {
+      await tap('startSeason')
+      await wait('welcome')
+      await snap('first-choice')
+      await page.goBack()
+      await wait('riders')
+      assert.ok(await page.evaluate(() => game.firstPlay && !game.season))
+    }
   }
   const fingers = new Map()
   const origins = new Map()

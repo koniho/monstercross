@@ -179,6 +179,7 @@ try {
       assert.match(help, /RESET ALL/)
       assert.doesNotMatch(help, /EXTRA MOTION|CAMERA/i)
       assert.match(help, /\bSPACE\s+HOP\b/i)
+      assert.doesNotMatch(help, /\bR\s+(?:RESTART|RESET)\b/i)
       assert.doesNotMatch(help, /\bL\b/)
       await shot('controls')
       await page.keyboard.press('Escape')
@@ -200,10 +201,6 @@ try {
       assert.doesNotMatch(await printed('title transition', false), /SKIP/i)
       await page.touchscreen.tap(422, 195)
     }
-    await status('Coach Mika. Take it for a spin!')
-    assert.match(await printed('first training', false), /START SEASON/i)
-    await shot('first-training')
-    await pick(90, 87, 'Enter')
     await status('Choose a rider')
     const picker = await printed('rider selection')
     assert.match(picker, /PICK YOUR RIDER/)
@@ -216,6 +213,23 @@ try {
     assert.doesNotMatch(picker, /\b(SPACE|ENTER|ARROW KEYS|LAPS|ALLEY CAT)\b|Cowbell County/i)
     await pick(585, 145, 'ArrowRight')
     await status('Jett')
+    await pick(650, 331, 'j')
+    await status('Coach Mika. Hey, Jett!')
+    assert.match(await printed('first choice'), /Ready to race/i)
+    await shot('first-choice')
+    await pick(482, 309, 'j')
+    await status('Coach Mika. Take it for a spin!')
+    const intro = await printed('first training', false)
+    assert.match(intro, /START SEASON/i)
+    if (!mobile) for (const key of 'WASDJK') assert.ok(intro.split(' ').includes(key), key)
+    await shot('first-training')
+    await page.reload()
+    await page.locator('canvas[tabindex]').waitFor({ timeout: 25000 })
+    await page.locator('#boot').waitFor({ state: 'detached' })
+    await pick(422, 356, 'j')
+    await status('MonsterCross.')
+    await pick(422, 195, 'k')
+    await status('Choose a rider. Jett')
     await pick(493, 331, 't')
     await status('Cowbell County')
     const menu = await printed('stage menu')
@@ -399,60 +413,32 @@ try {
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
       await shot('point')
     }
-    if (mobile) await page.touchscreen.tap(61, 27)
-    else await page.keyboard.press('t')
-    await status('Choose a drill')
-    await shot('drills')
-    if (!mobile) {
-      // Use the public drill menu and Mika's announcements in the
-      // production build. No access to simulation internals here.
-      await page.keyboard.press('ArrowLeft')
-      await status('Hill & descent')
-      await page.keyboard.press('ArrowLeft')
-      await status('Taped turns')
-      await page.keyboard.press('ArrowLeft')
-      await status('Crossed Heart')
-      await page.keyboard.press('j')
-      const cue = 'Coach Mika. Crack a Crossed Heart! '
+    // The old keyboard shortcut and progress counter leave the field live.
+    await pick(49, 26, 't')
+    const freeRide = await printed('free training', false)
+    assert.match(freeRide, /DRILLS/i)
+    assert.doesNotMatch(freeRide, /RETRY|RESTART|PICK A DRILL|TAP A DRILL|CHOOSE A DRILL|\bT\s+DRILLS/i)
+    if (mobile) {
+      await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
+    } else {
+      // Check both boost chords from the normal free-ride start. Use a
+      // fresh visit for each because a completed drill stays checked.
       for (const [hold, tap] of [
         ['k', 'j'],
         ['j', 'k'],
       ]) {
-        await status(cue + 'Press J+K together.')
+        if (hold === 'j') {
+          await page.goto(training)
+          await status('Coach Mika. Take it for a spin!')
+        }
         await page.keyboard.down(hold)
-        await status(cue + 'Hold ' + hold.toUpperCase() + ' and tap ' + tap.toUpperCase())
-        // Let the shoulders or hands settle before boosting, then check
-        // that the stance survives past the initial charge and particles.
         await page.waitForTimeout(300)
         await page.keyboard.press(tap)
         await status('Coach Mika. See you at the fence! Crossed Heart complete')
         await page.waitForTimeout(645)
         await shot(hold === 'k' ? 'carry-boost' : 'sprint-boost')
         await page.keyboard.up(hold)
-        await page.keyboard.press('r')
       }
-      await page.keyboard.press('t')
-      await status('Choose a drill')
-      for (const key of ['ArrowUp', 'ArrowUp', 'ArrowLeft']) await page.keyboard.press(key)
-      await status('Carry & remount')
-      await page.keyboard.press('j')
-      await status('Coach Mika. Bike on your shoulder!')
-      await page.keyboard.down('k')
-      await status('Coach Mika. Run it through!')
-      await page.waitForTimeout(1360)
-      await shot('hurdle')
-      await status('Coach Mika. Back on the bike!')
-      await page.keyboard.up('k')
-    }
-    if (mobile) {
-      await page.touchscreen.tap(232, 260)
-      await status('Coach Mika. Feel the climb!')
-      await shot('hill')
-      await page.touchscreen.tap(61, 27)
-      await status('Choose a drill')
-      await page.touchscreen.tap(232, 213)
-      await status('Coach Mika. First bend goes right!')
-      await shot('turns')
     }
     // This disposable profile has all stages unlocked and an active ride.
     // Reset from Controls, then verify the new career after a full reload.
@@ -482,34 +468,38 @@ try {
     const fresh = await page.evaluate(() => JSON.parse(localStorage.getItem('monstercross.cowbell.v1')))
     assert.equal(fresh.unlocked, 2)
     for (const option of ['steering', 'autoCamera', 'motion']) assert.ok(!(option in fresh))
-    // The gig flyer and mural atlas load at the last shop and in Alley Cat.
-    // Resume a disposable checkpoint before the invitation so we check both.
-    await page.evaluate(() => {
-      const key = 'monstercross.cowbell.v1'
-      const profile = JSON.parse(localStorage.getItem(key))
-      profile.seasons.active = {
-        avatar: 0,
-        category: 0,
-        reverse: false,
-        shop: true,
-        bike: { cash: 0, levels: [0, 0, 0, 0], cans: 0 },
-        results: Array.from({ length: 8 }, () => ({
-          order: [0, 1, 2, 3, 4, 5, 6, 7],
-          times: [90, 91, 92, 93, 94, 95, 96, 97],
-          bestLap: 29,
-          cash: 0,
-        })),
-      }
-      localStorage.setItem(key, JSON.stringify(profile))
-    })
-    await page.goto(site, { timeout: 45000 })
-    await page.locator('canvas[tabindex]').waitFor({ timeout: 25000 })
-    await page.locator('#boot').waitFor({ state: 'detached' })
-    assert.match(await printed('resume'), /RESUME SEASON/)
-    await pick(275, 356, 'j')
+    // Resume disposable checkpoints on either side of CrossVegas.
+    const resume = async (rounds) => {
+      await page.evaluate((rounds) => {
+        const key = 'monstercross.cowbell.v1'
+        const profile = JSON.parse(localStorage.getItem(key))
+        profile.seasons.active = {
+          avatar: 0,
+          category: 0,
+          reverse: false,
+          shop: true,
+          bike: { cash: 0, levels: [0, 0, 0, 0], cans: 0 },
+          results: Array.from({ length: rounds }, () => ({
+            order: [0, 1, 2, 3, 4, 5, 6, 7],
+            times: [90, 91, 92, 93, 94, 95, 96, 97],
+            bestLap: 29,
+            cash: 0,
+          })),
+        }
+        localStorage.setItem(key, JSON.stringify(profile))
+      }, rounds)
+      await page.goto(site, { timeout: 45000 })
+      await page.locator('canvas[tabindex]').waitFor({ timeout: 25000 })
+      await page.locator('#boot').waitFor({ state: 'detached' })
+      assert.match(await printed('resume'), /RESUME SEASON/)
+      await pick(275, 356, 'j')
+    }
+    await resume(7)
     await status('Bike shop.')
-    if (mobile) assert.doesNotMatch(await printed('bike shop', false), /TAP TO BUY/i)
-    await pick(640, 342, 'Enter')
+    const shop = await printed('bike shop', false)
+    assert.match(shop, /CrossVegas/i)
+    if (mobile) assert.doesNotMatch(shop, /TAP TO BUY/i)
+    await resume(8)
     await status('Season celebration at ')
     await pick(764, 358, 'k')
     await status('Alley Cat. NEEKO says')
@@ -520,7 +510,9 @@ try {
     assert.match(await printed('Alley Cat'), /DROPS/)
     await shot('alley-cat')
     for (const url of files.keys()) {
-      if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
+      // The default English page must not download the other five dubs.
+      if (url.endsWith('.mp3')) assert.ok(!loaded.has(url), 'Unrequested language pack ' + url)
+      else if (!url.endsWith('.woff')) assert.ok(loaded.has(url), 'Missing ' + url)
     }
     assert.deepEqual(issues, [])
     console.log(

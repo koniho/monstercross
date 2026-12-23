@@ -57,6 +57,27 @@ function setup(start = 201, speed = 14, track = course) {
   return { r, race, key, tap, frames, hops, keys, profile }
 }
 
+test('R and the left bumper leave touch controls active on the track and in Training', (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: index === 4, value: 0 }))
+  const navigator = { getGamepads: () => [{ connected: true, buttons, axes: [0, 0] }] }
+  Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  for (const track of [course, new TrainingField()]) {
+    const { keys, tap } = setup(0, 0, track)
+    const commands: string[] = []
+    keys.command = (key) => commands.push(key)
+    keys.enableTouch()
+    tap('KeyR')
+    keys.pollPad()
+    assert.deepEqual(commands, [])
+    assert.ok(keys.usingTouch)
+  }
+})
+
 test('Carry is never a free downhill brake. A keyboard or touch lift at speed causes one fall', () => {
   const city = new Course(false, 'alley')
   for (const touch of [false, true])

@@ -26,6 +26,7 @@
     "test:audio": "node tests/audio.mjs",
     "test:touch": "node tests/touch.mjs",
     "test:mobile-rendering": "node tests/mobile-rendering.mjs",
+    "test:localization": "node tests/localization.mjs",
     "test:training": "node tests/training.mjs",
     "test:montrose": "node tests/montrose.mjs",
     "test:vegas": "node tests/vegas.mjs",

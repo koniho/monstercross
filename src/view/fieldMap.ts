@@ -1,8 +1,9 @@
-import { aidStation, cones, fence, fieldExit, planks, practiceHill, sandPit } from '../game/field.ts'
+import { onLanguageChange, tr } from '../i18n/index.ts'
+import { aidStation, cones, fence, fieldExit, fieldStart, planks, practiceHill, sandPit } from '../game/field.ts'
 import { available } from '../game/rider.ts'
 import type { Session } from '../game/session.ts'
-import { drills } from '../game/training.ts'
-import { turnLine, turnTape } from '../game/turns.ts'
+import type { Drill } from '../game/training.ts'
+import { turnLine, turnsStart, turnTape } from '../game/turns.ts'
 import { handupToken } from './handups.ts'
 import { Ink, dark, paper, pink, teal, aqua, gold, muted } from './ink.ts'
 
@@ -11,6 +12,9 @@ import { Ink, dark, paper, pink, teal, aqua, gold, muted } from './ink.ts'
 const halfW = fence.x + 9,
   halfH = fence.z + 9
 let print: HTMLCanvasElement | undefined
+onLanguageChange(() => {
+  print = undefined
+})
 
 function terrain(g: Ink) {
   const { c } = g
@@ -22,7 +26,7 @@ function terrain(g: Ink) {
   g.dots(-x + 1, -z + 1, 51, 62, dark + '99', 2.2, 0.74)
   g.dots(x - 27, 11, 26, 20, aqua + '69', 2.4, 0.79)
   g.line([-x, -z, x, -z, x, z, -x, z], teal, 1, true)
-  for (const cy of [drills[0].z, 18]) g.circle(drills[0].x, cy, 4.8, '#0000', paper + '88', 0.85)
+  for (const cy of [fieldStart.z, 18]) g.circle(fieldStart.x, cy, 4.8, '#0000', paper + '88', 0.85)
   // A long ridge with a checkerboard crest and mirrored climb marks.
   const hill = practiceHill
   c.save()
@@ -78,7 +82,7 @@ function terrain(g: Ink) {
   c.translate(fieldExit.x, fieldExit.z)
   g.line([-3.5, 11, 0, 8, 3.5, 11], gold, 2)
   g.plate(-11, -6, 22, 11, gold, pink, 1.8, 1.2, 1)
-  g.text('EXIT', 0, -0.7, 10.5, dark, 'center', undefined, 17)
+  g.text(tr('EXIT'), 0, -0.7, 10.5, dark, 'center', undefined, 17)
   c.restore()
   for (const item of aidStation()) handupToken(g, item.kind, item.s, item.side, 4.05)
 }
@@ -97,7 +101,19 @@ function mapPrint() {
   return (print = sheet)
 }
 
-export function fieldMap(g: Ink, game: Session, x: number, y: number, width: number, preview?: number) {
+// Mark the actual obstacle when Mika sends the rider across the field.
+// Skills like braking and sprinting can be practised anywhere.
+const tent = aidStation()[1]
+const landmarks: Partial<Record<Drill, { x: number; z: number }>> = {
+  plank: planks[0],
+  double: { x: (planks[1].x + planks[2].x) / 2, z: planks[1].z },
+  sand: { x: (sandPit.start + sandPit.end) / 2, z: sandPit.z },
+  handup: { x: tent.s, z: tent.side },
+  turns: turnsStart,
+  hill: { x: practiceHill.x, z: 0 },
+}
+
+export function fieldMap(g: Ink, game: Session, x: number, y: number, width: number) {
   const { c } = g
   const k = width / (2 * halfW)
   c.save()
@@ -110,8 +126,8 @@ export function fieldMap(g: Ink, game: Session, x: number, y: number, width: num
       g.circle(item.s, item.side, 4.7, dark, muted, 0.7)
       g.line([item.s - 2.5, item.side, item.s - 0.8, item.side + 1.8, item.s + 2.5, item.side - 2], muted, 1.3)
     }
-  // Selecting a drill previews the run-in without moving the live arrow.
-  const d = preview === undefined ? undefined : drills[preview]
+  const next = game.race.training!.nextDrill
+  const d = next && landmarks[next]
   if (d && Math.hypot(d.x - rider.position, d.z - rider.side) > 13) {
     for (const dx of [-1, 1])
       for (const dy of [-1, 1]) {
@@ -122,7 +138,6 @@ export function fieldMap(g: Ink, game: Session, x: number, y: number, width: num
   }
   c.translate(rider.position, rider.side)
   c.rotate(rider.yaw)
-  if (game.screen === 'drills') c.scale(0.84, 0.84)
   c.lineJoin = 'round'
   const arrow = [7, 0, -5.3, 5.3, -3.7, 0, -5.3, -5.3]
   g.poly(arrow, dark, paper, 4.1)

@@ -1,4 +1,5 @@
-import { preview, type Preview } from '../game/preview.ts'
+import { tr } from '../i18n/index.ts'
+import { preview, previewArrow, type Preview } from '../game/preview.ts'
 import type { Session } from '../game/session.ts'
 import { clearsNeeded, trainingStage } from '../game/profile.ts'
 import { stageCards, stageColumns } from '../game/selection.ts'
@@ -39,7 +40,7 @@ function elevation(
   c.save()
   c.translate(x, y + 0.12 * width)
   c.scale(width / 176, width / 176)
-  g.label(lapMetres + ' m / lap', 0, 0, 23, ink, 'left', 92)
+  g.label(lapMetres + ' m / ' + tr('LAP').toLowerCase(), 0, 0, 23, ink, 'left', 92)
   g.poly([97, 7, 107, -8, 111, -1, 117, -11, 127, 7], color)
   g.label(peak + ' m', 177, 0, 23, ink, 'right', 45)
   c.restore()
@@ -65,7 +66,7 @@ function lockedRoute(g: Ink, index: number, x: number, y: number, width: number,
   c.scale(size, size)
   g.panel(-77, -24, 154, 48, dark, 6, '#e3d8c7', 5)
   padlock(g, -45, 0, paper)
-  g.text('Locked', 19, 0, 36, paper, 'center', titleFont, 88)
+  g.text(tr('Locked'), 19, 0, 36, paper, 'center', titleFont, 88)
   c.restore()
 }
 
@@ -106,14 +107,11 @@ function map(g: Ink, index: number, x: number, y: number, size: number, reversed
   g.line(path, raceStages[index].color, index === alleyStage ? 2.4 : 4.4, true)
   for (const cut of track.cuts) g.line(cut, paper, 1.45)
   markings(g, track, false)
-  const sign = reversed ? -1 : 1
-  const count = path.length / 2
   for (let i = 0; i < 3; i++) {
-    const k = ((Math.floor(count * (i / 3 + beat)) * sign + 2 * count) % count) * 2
-    const next = (k + 4 * sign + path.length) % path.length
+    const arrow = previewArrow(track, i / 3 + beat, reversed)
     c.save()
-    c.translate(path[k], path[k + 1])
-    c.rotate(Math.atan2(path[next + 1] - path[k + 1], path[next] - path[k]))
+    c.translate(arrow.x, arrow.y)
+    c.rotate(arrow.angle)
     g.poly([6, 0, -4.8, 5, -2, 0, -4.8, -5], paper, dark, 2.5)
     c.restore()
   }
@@ -139,17 +137,25 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
     practice || game.locked
       ? ''
       : record.lap
-        ? 'Best lap  ' + duration(record.lap) + '    /    Race  ' + duration(record.race)
-        : raceStages[index].tip
+        ? tr('Best lap  {lap}    /    Race  {time}', { lap: duration(record.lap), time: duration(record.race) })
+        : tr(raceStages[index].tip)
   g.rect(0, 0, w, h, paper)
   mesh(g, false)
   g.checkers(x + 6, y - 35, Math.floor(span / 11), 11, pink)
-  g.headline('CHOOSE A STAGE', x + 7, y - 89, 76, 544)
+  g.headline(tr('CHOOSE A STAGE'), x + 7, y - 89, 76, 544)
   if (!touch)
-    g.label(pad ? 'D-pad  /  Select' : 'Arrow keys  /  Select', x + span - 260, y - 86, 25, dark, 'right', 260)
+    g.label(
+      pad ? tr('D-pad  /  Select') : tr('Arrow keys  /  Select'),
+      x + span - 260,
+      y - 86,
+      25,
+      dark,
+      'right',
+      260,
+    )
   // Leave a thumb-sized target above the checks even on short screens.
   const backH = touch ? 90 : 57
-  g.button('back', 'Back', x + span - 214, y - (87.5 + backH / 2), 201, backH, pad ? 'B' : 'Esc')
+  g.button('back', tr('Back'), x + span - 214, y - (87.5 + backH / 2), 201, backH, pad ? 'B' : 'Esc')
   for (const { id: i, col, row, round } of stageCards) {
     const field = i === trainingStage
     const alley = i === alleyStage
@@ -172,33 +178,43 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
       g.c.save()
       g.c.translate(center, b + ht * 0.78)
       g.c.rotate(-0.055)
-      g.text('GET', 0, -20, 39, teal, 'center')
-      g.text('TRAINED', 0, 20, 52, chosen ? gold : paper, 'center', titleFont, width * 0.82)
+      const [top, ...bottom] = tr('GET TRAINED').split(' ')
+      g.text(top, 0, -20, 39, teal, 'center', titleFont, width * 0.82)
+      g.text(bottom.join(' '), 0, 20, 52, chosen ? gold : paper, 'center', titleFont, width * 0.82)
       g.c.restore()
       continue
     }
     const text = locked ? '#494240' : paper
-    const region = stage.region + (!locked && flip ? ' / Reverse' : '')
-    const motion = chosen && game.profile.motion ? (game.clock * 0.18) % 1 : 0
+    const region = stage.region + (!locked && flip ? ' / ' + tr('Reverse') : '')
+    // Alley Cat's taller card displays roughly twice as much road in pixels.
+    const motion = chosen && game.profile.motion ? (game.clock * (alley ? 0.09 : 0.18)) % 1 : 0
     if (alley) {
       const accent = locked ? '#766d65' : teal
       const artSize = Math.min(width * 0.76, ht * 0.33)
       g.panel(center - width * 0.31, b + 17, width * 0.62, 37, locked ? '#a69d94' : pink, 7)
-      g.label('BONUS', center, b + 35, 29, locked ? dark : paper, 'center', width * 0.5)
+      g.label(tr('BONUS'), center, b + 35, 29, locked ? dark : paper, 'center', width * 0.5)
       alleyBadge(g, center, b + ht * 0.3, artSize, beat, locked)
       g.text(stage.name, center, b + ht * 0.525, 58, chosen ? gold : text, 'center', titleFont, width * 0.84)
       g.label(region, center, b + ht * 0.607, 25, text, 'center', width - 35)
       const cy = b + ht * 0.76
       if (locked) lockedRoute(g, i, center, cy, width * 0.87, 0.89)
       else map(g, i, center, cy, Math.min(width, ht * 0.41), flip, motion)
-      g.label('1 LAP  /  ' + preview(i).lapMetres + ' M', center, b + ht - 31, 29, accent, 'center', width * 0.8)
+      g.label(
+        tr('1 LAP  /  {distance} M', { distance: preview(i).lapMetres }),
+        center,
+        b + ht - 31,
+        29,
+        accent,
+        'center',
+        width * 0.8,
+      )
       continue
     }
     if (round) {
       g.text('0' + round, a + 29, b + 30, 32, locked ? '#736b67' : stage.color, 'center', titleFont, 28)
       g.text(stage.name, a + 51, b + 30, 36, chosen ? gold : text, 'left', titleFont, width - 64)
     } else g.text(stage.name, center, b + 30, 36, chosen ? gold : text, 'center', titleFont, width - 31)
-    g.label((round ? '' : 'Extra / ') + region, center, b + 63, 25, text, 'center', width - 35)
+    g.label((round ? '' : tr('Extra') + ' / ') + region, center, b + 63, 25, text, 'center', width - 35)
     const cy = b + ht * 0.51
     if (locked) {
       lockedRoute(g, i, center, cy, width * 0.59, 0.89)
@@ -215,7 +231,7 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   }
   const footer = y + height
   tear(g, w, h, footer + 4, false)
-  const status = practice ? 'Train' : game.profile.shopDue ? 'Bike shop' : 'Start race'
+  const status = practice ? tr('Train') : game.profile.shopDue ? tr('Bike shop') : tr('Start race')
   if (timer) g.label(timer, x + 19, footer + 61, 30, paper, 'left', 548)
   const buttonY = footer + 23
   const buttonH = 74
@@ -224,7 +240,7 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   if (game.locked) {
     const remaining = clearsNeeded(game.profile, index)
     g.label(
-      remaining + (remaining === 1 ? ' more clear' : ' more clears'),
+      tr(remaining === 1 ? '{count} more clear' : '{count} more clears', { count: remaining }),
       x + span - 274,
       buttonY + buttonH / 2,
       40,
@@ -236,12 +252,12 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   if (!practice && !game.reverseUnlocked) {
     const center = toggleX + toggleW / 2
     padlock(g, center - 76, buttonY + 17, gold)
-    g.text('Reverse', center + 19, buttonY + 18, 40, gold, 'center', titleFont)
-    g.label('Finish a season', center, buttonY + 58, 30, paper, 'center', toggleW)
+    g.text(tr('Reverse'), center + 19, buttonY + 18, 40, gold, 'center', titleFont)
+    g.label(tr('Finish a season'), center, buttonY + 58, 30, paper, 'center', toggleW)
   } else if (!practice)
     g.button(
       'direction',
-      game.reversed ? 'Forward' : 'Reverse',
+      game.reversed ? tr('Forward') : tr('Reverse'),
       toggleX,
       buttonY,
       toggleW,

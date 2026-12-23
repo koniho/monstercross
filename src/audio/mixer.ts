@@ -429,6 +429,13 @@ export class Mixer {
     return { line, voice, level }
   }
 
+  stopSpeech() {
+    if (!this.ctx) return
+    for (const current of [this.caller, this.reply, this.chatter]) current?.voice.stop()
+    this.caller = this.reply = this.chatter = undefined
+    this.stands.stop()
+  }
+
   private riderVoices(live: boolean) {
     const audible = live && this.ctx!.state === 'running'
     const party =
@@ -493,6 +500,7 @@ export class Mixer {
       !postRide &&
       (screen === 'title' ||
         screen === 'opening' ||
+        screen === 'welcome' ||
         screen === 'riders' ||
         screen === 'stages' ||
         screen === 'records' ||
@@ -509,7 +517,7 @@ export class Mixer {
 
     if (riding && race.phase !== 'ready') {
       if (!this.score.playing) this.score.start()
-      const underWhistle = (!race.course.practice || race.training?.station === 'pedal') && race.time < 0.42
+      const underWhistle = !race.course.practice && race.time < 0.42
       this.score.level(underWhistle ? 0.066 : race.phase === 'coast' ? 0.17 : 0.263, underWhistle ? 0.035 : 0.16)
     } else if (this.score.playing) this.score.stop()
     if (!live || !p.sfx || screen !== 'race') return

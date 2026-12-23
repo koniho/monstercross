@@ -109,11 +109,9 @@ test('On both Montrose lines, skill rewards pedalling but deep sand and coasting
   }
 })
 
-test('A retry with Mika keeps the earlier tap cue and the player’s purchased technique', () => {
+test('Training keeps the earlier tap cue and the player’s purchased technique', () => {
   const race = new Race(new TrainingField(), build(5), 42)
   const stock = new Race(new TrainingField(), build(0), 42)
-  race.lineUp('carry')
-  race.lineUp('sand')
   assert.equal(race.player.skills, 5)
   assert.equal(race.riders[1].skills, 0)
   stock.player.speed = race.player.speed = 14

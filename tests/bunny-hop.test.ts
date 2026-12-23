@@ -41,8 +41,7 @@ function wheel(r: Rider, axle: number) {
 
 test('The front lifts off a planted rear tyre, the bars push out, and rear contact leads the compression', () => {
   const race = new Race(field, freshProfile(), 1599)
-  race.lineUp('plank')
-  Object.assign(race.player, { speed: 15, position: -3.2, spin: 2.76 })
+  Object.assign(race.player, { speed: 15, position: -3.2, side: 0, spin: 2.76 })
   const frames: Rider[] = []
   for (let i = 0; i < 160; ++i) {
     frames.push({ ...race.player })
@@ -74,7 +73,6 @@ test('A clean tap at the lip clears both rail corners in either direction, inclu
       [12, 6],
     ]) {
       const race = new Race(field, freshProfile(), 5)
-      race.lineUp('plank')
       const r = race.player
       const yaw = sign === 1 ? 0 : Math.PI
       Object.assign(r, { speed, position: planks[0].x - sign * (contactLead + gap), side: 0, yaw, travelYaw: yaw })

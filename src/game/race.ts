@@ -1,6 +1,7 @@
 import { aidStation, fence } from './field.ts'
+import { tr } from '../i18n/index.ts'
 import { Traffic } from './traffic.ts'
-import { Training, type Drill } from './training.ts'
+import { Training } from './training.ts'
 import { Photographer } from './photographer.ts'
 import { photoSpots } from './photos.ts'
 import { Course, type Weather } from './course.ts'
@@ -154,8 +155,7 @@ export class Race {
     if (course.field) {
       this.weather = 'Clear'
       this.supplies = [aidStation()]
-      this.training = new Training()
-      this.training.reset(this.player, this.items)
+      this.training = new Training(this.player)
       this.riders.push(this.training.coach)
     } else this.supplies = Array.from({ length: course.laps }, (_, lap) => supplies(course, lap))
     if (course.practice) this.phase = 'running'
@@ -189,7 +189,7 @@ export class Race {
     return roster[this.riders[id].avatar]
   }
   name(id: number) {
-    return id ? this.kit(id).name : 'You'
+    return id ? this.kit(id).name : tr('You')
   }
 
   emit = (kind: RaceEvent, rider: number, value = 0) => {
@@ -203,21 +203,6 @@ export class Race {
       if (this.player.finish ? r.finish && r.finish < this.player.finish : r.position > this.player.position) rank++
     }
     return rank
-  }
-
-  // Free riding begins immediately. Selecting the pedal drill explicitly
-  // lets the rider rehearse the same whistle and first stroke as a race.
-  lineUp(drill?: Drill) {
-    if (!this.training) return
-    // Free riding keeps the lines from earlier passes. Lining up for
-    // a fresh drill resets both the visible ruts and their grip.
-    this.mud.clear()
-    this.training.reset(this.player, this.items, drill)
-    this.phase = drill === 'pedal' ? 'ready' : 'running'
-    this.player.launched = this.phase === 'running'
-    this.launch = undefined
-    this.time = this.waiting = 0
-    this.events.length = 0
   }
 
   private launchPlayer(keys: Controls) {
@@ -259,11 +244,6 @@ export class Race {
       for (const item of row) if (item.cooldown > 0) item.cooldown = Math.max(0, item.cooldown - STEP)
     if (this.training) {
       const r = this.player
-      if (!r.launched) {
-        const first = this.launchPlayer(keys)
-        if (!first) return
-        keys = first
-      }
       const { position, side, yaw, steer, speed } = r
       const start = this.events.length
       if (!r.jump && Math.abs(position - r.passedBoard) > 2.65) {

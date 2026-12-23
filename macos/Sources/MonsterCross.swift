@@ -29,6 +29,7 @@ private struct GameView: NSViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
+        configuration.userContentController.add(context.coordinator, name: "recoveryLabels")
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.monsterCrossMac = true",
             injectionTime: .atDocumentStart,
@@ -58,9 +59,19 @@ private struct GameView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let game = Bundle.main.url(forResource: "MonsterCross", withExtension: "html")!
         private var lastRecovery = Date.distantPast
+        private var recovery = (title: "MonsterCross couldn’t restart the game.", retry: "Try Again", close: "Close")
+
+        // Keep a copy in the host. A terminated web process can't translate its own alert.
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "recoveryLabels", message.frameInfo.isMainFrame,
+                  let strings = message.body as? [String: String],
+                  let title = strings["title"], let retry = strings["retry"], let close = strings["close"]
+            else { return }
+            recovery = (title, retry, close)
+        }
 
         func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
             view.window?.makeFirstResponder(view)
@@ -75,9 +86,9 @@ private struct GameView: NSViewRepresentable {
             }
             guard let window = view.window, window.attachedSheet == nil else { return }
             let alert = NSAlert()
-            alert.messageText = "MonsterCross couldn’t restart the game."
-            alert.addButton(withTitle: "Try Again")
-            alert.addButton(withTitle: "Close")
+            alert.messageText = recovery.title
+            alert.addButton(withTitle: recovery.retry)
+            alert.addButton(withTitle: recovery.close)
             alert.beginSheetModal(for: window) { [weak view] choice in
                 if choice == .alertFirstButtonReturn {
                     view?.loadFileURL(self.game, allowingReadAccessTo: self.game)

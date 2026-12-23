@@ -5,6 +5,8 @@ import { clamp, randomSource, smooth } from '../game/math.ts'
 import type { Race } from '../game/race.ts'
 import type { RaceEvent } from '../game/rider.ts'
 
+const racingCallGain = 10 ** (1 / 20) // +1 dB over the grid once the race music starts.
+
 // The camera stays above the course. Wind, chatter and the two banks of
 // spectators run continuously, even across a new grid or a trip to the shop.
 export class Stands {
@@ -109,7 +111,8 @@ export class Stands {
     this.side *= -1
     const pan = x / 121 + this.side * (0.1 + this.random() * 0.15)
     const level = 0.44 + 0.069 * (z / 26) + this.random() * 0.061
-    this.voice = this.sound('heckles', level, pan, rate, from, duration)
+    const gain = race.phase === 'running' ? level * racingCallGain : level
+    this.voice = this.sound('heckles', gain, pan, rate, from, duration)
     this.voiceEnd = time + duration / rate
     this.nextCall = this.voiceEnd + (sprint ? 0.56 : 2.36 + this.random() * 2.03)
     this.pending = undefined

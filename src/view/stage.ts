@@ -1,3 +1,4 @@
+import { locale, tr, onLanguageChange } from '../i18n/index.ts'
 import type { Film, PhotoSpot } from '../game/photos.ts'
 import { TracksideCamera, frameRiders } from './trackside.ts'
 import { sandBarn } from './jingle.ts'
@@ -156,7 +157,13 @@ export class Stage {
     renderer.autoClear = false
     renderer.info.autoReset = false
     renderer.domElement.tabIndex = 0
-    renderer.domElement.setAttribute('aria-label', 'MonsterCross. J to start, H for controls. Play in landscape.')
+    const describe = () =>
+      renderer.domElement.setAttribute(
+        'aria-label',
+        tr('MonsterCross. J to start, H for controls. Play in landscape.'),
+      )
+    describe()
+    onLanguageChange(describe)
     // The opaque race image has a spare alpha channel. Preserve rider
     // coverage there for the wide camera without a second geometry pass.
     this.peloton.material.defines = { ...this.peloton.material.defines, RIDER_MASK: 1 }
@@ -195,8 +202,10 @@ export class Stage {
   }
   // Post-race screens draw their own scene, so the old venue can be
   // recycled in place. Yield between chunks so the podium stays interactive.
+  private signLanguage = locale()
+
   preload(course: Course) {
-    if (course !== this.course) this.assembling = this.buildCourse(course)
+    if (course !== this.course || this.signLanguage !== locale()) this.assembling = this.buildCourse(course)
     if (!this.assembling) return
     const until = performance.now() + 4
     while (!this.assembling.next().done) {
@@ -255,6 +264,7 @@ export class Stage {
     this.bridges = []
     this.signs.dispose()
     this.course = course
+    this.signLanguage = locale()
     const b = (this.venue = new Batch()),
       signs = (this.signs = new Signs())
     b.spatial = this.touch || course.alley
@@ -375,7 +385,7 @@ export class Stage {
     this.renderer.info.reset()
     this.renderer.clear()
     // Direct starts and fast shoppers finish any remaining slices here.
-    if (race.course !== this.course) this.assembling = this.buildCourse(race.course)
+    if (race.course !== this.course || this.signLanguage !== locale()) this.assembling = this.buildCourse(race.course)
     if (this.assembling) {
       complete(this.assembling)
       this.assembling = undefined

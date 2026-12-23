@@ -1,5 +1,6 @@
 // Keep the original recordings inside the game in both editions. The
 // browser can decode these data URLs without requesting any audio files.
+import { locale } from '../i18n/index.ts'
 import theme from './assets/Monstercross.mp3?inline'
 import race from './assets/Tire_Treads_and_Teeth.mp3?inline'
 import results from './assets/databend-liquid-dnb-jungle-gaming-549761.mp3?inline'
@@ -50,7 +51,19 @@ const loops = { theme: [0.054, 68.054], race: [0.054, 64.054], results: [0, 84.1
 export type LoopName = keyof typeof loops | 'rail' | 'field' | 'cheer' | 'jeer' | 'city'
 const musical = (name: Recording): name is keyof typeof loops => Object.hasOwn(loops, name)
 
-export async function loadRecordings(sounds: Recordings) {
+// Web builds fetch only the selected dub. The portable edition embeds
+// these same URLs as data, and Capacitor serves them from the app bundle.
+const dubs = import.meta.glob<string>('./assets/*/*.mp3', { query: '?url', import: 'default', eager: true })
+const spoken = ['banter', 'heckles', 'gestures', 'chatter'] as const
+const pending = new WeakMap<Recordings, AbortController>()
+
+export async function loadRecordings(sounds: Recordings, voicesOnly = false) {
+  const language = locale()
+  pending.get(sounds)?.abort()
+  const request = new AbortController()
+  pending.set(sounds, request)
+  for (const name of spoken) delete sounds[name]
+
   if (!window.OfflineAudioContext || !window.AudioContext) return
   let decoder: OfflineAudioContext
   try {
@@ -68,12 +81,19 @@ export async function loadRecordings(sounds: Recordings) {
     voices = decoder
   }
   await Promise.all(
-    (Object.keys(urls) as Recording[]).map(async (name) => {
+    (voicesOnly ? spoken : (Object.keys(urls) as Recording[])).map(async (name) => {
+      const speech = spoken.some((track) => name === track)
+      const url = !speech || language === 'en' ? urls[name] : dubs['./assets/' + language + '/' + name + '.mp3']
+      const signal = speech ? request.signal : undefined
       try {
-        const response = await fetch(urls[name])
+        if (!url) throw new Error('Missing voice reel for ' + language)
+        const response = await fetch(url, { signal })
         if (!response.ok) throw new Error(response.statusText)
-        const speech = name === 'chatter' || name === 'gestures' || name === 'chuckles'
-        const buffer = await (speech ? voices : decoder).decodeAudioData(await response.arrayBuffer())
+        const small = name === 'chatter' || name === 'gestures' || name === 'chuckles'
+        const buffer = await (small ? voices : decoder).decodeAudioData(await response.arrayBuffer())
+        // decodeAudioData doesn't accept an AbortSignal. A slow first
+        // decode must never replace a later language selection.
+        if (signal?.aborted) return
         if (musical(name)) {
           // Soften the last few milliseconds of the tail at the loop splice.
           const end = Math.round(loops[name][1] * buffer.sampleRate)
@@ -85,7 +105,7 @@ export async function loadRecordings(sounds: Recordings) {
         }
         sounds[name] = buffer
       } catch (error) {
-        console.warn('Could not load MonsterCross audio', name, error)
+        if (!signal?.aborted) console.warn('Could not load MonsterCross audio', name, error)
       }
     }),
   )

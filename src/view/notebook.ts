@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type { Photograph } from '../game/album.ts'
 import { Course } from '../game/course.ts'
 import { stages } from '../game/stages.ts'
@@ -20,7 +21,7 @@ function hand(c: Ctx, word: string, x: number, y: number, height: number, width:
   c.save()
   c.translate(x, y)
   c.rotate(-0.022)
-  c.font = height + 'px "MonsterCross Ballpoint"'
+  c.font = height + 'px "MonsterCross Ballpoint", Bangers, sans-serif'
   c.fillStyle = color
   c.textBaseline = 'middle'
   c.textAlign = 'center'
@@ -36,8 +37,8 @@ function header(g: Ink, x: number, y: number, single: boolean) {
   if (single) c.scale(1.1, 1.1)
   g.poly([-240, -15, 213, -17, 232, 21, -249, 32], gold + 'a6')
   g.poly([-247, -10, 218, -22, 237, 28, -243, 19], gold + 'a1')
-  g.text('PALMARÈS', 4, 3, 99, pink + 'b8', 'center', flyerFont, 486)
-  g.text('PALMARÈS', 0, 0, 99, black, 'center', flyerFont, 486)
+  g.text(tr('PALMARÈS'), 4, 3, 99, pink + 'b8', 'center', flyerFont, 486)
+  g.text(tr('PALMARÈS'), 0, 0, 99, black, 'center', flyerFont, 486)
   g.line([-232, 51, -124, 46, 138, 47, 223, 43, 170, 50], red, 3.4)
   g.line([-222, 56, -164, 52, 155, 47, 238, 50], red, 1.65)
   c.restore()
@@ -264,8 +265,8 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
   if (photo) {
     if (count > 1) hit('holdPrint', right, cy, size * 1.07, size * 1.21)
     mount(c, photo, right, cy, size)
-    hand(c, album.note, right, single ? 283 : 293, single ? 41 : 35, size + 14)
-    const lap = 'Lap ' + photo.lap + (photo.reverse ? '  /  Reverse' : '')
+    hand(c, tr(album.note), right, single ? 283 : 293, single ? 41 : 35, size + 14)
+    const lap = tr('Lap {n}', { n: photo.lap }) + (photo.reverse ? '  /  ' + tr('Reverse') : '')
     c.save()
     c.translate(right + size / 2 + 31, cy)
     c.rotate(Math.PI / 2 - 0.032)
@@ -275,7 +276,7 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
     c.strokeRect(-stamp / 2, -20, stamp, 40)
     g.label(lap, 0, -2, 26, red, 'center', stamp - 16)
     c.restore()
-    if (album.temporary) g.label('This session only', left, single ? 343 : 104, single ? 28 : 22, red, 'center')
+    if (album.temporary) g.label(tr('This session only'), left, single ? 343 : 104, single ? 28 : 22, red, 'center')
   } else {
     c.save()
     c.translate(right, cy)
@@ -290,7 +291,7 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
     if (single) doodle(g, right, cy - 100, 1.02)
     hand(
       c,
-      album.loading ? 'Developing...' : album.error || 'No photos yet',
+      album.loading ? tr('Developing...') : album.error ? tr(album.error) : tr('No photos yet'),
       right,
       cy + (single ? 100 : -15),
       58,
@@ -298,7 +299,7 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
     )
     if (!album.loading && !album.error)
       g.label(
-        'Finish a race and save a shot',
+        tr('Finish a race and save a shot'),
         right,
         cy + (single ? 158 : 47),
         single ? 34 : 27,
@@ -360,13 +361,13 @@ function content(g: Ink, game: Session, single: boolean, k: number) {
   }
   label(
     'closePhotos',
-    'Back',
+    tr('Back'),
     input.usingPad ? 'B' : 'Esc',
     photo ? left - (single ? 156 : 137) : left,
     single ? 222 : 181,
   )
   if (photo)
-    label('download', 'Download', input.usingPad ? 'A' : 'Enter', left + (single ? 122 : 101), single ? 297 : 268)
+    label('download', tr('Download'), input.usingPad ? 'A' : 'Enter', left + (single ? 122 : 101), single ? 297 : 268)
   if (photo)
     turn(g, single, age / 0.385, game.albumDirection, () => {
       const previous = game.albumDirection > 0

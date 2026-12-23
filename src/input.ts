@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.ts'
 import { upcomingGap } from './game/barriers.ts'
 import type { Race } from './game/race.ts'
 import { bindingKeys, type Binding, type Bindings, type Profile } from './game/profile.ts'
@@ -35,6 +36,7 @@ const shortcuts = [
   'Escape',
   'KeyP',
   'KeyH',
+  'KeyI',
   'KeyT',
   'KeyF',
   'KeyR',
@@ -120,7 +122,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
       if (!this.remapping && (e.code === 'KeyC' || (e.code === 'Space' && !this.racing))) return
-      if (this.racing && e.code === 'KeyL') return
+      if (this.racing && (e.code === 'KeyL' || e.code === 'KeyR')) return
       if (!e.repeat) this.unlock()
       const binding = this.getBinding(e.code)
       if (!this.remapping && !binding && !shortcuts.includes(e.code) && !(e.code === 'Tab' && this.tabSelects)) return
@@ -173,7 +175,7 @@ export class Input {
   }
   label(k: Binding | 'jump') {
     if (this.usingPad) return padNames[k]
-    if (this.usingTouch) return touchNames[k]
+    if (this.usingTouch) return tr(touchNames[k])
     if (k === 'boost') return boostChord(this.bindings)
     if (k === 'jump' && this.useSpace) return 'Space'
     return keyName(this.bindings[k === 'jump' ? 'sprint' : k])
@@ -250,7 +252,7 @@ export class Input {
     button('PadA', active(0), 'action')
     button('PadX', active(2), 'boost')
     button('PadB', active(1), 'carry')
-    button('PadLB', active(4))
+    if (!this.racing) button('PadLB', active(4))
     button('PadRB', active(5))
     button('PadRT', active(7), 'pedal')
     button('PadLT', active(6), 'brake')

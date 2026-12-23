@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type { Session } from '../game/session.ts'
 import { catUp, categories, scoreSeason } from '../game/season.ts'
 import { raceStages } from '../game/stages.ts'
@@ -28,13 +29,13 @@ function headline(g: Ink, game: Session, layout: PodiumLayout) {
   const result = game.result!
   const place = result.displayOrder.indexOf(0) + 1
   const message = result.bonus
-    ? 'CUP CHAMP!'
+    ? tr('CUP CHAMP!')
     : result.cupOver
-      ? ordinal(place) + ' IN CUP!'
+      ? tr('{place} IN CUP!', { place: ordinal(place) })
       : place === 1
-        ? 'VICTORY!'
-        : ordinal(place) + ' PLACE!'
-  const event = game.unranked ? 'Tuning run' : course.event.name + (course.reverse ? '  /  Reverse' : '')
+        ? tr('VICTORY!')
+        : tr('{place} PLACE!', { place: ordinal(place) })
+  const event = game.unranked ? tr('Tuning run') : course.event.name + (course.reverse ? '  /  ' + tr('Reverse') : '')
   const size = Math.min(heading * 0.59, stand.w * 0.16)
   const span = Math.min(stand.w * 0.81, size * 6.75)
   const ribbon = Math.min(span * 0.91, size * (course.reverse ? 5.2 : 3.65))
@@ -86,14 +87,16 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
   const kind = game.season
     ? race.course.alley
       ? 'Alley Cat'
-      : 'Round ' + season!.rounds.length + ' / 8'
+      : tr('Round {n} / {total}', { n: season!.rounds.length, total: 8 })
     : result.cupOver
-      ? 'Cup standings'
-      : 'Race results'
-  g.text(kind, w * 0.052, h * 0.06, head, gold, 'left', titleFont, w * 0.54)
-  g.label(result.cupOver ? 'Final race' : 'Time', time, h * 0.069, mw * 0.74, paper, 'right', w * 0.165)
+      ? tr('Cup standings')
+      : tr('Race results')
+  // Keep separate space for both headings, even when a translation
+  // uses the full width of the points column.
+  g.text(kind, w * 0.052, h * 0.06, head, gold, 'left', titleFont, w * 0.51)
+  g.label(result.cupOver ? tr('Final race') : tr('Time'), w * 0.741, h * 0.069, mw * 0.74, paper, 'right', w * 0.158)
   g.label(
-    race.course.alley ? 'Drops' : result.single ? 'Best lap' : season ? 'Total pts' : 'Cup pts',
+    race.course.alley ? tr('DROPS') : result.single ? tr('Best lap') : season ? tr('Total pts') : tr('Cup pts'),
     pts,
     h * 0.069,
     mw * 0.74,
@@ -132,15 +135,15 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
   const prize = result.purse + result.cash + result.bonus
   g.line([a, h * 0.782, b, h * 0.778], teal, 2)
   if (!game.unranked) {
-    g.label('Prize  /  ' + ordinal(result.rank + 1), a, h * 0.819, mw * 0.82, paper)
+    g.label(tr('Prize  /  {place}', { place: ordinal(result.rank + 1) }), a, h * 0.819, mw * 0.82, paper)
     g.label(money(result.purse), b, h * 0.819, mw * 0.88, aqua, 'right')
     const extras = race.course.vegas
-      ? 'Handups + race bonuses'
-      : 'Handups + holeshot' + (result.bonus ? ' + cup' : '')
+      ? tr('Handups + race bonuses')
+      : tr(result.bonus ? 'Handups + holeshot + cup' : 'Handups + holeshot')
     g.label(extras, a, h * 0.873, mw * 0.82, paper, 'left', w * 0.66)
     g.label(money(result.cash + result.bonus), b, h * 0.873, mw * 0.88, aqua, 'right')
   }
-  g.text(game.unranked ? 'Unranked' : 'Earned', a, h * 0.938, head * 0.86, gold)
+  g.text(game.unranked ? tr('Unranked') : tr('Earned'), a, h * 0.938, head * 0.86, gold)
   g.text(money(game.unranked ? 0 : prize), b, h * 0.938, head, gold, 'right')
   c.restore()
 }
@@ -159,8 +162,8 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
   if (tall) {
     g.label(
       unlocked
-        ? 'Unlocked   /   ' + unlocked
-        : 'Your best lap    ' + best + (game.result?.personalBest ? '    New best!' : ''),
+        ? tr('Unlocked') + '   /   ' + unlocked
+        : tr('Your best lap') + '    ' + best + (game.result?.personalBest ? '    ' + tr('New best!') : ''),
       w / 2,
       foot + depth * 0.192,
       Math.min(w * 0.047, depth * 0.18),
@@ -176,25 +179,35 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
     const stats =
       run && scoring
         ? [
-            [categories[run.category], ordinal(scoring.place) + '  /  ' + scoring.scores[0] + ' pts'],
+            [
+              tr(categories[run.category]),
+              ordinal(scoring.place) + '  /  ' + tr('{count} pts', { count: scoring.scores[0] }),
+            ],
             game.race.course.alley
-              ? ['Unsanctioned', 'Cash only']
+              ? [tr('Unsanctioned'), tr('Cash only')]
               : run.category === categories.length - 1
-                ? ['Leader', game.race.name(scoring.order[0])]
-                : ['Cat Up', need! > 0 ? need + (game.seasonOver ? ' pts short' : ' pts left') : 'Target hit!'],
-            game.seasonOver ? ['Final race', duration(game.race.player.finish)] : ['Next up', game.event.name],
+                ? [tr('Leader'), game.race.name(scoring.order[0])]
+                : [
+                    tr('Cat Up'),
+                    need! > 0
+                      ? tr(game.seasonOver ? '{count} pts short' : '{count} pts left', { count: need! })
+                      : tr('Target hit!'),
+                  ],
+            game.seasonOver
+              ? [tr('Final race'), duration(game.race.player.finish)]
+              : [tr('Next up'), game.event.name],
           ]
         : [
             [
-              'Holeshot',
+              tr('Holeshot'),
               game.race.holeshot < 0 ? '-' : game.race.name(game.race.holeshot) + (game.unranked ? '' : '  +$50'),
             ],
             unlocked
-              ? ['Unlocked', unlocked]
+              ? [tr('Unlocked'), unlocked]
               : winner
-                ? ['Fastest lap', game.race.name(winner) + '  ' + duration(lap[winner])]
-                : ['Race time', duration(game.race.player.finish)],
-            [game.result!.personalBest ? 'New best lap' : winner ? 'Your best lap' : 'Fastest lap', best],
+                ? [tr('Fastest lap'), game.race.name(winner) + '  ' + duration(lap[winner])]
+                : [tr('Race time'), duration(game.race.player.finish)],
+            [game.result!.personalBest ? tr('New best lap') : winner ? tr('Your best lap') : tr('Fastest lap'), best],
           ]
     stats.forEach(([title, value], i) => {
       const x = margin + ((i + 0.5) * span) / 3

@@ -1,3 +1,4 @@
+import { startLanguage, onLanguageChange, tr } from './i18n/index.ts'
 import '@fontsource/bangers/latin-400.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow/latin-700.css'
@@ -22,6 +23,8 @@ import { pauseOnBack } from './view/navigation.ts'
 import { installApplePrivacy } from './view/applePrivacy.ts'
 
 async function start() {
+  startLanguage()
+  document.getElementById('boot')!.setAttribute('aria-label', tr('Loading MonsterCross'))
   const native = import.meta.env.MODE === 'native'
   if (!native) landscapePrompt()
   // The first playable frame only depends on the artwork and lettering.
@@ -44,6 +47,18 @@ async function start() {
     Capacitor?: CapacitorGlobal
     monsterCrossMac?: boolean
     monsterCrossMacDebug?: boolean
+    webkit?: { messageHandlers?: { recoveryLabels?: { postMessage: (text: Record<string, string>) => void } } }
+  }
+  const recovery = host.webkit?.messageHandlers?.recoveryLabels
+  if (host.monsterCrossMac && location.protocol === 'file:' && recovery) {
+    const syncLabels = () =>
+      recovery.postMessage({
+        title: tr('MonsterCross couldn’t restart the game.'),
+        retry: tr('Try Again'),
+        close: tr('Close'),
+      })
+    syncLabels()
+    onLanguageChange(syncLabels)
   }
   const game = new Session(
     import.meta.env.DEV ||
@@ -84,6 +99,12 @@ async function start() {
   const hud = new Hud(stage, game)
   const touch = new TouchPad(game)
   const audio = new Mixer(game, recordings)
+  onLanguageChange(() => {
+    // A pausing rider can have a frozen callout in the previous language.
+    game.feedback.header = game.feedback.pop = undefined
+    audio.stopSpeech()
+    void loadRecordings(recordings, true)
+  })
   if (native) {
     void import('./native.ts')
       .then(({ connectPhone }) => connectPhone(game, touch, hud.cancelEdgeSwipe, audio))
@@ -170,6 +191,7 @@ async function start() {
       game.screen === 'stages' ||
       game.screen === 'records' ||
       game.screen === 'replace' ||
+      game.screen === 'welcome' ||
       game.screen === 'riders' ||
       game.screen === 'podium' ||
       game.screen === 'celebration' ||
@@ -230,7 +252,7 @@ start().catch((error) => {
   const message = document.getElementById('boot')
   if (message) {
     message.removeAttribute('aria-label')
-    message.textContent = 'Could not start the race. Check WebGL 2 and reload.'
+    message.textContent = tr('Could not start the race. Check WebGL 2 and reload.')
   }
   console.error(error)
 })

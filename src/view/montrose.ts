@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import type * as T from 'three'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
@@ -273,7 +274,7 @@ export function montrose(
         b.ball(color, f.x, 2.65, f.z, 0.21)
         b.box(ink, (x + f.x) * 0.5, 2.2, f.z, 3.8, 0.14, 0.18)
         signs.put(
-          end ? 'REMOUNT' : 'PEDAL OR RUN',
+          end ? tr('REMOUNT') : tr('PEDAL OR RUN'),
           [x, 2.34, f.z + 0.23],
           0,
           7.4,

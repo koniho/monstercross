@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { accessModes } from '../game/profile.ts'
 import { devLabels, type Session } from '../game/session.ts'
 import { mesh } from './flyer.ts'
@@ -33,13 +34,13 @@ export function devPanel(g: Ink, game: Session, w: number, h: number) {
   const x = w / 2 - 608
   const y = h / 2 - 354
   const current = accessModes.indexOf(game.access)
-  const infos = ['Earned access', '2 stages  /  Cat 4-5', '8 stages  /  All categories']
+  const infos = [tr('Earned access'), tr('2 stages  /  Cat 4-5'), tr('8 stages  /  All categories')]
   g.rect(0, 0, w, h, paper)
   mesh(g)
-  g.headline('DEV PANEL', x, y + 48, 92, 630)
-  g.button('back', 'Back', x + 951, y + 3, 265, 90, game.input.usingPad ? 'B' : 'Esc')
-  g.label('Access', x + 5, y + 148, 43, dark)
-  g.label('Each mode has its own progress and photos.', x + 1210, y + 148, 32, dark, 'right', 923)
+  g.headline(tr('DEV PANEL'), x, y + 48, 92, 630)
+  g.button('back', tr('Back'), x + 951, y + 3, 265, 90, game.input.usingPad ? 'B' : 'Esc')
+  g.label(tr('Access'), x + 5, y + 148, 43, dark)
+  g.label(tr('Each mode has its own progress and photos.'), x + 1210, y + 148, 32, dark, 'right', 923)
   accessModes.forEach((_, i) => {
     const a = x + 411 * i
     const over = g.hit('devChoose', a, y + 192, 389, 224, i)
@@ -57,29 +58,29 @@ export function devPanel(g: Ink, game: Session, w: number, h: number) {
     } else lock(g, a + 77, y + 251, i === 2, fg, bg)
     if (i === current) {
       g.panel(a + 216, y + 212, 148, 46, pink, 9)
-      g.label('Active', a + 290, y + 234, 30, dark, 'center')
+      g.label(tr('Active'), a + 290, y + 234, 30, dark, 'center')
     }
-    g.text(devLabels[i], a + 195, y + 333, 63, fg, 'center', undefined, 322)
+    g.text(tr(devLabels[i]), a + 195, y + 333, 63, fg, 'center', undefined, 322)
     g.label(infos[i], a + 195, y + 383, 30, fg, 'center', 339)
   })
-  g.label('Practice lap', x + 5, y + 484, 43, dark)
-  g.label('No unlock needed  /  Stock bike  /  Unranked', x + 1210, y + 484, 32, dark, 'right', 900)
+  g.label(tr('Practice lap'), x + 5, y + 484, 43, dark)
+  g.label(tr('No unlock needed  /  Stock bike  /  Unranked'), x + 1210, y + 484, 32, dark, 'right', 900)
   for (const i of [0, 1]) {
     const a = x + 619 * i
     const over = g.hit('devChoose', a, y + 524, 597, 116, i + 3)
     const lit = over || (!game.input.usingTouch && game.cursor === i + 3)
     const bright = lit || game.input.usingTouch
     g.plate(a, y + 524, 597, 116, bright ? gold : paper, bright ? pink : teal, 19, 9, 6)
-    g.text('Ride Alley Cat', a + 197, y + 582, 65, dark, 'center', undefined, 323)
+    g.text(tr('Ride Alley Cat'), a + 197, y + 582, 65, dark, 'center', undefined, 323)
     g.panel(a + 366, y + 542, 201, 80, dark, 13)
-    g.label(i ? 'Reverse' : 'Forward', a + (i ? 482 : 451), y + 582, 40, paper, 'center', 134)
+    g.label(i ? tr('Reverse') : tr('Forward'), a + (i ? 482 : 451), y + 582, 40, paper, 'center', 134)
     g.chevron(a + (i ? 409 : 524), y + 563, i ? -22 : 22, 38, aqua)
   }
   if (game.previous !== 'title')
     g.label(
       game.previous === 'pause'
-        ? 'Switching saves or starting a ride ends this race.'
-        : 'Choose a save to return to the title.',
+        ? tr('Switching saves or starting a ride ends this race.')
+        : tr('Choose a save to return to the title.'),
       w / 2,
       y + 685,
       29,

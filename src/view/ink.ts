@@ -1,3 +1,4 @@
+import { locale } from '../i18n/index.ts'
 import { randomSource, TAU } from '../game/math.ts'
 import { portraits, sprintFaces, canArt } from './art.ts'
 import { playable } from '../game/profile.ts'
@@ -10,7 +11,7 @@ export const flyerFont = '"MonsterCross Cut"',
   titleFont = 'Bangers',
   labelFont = '"Barlow Condensed"',
   bodyFont = 'Barlow'
-export const money = (n: number) => '$' + n.toLocaleString('en-US')
+export const money = (n: number) => '$' + n.toLocaleString(locale())
 export function duration(t: number) {
   const ticks = Math.floor(t * 100 + 0.000001)
   return (
@@ -21,7 +22,22 @@ export function duration(t: number) {
     String(ticks % 100).padStart(2, '0')
   )
 }
-export const ordinal = (n: number) => n + (['', 'ST', 'ND', 'RD'][n] || 'TH')
+export function ordinal(n: number) {
+  switch (locale()) {
+    case 'de':
+      return n + '.'
+    case 'fr':
+      return n + (n === 1 ? 'ER' : 'E')
+    case 'nl':
+      return n + 'E'
+    case 'it':
+      return n + '°'
+    case 'es':
+      return n + '.º'
+    case 'en':
+      return n + (['', 'ST', 'ND', 'RD'][n] || 'TH')
+  }
+}
 type Paint = string | CanvasGradient | CanvasPattern
 export type Hit = UICommand & { x: number; y: number; w: number; h: number }
 
@@ -115,6 +131,7 @@ export class Ink {
       size +
       'px ' +
       font +
+      (font === flyerFont ? ', Bangers' : '') +
       ', sans-serif'
     c.textBaseline = 'middle'
     c.lineJoin = 'round'

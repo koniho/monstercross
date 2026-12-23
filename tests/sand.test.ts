@@ -89,9 +89,9 @@ test('Sprinting cuts a usable line in either direction. Only later wheels in tha
     assert.ok(follower.speed > 10)
     assert.equal(race.mud.strength(15, r.side - 2), 0)
     assert.ok(race.mud.strength(15, r.side) > 0.7)
-    const revision = race.mud.revision
-    race.lineUp('sand')
-    assert.ok(race.mud.revision > revision && !race.mud.depth.some(Boolean))
+    const nextVisit = practice(direction)
+    assert.ok(!nextVisit.race.mud.depth.some(Boolean))
+    assert.ok(race.mud.strength(15, r.side) > 0.7)
   }
 })
 

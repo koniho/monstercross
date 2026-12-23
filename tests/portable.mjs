@@ -9,10 +9,6 @@ import { mkdir, readdir, readFile } from 'node:fs/promises'
 // Verify the hosted and offline editions contain the original recordings
 // once each, even when individual MP3 and WAV files aren't deployed.
 const assets = await readdir('dist/assets')
-assert.deepEqual(
-  assets.filter((name) => /\.(mp3|wav)$/.test(name)),
-  [],
-)
 const entry = assets.find((name) => name.endsWith('.js'))
 assert.ok(entry, 'Missing production bundle. Run npm run build first.')
 const bundle = await readFile('dist/assets/' + entry, 'utf8')
@@ -28,6 +24,24 @@ for (const name of await readdir('src/audio/assets')) {
     const first = output.indexOf(original)
     assert.ok(first >= 0, 'Missing embedded recording ' + name)
     assert.equal(first, output.lastIndexOf(original), 'Duplicate embedded recording ' + name)
+  }
+}
+// The hosted build loads only the selected voice pack. Downloadable
+// builds must contain every reel so that switching also works offline.
+const dubs = new Map(
+  await Promise.all(
+    assets
+      .filter((name) => name.endsWith('.mp3'))
+      .map(async (path) => [await readFile('dist/assets/' + path, 'base64'), path]),
+  ),
+)
+for (const locale of ['de', 'fr', 'es', 'it', 'nl']) {
+  for (const name of ['banter', 'heckles', 'chatter', 'gestures']) {
+    const original = await readFile('src/audio/assets/' + locale + '/' + name + '.mp3', 'base64')
+    assert.ok(!bundle.includes(original), 'Unexpected eager download of ' + locale + '/' + name)
+    assert.ok(standalone.includes(original), 'Missing offline voice ' + locale + '/' + name)
+    const found = dubs.get(original)
+    assert.ok(found && bundle.includes(found), 'No hosted reel for ' + locale + '/' + name)
   }
 }
 console.log('Browser and offline games both include the original music and effects.')
@@ -130,6 +144,15 @@ try {
   // HTML must survive packaging alongside the credits and work offline.
   await page.addInitScript(() => {
     window.monsterCrossMac = true
+    window.webkit = {
+      messageHandlers: {
+        recoveryLabels: {
+          postMessage: (labels) => {
+            window.recovery = labels
+          },
+        },
+      },
+    }
   })
   await page.reload()
   await page.waitForSelector('canvas', { timeout: 7000 })
@@ -150,6 +173,38 @@ try {
   await policy.waitFor({ state: 'detached', timeout: 3500 })
   assert.deepEqual(errors, [])
   console.log('Mac privacy policy opened and closed offline with keyboard and mouse.')
+
+  // Exercise a real switch without network access or the development globals.
+  assert.equal(await page.evaluate(() => window.recovery.close), 'Close')
+  await page.keyboard.press('i')
+  await page.keyboard.press('ArrowDown')
+  await page.evaluate(() => {
+    const decode = OfflineAudioContext.prototype.decodeAudioData
+    window.decodedVoices = []
+    OfflineAudioContext.prototype.decodeAudioData = async function (data) {
+      // Cues have identical timing and bitrate. Compare a section of the
+      // recording itself because the same reel has the same size in each dub.
+      const sample = btoa(String.fromCharCode(...new Uint8Array(data.slice(2048, 2112))))
+      const buffer = await decode.call(this, data)
+      if (buffer.duration > 0) window.decodedVoices.push(sample)
+      return buffer
+    }
+  })
+  await page.keyboard.press('Enter')
+  const germanSamples = await Promise.all(
+    ['banter', 'heckles', 'gestures', 'chatter'].map(async (name) =>
+      (await readFile('src/audio/assets/de/' + name + '.mp3')).subarray(2048, 2112).toString('base64'),
+    ),
+  )
+  await page.waitForFunction(
+    (samples) => samples.every((sample) => window.decodedVoices.includes(sample)),
+    germanSamples,
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'de')
+  assert.equal(await page.evaluate(() => window.recovery.close), 'Schließen')
+  await page.screenshot({ path: 'playtest/offline-german.png' })
+  assert.deepEqual(errors, [])
+  console.log('The offline Mac game switched text, host labels and all four German voice reels.')
 } finally {
   await browser.close()
 }

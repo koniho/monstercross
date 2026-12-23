@@ -1,3 +1,4 @@
+import { displayDate } from '../i18n/index.ts'
 import drawings from '../art/fonts/ballpoint.json'
 import { clamp, mix, randomSource } from '../game/math.ts'
 import type { PrintInfo } from '../game/photos.ts'
@@ -178,7 +179,7 @@ export function captionTime(photo: PrintInfo) {
 
 export function inscribe(c: CanvasRenderingContext2D, photo: PrintInfo, seconds = captionTime(photo)) {
   const titleTime = photo.course.length * letterSeconds
-  const date = photo.date.replace(/[A-Z]{3}/, (month) => month[0] + month.slice(1).toLowerCase())
+  const date = displayDate(photo.date).replace(/[A-Z]{3}/, (month) => month[0] + month.slice(1).toLowerCase())
   c.save()
   c.translate(66, 901)
   c.rotate(-0.013 - (0.011 * ((photo.seed >>> 8) % 17)) / 16)

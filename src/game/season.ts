@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import { avatarFor, equipment, playable, points, prizes, roster } from './lineup.ts'
 import type { Race } from './race.ts'
 import type { Result } from './profile.ts'
@@ -18,7 +19,7 @@ export const seasonLaps = (category: number) => classes[category].laps
 export const schedule = [...circuit, 'alley'] as const
 export const eventAt = (slot: number) => (schedule[slot] === 'alley' ? alleyCat : stages[schedule[slot]])
 export const roundAt = (slot: number) =>
-  schedule[slot] === 'alley' ? 'Bonus' : 'Round ' + (slot + 1) + ' / ' + circuit.length
+  schedule[slot] === 'alley' ? tr('Bonus') : tr('Round {n} / {total}', { n: slot + 1, total: circuit.length })
 
 export interface Bike {
   levels: number[]
@@ -49,6 +50,7 @@ export interface Season extends Entry {
 }
 export interface Checkpoint extends Season {
   bike: Bike
+  // Saved between races. After round eight this covers the reunion and invitation.
   shop: boolean
   // Only the active run references the negatives. Never put images in localStorage.
   films?: string[]

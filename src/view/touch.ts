@@ -1,3 +1,4 @@
+import { tr, onLanguageChange } from '../i18n/index.ts'
 import type { Session } from '../game/session.ts'
 import type { TouchGuide } from '../game/coach.ts'
 import { clamp } from '../game/math.ts'
@@ -9,7 +10,12 @@ import './touch.css'
 type Control = 'stick' | 'hop' | 'carry' | 'brake'
 type Finger = { id: number; x: number; y: number; travel: number; lastX: number; lastY: number }
 
-const hopLabel = 'Tap to hop. Hold to sprint.'
+const descriptions = {
+  hop: 'Tap to hop. Hold to sprint.',
+  brake: 'Brake. Hold to slow down.',
+  stick: 'Pedal. Drag in the direction you want to ride.',
+  carry: 'Carry. Hold to run, release to remount.',
+}
 
 function actionLabel(word: string | Text, hint?: string) {
   const label = document.createElement('span')
@@ -30,13 +36,12 @@ export class TouchPad {
   private fingers = new Map<Control, Finger>()
   private game: Session
   private lens = steeringProjection({ height: 1 })
-  private retry?: number
   private guide?: TouchGuide
-  private brake = this.button('brake', 'Brake. Hold to slow down.')
-  private stick = this.button('stick', 'Pedal. Drag in the direction you want to ride.')
-  private carry = this.button('carry', 'Carry. Hold to run, release to remount.')
-  private hop = this.button('hop', hopLabel)
-  private hopWord = document.createTextNode('Hop')
+  private brake = this.button('brake')
+  private stick = this.button('stick')
+  private carry = this.button('carry')
+  private hop = this.button('hop')
+  private hopWord = document.createTextNode('')
   private knob = document.createElement('span')
   private rack = document.createElement('span')
   private cans = document.createElement('span')
@@ -49,15 +54,13 @@ export class TouchPad {
       document.body.style.setProperty('--' + key, color)
     root.hidden = true
     this.knob.className = 'knob'
-    this.knob.textContent = 'Pedal'
     const gauge = document.createElement('span')
     gauge.className = 'steering'
     this.stick.append(gauge, this.knob)
-    this.brake.append(actionLabel('Brake'))
-    this.carry.append(actionLabel('Carry', 'Hold'))
     this.rack.className = 'rack'
     this.rack.append(boostIcon, this.cans)
-    this.hop.append(actionLabel(this.hopWord, 'Hold to sprint'), this.rack)
+    this.labels()
+    onLanguageChange(() => this.labels())
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(this.carry, this.hop, this.brake)
@@ -77,12 +80,38 @@ export class TouchPad {
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
   }
 
-  private button(key: Control, label: string) {
+  private labels() {
+    for (const key of ['stick', 'brake', 'carry', 'hop'] as const)
+      this[key].setAttribute('aria-label', tr(descriptions[key]))
+    this.knob.textContent = tr('Pedal')
+    this.brake.replaceChildren(actionLabel(tr('Brake')))
+    this.carry.replaceChildren(actionLabel(tr('Carry'), tr('Hold')))
+    this.hopWord.data = tr(this.hop.classList.contains('sprinting') ? 'Sprint' : 'Hop')
+    this.hop.replaceChildren(actionLabel(this.hopWord, tr('Hold to sprint')), this.rack)
+    this.cans.textContent = '' // rebuild the count announcement on the next ride
+
+    // Cap each word against the space it actually has, including the can
+    // rack. Measure the loaded fonts only at startup or on a language change.
+    const c = document.createElement('canvas').getContext('2d')!
+    const fit = (name: string, text: string, available: number, hint = false) => {
+      c.font = hint ? '800 100px "Barlow Condensed"' : '400 100px Bangers'
+      const width = c.measureText(tr(text).toUpperCase()).width / 100
+      this.root.style.setProperty('--fit-' + name, String(available / width))
+    }
+    fit('pedal', 'Pedal', 0.417)
+    fit('brake', 'Brake', 0.86)
+    fit('carry', 'Carry', 0.86)
+    fit('hop', 'Hop', 0.59)
+    fit('sprint', 'Sprint', 0.59)
+    fit('hint', 'Hold to sprint', 0.61, true)
+    fit('hold', 'Hold', 0.67, true)
+  }
+
+  private button(key: Control) {
     const b = document.createElement('button')
     b.type = 'button'
     b.tabIndex = -1
     b.dataset.control = key
-    b.setAttribute('aria-label', label)
     b.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.fingers.has(key)) return
       e.preventDefault()
@@ -171,11 +200,6 @@ export class TouchPad {
       const f = this.fingers.get('stick')
       if (f) g.input.touch.point((f.lastX - f.x) / f.travel, (f.lastY - f.y) / f.travel, lens)
     }
-    const retry = g.race.training?.retry
-    if (retry !== this.retry) {
-      if (this.fingers.size) this.clear()
-      this.retry = retry
-    }
     const show = g.input.usingTouch && g.screen === 'race' && !g.race.player.finish
     if (this.root.hidden === show) {
       this.root.hidden = !show
@@ -197,13 +221,13 @@ export class TouchPad {
     const count = '×' + p.cans
     if (this.cans.textContent !== count) {
       this.cans.textContent = count
-      const boost = p.cans ? 'Swipe up to boost. ' + p.cans + ' left.' : 'No boosts left.'
-      this.hop.setAttribute('aria-label', hopLabel + ' ' + boost)
+      const boost = p.cans ? tr('Swipe up to boost. {count} left.', { count: p.cans }) : tr('No boosts left.')
+      this.hop.setAttribute('aria-label', tr(descriptions.hop) + ' ' + boost)
     }
     this.rack.classList.toggle('empty', !p.cans)
     if (p.sprint !== this.hop.classList.contains('sprinting')) {
       this.hop.classList.toggle('sprinting', p.sprint)
-      this.hopWord.data = p.sprint ? 'Sprint' : 'Hop'
+      this.hopWord.data = tr(p.sprint ? 'Sprint' : 'Hop')
     }
   }
 }

@@ -385,6 +385,8 @@ export class Effects extends T.Group {
         continue
       }
       if (r.speed < 4 || r.jump || r.finish || r.carry) continue
+      // Flick the last clumps off the wheel as traction comes back.
+      const shedding = r.tyreMud > 0 && r.surface !== 'mud'
       const spray = r.surface === 'mud' || r.surface === 'water' || r.surface === 'sand'
       const charge = r.boost || r.remount
       const skid = r.scrub
@@ -395,26 +397,21 @@ export class Effects extends T.Group {
             : course.inBog(r.position)
               ? 1 - r.balance
               : 0
-        const rate = (charge ? 64 : spray ? 56 : r.sprint ? 34 : 15) + drag * 57 + skid * 96
+        const trail = shedding ? 15 + r.tyreMud * 41 : r.sprint ? 34 : 15
+        const rate = (charge ? 64 : spray ? 56 : trail) + drag * 57 + skid * 96
         const amount = (this.carry[r.id] || 0) + dt * rate * clamp(r.speed / 17, 0.4, 1.29)
         this.carry[r.id] = amount % 1
-        if (amount >= 1)
+        if (amount >= 1) {
+          const colors = charge && !skid ? (r.boost ? soda : impact) : sprayColors[r.surface]
           this.burst(
             race,
             r,
-            r.oil
-              ? oilSpray
-              : skid
-                ? sprayColors[r.surface]
-                : r.boost
-                  ? soda
-                  : charge
-                    ? impact
-                    : sprayColors[r.surface],
+            r.oil ? oilSpray : shedding ? sprayColors.mud : colors,
             Math.floor(amount),
             (r.id ? 0.78 : 1.02) + drag * 0.38 + skid * 0.54,
-            charge || spray ? 'splash' : 'dust',
+            charge || spray || shedding ? 'splash' : 'dust',
           )
+        }
       }
       if (track && r.surface !== 'wood' && r.surface !== 'water' && r.surface !== 'mud' && r.surface !== 'sand') {
         const s = race.course.frame(r.position, r.side)
@@ -427,7 +424,7 @@ export class Effects extends T.Group {
           skid ? r.travelYaw : yaw,
           Math.atan(skid ? bikeSlope(s, r.travelYaw - s.yaw) : slope),
           0.142 + skid * 0.29,
-          skid ? skidMark : r.oil ? oilMark : r.surface === 'grass' ? grassMark : dirtMark,
+          skid ? skidMark : r.oil ? oilMark : r.surface === 'grass' && !shedding ? grassMark : dirtMark,
         )
       }
     }

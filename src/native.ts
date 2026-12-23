@@ -1,3 +1,4 @@
+import { tr } from './i18n/index.ts'
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import type { Mixer } from './audio/mixer.ts'
@@ -22,14 +23,14 @@ export async function connectPhone(game: Session, pad: TouchPad, cancelEdgeSwipe
       if (policy) return
       game.input.release()
       policy = document.createElement('dialog')
-      policy.setAttribute('aria-label', 'Privacy Policy')
+      policy.setAttribute('aria-label', tr('Privacy Policy'))
       policy.style.cssText = 'padding:0;border:3px solid #171316;background:#fff2d8;width:min(94vw,760px)'
       const page = document.createElement('iframe')
-      page.title = 'MonsterCross privacy policy'
+      page.title = tr('MonsterCross privacy policy')
       page.src = './privacy.html'
       page.style.cssText = 'display:block;width:100%;height:calc(90dvh - 48px);border:0'
       const close = document.createElement('button')
-      close.textContent = 'Back to How to Race'
+      close.textContent = tr('Back to How to Race')
       close.style.cssText = 'width:100%;height:48px;background:#ffdb22;color:#171316;border:0;font:700 17px system-ui'
       close.autofocus = true
       close.onclick = () => policy?.close()
@@ -55,6 +56,7 @@ export async function connectPhone(game: Session, pad: TouchPad, cancelEdgeSwipe
     await App.addListener('backButton', () => {
       cancelEdgeSwipe()
       if (policy?.open) policy.close()
+      else if (game.languageCursor !== undefined) game.act('closeLanguage')
       else if (game.screen === 'title') void App.minimizeApp()
       else goBack(game)
     })

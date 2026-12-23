@@ -135,7 +135,7 @@
   border-radius: 50%;
   background: var(--gold);
   color: var(--ink);
-  font-size: max(16px, calc(var(--size) * 0.139));
+  font-size: min(max(16px, var(--size) * 0.139), var(--size) * var(--fit-pedal));
   border: 3px solid var(--ink);
   box-shadow:
     0 0 0 2px var(--paper),
@@ -193,28 +193,29 @@
   flex-direction: column;
   gap: calc(var(--button-height) * 0.02);
   transform: skewX(4deg);
-  font-size: calc(var(--button-height) * 0.482);
+  font-size: min(var(--button-height) * 0.482, var(--button-width) * var(--fit-brake));
   white-space: nowrap;
 }
 .touch-pad .action-label small {
   font:
-    800 min(var(--button-height) * 0.181, var(--button-width) * 0.103) / 1 'Barlow Condensed',
+    800 min(var(--button-height) * 0.181, var(--button-width) * var(--fit-hint)) / 1 'Barlow Condensed',
     sans-serif;
 }
 .touch-pad [data-control='carry'] .action-label {
   flex-direction: column-reverse;
+  font-size: min(var(--button-height) * 0.482, var(--button-width) * var(--fit-carry));
 }
 .touch-pad [data-control='carry'] small {
-  font-size: calc(var(--button-height) * 0.195);
+  font-size: min(var(--button-height) * 0.195, var(--button-width) * var(--fit-hold));
   letter-spacing: 0.15em;
   color: var(--aqua);
 }
 .touch-pad [data-control='hop'] .action-label {
   margin: 0 auto;
-  font-size: calc(var(--button-height) * 0.544);
+  font-size: min(var(--button-height) * 0.544, var(--button-width) * var(--fit-hop));
 }
 .touch-pad [data-control='hop'].sprinting .action-label {
-  font-size: min(var(--button-height) * 0.42, var(--button-width) * 0.22);
+  font-size: min(var(--button-height) * 0.42, var(--button-width) * var(--fit-sprint));
 }
 .touch-pad .rack {
   flex: 0 0 29%;

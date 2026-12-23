@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import * as T from 'three'
 import type { Course } from '../game/course.ts'
 import { randomSource, TAU } from '../game/math.ts'
@@ -6,6 +7,7 @@ import {
   cones,
   fence,
   fieldExit,
+  fieldStart,
   planks,
   practiceHill,
   sideline,
@@ -13,7 +15,6 @@ import {
   sandPit,
 } from '../game/field.ts'
 import { turnTape, turnLine, turnsStart } from '../game/turns.ts'
-import { drills } from '../game/training.ts'
 import { aqua, dark, gold, paper, pink, teal } from '../palette.ts'
 import { canvasTexture, type Batch } from './batch.ts'
 import { plank, type Signs, tent } from './venue.ts'
@@ -121,7 +122,7 @@ function fieldPrint(c: CanvasRenderingContext2D) {
   c.lineWidth = 0.15
   c.strokeRect(1.4 - fence.x, 1.4 - fence.z, 2 * fence.x - 2.8, 2 * fence.z - 2.8)
   for (const [x, z, r] of [
-    [drills[0].x, drills[0].z, 4.9],
+    [fieldStart.x, fieldStart.z, 4.9],
     [-22, 18, 4.3],
   ]) {
     c.beginPath()
@@ -191,10 +192,10 @@ function fieldPrint(c: CanvasRenderingContext2D) {
     c.fillStyle = color
     c.textAlign = 'center'
     c.textBaseline = 'middle'
-    c.fillText(label, 0, 0)
+    c.fillText(tr(label), 0, 0, 24 * 14)
     c.restore()
   }
-  stencil('PRACTICE', drills[0].x, drills[0].z - 6.75)
+  stencil('PRACTICE', fieldStart.x, fieldStart.z - 6.75)
   printHill(c)
   for (const side of [-1, 1]) stencil('HILL', practiceHill.x, side * (practiceHill.run + 2.4), '#fff1be', 2.4)
   stencil('SINGLE', 8, 7.5)
@@ -283,7 +284,7 @@ function exitGate(b: Batch, signs: Signs) {
   b.box(pink, 0.34, 4.72, -0.32, half * 2 + 1.4, 3.3, 0.32, pitch)
   b.box(dark, 0, 5, 0, half * 2 + 1.4, 3.3, 0.45, pitch)
   b.pop()
-  signs.put('EXIT', [x, 5.13, z + 0.24], 0, half * 2 + 0.9, 2.86, gold, dark, pitch)
+  signs.put(tr('EXIT'), [x, 5.13, z + 0.24], 0, half * 2 + 0.9, 2.86, gold, dark, pitch)
 }
 
 export function trainingGround(b: Batch, signs: Signs, course: Course, tape: CourseTape) {
@@ -374,7 +375,7 @@ export function trainingGround(b: Batch, signs: Signs, course: Course, tape: Cou
       provision(b, item.kind)
       b.pop()
     }
-    const text = item.kind === 'drink' ? 'CROSSED HEART' : item.kind === 'waffle' ? 'WAFFLES' : 'COWBELLS'
+    const text = item.kind === 'drink' ? 'CROSSED HEART' : item.kind === 'waffle' ? tr('WAFFLES') : tr('COWBELLS')
     signs.put(text, [x, 3.8, z - 2.4], 0, 6.9, 1.56, dark, color, -0.63)
     b.box(color, x, 0.016, z + 1.73, 3.15, 0.032, 0.15)
     for (const side of [-1, 1]) b.box(color, x + 1.5 * side, 0.016, z + 1, 0.15, 0.032, 1.5)

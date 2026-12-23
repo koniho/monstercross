@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.ts'
 import policy from '../../public/apple-privacy.html?raw'
 import type { Session } from '../game/session.ts'
 
@@ -8,7 +9,7 @@ export function installApplePrivacy(game: Session) {
     if (document.querySelector('dialog[open]')) return
     game.input.release()
     const dialog = document.createElement('dialog')
-    dialog.setAttribute('aria-label', 'Privacy Policy')
+    dialog.setAttribute('aria-label', tr('Privacy Policy'))
     dialog.style.cssText =
       'padding:0;border:3px solid #171316;background:#fff2d8;width:min(88vw,760px);max-height:94dvh'
     const page = document.createElement('div')
@@ -23,7 +24,7 @@ export function installApplePrivacy(game: Session) {
     }
     page.attachShadow({ mode: 'open' }).append(doc.querySelector('style')!, doc.querySelector('main')!)
     const close = document.createElement('button')
-    close.textContent = 'Back to controls'
+    close.textContent = tr('Back to controls')
     close.style.cssText =
       'width:100%;min-height:44px;background:#ffdb22;color:#171316;border:0;font:700 17px system-ui'
     close.onclick = () => dialog.close()
