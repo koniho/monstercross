@@ -16,7 +16,8 @@ test('Reversing the lap preserves the physical width and position of every fligh
   let flights = 0
   for (const [index, c] of courses.entries()) {
     const opposite = courses[index ^ 1]
-    for (const { name, descent: down } of c.runUps) {
+    for (const down of c.descents) {
+      const { name } = down
       const up = opposite.runUps.find((u) => u.name === name)!
       const { step, count } = treads(down)
       assert.ok(step < 0 && count === treads(up).count)
@@ -36,12 +37,13 @@ test('Reversing the lap preserves the physical width and position of every fligh
       flights++
     }
   }
-  assert.equal(flights, 26)
+  assert.equal(flights, 31)
 })
 
 test('A full flight rattles both wheels on the left and centre too, with no forced dismount', () => {
   for (const c of courses) {
-    for (const { name, descent } of c.runUps) {
+    for (const descent of c.descents) {
+      const { name } = descent
       if (!descent.fullStairs) continue
       for (const side of [-2, 0]) {
         const race = new Race(c, freshProfile(), 3)
@@ -62,7 +64,8 @@ test('A full flight rattles both wheels on the left and centre too, with no forc
 
 test('Riding every stair descent keeps speed and rolls the tyres over the edges without a forced dismount', () => {
   for (const c of courses)
-    for (const { descent: flight, name } of c.runUps) {
+    for (const flight of c.descents) {
+      const { name } = flight
       const race = new Race(c, freshProfile(), 3)
       const r = race.player
       // On a summit without a flat deck the last uphill tread ends at the crest.
@@ -86,7 +89,8 @@ test('Riding every stair descent keeps speed and rolls the tyres over the edges 
 test('Both tyres clear every lip across the course set. Arms and legs take up the bumps independently', () => {
   const radius = (knobRadius + knobDepth / 2) * riderScale
   for (const c of courses)
-    for (const { descent, name } of c.runUps) {
+    for (const descent of c.descents) {
+      const { name } = descent
       const { step, count, cap } = treads(descent)
       const r = newRider(0, descent.crest, 2.1, 0)
       r.groundSpeed = r.speed = 10
@@ -118,7 +122,7 @@ test('Both tyres clear every lip across the course set. Arms and legs take up th
 
 test('Pedals level out on the steps. Jumping, the smooth lane and running suppress tyre chatter', () => {
   const course = courses[0]
-  const { crest, foot } = course.runUps[0].descent
+  const { crest, foot } = course.descents[0]
   for (const mode of ['ride', 'jump', 'ramp', 'run']) {
     const race = new Race(course, freshProfile(), 2)
     const r = race.player
@@ -152,7 +156,7 @@ test('Pedals level out on the steps. Jumping, the smooth lane and running suppre
 
 test('Recovering from another crash on the descent shoulders the bike only to the last step', () => {
   const c = courses[0]
-  const { foot } = c.runUps[0].descent
+  const { foot } = c.descents[0]
   const race = new Race(c, freshProfile(), 2)
   const r = race.player
   Object.assign(r, { position: foot - 1.4, side: 2, crash: STEP, launched: true })

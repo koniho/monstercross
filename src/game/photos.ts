@@ -63,10 +63,10 @@ export function photoSpots(course: Course) {
         ]
       case 4: {
         const peat = course.bogs.reduce((a, b) => (a.end - a.start > b.end - b.start ? a : b))
-        const pool = course.segments.filter((s) => s.surface === 'water')[course.reverse ? 1 : 0]
+        const steps = course.hillSteps[0]
         return [
           spot('Peat bog', peat.end - 6.4, 4.9, outer(peat.end), 2.8),
-          spot('Flood channel', pool.start + 5.1, 5.7, -direction),
+          spot(steps.name, steps.crest - direction * 9, 5.2, -direction, 1.8),
         ]
       }
       case 5: {

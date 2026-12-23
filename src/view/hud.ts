@@ -176,7 +176,15 @@ export class Hud extends Ink {
       if (edge && Math.hypot(dx, dy) > 12) {
         if (backSwipe(dx, dy, window.innerWidth)) goBack(game)
       } else if (hit?.action === 'holdPrint') {
-        if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) game.act('flip', dx < 0 ? 1 : -1)
+        if (
+          screen === 'album' &&
+          game.album.front &&
+          game.album.finishPages > 1 &&
+          Math.abs(dy) > 24 &&
+          Math.abs(dy) > Math.abs(dx)
+        )
+          game.act('browse', dy < 0 ? 1 : -1)
+        else if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)) game.act('flip', dx < 0 ? 1 : -1)
         else if (Math.hypot(dx, dy) <= 24) game.act('flip', step)
       } else if (hit && Math.hypot(dx, dy) <= 12) {
         if (hit.action === 'pause') goBack(game)

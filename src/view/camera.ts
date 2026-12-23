@@ -27,7 +27,7 @@ type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, -0.29, -0.29, 0, -0.29, -0.32, 0.28, -0.3, 1.11]
+const hillsideAngle = [0.36, -0.31, -0.29, -0.29, -0.46, -0.29, -0.32, 0.28, -0.3, 1.11]
 const streetPitch = 0.49
 const velodromeLead = 28 // Metres to start the sweep before the wood.
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
@@ -314,6 +314,10 @@ export class RaceCamera {
     let bank = 0
     const followTerrain = motion && !course.practice && r.launched
     const bend = followTerrain && course.vegas ? course.deckAt(s, velodromeLead) : undefined
+    // The northbound bridge is last in reverse. Follow the upper road's
+    // distance so the earlier pass under the same span stays overhead.
+    const schelde = followTerrain && course.bowl ? course.flyovers.find((span) => span.name === 'Schelde') : undefined
+    const crossing = schelde ? smooth((Math.min(s - schelde.foot, schelde.end - s) + 32) / 35) : 0
     if (bend?.bank) {
       // Start on the approach and hold the inside view across the crown.
       // Use distance along the upper road so the tunnel stays overhead.
@@ -323,8 +327,24 @@ export class RaceCamera {
       const leave = (end - s) / (end - bend.drop)
       bank = 1.22 * smooth(Math.min(enter, leave))
       reveal = bank
+    } else if (crossing) {
+      // Swing round the approach bend, then hold the diagonal through
+      // the lane choice, remount and far lip before easing back out.
+      bank = 1.08 * crossing
+      reveal = bank
     } else if (followTerrain && !course.deckAt(s)) {
-      if (hill && s >= hill.start && s <= hill.end) {
+      if (course.bowl) {
+        // Look across the steps before the dismount. Ease around the
+        // crest to put the sandy drop in profile, then open the view
+        // over the switchbacks. Follow the terrain in either direction.
+        const flight = course.hillSteps[0]
+        const at = (s - flight.crest) * (course.reverse ? -1 : 1)
+        const foot = -Math.abs(flight.crest - flight.foot)
+        const enter = smooth((at - foot + 23) / 33)
+        const leave = 1 - smooth((at - 16) / 58)
+        reveal = enter * leave
+        bank = reveal * smooth((at + 20) / 21)
+      } else if (hill && s >= hill.start && s <= hill.end) {
         const rise = Math.min(48, (hill.crest - hill.start) * 0.65)
         const drop = Math.min(65, (hill.end - hill.crest) * 0.89)
         const strength = course.mountain ? 1 : course.stage === 0 ? 0.64 : 0.8
@@ -333,8 +353,7 @@ export class RaceCamera {
       } else if (course.highBank && course.stage !== 1) {
         reveal = 0.52 * smooth((course.height(s) - 6.5) / 8)
       } else if (!hill || course.stage === 3) {
-        const mound = course.stage === 4 ? 0.14 : 0.34
-        reveal = mound * smooth(course.height(s) / (course.stage === 4 ? 0.55 : 2.6))
+        reveal = 0.34 * smooth(course.height(s) / 2.6)
       }
       if (course.stage === 1) {
         // Namur's crossfall is clearest 20 m past the foot of The Wall,
@@ -354,7 +373,7 @@ export class RaceCamera {
       this.bank = bank
     } else if (!r.jump && !r.crash && !hold) {
       // The short wooden approach needs to settle by the apex even at a sprint.
-      const step = dt * (velodrome ? 0.72 : 0.5)
+      const step = dt * (velodrome ? 0.72 : crossing ? 0.8 : 0.5)
       this.pitch += clamp(reveal - this.pitch, -step, step)
       this.bank += clamp(bank - this.bank, -step, step)
     }
@@ -381,7 +400,7 @@ export class RaceCamera {
     const here = course.frame(r.position, r.side)
     const z = plane(here)
     // Look up from the low side of the wooden bowl or the muddy gutter.
-    const bankAngle = course.vegas ? -0.34 : 0.74
+    const bankAngle = course.bowl ? -1.02 : course.vegas ? -0.34 : 0.74
     const bearing = (this.pitch - this.bank) * hillsideAngle[course.stage] + bankAngle * this.bank
     // Fitting the whole city on one screen makes the bike only a few
     // pixels tall. Reduce Motion keeps the same framing all the way

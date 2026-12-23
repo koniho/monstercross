@@ -93,13 +93,14 @@ export interface Layout {
   boardOffset?: number
   // Gaps are measured between the centres of the planks, in race metres.
   boardGaps?: number[]
-  // Survey points at the two valleys and the summit. Steps go on the approach in either direction.
+  // Survey points at the two valleys and the summit.
   hill?: {
     name: string
     start: number
     crest: number
     end: number
-    stairs?: number
+    // Symmetric flights measured from the crest, or one flight from the front valley.
+    stairs?: number | 'front'
     stepCount?: number
     fullStairs?: boolean
   }
@@ -361,55 +362,122 @@ export const layouts: (Layout | undefined)[] = [
     flyovers: [{ name: 'Storm Pier', node: 10, height: 7.6, climb: 15, table: 7, descent: 14 }],
   },
   {
-    // Three separate bogs. The islands between them reward a quick remount.
+    // Dendermonde. The dyke crosses the low course twice. Between the
+    // crossings a single grandstand hill rises out of the polder.
     nodes: [
       [-18, 26, 0, 6.7],
       [-1, 26, 0, 6.7],
-      [18, 26, 0, 6.4],
-      [39, 26, 0.35, 5.8],
-      [50, 19, 0.55, 5.2],
-      [48, 9, 0, 4.8],
-      [34, 6, 0, 5.25],
-      [16, 9, 0, 5.65],
-      [0, 6, 0, 5],
+      [10, 26, 0, 6.4],
+      [25, 26, 0.35, 5.5],
+      [36, 19, 0.55, 4.95],
+      [34, 9, 0, 4.65],
+      [22, 6, 0, 5.1],
+      [10, 9, 0, 5.25],
+      [-3, 6, 0, 5],
       [-18, 9, 0, 4.9],
       [-31, 4, 0, 4.6],
       [-27, -6, 0.5, 4.65],
       [-8, -8, 0, 5.1],
-      [13, -6, 0, 5],
-      [36, -8, 0, 5.65],
-      [48, -16, 0, 4.55],
-      [42, -25, 0, 4.55],
-      [24, -25, 0, 5.1],
-      [7, -22, 0, 5.4],
-      [-12, -26, 0, 5.1],
-      [-31, -24, 0, 4.95],
-      [-45, -20, 0, 5.4],
-      [-51, -9, 0, 5.65],
+      [9, -7.5, 0, 5],
+      // Four rollers, then under the east bridge. The pasture hooks
+      // back around onto the deck and sets up the run at the mound.
+      [15, -7.5, 0, 4.6],
+      [18.5, -7.5, 0.8, 4.5],
+      [22, -7.5, 0, 4.4],
+      [25.5, -7.5, 0.8, 4.4],
+      [29, -7.5, 0, 4.4],
+      [32.5, -7.5, 0.8, 4.4],
+      [36, -7.5, 0, 4.4],
+      [39.5, -7.5, 0.8, 4.4],
+      [43, -7.5, 0, 4.4],
+      [51, -7.5, 0, 4.4],
+      [63, -7.5, 0, 4.3],
+      [74, 6, 0, 4.3],
+      [73, 23, 0, 4.25],
+      [61, 31, 0, 4.3],
+      [51, 23, 0, 4.25],
+      [51, -7.5, 0, 4.25],
+      [51, -38, 0, 4.35],
+      [41, -42, 0, 4.15],
+      [36, -30, 0, 4],
+      [30, -23, 0, 4.3],
+      // A straight, full-width flight. The far lip is clear to remount.
+      [22, -27, 0, 5.25],
+      [18, -29.5, 2.35, 5.25],
+      [6, -37, 11.85, 5.25],
+      [2, -39.5, 14.2, 5.25],
+      [-3, -43, 14, 4.65],
+      // Sand spills over the back. Two opposing, off-camber chutes
+      // double back across the flank to the foot of the staircase.
+      [-11, -52, 9.2, 4.25],
+      [-23, -55, 7.5, 4.1],
+      [-31, -47, 6.85, 3.9],
+      [-25, -39, 6, 4],
+      [-13, -31, 4.5, 3.9],
+      [-16, -21, 3.3, 3.85],
+      [-29, -22, 1.9, 4.15],
+      [-43, -33, 0, 4.5],
+      // Over the west bridge and through the far bog, then hammer the
+      // cobbled hook back under the deck into the final meadow.
+      [-65, -35, 0, 4.35],
+      [-87, -35, 0, 4.4],
+      [-106, -44, 0, 4.4],
+      [-111, -59, 0, 4.55],
+      [-102, -71, 0, 5.1],
+      [-85, -74, 0, 5.4],
+      [-66, -70, 0, 5.1],
+      [-47, -72, 0, 4.95],
+      [-38, -62, 0, 4.35],
+      [-49, -52, 0, 4.45],
+      [-65, -48, 0, 4.4],
+      [-65, -35, 0, 4.3],
+      [-65, -22, 0, 4.4],
+      [-74, -16, 0, 4.15],
+      [-76, -6, 0, 4.1],
+      [-69, 0, 0, 4.1],
+      [-61, -6, 0, 4.2],
+      [-51, -6, 0, 4.4],
       [-48, 7, 0, 4.85],
-      [-46, 20, 0, 5.1],
+      [-55, 17, 0, 4.65],
+      [-50, 25, 0, 5.4],
       [-34, 26, 0, 6.7],
     ],
     sectors: [
-      [0, 'grass'],
+      [0, 'asphalt'],
       [2, 'mud'],
       [5, 'water'],
       [6, 'mud'],
       [10, 'grass'],
       [11, 'dirt'],
-      [14, 'mud'],
-      [16, 'water'],
-      [17, 'mud'],
-      [20, 'cobbles'],
-      [21, 'mud'],
-      [24, 'grass'],
+      [22, 'grass'],
+      [25, 'mud'],
+      [27, 'grass'],
+      [33, 'dirt'],
+      [38, 'sand'],
+      [41, 'mud'],
+      [46, 'grass'],
+      [50, 'water'],
+      [51, 'mud'],
+      [54, 'cobbles'],
+      [57, 'grass'],
+      [63, 'mud'],
+      [66, 'asphalt'],
     ],
     boards: 12,
-    boardOffset: 8,
+    boardOffset: 5,
     bogs: [
       [7, 9],
-      [17, 20],
-      [22, 24],
+      [51, 54],
+      [64, 66],
+    ],
+    hill: { name: 'De Bult', start: 34, crest: 37, end: 46, stairs: 'front', stepCount: 32, fullStairs: true },
+    traverses: [
+      [39, 42, 0.32],
+      [43, 45, -0.35],
+    ],
+    flyovers: [
+      { name: 'Schelde', node: 29, under: 23, height: 5.6, climb: 12, table: 13, descent: 13 },
+      { name: 'Dender', node: 47, under: 58, height: 5.3, climb: 12, table: 13, descent: 12 },
     ],
   },
   {

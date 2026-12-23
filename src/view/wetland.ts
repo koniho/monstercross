@@ -1,7 +1,122 @@
 import * as T from 'three'
-import { randomSource, TAU } from '../game/math.ts'
+import { randomSource, smooth, TAU } from '../game/math.ts'
+import type { TerrainMesh } from './hills.ts'
 import type { Spectator } from './venue.ts'
 import { canvasTexture, type Batch } from './batch.ts'
+
+// The outer channels wind past the willow roots. Keep the rushes on
+// those same banks even where the water doubles back behind the fields.
+export function creek(x: number, south: boolean) {
+  return south
+    ? 55 + 7 * Math.sin(x * 0.078 - 0.7) + 2.4 * Math.sin(x * 0.15 + 1.5)
+    : -94 + 10 * Math.sin(x * 0.049 + 1.4) + 2.5 * Math.sin(x * 0.116 + 0.87)
+}
+
+// One continuous meadow dips below the animated water at the bogs.
+// Place the pools in world space so both race directions see the same banks.
+export function polder({ points, colors, indices, uv }: TerrainMesh) {
+  const random = randomSource(207)
+  const grass = new T.Color('#789145')
+  const straw = new T.Color('#c6ab56')
+  const rush = new T.Color('#416334')
+  const peat = new T.Color('#593829')
+  const paint = new T.Color()
+  // Fine near the course, coarse beyond the treeline in the mist.
+  const axis = (start: number, end: number) => {
+    const a = [start - 140, start - 72, start - 32, start - 15, start - 6]
+    for (let n = start; n <= end; n += 2) a.push(n)
+    return a.concat(end + 6, end + 15, end + 32, end + 72, end + 140)
+  }
+  const xs = axis(-126, 100)
+  const zs = axis(-104, 68)
+  for (let j = 0; j < zs.length; ++j) {
+    for (let i = 0; i < xs.length; ++i) {
+      const x = xs[i] + random() - 0.5
+      const z = zs[j] + random() - 0.5
+      const u = x + 2.5 * Math.sin(0.23 * z + 0.05 * x)
+      const v = z + 1.8 * Math.sin(0.24 * x - 0.08 * z)
+      // The peat pits follow the flooded low roads, with smaller inlets
+      // and spits of earth breaking up the waterline.
+      const shore =
+        Math.min(
+          Math.abs(z - creek(x, true)) - 3,
+          Math.abs(z - creek(x, false)) - 5,
+          Math.hypot((u - 89) * 0.78, v + 6) - 8.5,
+          Math.hypot(u + 124, (v + 50) * 0.7) - 9.5,
+          Math.hypot((u + 6) * 0.49, (v - 7) * 1.24) - 10,
+          Math.hypot((u - 26) * 0.64, v - 6) - 8,
+          Math.hypot((u + 71) * 0.36, v + 69) - 11.5,
+          Math.hypot(u + 51, (v - 9) * 0.5) - 10,
+        ) +
+        0.45 * Math.sin(x * 0.7 + z * 0.41)
+      const bank = smooth(0.5 + shore / 6)
+      const dry = smooth(shore / 7)
+      const hay = smooth(0.47 * Math.sin(u * 0.071 + v * 0.09) + 0.49 * Math.cos(v * 0.17 - u * 0.053) + 0.15)
+      const swath = Math.sin(x * 0.87 + z * 0.49 + Math.sin(z * 0.26))
+      const light = 0.91 + random() * 0.15 + 0.12 * hay * swath
+      paint
+        .copy(grass)
+        .lerp(straw, 0.67 * hay)
+        .lerp(rush, 1 - dry)
+        .lerp(peat, 1 - bank)
+      points.push(x, -0.13 + 0.08 * bank, z)
+      colors.push(paint.r * light, paint.g * light, paint.b * light)
+      uv.push(0, 0)
+      if (!i || !j) continue
+      const k = points.length / 3 - 1
+      indices.push(k - xs.length - 1, k - 1, k, k - xs.length - 1, k, k - xs.length)
+    }
+  }
+}
+
+// Low silhouettes in the harvested strips, visible under the mist from
+// the stairs. Keep the farm buildings outside the return bends.
+export function farms(b: Batch) {
+  for (const [x, z, yaw] of [
+    [-99, -20, 0.18],
+    [55, -55, -0.21],
+  ]) {
+    b.push(x, -0.06, z, 0, yaw)
+    b.box('#ac573e', 0, 1.67, 0, 13.2, 3.44, 7.2)
+    b.box('#603933', 0, 0.28, 0, 13.37, 0.59, 7.36)
+    for (let j = 0; j < 7; j++) b.box('#913f2e', 0, 3.54 + j * 0.33, 0, 13.2, 0.36, 6.88 - j * 0.97)
+    for (const side of [-1, 1]) {
+      b.box('#463c42', 0, 4.53, side * 1.96, 14, 0.37, 4.91, side * 0.591)
+      b.box('#e3ccb1', 0, 3.03, side * 3.98, 14, 0.25, 0.21)
+      b.box('#f3dfb9', side * 2.01, 1.51, 3.71, 0.22, 3.05, 0.24)
+      b.box('#184442', side, 1.42, 3.69, 1.92, 2.83, 0.15)
+      for (const dx of [3.3, 5.3]) {
+        b.box('#f3dfb9', dx * side, 1.88, 3.66, 1.31, 1.46, 0.17)
+        b.box('#1f3040', dx * side, 1.91, 3.76, 1.04, 1.14, 0.11)
+      }
+    }
+    b.box('#282532', 0, 5.93, 0, 14.1, 0.22, 0.3)
+    b.box('#803e31', -4.8, 5.53, 0.88, 0.81, 2.51, 0.87)
+    b.pop()
+  }
+  const random = randomSource(83)
+  for (const [x, z, n] of [
+    [-93, -8, 3],
+    [-82, 6, 2],
+    [-82, -56, 4],
+    [63, 9, 2],
+    [60, -28, 3],
+    [31, -57, 4],
+    [-13, -79, 5],
+  ]) {
+    for (let i = 0; i < n; i++) {
+      b.push(x + 2.4 * i, -0.05, z + random(), 0, random() * 0.9 - 0.45)
+      b.part('disc', '#595229', 0, 0.015, 0, 1.14, 0.027, 1.12)
+      b.part('tube', '#e6ad4f', 0, 0.82, 0, 0.89, 1.88, 0.89, Math.PI / 2)
+      for (const side of [-1, 1]) {
+        b.part('tube', '#8d5d2e', 0, 0.82, side * 0.57, 0.912, 0.078, 0.912, Math.PI / 2)
+        b.part('tube', '#b97e33', 0, 0.82, side * 0.95, 0.69, 0.04, 0.69, Math.PI / 2)
+        b.part('tube', '#ffd96c', 0, 0.82, side * 0.98, 0.49, 0.04, 0.49, Math.PI / 2)
+      }
+      b.pop()
+    }
+  }
+}
 
 // Print a seamless tile of dark water, broken reflections, duckweed
 // and notched lily pads. World-space paint stays put as the lens moves.

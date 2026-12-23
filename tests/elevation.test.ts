@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { rideAI } from '../src/game/ai.ts'
-import { Course, treads, type Flyover, type RunUp } from '../src/game/course.ts'
+import { Course, treads, type Flyover, type Flight } from '../src/game/course.ts'
 import { TrainingField } from '../src/game/field.ts'
 import { ride } from '../src/game/physics.ts'
 import { preview } from '../src/game/preview.ts'
@@ -19,7 +19,7 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   for (const c of tracks) {
     const { peak, profile, lapMetres } = preview(c.stage)
     assert.equal(lapMetres, Math.round(c.length))
-    assert.equal(peak, [8, 32, 30, 12, 0.5, 23, 10, 14.5, 14.4][c.stage])
+    assert.equal(peak, [8, 32, 30, 12, 14.2, 23, 10, 14.5, 14.4][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
     near(peak, top - c.height(0), 0.051)
@@ -129,10 +129,11 @@ test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 
     const run = c.runUps.find((flight) => flight.name === 'Stairway to Heaven')
     assert.ok(run)
     assert.equal(treads(run).count, 36)
-    assert.equal(treads(run.descent).count, 36)
+    const down = c.descents.find((d) => d.name === run.name)!
+    assert.equal(treads(down).count, 36)
     for (const side of [-3, 3]) {
       assert.ok(c.stairs(run.foot + 2, side))
-      assert.ok(!c.stairs(run.descent.foot - 2, side))
+      assert.ok(!c.stairs(down.foot - 2, side))
     }
   }
 })
@@ -163,9 +164,10 @@ test('The first bend below the Hoogerheide stairs falls toward the muddy outside
   for (const reverse of [false, true]) {
     const c = new Course(false, 8, reverse)
     const run = c.runUps.find((r) => r.name === 'Stairway to Heaven')!
-    for (let s = run.foot; s <= run.descent.foot; s += 0.25) near(c.camber(s), 0)
-    const bank = c.traverses.find((b) => b.start > run.descent.foot && b.end <= c.hill!.end)
-    assert.ok(bank && bank.start - run.descent.foot < 17)
+    const down = c.descents.find((d) => d.name === run.name)!
+    for (let s = run.foot; s <= down.foot; s += 0.25) near(c.camber(s), 0)
+    const bank = c.traverses.find((b) => b.start > down.foot && b.end <= c.hill!.end)
+    assert.ok(bank && bank.start - down.foot < 17)
     const apex = (bank.start + bank.end) / 2
     const { slope, bend, camber } = c.frame(apex)
     assert.ok(slope < -0.1 && Math.abs(bend) > 0.05)
@@ -216,17 +218,17 @@ test('CrossVegas banks the outside rail and keeps the full velodrome rideable bo
   }
 })
 
-test('The Wall, Sand Ladder, High Roller and Stairway to Heaven span both lanes. Other climbs keep the right ramp', () => {
+test('Full-width stair climbs cover both lanes. Split flights keep the right ramp', () => {
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
-    assert.equal(c.flyovers.length, [2, 1, 2, 1, 0, 1, 0, 2, 1][c.stage])
-    assert.equal(c.runUps.length, [2, 2, 2, 2, 0, 2, 0, 1, 2][c.stage])
+    assert.equal(c.flyovers.length, [2, 1, 2, 1, 2, 1, 0, 2, 1][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 2, 2, c.reverse ? 2 : 3, 2, 0, 1, 2][c.stage])
     for (const run of c.runUps) {
       const middle = (run.foot + run.crest) / 2
       assert.ok(run.crest - run.foot >= 10)
       assert.ok(c.height(run.crest) - c.height(run.foot) > 2.4)
       assert.ok(c.shoulderZone(run.foot - 3, -1))
-      const full = ['The Wall', 'Sand Ladder', 'High Roller', 'Stairway to Heaven'].includes(run.name)
+      const full = ['The Wall', 'Sand Ladder', 'De Bult', 'High Roller', 'Stairway to Heaven'].includes(run.name)
       for (const side of [-c.width(middle), -1, 0, 1, c.width(middle)]) {
         const stairs = full || side < 0
         assert.equal(c.stairs(middle, side), stairs, run.name)
@@ -404,7 +406,7 @@ test('Each ordinary and catch-up volunteer has room to stand away from the decks
   }
 })
 
-function timeClimb(course: Course, run: RunUp, how: 'run' | 'ride' | 'ramp', side = how === 'ramp' ? 2.85 : -2.25) {
+function timeClimb(course: Course, run: Flight, how: 'run' | 'ride' | 'ramp', side = how === 'ramp' ? 2.85 : -2.25) {
   const race = new Race(course, freshProfile(), 3)
   const r = race.player
   Object.assign(r, {

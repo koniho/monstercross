@@ -36,7 +36,11 @@ Sand covers about 68% of [the beach course](screenshots/koksijde.webp). The [Sto
 
 In the deep mud of Dendermonde in 2020, Lucinda Brand broke away on the penultimate lap and held off Clara Honsinger by 15 seconds. [UCI season review, round three](https://www.uci.org/article/2020-2021-uci-cyclo-cross-world-cup-winners-of-hard-fought-season-crowned-in-overijse/izRaVGkA0GX0jX68JTOUG)
 
-The [Blackwater swamp](screenshots/blackwater.webp) takes the mud of Dendermonde into a fictional flooded wood. Spectators stand on pontoons and frogs jump from logs into the water. Three deep bogs split the [circuit](screenshots/dendermonde.webp). Hold Carry for a steady run, then release in the yellow box to kick onto the next dry section. Run at least seven metres before each remount. The [first wheel through fresh mud](screenshots/blackwater-fresh.webp) chooses its own path. As more tires press it down, the clay darkens and firms up. Look for the deepest groove, steady the bars and sprint. Grooves can fork or merge. Running leaves no wheel rut. The longest bog comes second in either direction.
+Blackwater’s [886 m circuit](screenshots/dendermonde.webp) winds through flat farmland around a single hill, De Bult. Cross the first bog, hop the planks and pump over four rollers. Loop under the [Schelde flyover](screenshots/blackwater-schelde.webp) and back over its deck. Take the right lane to ride the ramp. Slow down before the [32 steps](screenshots/blackwater-stairs.webp) at the foot of the hill. They span the whole course. Shoulder the bike and run straight up between the fans.
+
+Release Carry on yellow at the crest. You have six metres to get on the pedals before the [sandy drop](screenshots/blackwater-sand.webp). The two off-camber turns tilt in opposite directions. Start high on each bend and watch for ruts as the field cuts across the slope. In reverse you climb the sandy back and ride down the steps.
+
+The Dender flyover leads to the longest of three bogs. On [fresh mud](screenshots/blackwater-fresh.webp), run at least seven metres and [remount on yellow](screenshots/bog-release.webp). Once the field has cut a [deep rut](screenshots/blackwater.webp), sprinting in it can beat running. The cobbles lead back under the bridge. Take the tight meadow turns and cross the final bog onto the paved finishing straight.
 
 ## 06 · Frostbite Pass, Val di Sole
 

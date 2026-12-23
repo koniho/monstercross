@@ -549,7 +549,6 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     }
     for (const side of [-1, 1]) {
       const f = course.frame(side * 13)
-      if (course.stage === 4) b.box(timber, f.x, -0.1, 39, 7.8, 0.23, 7.4)
       tent(b, f.x, 39, flags[side === 1 ? 1 : 0], 0.14 * side)
     }
   }
@@ -562,6 +561,24 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
   if (course.vegas) vegasStand(b, signs, course, trackside)
   const clear = (x: number, z: number, radius: number) =>
     offRoad(x, z, radius) && !props.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.radius + radius) ** 2)
+  // Keep the terraces on the same physical banks in reverse. Both
+  // sides of the stairway, then the far rail of each downhill hairpin.
+  const bowl = course.bowl
+  const dir = course.reverse ? -1 : 1
+  const terraces = bowl
+    ? [
+        [-27, 1, 35],
+        [-26, -1, 32],
+        [10, 1, 34],
+        [45, -1, 18],
+        [64, -1, 24],
+        [89, 1, 17],
+      ].map(([at, side, count]) => [
+        bowl.crest + dir * at - (course.reverse ? (count - 1) * 1.01 : 0),
+        dir * side,
+        count,
+      ])
+    : []
   const groups = course.stage
     ? [
         [-15, -1, 14],
@@ -577,11 +594,12 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
               [course.reverse ? course.length - 476 : 456, course.reverse ? 1 : -1, 20],
             ]
           : []),
+        ...terraces,
         ...Array.from({ length: 12 }, (_, i) => [
           (course.length * (i + 1)) / 13,
           i % 3 === 1 ? -1 : 1,
           i % 4 === 1 ? 16 : 12,
-        ]),
+        ]).filter(([at]) => !bowl || at < bowl.start - 20 || at > bowl.end + 6),
       ]
     : [
         [-18, -1, 17],
@@ -605,7 +623,8 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
       const t = s + i * 1.01
       if (course.alley && (course.shortcut(t)?.sign === side || Math.abs(course.height(t)) > 0.05)) continue
       if (gate !== undefined && Math.abs(t - gate) < 3) continue
-      if (press.some((p) => p.side === side && Math.abs(p.station - t) < 5.6)) continue
+      const steps = bowl && (t - bowl.crest) * dir >= -26 && (t - bowl.crest) * dir <= 5
+      if (press.some((p) => p.side === side && Math.abs(p.station - t) < (steps ? 2.1 : 5.6))) continue
       if (course.deckAt(t, 1.1) || course.underBridge(t, 8.7) || duneEdge(course, t, side) > 0.18) continue
       const f = course.frame(t, side * (course.width(t) + 1.53))
       if (course.stage) {
@@ -617,7 +636,20 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
       }
       const rot = -f.yaw + (side === 1 ? Math.PI : 0)
       b.push(f.x, f.y, f.z, 0, rot)
-      if (course.stage === 4) {
+      if (steps) {
+        // Stepped footings keep the fans level on the steep climb.
+        b.box(timber, 0, -0.47, -0.68, 1.08, 0.96, 2.02)
+        b.box(i % 2 ? '#967348' : '#c79b59', 0, 0.02, -0.68, 1.07, 0.08, 2.03)
+        if (side === dir) {
+          // Flemish yellow and black, broken by red pennants.
+          b.box(i % 5 === 0 ? red : i % 5 === 1 ? ink : yellow, 0, 0.69, 0.07, 1.06, 0.93, 0.1)
+          if (i % 6 === 1) {
+            b.box(ink, 0, 1.98, -1.54, 0.073, 4.32, 0.073)
+            for (let k = 0; k < 3; k++)
+              b.box([ink, yellow, red][k], 0.32 + k * 0.58, 3.55 - 0.09 * k, -1.54, 0.61, 1.1, 0.077, 0, 0, -0.13)
+          }
+        }
+      } else if (bowl && (course.inBog(t, 4) || course.surface(t) === 'water')) {
         // Fans lean out from timber pontoons over the floodwater.
         b.box(timber, 0, -0.11, -0.9, 1.37, 0.19, 2.61)
         for (let j = 0; j < 3; j++)
@@ -627,8 +659,8 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
       b.box(ink, 0, 0.68, 0, 0.092, 1.56, 0.08)
       for (let j = 0; j < 3; j++) b.box(j === 2 ? chalk : metal, 0, 0.4 + j * 0.46, 0, 1.44, 0.08, 0.08)
       if (i % 4 !== 2 || count > 14) {
-        const x = random() * 0.43,
-          z = -0.74 - random() * 0.57,
+        const x = random() * (steps ? 0.17 : 0.43),
+          z = bowl ? -0.53 - random() * 0.36 : -0.74 - random() * 0.57,
           turn = random() * 0.49 - 0.25,
           scale = 0.82 + random() * 0.29
         const shirt = course.grove && i % 3 ? '#ff6912' : rng(random, shirts),

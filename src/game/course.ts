@@ -12,6 +12,7 @@ export const surfaces = {
   mud: { grip: 0.6, roll: 0.76, rough: 0.25, wetLoss: 0.16, color: '#794533' },
   sand: { grip: 0.71, roll: 0.79, rough: 0.3, wetLoss: 0.06, color: '#ffcb72' },
   wood: { grip: 1.08, roll: 1.05, rough: 0.04, wetLoss: 0.22, color: '#cf8855' },
+  asphalt: { grip: 1.08, roll: 1.16, rough: 0.025, wetLoss: 0.22, color: '#535b66' },
   cobbles: { grip: 1.04, roll: 1.16, rough: 0.13, wetLoss: 0.29, color: '#b29285' },
   snow: { grip: 0.77, roll: 0.94, rough: 0.13, wetLoss: 0.17, color: '#e4edf5' },
   ice: { grip: 0.4, roll: 1.06, rough: 0.015, wetLoss: 0.04, color: '#87cde0' },
@@ -147,6 +148,7 @@ export function bikeRoll(f: Frame, yaw: number) {
 // Foot is the low end in both directions. The signed spacing always
 // walks up the physical steps, including the flight we ride down.
 export interface Flight {
+  name: string
   foot: number
   crest: number
   stepCount?: number
@@ -165,12 +167,8 @@ export function treads(run: Flight) {
   return { count, step: span / count, cap: 0.079 }
 }
 
-export interface RunUp extends Flight {
-  name: string
+export interface Flyover extends Flight {
   descent: Flight
-}
-
-export interface Flyover extends RunUp {
   bank?: number
   lip: number
   top: number
@@ -216,7 +214,9 @@ export class Course {
   readonly bends: number[]
   readonly flyovers: Flyover[]
   private readonly banked: Flyover[]
-  readonly runUps: RunUp[]
+  readonly runUps: Flight[]
+  readonly descents: Flight[]
+  readonly hillSteps: Flight[] = []
   readonly stairFoot: number
   readonly stairCrest: number
   readonly length: number
@@ -374,7 +374,7 @@ export class Course {
         fullStairs,
         foot: crest - (this.reverse ? descent : climb),
         end,
-        descent: { crest: drop, foot: end, fullStairs },
+        descent: { name, crest: drop, foot: end, fullStairs },
         tunnel: under === undefined ? undefined : distance(markers[under]),
       }
     })
@@ -419,20 +419,16 @@ export class Course {
       gutter: traverse.gutter,
     }))
     this.traverse = this.traverses[0] ?? { ...inactive, grade: 0, gutter: traverse.gutter }
-    this.runUps = this.flyovers.filter((deck) => !deck.bank)
     if (layout?.hill) {
       const { name, start, crest, end, stairs, stepCount, fullStairs } = layout.hill
       this.hill = { name, ...section(markers[start], markers[end]), crest: distance(markers[crest]) }
       if (stairs) {
-        const summit = this.hill.crest
-        this.runUps.unshift({
-          name,
-          foot: summit - stairs,
-          crest: summit,
-          stepCount,
-          fullStairs,
-          descent: { crest: summit, foot: summit + stairs, stepCount, fullStairs },
-        })
+        // Build each physical flight in survey order. On a one-sided
+        // hill the same treads are ridden down on the return circuit.
+        const summit = markers[crest]
+        const feet = stairs === 'front' ? [markers[start]] : [summit - stairs, summit + stairs]
+        for (const foot of feet)
+          this.hillSteps.push({ name, foot: distance(foot), crest: distance(summit), stepCount, fullStairs })
       }
     } else if (original) {
       this.hill = { name: 'Cowbell Hill', ...section(99, 174), crest: distance(138) }
@@ -449,10 +445,14 @@ export class Course {
       const [start, tree, end] = layout.grove
       this.grove = { ...section(markers[start], markers[end]), tree: distance(markers[tree]) }
     }
+    const stepped = this.flyovers.filter((deck) => !deck.bank)
+    this.runUps = [...this.hillSteps.filter((f) => f.foot < f.crest), ...stepped]
+    this.descents = [...this.hillSteps.filter((f) => f.foot > f.crest), ...stepped.map((deck) => deck.descent)]
     // The summit profile and venue decorations refer to the main climb.
     this.stairCrest = this.runUps[0]?.crest ?? Infinity
     this.stairFoot = this.runUps[0]?.foot ?? Infinity
     this.runUps.sort((a, b) => a.foot - b.foot)
+    this.descents.sort((a, b) => a.crest - b.crest)
     this.flyovers.sort((a, b) => a.foot - b.foot)
     this.holeshot = practice ? 28 : original && !this.reverse ? markers[2] : 20
     const first = layout ? markers[layout.boards] + (layout.boardOffset ?? 1) : markers[18] - 23
@@ -520,8 +520,11 @@ export class Course {
         // to remount at the other end, in either direction.
         if (this.beach && at > this.beach.start - 18 && at < this.beach.end + 18) continue
         if (this.sandBarn && at > this.sandBarn.start - 10 && at < this.sandBarn.end + 10) continue
+        if (this.bowl && at > this.bowl.start - 12 && at < this.bowl.end + 12) continue
         if (this.grove && Math.abs(at - this.grove.tree) < 14) continue
-        if (this.runUps.some((run) => !('top' in run) && Math.abs(at - run.crest) < run.crest - run.foot + 4))
+        if (
+          this.hillSteps.some(({ foot, crest }) => at > Math.min(foot, crest) - 4 && at < Math.max(foot, crest) + 4)
+        )
           continue
         if (
           this.bends.some((bend) => Math.abs(at - bend) < 6) ||
@@ -537,6 +540,10 @@ export class Course {
 
   get event() {
     return raceStages[this.stage]
+  }
+  // Only the Dendermonde mound has one stepped face and a loose back.
+  get bowl() {
+    return this.stage === 4 ? this.hill : undefined
   }
   get vegas() {
     return this.event.weather === 'Night'
@@ -713,12 +720,10 @@ export class Course {
 
   surface(s: number, side = 0) {
     const base = this.segments[this.segment(s)].surface
-    if (
-      base === 'grass' &&
-      Math.abs(this.camber(s)) > 0.085 &&
-      side * this.lowSide > this.width(s) * this.traverse.gutter
-    )
-      return 'mud'
+    if (base === 'grass' && side) {
+      const camber = this.camber(s)
+      if (Math.abs(camber) > 0.085 && -side * Math.sign(camber) > this.width(s) * this.traverse.gutter) return 'mud'
+    }
     return base
   }
   // Only ascending treads stop a mounted rider.
@@ -733,7 +738,7 @@ export class Course {
   }
   descentAt(s: number, padding = 0) {
     const here = this.local(s)
-    for (const { descent } of this.runUps)
+    for (const descent of this.descents)
       if (here >= descent.crest - padding && here <= descent.foot + padding) return descent
   }
   // The run-in gives the rider time to lift the bike before the first step.

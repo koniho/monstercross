@@ -18,6 +18,17 @@ export function lineBellGain({ course, player }: Race) {
   return 0.04 + 0.96 / (1 + falloff ** 2)
 }
 
+// The loudest bank runs the length of the steps. Use the physical
+// staircase in both directions, never the flyovers or the finish mix.
+export function bowlCrowd({ course, player, phase }: Race) {
+  if (!course.bowl || phase !== 'running') return 0
+  const { foot, crest } = course.hillSteps[0]
+  const s = course.local(player.position)
+  const at = (s - crest) * (course.reverse ? -1 : 1)
+  const climb = at + Math.abs(crest - foot)
+  return smooth((climb + 18) / 21) * (0.76 + 0.24 * smooth((climb - 3) / 16)) * (1 - smooth((at - 4) / 34))
+}
+
 // Count the whole field on the finishing straight. One bounded response
 // keeps a bunch sprint from firing eight overlapping crowd recordings.
 export function finishCrowd(race: Race) {

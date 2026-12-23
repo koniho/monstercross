@@ -48,7 +48,11 @@ export class MudTracks {
       const dx = across ? this.stride : (this.course.width(at) * 2) / this.columns
       const count = across ? this.rows : this.columns
       const centre = (count - 1) * 0.5 + offset / dx
-      const radius = sand ? 1.35 : 1
+      // Water falls across the mound. A tyre in the loose chutes
+      // cuts a narrow trench faster than it does in the level bogs.
+      const bank = this.course.bowl ? smooth(Math.abs(this.course.camber(at)) / 0.28) : 0
+      const widthScale = 1 - 0.24 * bank
+      const radius = (sand ? 1.35 : 1) * widthScale
       const first = Math.max(0, Math.ceil(centre - radius / dx))
       const limit = Math.min(count - 1, Math.floor(centre + radius / dx))
       const base = across ? row + this.columns / 2 : ((row + this.rows) % this.rows) * this.columns
@@ -58,12 +62,12 @@ export class MudTracks {
           if ((across ? this.course.surface(other, at) : this.course.surface(at, other)) !== 'sand') continue
         }
         const i = across ? base + ((k + this.rows / 2) % this.rows) * this.columns : base + k
-        const distance = Math.abs(centre - k) * dx
+        const distance = (Math.abs(centre - k) * dx) / widthScale
         const pressure = sand
           ? 0.55 * (1 - smooth((distance - 0.38) / 0.97))
           : 0.39 * (1 - smooth((distance - 0.18) / 0.82))
         const old = this.depth[i]
-        this.depth[i] = Math.round(old + (255 - old) * pressure)
+        this.depth[i] = Math.round(old + (255 - old) * pressure * (1 + 0.55 * bank))
       }
       this.revision++
     }

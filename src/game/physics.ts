@@ -232,7 +232,7 @@ function bikePace(fitness: number, wheels: number, gears: number) {
 }
 function bankLine(course: Course, side: number, camber: number) {
   return course.highBank && camber
-    ? smooth((-side * course.lowSide - 0.52) / 1.21) * smooth(Math.abs(camber) / 0.22)
+    ? smooth((side * Math.sign(camber) - 0.52) / 1.21) * smooth(Math.abs(camber) / 0.22)
     : 0
 }
 function fastLine(asphalt: number | undefined, packedIce: number, high: number) {

@@ -5,7 +5,7 @@ import { hoogerheide } from './hoogerheide.ts'
 import { desert } from './vegas.ts'
 import { montrose } from './montrose.ts'
 import { duneEdge } from './hills.ts'
-import { frog, willow } from './wetland.ts'
+import { creek, farms, frog, willow } from './wetland.ts'
 import type { Course, Frame } from '../game/course.ts'
 import type { Signs, Spectator } from './venue.ts'
 import { randomSource, TAU } from '../game/math.ts'
@@ -191,17 +191,22 @@ function windmill(b: Batch, x: number, z: number, k: number) {
 }
 
 function marsh(b: Batch, random: Random) {
-  for (const z of [-39, 42]) {
-    for (let i = 0; i < 54; i++) {
-      const x = random() * 162 - 81
-      reeds(b, random, x, z + random() * 7 - 4)
+  farms(b)
+  for (const south of [false, true]) {
+    for (let i = 0; i < 18; i++) {
+      const centre = random() * 198 - 108
+      const offset = (south ? 3 : 5) * (random() < 0.5 ? 1 : -1)
+      for (let j = 0; j < 3; j++) {
+        const x = centre + random() * 4
+        reeds(b, random, x, creek(x, south) + offset + random() - 0.5)
+      }
     }
   }
   // Leave a silhouette of the Flemish skyline beyond the flooded grove.
   for (const [x, z] of [
-    [-41, -45],
-    [19, -46],
-    [68, 6],
+    [-130, -63],
+    [17, -73],
+    [91, -17],
   ]) {
     b.part('rock', '#445937', x, -1, z, 8.5, 1.46, 6)
     windmill(b, x, z, 1.08)
@@ -210,12 +215,6 @@ function marsh(b: Batch, random: Random) {
     for (let i = 0; i < 6; i++)
       for (const side of [-1, 1]) b.part('tube', wood, side * 1.29, 0.22, 5 + i * 1.76, 0.137, 1.06, 0.137)
     b.pop()
-  }
-  for (let i = 0; i < 48; i++) {
-    const x = i % 2 ? (i % 4 === 1 ? 1 : -1) * (62 + random() * 7) : random() * 154 - 77
-    const z = i % 2 ? random() * 82 - 41 : (i % 4 ? -1 : 1) * (44 + random() * 9)
-    if (Math.abs(x - 68) < 7 && Math.abs(z - 6) < 6) continue
-    willow(b, x, z, 0.69 + random() * 0.72, i % 5 === 0)
   }
 }
 
@@ -510,6 +509,18 @@ export function scenery(
     const random = randomSource(135)
     // Check both the roots and the projection of the crown. Neither
     // should hide a rider on the next bend, even in the reverse direction.
+    function plant(x: number, z: number, k: number, snag: boolean) {
+      if (groundAt(x, z) > 0.1 || !offRoad(x, z, 1.9 * k) || !offRoad(x, z - 3.8 * k, 3.1 * k)) return
+      willow(b, x, z, k, snag)
+      props.push({ x, z, radius: 2.2 * k })
+    }
+    const grove = randomSource(82935)
+    for (let i = 0; i < 48; i++) {
+      const x = i % 2 ? (i % 4 === 1 ? -127 : 85) + grove() * 5 : grove() * 193 - 110
+      const z = i % 2 ? grove() * 114 - 82 : creek(x, i % 4 === 0) - 3 - grove() * 3
+      if (Math.abs(x - 91) < 9 && Math.abs(z + 17) < 10) continue
+      plant(x, z, 0.69 + grove() * 0.72, i % 5 === 0)
+    }
     for (const [x, z, k, snag] of [
       [-38, -7, 0.95, 0],
       [-31, -13, 0.69, 1],
@@ -530,11 +541,8 @@ export function scenery(
       [13, 41, 0.94, 0],
       [-45, 40, 1.28, 1],
       [44, 41, 1.05, 0],
-    ]) {
-      if (!offRoad(x, z, 1.9 * k) || !offRoad(x, z - 3.8 * k, 3.1 * k)) continue
-      willow(b, x, z, k, !!snag)
-      props.push({ x, z, radius: 2.2 * k })
-    }
+    ])
+      plant(x, z, k, !!snag)
     for (const bog of course.bogs) {
       for (const side of [-1, 1]) {
         mark(bog.start, side, () => tideGauge(b, false))
@@ -544,7 +552,8 @@ export function scenery(
     }
     const free = (x: number, z: number, r: number) =>
       offRoad(x, z, r) && !props.some((p) => Math.hypot(x - p.x, z - p.z) < r + p.radius)
-    for (let s = 4; s < course.length; s += 2.8)
+    for (let s = 4; s < course.length; s += 2.8) {
+      if (!course.inBog(s, 5) && course.surface(s) !== 'water') continue
       for (const side of [-1, 1]) {
         const f = course.frame(s, side * (course.width(s) + 1.72))
         const x = f.x,
@@ -560,6 +569,7 @@ export function scenery(
         }
         if (random() < 0.54) reeds(b, random, x - 0.78, z - 0.29)
       }
+    }
   }
   if (stage === 5) {
     for (const [i, sector] of course.segments.entries()) {

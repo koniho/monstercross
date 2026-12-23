@@ -31,6 +31,7 @@ interface Particle {
 }
 
 const sprayColors = {
+  asphalt: ['#505566', '#344153', '#a7b6b9'],
   cobbles: ['#846b59', '#b19388', '#e2caba'],
   snow: ['#e4f5ff', '#fffafb', '#bad6f5'],
   ice: ['#a9eafa', '#fff9fe', '#a7c5ea'],

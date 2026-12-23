@@ -1,4 +1,7 @@
-import type { Film, PrintInfo, RacePrint } from './photos.ts'
+import { displayDate, tr } from '../i18n/index.ts'
+import { printDate, type Film, type PrintInfo, type RacePrint } from './photos.ts'
+import { roster } from './lineup.ts'
+import { categories, scoreSeason, type RecordBook } from './season.ts'
 import { Journal } from './journal.ts'
 import { wrap } from './math.ts'
 
@@ -9,6 +12,24 @@ type Entry = PrintInfo & { place?: number }
 type Negative = Entry & { data: Blob }
 export type Photograph = Entry & { image: HTMLCanvasElement | HTMLImageElement }
 export type SeasonPrint = Photograph & { kept: boolean }
+
+const finishesPerPage = 5
+function seasonFinishes(records: RecordBook['records'], page: number) {
+  const end = records.length - page * finishesPerPage
+  return records
+    .slice(Math.max(0, end - finishesPerPage), end)
+    .reverse()
+    .map((run) => {
+      const { place, scores } = scoreSeason(run)
+      return {
+        place,
+        rider: roster[run.avatar].name,
+        category: tr(categories[run.category]) + (run.reverse ? ' / ' + tr('Reverse') : ''),
+        date: displayDate(printDate(new Date(run.completed))),
+        points: tr('{count} pts', { count: scores[0] }),
+      }
+    })
+}
 
 function openAlbum(name: string) {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -87,7 +108,7 @@ export class Album {
   }
   private readonly thumbnails = new Map<string, Photograph>()
   preview(offset: number) {
-    return this.thumbnails.get(this.keys[wrap(this.index + offset, this.count)])
+    return this.thumbnails.get(this.keys[this.adjacent(offset)])
   }
 
   private thumbnail(key: string, photo: Photograph) {
@@ -110,7 +131,7 @@ export class Album {
   // Keep a thumbnail of this page and the two adjacent prints. Swiping across a long history
   // never requires decoding every saved image or retaining a full roll.
   private async neighbours(rev: number) {
-    const keys = this.count > 1 ? [-1, 0, 1].map((d) => this.keys[wrap(this.index + d, this.count)]) : []
+    const keys = [-1, 0, 1].map((d) => this.keys[this.adjacent(d)]).filter(Boolean)
     for (const key of this.thumbnails.keys()) if (!keys.includes(key)) this.thumbnails.delete(key)
     for (const key of new Set(keys)) {
       if (this.thumbnails.has(key)) continue
@@ -195,7 +216,25 @@ export class Album {
   }
   private keys: string[] = []
   private revision = 0
-  index = 0
+  // The opening spread sits before print zero. It never counts as a
+  // photo, occupies an IndexedDB key or consumes a journal entry.
+  index = -1
+  get front() {
+    return this.index === -1
+  }
+  private adjacent(step: number) {
+    return wrap(this.index + 1 + step, this.count + 1) - 1
+  }
+  private records: RecordBook['records'] = []
+  finishPage = 0
+  finishes: ReturnType<typeof seasonFinishes> = []
+  get finishPages() {
+    return Math.ceil(this.records.length / finishesPerPage)
+  }
+  browse(step: number) {
+    this.finishPage = wrap(this.finishPage + step, this.finishPages || 1)
+    this.finishes = seasonFinishes(this.records, this.finishPage)
+  }
   current?: Photograph
   loading = false
   error = ''
@@ -241,7 +280,6 @@ export class Album {
     this.close()
     this.memory.clear()
     this.cover = undefined
-    this.index = 0
     this.error = ''
     try {
       await transaction(this.database, true, (store) => store.clear())
@@ -251,10 +289,15 @@ export class Album {
     }
   }
 
-  // Read only one full-resolution image at a time. Ignore a stale decode
-  // if another swipe or the back button beat it to the screen.
-  async open() {
+  // Standings are available even when photo storage is blocked. Wait
+  // until the first page turn to decode a full-resolution print.
+  async open(records: RecordBook['records'] = []) {
     const rev = ++this.revision
+    this.records = records
+    this.finishPage = 0
+    this.browse(0)
+    this.index = -1
+    this.note = ''
     this.loading = true
     this.error = ''
     this.current = undefined
@@ -268,26 +311,30 @@ export class Album {
     }
     if (rev !== this.revision) return false
     this.keys = [...new Set([...stored, ...this.memory.keys()])].sort().reverse()
-    this.index = 0
-    if (this.keys.length) return this.flip(0)
     this.loading = false
     return true
   }
 
   async flip(step: number) {
-    if (!this.keys.length || (this.keys.length === 1 && step !== 0)) return false
-    this.index = wrap(this.index + step, this.keys.length)
-    const key = this.keys[this.index]
+    if (!this.count) return false
+    this.index = this.adjacent(step)
     const revision = ++this.revision
-    this.loading = true
     this.error = ''
+    if (this.front) {
+      this.current = undefined
+      this.note = ''
+      this.loading = false
+      return true
+    }
+    const key = this.keys[this.index]
+    this.loading = true
     try {
       const photo = await this.read(key)
       if (revision === this.revision) {
         this.current = photo
         this.note = this.journal.entry(key, photo.place)
         if (this.index === 0) this.setCover(photo.image)
-        if (this.count > 1 && !this.thumbnails.has(key)) this.thumbnail(key, photo)
+        if (!this.thumbnails.has(key)) this.thumbnail(key, photo)
         void this.neighbours(revision)
       }
     } catch {
@@ -303,6 +350,10 @@ export class Album {
 
   close() {
     this.journal.close()
+    this.index = -1
+    this.records = []
+    this.finishes = []
+    this.finishPage = 0
     this.note = ''
     this.thumbnails.clear()
     this.revision++

@@ -176,7 +176,9 @@ test('All eight upgraded riders finish every new route, including both direction
       const race = new Race(c, profile, 81 + i)
       const r = race.player
       const input = neutral()
-      for (let tick = 0; race.phase !== 'done' && tick < 145 / STEP; tick++) {
+      // Keep the upgraded pack at the pace required on the longest original circuit.
+      const limit = 140 * Math.max(1, c.length / 655)
+      for (let tick = 0; race.phase !== 'done' && tick < (limit + 5) / STEP; tick++) {
         const s = c.local(r.position)
         input.pedal = race.phase !== 'ready'
         input.carry = c.inBog(s) || c.stairs(s, r.side)
@@ -187,6 +189,6 @@ test('All eight upgraded riders finish every new route, including both direction
       }
       assert.equal(race.phase, 'done')
       assert.equal(race.results.length, 8)
-      assert.ok(race.riders.every((bike) => bike.splits.length === LAPS && bike.finish > 0 && bike.finish < 140))
+      assert.ok(race.riders.every((bike) => bike.splits.length === LAPS && bike.finish > 0 && bike.finish < limit))
     }
 })

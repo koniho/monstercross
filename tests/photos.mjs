@@ -241,7 +241,7 @@ async function run(page, index, reverse = false, place = 1) {
   assert.deepEqual([award.places, award.riders, award.wheels], [3, 3, 0])
   return roll.frames[0].course
 }
-async function tap(page, action, delta) {
+async function tap(page, action, delta, vertical = false) {
   // Let the canvas replace the old hit boxes after a navigation.
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
@@ -260,7 +260,7 @@ async function tap(page, action, delta) {
   ]) {
     await cdp.send('Input.dispatchTouchEvent', {
       type,
-      touchPoints: type === 'touchEnd' ? [] : [{ x: x + offset, y }],
+      touchPoints: type === 'touchEnd' ? [] : [vertical ? { x, y: y + offset } : { x: x + offset, y }],
     })
   }
   await cdp.detach()
@@ -277,7 +277,7 @@ async function journal(page, place) {
   assert.ok(announcement.includes(note) && !announcement.includes(location))
   return note
 }
-async function waitForPrint(page, count) {
+async function opening(page, count) {
   await screen(page, 'album')
   await page.waitForFunction(
     (n) =>
@@ -285,10 +285,30 @@ async function waitForPrint(page, count) {
       !game.albumClosing &&
       game.album.count === n &&
       !game.album.loading &&
-      game.album.current !== undefined,
+      game.album.front &&
+      !game.album.current &&
+      !game.album.note &&
+      hud.hits.some((h) => h.action === (n ? 'flip' : 'closePhotos')) &&
+      !hud.hits.some((h) => h.action === 'download'),
     count,
     { timeout: 5000 },
   )
+  assert.ok(await page.evaluate(() => document.getElementById('status').textContent.includes('Season finishes')))
+}
+async function waitForPrint(page, count) {
+  await opening(page, count)
+  if (await page.evaluate(() => game.input.usingTouch)) await tap(page, 'flip')
+  else await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(() => game.album.index === 0 && !game.album.loading && game.album.current !== undefined)
+}
+async function seedFinishes(page) {
+  await page.evaluate((record) => {
+    game.profile.seasons.records = Array.from({ length: 6 }, (_, i) => ({
+      ...record,
+      avatar: i ? 1 : 3,
+      completed: new Date(2026, 11, i + 1, 12).getTime(),
+    }))
+  }, afterSeason().seasons.records[0])
 }
 try {
   browser = await chromium.launch({
@@ -300,9 +320,8 @@ try {
   await seasonPrints(page)
   const press = (k) => page.keyboard.press(k)
   await press('l')
-  await screen(page, 'album')
-  await page.waitForFunction(() => !game.album.loading)
-  assert.equal(await page.evaluate(() => game.album.count), 0)
+  await opening(page, 0)
+  assert.equal(await page.evaluate(() => game.album.finishes.length), 0)
   await press('Escape')
   await screen(page, 'title')
   const first = await run(page, 0)
@@ -410,9 +429,30 @@ try {
   await screen(page, 'title')
   await page.waitForFunction(() => !mixer.results.playing && mixer.theme.playing)
   await song.dispose()
+  await seedFinishes(page)
   await press('l')
-  await waitForPrint(page, 1)
-  await journal(page, 1)
+  await opening(page, 1)
+  assert.deepEqual(await page.evaluate(() => game.album.finishes.map((f) => f.date)), [
+    '06 DEC 2026',
+    '05 DEC 2026',
+    '04 DEC 2026',
+    '03 DEC 2026',
+    '02 DEC 2026',
+  ])
+  await press('ArrowDown')
+  assert.deepEqual(await page.evaluate(() => game.album.finishes), [
+    { place: 8, rider: 'Bonk', category: 'Cat 4-5', date: '01 DEC 2026', points: '8 pts' },
+  ])
+  await press('ArrowUp')
+  assert.equal(await page.evaluate(() => game.album.finishPage), 0)
+  await press('Enter')
+  await page.waitForFunction(() => game.album.current)
+  const note = await journal(page, 1)
+  await press('ArrowLeft')
+  await opening(page, 1)
+  await press('k')
+  await page.waitForFunction(() => game.album.current)
+  assert.equal(await journal(page, 1), note)
   assert.deepEqual(
     await page.evaluate(() => {
       const { location, lap, date } = game.album.current
@@ -451,6 +491,8 @@ try {
   await page.waitForFunction((name) => game.album.current?.course === name, first)
   assert.equal(await page.evaluate(() => game.album.current.location), picked.location)
   await journal(page, 1)
+  await press('ArrowRight')
+  await opening(page, 2)
   await press('ArrowRight')
   await page.waitForFunction((name) => game.album.current?.course === name, second)
   assert.equal(await journal(page, 8), last)
@@ -588,8 +630,15 @@ try {
   await phone.evaluate(() => {
     game.profile.motion = false
   })
+  await seedFinishes(phone)
   await tap(phone, 'album')
-  await screen(phone, 'album')
+  await opening(phone, 0)
+  assert.equal(await phone.evaluate(() => game.album.error), 'Album storage unavailable')
+  await tap(phone, 'holdPrint', -64, true)
+  await phone.waitForFunction(() => game.album.finishPage === 1)
+  assert.equal(await phone.evaluate(() => game.album.finishes[0].rider), 'Bonk')
+  await tap(phone, 'browse')
+  await phone.waitForFunction(() => game.album.finishPage === 0)
   await tap(phone, 'closePhotos')
   await screen(phone, 'title')
   await run(phone, 4, true, 2)
@@ -674,6 +723,7 @@ try {
   await screen(phone, 'album')
   await phone.waitForFunction(() => !game.album.loading)
   assert.equal(await phone.evaluate(() => game.album.count), 0)
+  assert.equal(await phone.evaluate(() => game.album.finishes.length), 0)
   await phone.close()
   assert.deepEqual(errors, [])
   console.log('Animated caption, touch, blocked storage, shop and final race place independent of Cup rank passed.')

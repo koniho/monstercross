@@ -793,6 +793,10 @@ export class Session {
     if (this.screen === 'title' && (key === 'KeyL' || key === 'PadLT')) return this.act('album')
     if (this.screen === 'album') {
       if (back || key === 'KeyV' || key === 'PadX' || key === 'KeyL') return this.act('closePhotos')
+      if (this.album.front) {
+        if (step && this.album.finishPages > 1 && (vertical || !this.album.count)) return this.act('browse', step)
+        if (select || accept) return this.act('flip', 1)
+      }
       if (select || key === 'KeyK') return this.act('download')
       if (step) this.act('flip', step)
       return
@@ -1009,7 +1013,7 @@ export class Session {
     // the moving cover. Back can reverse it before it has landed.
     if (this.screen === 'album' && action !== 'toggleMute' && action !== 'fullscreen') {
       if (this.albumClosing) return
-      if (action !== 'closePhotos' && action !== 'flip' && action !== 'download') return
+      if (action !== 'closePhotos' && action !== 'flip' && action !== 'download' && action !== 'browse') return
     }
     switch (action) {
       case 'language':
@@ -1038,6 +1042,12 @@ export class Session {
         else if (this.screen === 'shop' && this.season) this.openSheet('live')
         return
       case 'browse': {
+        if (this.screen === 'album' && this.album.front && this.album.finishPages > 1 && index) {
+          this.album.browse(index)
+          this.onMenu('paper')
+          this.describePrint(0)
+          return
+        }
         const count = p.seasons.records.length
         if (this.screen !== 'records' || this.sheetMode !== 'archive' || count < 2 || !index) return
         this.openSheet('archive', wrap(this.recordIndex + index, count))
@@ -1490,14 +1500,14 @@ export class Session {
   }
 
   private openAlbum() {
-    void this.album.open().then((active) => {
+    void this.album.open(this.profile.seasons.records).then((active) => {
       if (active && this.screen === 'album' && !this.albumClosing) this.describePrint(0)
     })
   }
 
   private turnPrint(step: number) {
     this.autoAdvance = false
-    if ((this.screen === 'album' ? this.album.count : this.film.prints.length) < 2) return
+    if (this.screen === 'album' ? !this.album.count : this.film.prints.length < 2) return
     this.onMenu('paper')
     if (this.screen === 'album') {
       void this.album.flip(step).then((active) => {
@@ -1519,6 +1529,19 @@ export class Session {
     if (gallery) {
       this.albumPageAt = this.clock
       this.albumDirection = step
+      if (this.album.front) {
+        const { finishes, finishPages, count, error } = this.album
+        const lines = [tr('Season finishes')]
+        if (!finishes.length) lines.push(tr('No completed seasons yet.'))
+        for (const { rider, category, date, place, points } of finishes)
+          lines.push([date, rider, category, tr('Finished in place {place}', { place }), points].join(', '))
+        if (finishPages > 1) lines.push(tr('Up and down to browse seasons.'))
+        if (count) lines.push(tr('Right to open photos.'))
+        else if (error) lines.push(tr(error))
+        else if (finishes.length) lines.push(tr('No photos yet') + '. ' + tr('Finish a race and save a shot'))
+        else lines.push(tr('Album empty. Finish a race to keep one photo.'))
+        return this.announce(lines.join(' '))
+      }
     } else this.photoAt = this.clock
     const photo = gallery ? this.album.current : this.film.current
     const i = gallery ? this.album.index : this.film.selected

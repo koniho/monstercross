@@ -6,7 +6,7 @@ import { Batch, canvasTexture } from './batch.ts'
 import { lakeLight } from './montrose.ts'
 import { cityPlane, tunnelLight } from './wacker.ts'
 import { cityFloor, riverLight } from './alley.ts'
-import { blackwater, waterLight } from './wetland.ts'
+import { blackwater, polder, waterLight } from './wetland.ts'
 import { mudPrint } from './mud.ts'
 import { addHills, bankMaterial, duneEdge, hillside, rockPalette } from './hills.ts'
 
@@ -175,7 +175,7 @@ function* paintRoad(c: Paint, course: Course) {
       field = segment.surface
     const a = yAt(segment.start),
       b = yAt(course.segments[i + 1]?.start ?? course.length)
-    const paved = (course.beach || course.vegas || course.alley) && field === 'cobbles'
+    const paved = field === 'asphalt' || ((course.beach || course.vegas || course.alley) && field === 'cobbles')
     const base = paved
       ? course.alley
         ? '#465571'
@@ -411,7 +411,7 @@ function* paintRoad(c: Paint, course: Course) {
   }
   for (const traverse of course.traverses) {
     c.save()
-    if (course.lowSide < 0) {
+    if (traverse.grade < 0) {
       c.translate(W, 0)
       c.scale(-1, 1)
     }
@@ -446,7 +446,7 @@ function* paintRoad(c: Paint, course: Course) {
         oval(c, '#5c4626a1', high + track + rand() * 6, y, rand() * 6 + 2, 4)
         oval(c, '#fff4aba1', high + track - 5, y, 2.5, 3.4)
       }
-      if (course.surface(s, course.width(s) * course.lowSide) !== 'mud') continue
+      if (course.surface(s, course.width(s) * Math.sign(traverse.grade)) !== 'mud') continue
       const edge = edgeX + (rand() - 0.5) * 20
       c.fillStyle = '#63352a'
       c.fillRect(edge, y, W - edge, 3)
@@ -602,9 +602,8 @@ export function* track(course: Course, b: Batch) {
     indices: number[] = [],
     uv: number[] = []
   const n = Math.ceil(course.length * 4)
-  const flooded = course.stage === 4
-  const top = course.hill ? course.height(course.hill.crest) : flooded ? 0.55 : 2.2
-  const land = !course.practice && !flooded && !course.alley ? hillside(course) : undefined
+  const top = course.hill ? course.height(course.hill.crest) : 2.2
+  const land = !course.practice && !course.alley ? hillside(course) : undefined
   yield
   const natural = (s: number) => (course.deckAt(s) ? 0 : course.height(s))
   const colors: number[] = []
@@ -673,7 +672,9 @@ export function* track(course: Course, b: Batch) {
             const dx = rim.x - lane.x,
               dz = rim.z - lane.z
             if (Math.abs(dx) > 14 || Math.abs(dz) > 14 || Math.abs(course.gap(s, lane.s)) < 14) continue
-            extent = Math.min(extent, Math.max(0.35, Math.sqrt(dx * dx + dz * dz) - lane.width - 0.6))
+            // Cut the upper flank back behind spectators on the lower switchback.
+            const margin = course.bowl && lane.y < f.y - 2 ? 3.35 : 0.6
+            extent = Math.min(extent, Math.max(0.35, Math.sqrt(dx * dx + dz * dz) - lane.width - margin))
           }
         }
         if (course.beach && -Math.sin(f.yaw) * side > 0.01) {
@@ -689,6 +690,7 @@ export function* track(course: Course, b: Batch) {
           0.54 * Math.sin(f.x * 0.58 + f.z * 0.71) +
           0.31 * Math.sin(f.z * 1.96 - f.x * 1.34) +
           0.15 * Math.sin(f.x * 4 + f.z * 6)
+        const flooded = course.bowl && (course.inBog(s, 4) || course.surface(s) === 'water')
         const shoulder = Math.min(flooded ? 1.08 + 0.42 * rough : 2.99 + 0.51 * rough, extent * 0.6)
         const outer = course.frame(s, side * (f.width + extent))
         const ground = land?.at(outer.x, outer.z) ?? 0
@@ -763,7 +765,9 @@ export function* track(course: Course, b: Batch) {
       }
     }
   yield
-  if (land) addHills(course, { points, indices, colors, uv }, land, top, b)
+  const terrain = { points, indices, colors, uv }
+  if (land) addHills(course, terrain, land, top, b)
+  if (course.bowl) polder(terrain)
   const g = new T.BufferGeometry()
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   g.setAttribute('position', new T.Float32BufferAttribute(points, 3))

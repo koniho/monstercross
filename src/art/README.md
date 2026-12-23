@@ -29,6 +29,10 @@ Left: long lean wiry man with dark curls and stubble, nose ring and faded YELLOW
 
 Match this exact battered 1970s underground comic print. Mature human anatomy drawn from life in crusty scratchy black pen with intricate gritty parallel hatch marks, scuffed flat yellowing newsprint, high contrast black shadows, faded spot inks, imperfect halftone. No lettering, no names, no numbers, no typography, no helmets, no cartoon exaggeration, no glossy digital painting. The outer edges are full bleed.
 
+## Palmarès bike sketch
+
+`palmares-bike.webp` is the supplied `Gemini_Generated_Image.png` drawing, encoded as a transparent WebP. The opening spread pairs the bike with the rider’s season finishes. The ink blends with the paper so the grid and stains show through the frame and tyres.
+
 ## Handwriting on the prints
 
 [MonsterCross Ballpoint](fonts/MonsterCrossBallpoint.ttf) is an original, all-capitals hand drawn for [Palmarès](../../docs/screenshots/palmares.jpg). The handwriting reference suggested the backward lean, long downstrokes and crossbars that run into neighboring letters. Uppercase keys give the larger set. Lowercase keys give a second set of hand-drawn capitals. The date and page numbers use the same pen.

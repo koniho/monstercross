@@ -24,8 +24,8 @@ test('Nine original layouts and weather types. The reverse route retraces the sa
     const reverse = new Course(false, i, true)
     lengths.add(forward.length)
     near(forward.length, reverse.length)
-    assert.equal(forward.hasBridge, ![4, 6].includes(i))
-    assert.equal(forward.hasSteps, ![4, 6].includes(i))
+    assert.equal(forward.hasBridge, i !== 6)
+    assert.equal(forward.hasSteps, i !== 6)
     assert.equal(forward.hasBog, [0, 1, 4].includes(i))
     for (const route of [forward, reverse]) {
       assert.equal(route.handups.length, 7)
@@ -41,7 +41,7 @@ test('Nine original layouts and weather types. The reverse route retraces the sa
       if (route.hasSteps) {
         assert.ok(route.height(route.stairCrest) > route.height(route.stairFoot))
         assert.ok(route.stairs(route.stairFoot + 1, -1))
-        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7, 8].includes(i))
+        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7, 8].includes(i) || (i === 4 && !route.reverse))
       }
     }
     for (const key of ['boards', 'handups', 'gates'] as const) {

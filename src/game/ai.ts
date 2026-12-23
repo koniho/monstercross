@@ -123,7 +123,8 @@ export function rideAI(
     if (rut !== undefined && Math.abs(rut - target) < 2.1 + skill)
       target = rut + Math.sin(time * 4 + r.id) * 1.57 * (1 - skill)
   }
-  if (Math.abs(course.camber(s + look)) > 0.06 && skill > 0.57) target -= 0.6 * course.lowSide
+  const crossfall = course.camber(s + look)
+  if (Math.abs(crossfall) > 0.06 && skill > 0.57) target += 0.6 * Math.sign(crossfall)
   // The first bike cuts a line. Later riders can follow it or risk
   // sprinting through fresh sand to pass. Run if the effort gives out.
   const sand = course.surface(s) === 'sand'
@@ -148,8 +149,8 @@ export function rideAI(
     target = course.snowLine(s + look) + spec.line * 0.26
   // Once the field stretches out, even the back row has room to
   // follow the firm, high side of the traverse.
-  if (course.highBank && Math.abs(course.camber(s + look)) > 0.1 && (skill > 0.59 || r.behind > 25))
-    target = -2 * course.lowSide + spec.line * 0.45
+  if (course.highBank && Math.abs(crossfall) > 0.1 && (skill > 0.59 || r.behind > 25))
+    target = 2 * Math.sign(crossfall) + spec.line * 0.45
   // Keep separate passing lines when the entire field must dismount.
   if (climb && !climb.fullStairs) target = run ? -1.93 : 1.9
   if (late) target = -Math.sign(turn) * 4.8

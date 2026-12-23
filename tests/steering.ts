@@ -6,7 +6,7 @@ import type { Race } from '../src/game/race.ts'
 
 // Keep the required tail-of-pack pace when a course gets longer.
 export function raceTimeLimit(course: Race['course']) {
-  if (course.sandBarn) return (140 * course.length) / 534
+  if (course.sandBarn || course.bowl) return (140 * course.length) / 534
   return course.stage === 8 ? (140 * course.length) / 524 : 140
 }
 

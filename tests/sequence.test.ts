@@ -1251,6 +1251,32 @@ test('The season picker can switch to stages. Returning keeps the chosen courier
   assert.equal(game.race.course.reverse, false)
 })
 
+test('Palmarès shows completed season standings independently of photos, the bonus lap and a new checkpoint', async (t) => {
+  const profile = afterSeason()
+  const run = profile.seasons.records[0]
+  run.completed = new Date(2026, 11, 9, 12).getTime()
+  // The player wins every scoring round, then finishes last in the Alley Cat.
+  for (const result of run.results.slice(0, circuit.length)) {
+    result.order = [0, 1, 2, 3, 4, 5, 6, 7]
+    result.times[0] = 83
+  }
+  enterSeason(profile.seasons, { avatar: 1, category: 0, reverse: false })
+  environment(t, profile)
+  const game = new Session()
+  const before = structuredClone(game.profile.seasons)
+  game.profile.motion = false
+  game.input.command('KeyL')
+  assert.ok(game.album.front)
+  assert.deepEqual(game.album.finishes, [
+    { place: 1, rider: 'Trackstand', category: 'Cat 4-5', points: '120 pts', date: '09 DEC 2026' },
+  ])
+  assert.equal(await game.album.flip(1), false)
+  assert.ok(game.album.front)
+  game.input.command('PadB')
+  assert.deepEqual(game.album.finishes, [])
+  assert.deepEqual(game.profile.seasons, before)
+})
+
 test('Palmarès reverses smoothly on Back and clears the book only after it leaves', (t) => {
   environment(t)
   const game = new Session()

@@ -1,5 +1,5 @@
 import { photoSpots, nearRail } from '../game/photos.ts'
-import { treads, type Course, type Flight, type Flyover, type RunUp } from '../game/course.ts'
+import { treads, type Course, type Flight, type Flyover } from '../game/course.ts'
 import { releaseLead } from '../game/physics.ts'
 import type { Material } from 'three'
 import { smooth } from '../game/math.ts'
@@ -14,16 +14,11 @@ const ink = '#192139',
 // Each tread sits level with its uphill edge. Split the tread across
 // the bend so that the inside and outside rails can turn at different
 // radii without a square stair jutting across the rideable half.
-function steps(b: Batch, course: Course, run: RunUp) {
-  flight(b, course, run)
-  flight(b, course, run.descent)
-}
-
 function flight(b: Batch, course: Course, run: Flight) {
   const { count, step, cap } = treads(run)
   const direction = Math.sign(step)
-  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '', '#c5e6ff', '', '#93f5ff', '#ffc368']
-  const face = ['#693927', '#56444c', '#153147', '#80442f', '', '#3e4c76', '', '#452552', '#5d3228']
+  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '#e5aa63', '#c5e6ff', '', '#93f5ff', '#ffc368']
+  const face = ['#693927', '#56444c', '#153147', '#80442f', '#4a2e29', '#3e4c76', '', '#452552', '#5d3228']
   for (let i = 0; i < count; i++) {
     const s = run.foot + (i + 0.5) * step
     const go = direction > 0 && run.crest - s <= releaseLead
@@ -62,8 +57,8 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
   const { stage } = c
   const press = photoSpots(c)
   const tone = liveries[stage] ?? { tape: '#e54327', accent: '#ffd256' }
-  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '', '#2c4569', '', '#282541', '#17284c'][stage]
-  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '', '#ffffff', '', '#ff77ac', '#ffa225'][stage]
+  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '#114248', '#2c4569', '', '#282541', '#17284c'][stage]
+  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '#ffd165', '#ffffff', '', '#ff77ac', '#ffa225'][stage]
   const length = d.end - d.foot
   const sections = Math.ceil(length / 1.7)
   const far = d.bank ? Math.sign(d.bank) : Math.cos(c.yaw(d.top)) > 0 ? -1 : 1
@@ -182,10 +177,13 @@ export function bridgeOpacity(course: Course, deck: Flyover, position: number) {
 }
 
 export function flyovers(venue: Batch, course: Course, signs: Signs, roads: Material[]) {
-  for (const run of course.runUps) if (!('top' in run)) steps(venue, course, run)
+  for (const run of course.hillSteps) flight(venue, course, run)
   return course.flyovers.map((deck, i) => {
     const batch = new Batch()
-    if (!deck.bank) steps(batch, course, deck)
+    if (!deck.bank) {
+      flight(batch, course, deck)
+      flight(batch, course, deck.descent)
+    }
     const sign = span(batch, course, deck, signs)
     // Stage adds the access walk before closing the batch.
     const parts = [roads[i], batch.material, sign.material]

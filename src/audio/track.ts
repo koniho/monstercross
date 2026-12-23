@@ -8,6 +8,7 @@ import { marshCalls } from './wetland.ts'
 
 // The low rumble on the boards opens out into a hiss in the water.
 const treadHz: Record<Surface, number> = {
+  asphalt: 660,
   cobbles: 830,
   snow: 470,
   ice: 1210,

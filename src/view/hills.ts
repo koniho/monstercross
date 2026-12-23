@@ -38,7 +38,7 @@ export function hillside(course: Course) {
     [0.69, 0.55],
     [0.45, 0.17],
     [0.33, 0.13],
-    [0.24, 0.06],
+    [0.61, 0.08],
     [0.59, 0.36],
     [0.32, 0.13],
     [0.63, 0.35],
@@ -110,7 +110,7 @@ export function hillside(course: Course) {
   return { x0, z0, step, nx, nz, height, at, clearance }
 }
 
-type TerrainMesh = { points: number[]; indices: number[]; colors: number[]; uv: number[] }
+export type TerrainMesh = { points: number[]; indices: number[]; colors: number[]; uv: number[] }
 // Turf, exposed soil, bedrock, fissures. Colour stays local to each venue.
 const rock = [
   ['#a5bd42', '#c7924e', '#814633', '#432534'],
@@ -171,7 +171,7 @@ function outcrop(
       '#b9be4b',
       '#f8b346',
       '#ffc861',
-      '',
+      '#cee55d',
       '',
       '#afbe4a',
       '#e98254',

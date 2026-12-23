@@ -1,6 +1,6 @@
 import { Loop, type Recordings } from './recordings.ts'
 import { CallBook, sectionFor } from './calls.ts'
-import { finishCrowd } from '../game/atmosphere.ts'
+import { bowlCrowd, finishCrowd } from '../game/atmosphere.ts'
 import { clamp, randomSource, smooth } from '../game/math.ts'
 import type { Race } from '../game/race.ts'
 import type { RaceEvent } from '../game/rider.ts'
@@ -23,6 +23,7 @@ export class Stands {
   private excitement = 0
   private booing = 0
   private pressure = 0
+  private inBowl = false
   private nextRing = 0
   private nextCall = Infinity
   private voiceEnd = 0
@@ -46,6 +47,7 @@ export class Stands {
   start() {
     this.stop()
     this.nextCall = this.ac.currentTime
+    this.inBowl = false
     this.pressure = this.excitement = this.booing = this.nextRing = 0
   }
 
@@ -138,6 +140,10 @@ export class Stands {
     }
     const grid = race.phase === 'ready'
     const pressure = finishCrowd(race)
+    const bowl = bowlCrowd(race)
+    // Don't let a long gap between distant bells silence the entire stair run.
+    if (bowl > 0.7 && !this.inBowl) this.nextRing = time
+    this.inBowl = bowl > 0.7
     const sprint = pressure > 0
     if (this.nextCall === Infinity) this.nextCall = time + 1.25
     if (sprint && !this.pressure) {
@@ -156,24 +162,29 @@ export class Stands {
       const pan = (this.random() - 0.5) * 1.18
       this.sound(
         'clank',
-        grid ? 0.21 : 0.17 + 0.13 * pressure,
+        grid ? 0.21 : 0.17 + 0.13 * pressure + 0.14 * bowl,
         pan,
         0.83 + this.random() * 0.18,
         0,
         this.sounds.clank?.duration ?? 0,
       )
       this.nextRing =
-        time + (grid ? 1.68 + this.random() : sprint ? 1.38 + this.random() * 0.76 : 2.4 + this.random() * 2.4)
+        time +
+        (grid
+          ? 1.68 + this.random()
+          : sprint
+            ? 1.38 + this.random() * 0.76
+            : (2.4 + this.random() * 2.4) * (1 - 0.74 * bowl))
     }
 
     this.excitement *= Math.exp(-dt * 1.1)
     this.booing *= Math.exp(-dt * 0.94)
     const stripe = 1 - smooth(Math.abs(race.course.gap(race.player.position, 0)) / 34)
-    const cheers = grid ? 0.48 : 0.148 + 0.13 * stripe + 0.55 * pressure + this.excitement * 0.38
+    const cheers = grid ? 0.48 : 0.148 + 0.13 * stripe + 0.55 * pressure + 0.66 * bowl + this.excitement * 0.38
     const jeers = grid ? 0.53 : 0.113 + 0.1 * stripe + 0.39 * pressure + this.booing * 0.49
     const fade = dip < 0.5 ? 0.025 : grid ? 0.14 : 0.18
     this.field.level(0.39 + (race.weather === 'Rain' ? 0.12 : 0), 0.48)
-    this.rail.level(grid ? 0.35 : 0.29 + stripe * 0.1 + pressure * 0.056, 0.33)
+    this.rail.level(grid ? 0.35 : 0.29 + stripe * 0.1 + pressure * 0.056 + 0.18 * bowl, 0.33)
     this.cheer.level(clamp(cheers, 0, 0.87) * dip, fade)
     this.jeer.level(clamp(jeers, 0, 0.76) * dip, fade)
   }

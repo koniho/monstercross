@@ -185,7 +185,8 @@ try {
       await page.keyboard.press('Escape')
       await page.keyboard.press('l')
     }
-    await status('Album empty')
+    await status('Season finishes')
+    assert.match(await page.locator('#status').textContent(), /No completed seasons yet\. Album empty\./)
     // Let the cover settle before tapping Back on the paper.
     await page.waitForTimeout(1200)
     await shot('album')

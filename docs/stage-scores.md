@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**All 18 routes pass their checks.** The 16 routes after Cowbell County score between 8.12 and 9.90. The current Cowbell layout scores 7.18 forward and 7.49 in reverse. The 6/10 anchor still comes from the original course.
+**17 of 18 routes pass.** Both directions of the longer Blackwater circuit pass. The last finisher on Jingle Cross forward takes 164.92 seconds, just over the benchmark limit. The same finish time was recorded before the Blackwater change. Players have no time limit.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -39,36 +39,36 @@ For each route use the following raw points. Clamp every fraction to [0, 1] befo
 
 B is the original raw forward Cowbell total, frozen at 6.946135606984913. Convert raw total R to 6R/B for R ≤ B, or 6 + 4(R − B)/(10 − B) otherwise. The conversion pins 0, 6 and 10, preserves rank, and applies uniformly to all routes and both runs.
 
-**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. Players can take as long as they need to finish. The automated test stops after 140 simulated seconds to catch stalled riders. It scales that check with lap length at Jingle Cross (about 164 s for 627 m) and Hoogerheide (175 s for 655 m). In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
+**Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. Players can take as long as they need to finish. The benchmark allows 140 simulated seconds for the last rider. It scales that check with lap length at Jingle Cross (about 164 s for 627 m), Hoogerheide (175 s for 655 m) and Blackwater (232 s for 886 m). In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
 
 The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
 
 ## Current results
 
-The line rider starts the lift 0.12 seconds before the time needed to shoulder the bike, with a minimum approach of 4.5 metres. The rider releases the bike on the yellow steps. The middle rider takes the ramp on split climbs. Both riders shoulder on The Wall, Sand Ladder and High Roller, where the stairs fill both lanes. Trying to pedal up the stairs drains speed and leads to a fall at zero. Riders get up carrying and remount at the crest. They can ride down the steps.
+The line rider starts the lift 0.12 seconds before the time needed to shoulder the bike, with a minimum approach of 4.5 metres. The rider releases the bike on the yellow steps. The middle rider takes the ramp on split climbs. Both riders shoulder on The Wall, Sand Ladder, High Roller and the front of De Bult, where the stairs fill both lanes. Trying to pedal up the stairs drains speed and leads to a fall at zero. Riders get up carrying and remount at the crest. They can ride down the steps.
 
 Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) gives a stock rider a 16 m/s approach and one second of pedalling. Speed drops to 10.86 m/s on a 20% slope and 8.94 m/s on a 35% slope. All eight riders feel the climb. The seeds and scoring formula are unchanged.
 
 | Course | Feature | Middle s | Line s | Saved | Swing | Flow | Hops | Pack | Last s | Raw | /10 | Gates |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Cowbell County F | steep 31.1% | 82.18 | 79.60 | 3.1% | 9.01 | 13.81 | 12 | 66.3% | 100.68 | 7.85 | 7.18 | pass |
-| Cowbell County R | steep 32.2% | 82.83 | 79.57 | 3.9% | 9.02 | 13.81 | 12 | 59.2% | 105.77 | 8.09 | 7.49 | pass |
-| Citadel Grind F | steep 62.4% | 138.43 | 120.65 | 12.8% | 10.31 | 13.15 | 12 | 84.8% | 136.66 | 9.54 | 9.40 | pass |
-| Citadel Grind R | steep 62.2% | 136.54 | 116.93 | 14.4% | 11.48 | 13.57 | 12 | 69.6% | 138.31 | 9.64 | 9.53 | pass |
-| Jingle Cross F | steep 40.5% | 136.45 | 120.36 | 11.8% | 14.17 | 15.63 | 12 | 52.9% | 163.64 | 9.81 | 9.76 | pass |
-| Jingle Cross R | steep 40.5% | 129.15 | 123.57 | 4.3% | 13.17 | 15.23 | 12 | 54.7% | 159.49 | 8.69 | 8.29 | pass |
+| Cowbell County F | steep 31.1% | 83.18 | 79.67 | 4.2% | 8.99 | 13.79 | 12 | 71.5% | 101.49 | 8.18 | 7.61 | pass |
+| Cowbell County R | steep 32.2% | 83.32 | 79.58 | 4.5% | 9.03 | 13.81 | 12 | 62.5% | 103.93 | 8.31 | 7.78 | pass |
+| Citadel Grind F | steep 62.4% | 139.17 | 121.07 | 13.0% | 10.27 | 13.11 | 12 | 78.5% | 139.13 | 9.53 | 9.38 | pass |
+| Citadel Grind R | steep 62.2% | 137.42 | 117.15 | 14.8% | 11.39 | 13.55 | 12 | 72.5% | 138.06 | 9.64 | 9.52 | pass |
+| Jingle Cross F | steep 40.5% | 135.55 | 120.06 | 11.4% | 13.65 | 15.67 | 12 | 48.1% | 164.92 | 9.74 | 9.66 | fail |
+| Jingle Cross R | steep 40.5% | 130.05 | 120.92 | 7.0% | 12.45 | 15.56 | 12 | 55.3% | 161.49 | 9.55 | 9.40 | pass |
 | Dune Patrol F | sand 67.9% | 95.45 | 89.44 | 6.3% | 10.29 | 13.17 | 12 | 74.2% | 106.68 | 9.01 | 8.70 | pass |
 | Dune Patrol R | sand 68.4% | 94.45 | 88.23 | 6.6% | 10.63 | 13.35 | 12 | 75.3% | 107.22 | 9.15 | 8.88 | pass |
-| Blackwater F | mud 55.6% | 106.32 | 92.78 | 12.7% | 4.64 | 13.77 | 12 | 65.4% | 108.08 | 9.12 | 8.85 | pass |
-| Blackwater R | mud 55.9% | 105.35 | 92.69 | 12.0% | 5.00 | 13.78 | 12 | 72.1% | 105.95 | 9.20 | 8.95 | pass |
+| Blackwater F | mud 32.2% | 200.51 | 184.71 | 7.9% | 10.21 | 14.40 | 12 | 56.6% | 219.12 | 9.42 | 9.23 | pass |
+| Blackwater R | mud 32.5% | 206.58 | 190.02 | 8.0% | 8.85 | 13.99 | 12 | 49.4% | 226.63 | 9.27 | 9.04 | pass |
 | Frostbite Pass F | ice 51.2% | 118.86 | 108.05 | 9.1% | 10.30 | 14.21 | 12 | 55.3% | 139.17 | 9.65 | 9.55 | pass |
 | Frostbite Pass R | ice 51.2% | 121.75 | 103.93 | 14.6% | 11.67 | 14.78 | 12 | 63.8% | 134.03 | 9.93 | 9.90 | pass |
-| Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 51.4% | 136.02 | 9.10 | 8.82 | pass |
-| Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 60.4% | 131.29 | 9.25 | 9.02 | pass |
-| CrossVegas F | cobbles 48.4% | 116.79 | 108.42 | 7.2% | 13.35 | 15.38 | 18 | 54.1% | 136.27 | 9.57 | 9.44 | pass |
-| CrossVegas R | cobbles 48.4% | 119.23 | 110.76 | 7.1% | 15.17 | 15.05 | 18 | 61.6% | 133.38 | 9.66 | 9.56 | pass |
-| Hoogerheide F | steep 31.5% | 137.80 | 131.17 | 4.8% | 9.58 | 14.98 | 12 | 57.4% | 165.12 | 8.57 | 8.12 | pass |
-| Hoogerheide R | steep 31.1% | 136.43 | 127.16 | 6.8% | 10.91 | 15.45 | 12 | 50.3% | 166.71 | 9.06 | 8.77 | pass |
+| Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 53.0% | 137.69 | 9.12 | 8.85 | pass |
+| Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 61.3% | 129.95 | 9.27 | 9.04 | pass |
+| CrossVegas F | cobbles 48.4% | 117.34 | 109.89 | 6.3% | 13.35 | 15.17 | 18 | 52.4% | 136.18 | 9.29 | 9.07 | pass |
+| CrossVegas R | cobbles 48.4% | 119.48 | 111.71 | 6.5% | 15.00 | 14.93 | 18 | 59.3% | 138.18 | 9.43 | 9.25 | pass |
+| Hoogerheide F | steep 31.5% | 138.33 | 131.62 | 4.8% | 9.50 | 14.93 | 12 | 54.8% | 168.19 | 8.52 | 8.07 | pass |
+| Hoogerheide R | steep 31.1% | 136.82 | 127.78 | 6.6% | 10.87 | 15.38 | 12 | 48.1% | 168.44 | 8.97 | 8.65 | pass |
 
 ### Cup difficulty
 
@@ -141,11 +141,12 @@ The solo line rider pedals a stock bike, takes the stairs where available and re
 | Citadel Grind | 32 m | 114 m in 10.37 s | 133 m in 7.83 s | 7.50 s |
 | Jingle Cross | 30 m | 72 m in 7.94 s | 83 m in 3.75 s | 2.33 s |
 | Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.82 s | — |
+| Blackwater | 14.2 m | 24 m in 3.07 s | 110 m in 7.92 s | 2.52 s on the first bank |
 | Frostbite Pass | 23 m | 124 m in 10.55 s | 105 m in 6.47 s | — |
 | Montrose Cross | 10 m | 48 m in 3.91 s | 55 m in 3.27 s | 4.23 s |
 | CrossVegas | 14.5 m | 67 m in 5.73 s | 49 m in 3.06 s | 1.41 s |
 
-In reverse, climbing the switchbacks takes 11.91 s at Citadel and 8.66 s at Frostbite.
+In reverse, climbing the switchbacks takes 11.91 s at Citadel, 11.72 s at Blackwater and 8.66 s at Frostbite.
 
 ## Braking into the switchbacks
 
@@ -164,12 +165,12 @@ Braking on the approach saved 0.09 to 1.13 seconds and cleared every turn withou
 
 F and R denote forward and reverse. Middle and Line are elapsed times for three solo laps in seconds. Swing and Flow are speeds in metres per second. Last is the slowest of 24 stock finishes on that route. The Gates column checks completion and recoverability separately from score. Course fractions vary slightly with direction because whole-metre samples start at the stripe and the lap length is fractional.
 
-The mean time saved by choosing a line grew from 1.29% to 9.73%. Speed spread grew from 3.35 to 7.45 m/s. Across the ten redesigned routes, the two solo runs cleared 120 of 120 planned plank hops. The line rider stayed clear of the tape on seven routes. The other runs had one contact on Dune Patrol forward and four across both Frostbite directions. All 240 seeded stock finishes and all 80 upgraded finishes passed the 140-second limit. The slowest stock finish took 139.52 seconds.
+In the original ten-route comparison, the mean time saved by choosing a line grew from 1.29% to 9.73%. Speed spread grew from 3.35 to 7.45 m/s. Across the ten redesigned routes, the two solo runs cleared 120 of 120 planned plank hops. The line rider stayed clear of the tape on seven routes. The other runs had one contact on Dune Patrol forward and four across both Frostbite directions. All 240 seeded stock finishes and all 80 upgraded finishes passed the 140-second limit. The slowest stock finish took 139.52 seconds.
 
 - **Citadel Grind** reaches 32 m before the switchbacks. The 133 m descent has four alternating turns. The next bank tilts by up to 24 degrees.
 - **Costa Blanca** is fastest. The second gate can give you enough speed to launch off Skyline. Aiming for the gates and running the steps saved 11.9% forward and 9.7% reverse.
 - **Dune Patrol** alternates wind exposure, shelter and two steep climbs. The Sand Ladder puts the ramp on the shorter inside bend in one direction and on the longer outside bend in the other.
-- **Blackwater** rewards early dismounts and well-timed releases. The solo driver has no wheels ahead to pack the mud. In a separate test the same 53.9 m took a sprinter 8.84 seconds on fresh mud and 3.45 on a twice-ridden rut. Lifting the bike and running took 4.53 seconds.
+- **Blackwater** rewards early dismounts and well-timed releases. On the current circuit, the [middle bog test](../tests/mud.test.ts) covers 54.1 m to the remount point. In clear weather a sprint took 8.72 seconds on fresh mud and 3.88 seconds in a twice-ridden rut. Running took 4.47 seconds.
 - **Frostbite Pass** pairs a steep jump with a winding descent from the higher stair climb. The final slalom follows the lodge turns even when the length of the climb changes.
 
 Mean pack proximity stayed close to the original 60.9% at 60.8%. Costa Blanca forward and Frostbite reverse round to 9.99 and 10.00. The ceiling makes further gains there hard to interpret. This benchmark can reward a shortcut that is too powerful. The player-specific proximity figures below help surface races where the player spends a long time alone.
