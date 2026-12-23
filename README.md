@@ -333,7 +333,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
-| Start or skip the intro | J or K | A |
+| Start or skip the intro | J, K or Enter | A |
 | Open Records from the title | R | RB |
 | Start the season from your first Training ride | Enter | Press the right stick |
 | Go straight to rider selection | Tab | X |

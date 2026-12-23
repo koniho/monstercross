@@ -1208,11 +1208,28 @@ test('Reloading an unsettled shop stop keeps the award and visits the shop once'
   assert.equal(visited.profile.cash, cash)
 })
 
+test('Enter starts the game from the title, skips the opening and resumes a season', (t) => {
+  environment(t, { ...freshProfile(), trainingSeen: true })
+  const game = new Session()
+  game.input.command('Enter')
+  assert.equal(game.screen, 'opening')
+  game.input.command('Enter')
+  assert.equal(game.screen, 'riders')
+  game.input.command('Enter')
+  assert.equal(game.screen, 'grid')
+  const { season } = game
+  game.act('title')
+  assert.equal(game.screen, 'title')
+  game.input.command('Enter')
+  assert.equal(game.screen, 'grid')
+  assert.equal(game.season, season)
+})
+
 test('The season picker can switch to stages. Returning keeps the chosen courier', (t) => {
   environment(t, { ...freshProfile(), trainingSeen: true })
   const game = new Session()
   game.profile.motion = true
-  for (const key of ['ArrowRight', 'Enter', 'Space', 'ArrowLeft', 'PadRight']) {
+  for (const key of ['ArrowRight', 'Space', 'ArrowLeft', 'PadRight']) {
     game.input.command(key, fixed[key])
     assert.equal(game.screen, 'title')
   }

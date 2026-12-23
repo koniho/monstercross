@@ -839,12 +839,11 @@ export class Session {
       }
       return
     }
-    const start = accept || key === 'PadA' || (key === 'Enter' && this.input.usingPad)
     if (this.screen === 'riders' && (key === 'KeyT' || key === 'PadX')) return this.act('stages')
     if (step && !accept && this.screen !== 'title' && this.screen !== 'celebration') this.onMenu('navigate')
     switch (this.screen) {
       case 'title':
-        if (start) this.act(this.profile.seasons.active && this.cursor === 0 ? 'continueSeason' : 'play')
+        if (select || accept) this.act(this.profile.seasons.active && this.cursor === 0 ? 'continueSeason' : 'play')
         else if (key === 'KeyR' || key === 'PadRB') this.act('records')
         else if (
           this.profile.seasons.active &&
@@ -862,7 +861,7 @@ export class Session {
         break
       case 'opening':
         if (back) return this.act('title')
-        if (start || key === 'Tab' || key === 'PadX') return this.act('riders')
+        if (select || accept || key === 'Tab' || key === 'PadX') return this.act('riders')
         if (!step) return
         this.act('riders')
         this.movePicker(step, vertical)
