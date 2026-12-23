@@ -116,7 +116,7 @@ try {
     assert.equal(await page.evaluate(() => game.race.mud.revision), 0)
     await snap('grid' + i)
     const played = await page.evaluate(async () => {
-      const { steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } =
+      const { raceTimeLimit, steer, brakeBeforeCarry, brakeForDescent, brakeForBoards, tapForBoard } =
         await import('/tests/steering.ts')
       const { neutral } = await import('/src/game/rider.ts')
       const approach = neutral()
@@ -135,7 +135,9 @@ try {
       let usedStick = false
       let usedBoost = false
       let usedJump = false
-      for (let step = 0; step < 8200 && !r.finish; step++) {
+      // Blackwater is far longer than the other rounds.
+      const steps = raceTimeLimit(race.course) * 60
+      for (let step = 0; step < steps && !r.finish; step++) {
         const s = race.course.local(r.position)
         const distance = race.course.nextBoard(s, r.passedBoard) - s
         const bog = race.course.inBog(s)
