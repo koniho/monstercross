@@ -5,6 +5,7 @@ import {
   clearsNeeded,
   defaults,
   equipment,
+  padDefaults,
   part,
   freshProfile,
   loadProfile,
@@ -570,5 +571,25 @@ test('Upgrade old saves without blocking scheduled or previously ridden courses 
       assert.equal(p.cleared.some(Boolean), false)
       saveProfile(p)
       assert.deepEqual(loadProfile(), p)
+    })
+})
+
+test('Controller buttons load only as a complete set without duplicates', () => {
+  const swapped = { ...padDefaults, pedal: 'PadRB', sprint: 'PadB', carry: 'PadA' }
+  withBrowser(JSON.stringify({ padBindings: swapped }), () => assert.deepEqual(loadProfile().padBindings, swapped))
+  const { jump: _, ...missing } = padDefaults
+  for (const padBindings of [
+    undefined,
+    null,
+    'PadA',
+    missing,
+    { ...padDefaults, pedal: 'PadA' },
+    { ...padDefaults, pedal: 'Escape' },
+    { ...padDefaults, pedal: 4 },
+  ])
+    withBrowser(JSON.stringify({ cash: 410, padBindings }), () => {
+      const p = loadProfile()
+      assert.deepEqual(p.padBindings, padDefaults)
+      assert.equal(p.cash, 410)
     })
 })

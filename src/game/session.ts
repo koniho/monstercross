@@ -15,6 +15,10 @@ import { FINISH_RATE, Race } from './race.ts'
 import { STEP, type Cue } from './rider.ts'
 import {
   bindingKeys,
+  padBindingKeys,
+  padDefaults,
+  validPadButton,
+  type PadBinding,
   accessModes,
   applyAccess,
   type Access,
@@ -184,6 +188,9 @@ export const resetWarning = [
 
 const resultsSeconds = 8
 
+// One row per keyboard row, so the cursor means the same on either device.
+export const padRows = ['pedal', 'brake', 'steer', 'sprint', 'carry', 'boost', 'jump'] as const
+
 export class Session {
   readonly profile: Profile
   readonly input: Input
@@ -260,9 +267,10 @@ export class Session {
   editor = false
   segment = 0
   revision = 0
-  rebind?: Binding
+  rebind?: Binding | 'jump'
+  rebindPad = false
   resetChoice?: 'cancelReset' | 'confirmReset' | 'resetting'
-  swapWith?: Binding
+  swapWith?: Binding | 'jump'
   onCue: (event: Cue) => void = () => {}
   onMenu: (name: Sound) => void = () => {}
   onScreenChange: () => void = () => {}
@@ -491,8 +499,9 @@ export class Session {
     document.getElementById('status')!.textContent = text
   }
 
-  private remap(binding?: Binding) {
+  private remap(binding?: Binding | 'jump', pad = false) {
     this.rebind = binding
+    this.rebindPad = pad
     this.swapWith = undefined
     this.input.remapping = binding !== undefined
     this.notice = ''
@@ -701,29 +710,42 @@ export class Session {
     this.announce(this.notice)
   }
 
+  // The settings table follows the device in use, and holds still while
+  // it waits for a new key or button.
+  get padControls() {
+    return this.rebind ? this.rebindPad : this.input.usingPad
+  }
+
+  private assign<K extends Binding | 'jump'>(keys: Record<K, string>, rows: readonly K[], binding: K, key: string) {
+    const other = rows.find((k) => keys[k] === key)
+    if (other && other !== binding && other !== this.swapWith) {
+      this.swapWith = other
+      this.notice = ''
+      this.onMenu('navigate')
+      return
+    }
+    if (other) keys[other] = keys[binding]
+    keys[binding] = key
+    this.save()
+    this.onMenu('confirm')
+    this.remap()
+  }
+
   private command(key: string, binding?: Binding) {
     if (this.rebind) {
-      if (key !== 'Escape') {
-        if (!validBinding(key)) {
-          this.swapWith = undefined
-          this.note(key === 'KeyL' ? tr('That key is for menus only') : tr('Choose another letter, number or Shift'))
-          this.onMenu('deny')
-          return
-        }
-        const keys = this.profile.bindings
-        const other = bindingKeys.find((k) => keys[k] === key)
-        if (other && other !== this.rebind && other !== this.swapWith) {
-          this.swapWith = other
-          this.notice = ''
-          this.onMenu('navigate')
-          return
-        }
-        if (other) keys[other] = keys[this.rebind]
-        keys[this.rebind] = key
-        this.save()
-        this.onMenu('confirm')
+      if (key === 'Escape') return this.remap()
+      if (this.rebindPad) {
+        if (validPadButton(key))
+          return this.assign(this.profile.padBindings, padBindingKeys, this.rebind as PadBinding, key)
+        this.swapWith = undefined
+        this.note(tr('Choose a face button, bumper or trigger'))
+        this.onMenu('deny')
+        return
       }
-      this.remap()
+      if (validBinding(key)) return this.assign(this.profile.bindings, bindingKeys, this.rebind as Binding, key)
+      this.swapWith = undefined
+      this.note(key === 'KeyL' ? tr('That key is for menus only') : tr('Choose another letter, number or Shift'))
+      this.onMenu('deny')
       return
     }
     const accept = key === 'KeyJ' || key === 'KeyK'
@@ -1362,7 +1384,6 @@ export class Session {
         if (this.screen === 'podium') this.autoAdvance = false
         this.previous = this.screen
         this.show('controls')
-        if (this.input.usingPad) this.cursor = bindingKeys.length
         break
       case 'devPanel':
         if (!this.devBuild || this.screen !== 'controls' || this.rebind) return
@@ -1444,11 +1465,13 @@ export class Session {
         }
         return
       case 'remap':
+        this.cursor = index!
         if (this.input.usingPad) {
-          this.note(tr('Select a key with the keyboard'))
+          const row = padRows[index!]
+          if (row === 'steer') this.note(tr('Steering stays on the stick and D-pad'))
+          else this.remap(row, true)
           return
         }
-        this.cursor = index!
         this.remap(bindingKeys[index!])
         return
       case 'resetAll':
@@ -1471,6 +1494,7 @@ export class Session {
       case 'defaults':
         this.remap()
         Object.assign(p.bindings, defaults)
+        Object.assign(p.padBindings, padDefaults)
         this.save()
         break
       case 'toggleMute':

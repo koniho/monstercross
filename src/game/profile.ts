@@ -42,6 +42,22 @@ export type Binding = keyof typeof defaults
 export type Bindings = Record<Binding, string>
 export const bindingKeys = Object.keys(defaults) as Binding[]
 
+// Race controls only. Menus keep A, B and the triggers where players expect
+// them, and steering stays on the stick and D-pad.
+export const padDefaults = {
+  pedal: 'PadRT',
+  brake: 'PadLT',
+  sprint: 'PadA',
+  carry: 'PadB',
+  boost: 'PadX',
+  jump: 'PadY',
+}
+export type PadBinding = keyof typeof padDefaults
+export type PadBindings = Record<PadBinding, string>
+export const padBindingKeys = Object.keys(padDefaults) as PadBinding[]
+const padButtons = ['PadA', 'PadB', 'PadX', 'PadY', 'PadLB', 'PadRB', 'PadLT', 'PadRT']
+export const validPadButton = (code: string) => padButtons.includes(code)
+
 // Reset the career in place without changing the player's controls or preferences.
 export function freshProgress() {
   return {
@@ -96,6 +112,7 @@ export function freshProfile() {
     haptics: true,
     motion: true,
     bindings: { ...defaults },
+    padBindings: { ...padDefaults },
   }
 }
 export type Profile = ReturnType<typeof freshProfile>
@@ -124,6 +141,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // A new test save should not turn the music back on or remap keys.
     for (const option of ['muted', 'music', 'sfx', 'haptics'] as const) p[option] = preferences[option]
     p.bindings = { ...preferences.bindings }
+    p.padBindings = { ...preferences.padBindings }
   }
   try {
     p.motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -233,6 +251,9 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       p.levels[part.wheels] = Math.max(level(0), level(levels.length - 2), level(levels.length - 1))
       if (levels.length === 5) p.levels[part.skills] = 0
     }
+    const buttons = padBindingKeys.map((k) => v.padBindings?.[k])
+    if (buttons.every(validPadButton) && new Set(buttons).size === buttons.length)
+      padBindingKeys.forEach((k, i) => (p.padBindings[k] = buttons[i]))
     // Keep custom controls across both the original C/J and later J/K/L layouts.
     // Tap and hold now follow sprint. Reserve surviving assignments before
     // replacing reserved keys so custom steering and pedaling stay intact.

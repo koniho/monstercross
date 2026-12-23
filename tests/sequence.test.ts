@@ -1208,6 +1208,124 @@ test('Reloading an unsettled shop stop keeps the award and visits the shop once'
   assert.equal(visited.profile.cash, cash)
 })
 
+function gamepad(t: TestContext) {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }))
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const navigator = { getGamepads: () => [{ connected: true, buttons, axes: [0, 0] }] }
+  Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  const hold = (game: Session, i: number, pressed: boolean) => {
+    buttons[i].pressed = pressed
+    game.input.pollPad()
+  }
+  const press = (game: Session, i: number) => {
+    hold(game, i, true)
+    hold(game, i, false)
+  }
+  return { hold, press }
+}
+
+test('A controller can remap and swap race buttons without changing menus or keys', (t) => {
+  environment(t)
+  const { hold, press } = gamepad(t)
+  const game = new Session()
+  const keys = { ...game.profile.bindings }
+  press(game, 8)
+  assert.equal(game.screen, 'controls')
+  assert.equal(game.cursor, 0)
+  assert.ok(game.padControls)
+  // Pedal on the right bumper. Select and Start are never assigned.
+  press(game, 0)
+  assert.equal(game.rebind, 'pedal')
+  press(game, 8)
+  press(game, 14)
+  assert.equal(game.rebind, 'pedal')
+  press(game, 5)
+  assert.equal(game.rebind, undefined)
+  assert.equal(game.profile.padBindings.pedal, 'PadRB')
+  // Start cancels.
+  press(game, 0)
+  press(game, 9)
+  assert.equal(game.rebind, undefined)
+  assert.equal(game.screen, 'controls')
+  assert.equal(game.profile.padBindings.pedal, 'PadRB')
+  // Y belongs to Hop, so it needs a second press and trades places.
+  press(game, 0)
+  hold(game, 3, true)
+  assert.equal(game.swapWith, 'jump')
+  assert.equal(game.profile.padBindings.pedal, 'PadRB')
+  hold(game, 3, false)
+  hold(game, 3, true)
+  // A held button must not reopen the row it was just assigned to.
+  game.input.pollPad()
+  assert.equal(game.rebind, undefined)
+  hold(game, 3, false)
+  assert.equal(game.profile.padBindings.pedal, 'PadY')
+  assert.equal(game.profile.padBindings.jump, 'PadRB')
+  // Steering is fixed.
+  press(game, 13)
+  press(game, 13)
+  press(game, 0)
+  assert.equal(game.rebind, undefined)
+  assert.ok(game.notice)
+  assert.deepEqual(game.profile.bindings, keys)
+  assert.deepEqual(new Session().profile.padBindings, game.profile.padBindings)
+  assert.equal(game.input.label('pedal'), 'Y')
+  assert.equal(game.input.label('left'), 'LS')
+  press(game, 1)
+  assert.equal(game.screen, 'title')
+  press(game, 0)
+  assert.equal(game.screen, 'opening')
+  game.act('help')
+  game.act('defaults')
+  assert.equal(game.profile.padBindings.pedal, 'PadRT')
+})
+
+test('Remapped buttons drive the race, and a menu press never pedals off the line', (t) => {
+  environment(t)
+  const { hold } = gamepad(t)
+  const game = new Session()
+  Object.assign(game.profile.padBindings, {
+    pedal: 'PadA',
+    sprint: 'PadLB',
+    carry: 'PadRT',
+    boost: 'PadB',
+    jump: 'PadX',
+  })
+  const read = () => game.input.read(game.race, 1 / 60)
+  hold(game, 0, true)
+  game.act('next')
+  assert.equal(game.screen, 'grid')
+  game.input.pollPad()
+  assert.equal(read().pedal, false)
+  hold(game, 0, false)
+  read()
+  hold(game, 0, true)
+  assert.equal(read().pedal, true)
+  read()
+  assert.equal(read().pedal, true)
+  hold(game, 0, false)
+  read()
+  assert.equal(read().pedal, false)
+  hold(game, 7, true)
+  assert.equal(read().carry, true)
+  hold(game, 7, false)
+  read()
+  hold(game, 1, true)
+  assert.equal(read().boost, true)
+  hold(game, 1, false)
+  hold(game, 2, true)
+  assert.equal(read().jump, true)
+  hold(game, 2, false)
+  read()
+  hold(game, 4, true)
+  for (let i = 0; i < 20; i++) read()
+  assert.equal(read().sprint, true)
+})
+
 test('Enter starts the game from the title, skips the opening and resumes a season', (t) => {
   environment(t, { ...freshProfile(), trainingSeen: true })
   const game = new Session()

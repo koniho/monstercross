@@ -320,7 +320,6 @@
   "Pedal or carry to resume.": "Pedalea o carga la bici para seguir.",
   "Maxed out": "Al máximo",
   "Crossed Heart packed!": "¡Crossed Heart a bordo!",
-  "Select a key with the keyboard": "Elige una tecla con el teclado",
   "Reset cancelled": "Borrado cancelado",
   "Sound on": "Sonido activado",
   "Sound off": "Sonido desactivado",
@@ -373,5 +372,11 @@
   "PITS": "BOXES",
   "MonsterCross couldn’t restart the game.": "MonsterCross no ha podido reiniciar el juego.",
   "Try Again": "Reintentar",
-  "Close": "Cerrar"
+  "Close": "Cerrar",
+  "Press button": "Pulsa un botón",
+  "Choose a face button, bumper or trigger": "Elige A, B, X, Y, un botón superior o un gatillo",
+  "Steering stays on the stick and D-pad": "La dirección siempre va en el stick y la cruceta",
+  "Steer with the stick or D-pad. Select a button to change it.": "Gira con el stick o la cruceta. Elige un botón para cambiarlo.",
+  "Press a new button  /  Start to cancel": "Pulsa otro botón  /  Start para cancelar",
+  "{key} is bound to {action}. Press {key} again to swap, or Start to cancel.": "{key} ya se usa para «{action}». Pulsa {key} para intercambiar o Start para cancelar."
 }

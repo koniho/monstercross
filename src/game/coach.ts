@@ -160,7 +160,7 @@ export function coachLine(game: Session) {
         ? 'Swipe up on Sprint.'
         : 'Swipe up on {jump}.'
       : pad
-        ? 'Press X to use a can.'
+        ? 'Press {boost} to use a can.'
         : r.carry
           ? 'Hold {carry} and tap {sprint} to boost on foot.'
           : r.sprint

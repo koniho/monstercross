@@ -320,7 +320,6 @@
   "Pedal or carry to resume.": "Trap of draag je fiets om door te gaan.",
   "Maxed out": "Maximum bereikt",
   "Crossed Heart packed!": "Crossed Heart ingepakt!",
-  "Select a key with the keyboard": "Kies een toets op je toetsenbord",
   "Reset cancelled": "Wissen geannuleerd",
   "Sound on": "Geluid aan",
   "Sound off": "Geluid uit",
@@ -373,5 +372,11 @@
   "PITS": "MATERIAALPOST",
   "MonsterCross couldn’t restart the game.": "MonsterCross kon het spel niet opnieuw starten.",
   "Try Again": "Opnieuw proberen",
-  "Close": "Sluiten"
+  "Close": "Sluiten",
+  "Press button": "Druk op een knop",
+  "Choose a face button, bumper or trigger": "Kies A, B, X, Y, een bumper of een trigger",
+  "Steering stays on the stick and D-pad": "Sturen gaat altijd met de stick en de D-pad",
+  "Steer with the stick or D-pad. Select a button to change it.": "Stuur met de stick of D-pad. Selecteer een knop om die te wijzigen.",
+  "Press a new button  /  Start to cancel": "Druk op een nieuwe knop  /  Start om te annuleren",
+  "{key} is bound to {action}. Press {key} again to swap, or Start to cancel.": "{key} hoort bij {action}. Druk weer op {key} om te wisselen of op Start om te annuleren."
 }

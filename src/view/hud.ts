@@ -10,15 +10,24 @@ import * as T from 'three'
 import { bikeSlope } from '../game/course.ts'
 import { exitSight } from '../game/exitRoute.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
-import { roster, playable, equipment, part, price, bindingKeys, type Binding } from '../game/profile.ts'
-import { options, resetWarning, type Session } from '../game/session.ts'
+import {
+  roster,
+  playable,
+  equipment,
+  part,
+  price,
+  bindingKeys,
+  type Binding,
+  type PadBinding,
+} from '../game/profile.ts'
+import { options, padRows, resetWarning, type Session } from '../game/session.ts'
 import type { Race } from '../game/race.ts'
 import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
 import { drinkInset, rackSlide } from './charge.ts'
 import { bogReleaseWindow, releaseGrace, releaseLead, releaseMargin, releaseWindow } from '../game/physics.ts'
 import { available, hopNow } from '../game/rider.ts'
-import { boostChord, padNames } from '../input.ts'
+import { boostChord, padName } from '../input.ts'
 import { keyName, keyText } from '../keyboard.ts'
 import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
 import { mascot, wear } from './art.ts'
@@ -929,7 +938,7 @@ export class Hud extends Ink {
     }
     const slow = approach && nextBoard === course.boards[0] && p.speed > plankPace(course, p.skills) + 0.7
     if (approach && (slow || takeoff) && !p.queuedHop && !input.hopPending) {
-      const key = input.usingPad && !input.actionHeld ? 'A' : jumpKey
+      const key = input.usingPad && !input.actionHeld ? input.label('sprint') : jumpKey
       const point = this.project(nextBoard, course.boardSide(nextBoard), 0.75)
       const cx = touch ? clamp(point.x - 88, 84, w - 84) : point.x - 88,
         cy = touch ? clamp(point.y + 55, 152, bottom - 98 * telemetryScale) : point.y + 55
@@ -1106,7 +1115,7 @@ export class Hud extends Ink {
       )
 
     this.button('back', tr('BACK'), x + 841, y + 20, 216, 49, pad ? 'B' : 'Esc')
-    const controls: Record<Binding, string> = {
+    const controls: Record<Binding | 'jump' | 'steer', string> = {
       pedal: tr('Pedal'),
       brake: tr('Brake'),
       left: tr('Steer left'),
@@ -1114,38 +1123,61 @@ export class Hud extends Ink {
       sprint: tr('Tap to hop / hold to sprint'),
       boost: 'Crossed Heart',
       carry: tr('Hold to carry / slow first'),
+      jump: tr('Hop'),
+      steer: tr('Steer'),
     }
+    const buttons = game.padControls
     const conflict = game.swapWith
-    const assigned = conflict && keyName(p.bindings[conflict])
+    const assigned =
+      conflict &&
+      (buttons ? padName(p.padBindings[conflict as PadBinding]) : keyName(p.bindings[conflict as Binding]))
+    const waiting = assigned ? assigned + '?' : tr(buttons ? 'Press button' : 'Press key')
     this.label(tr('Action'), x + 21, y + 118, 21, dark)
     this.label(tr('Key'), x + 302, y + 118, 21, dark, 'center')
     this.label(tr('Pad'), x + 420, y + 118, 21, dark, 'center')
-    bindingKeys.forEach((k, i) => {
+    const rows = buttons ? padRows : bindingKeys
+    rows.forEach((k, i) => {
       const row = y + 142 + i * 53
       const selected = this.hit('remap', x, row, 478, 52, i) || game.cursor === i
       this.panel(x, row, 478, 48, selected ? gold : dark, 6)
       if (selected) this.panel(x - 2, row, 10, 48, pink, 6)
       this.label(controls[k], x + 20, row + 23, 23, selected ? dark : paper, 'left', 211)
-      const direct = keyName(p.bindings[k])
+      const direct =
+        k === 'jump'
+          ? 'Space'
+          : k === 'steer'
+            ? keyName(p.bindings.left) + ' / ' + keyName(p.bindings.right)
+            : keyName(p.bindings[k])
       const key = k === 'boost' ? boostChord(p.bindings) + ' / ' + direct : direct
-      this.key(
-        game.rebind === k ? (assigned ? assigned + '?' : tr('Press key')) : key,
-        x + 302,
-        row + 22,
-        112,
-        29,
-        selected ? dark : paper,
-        selected ? paper : dark,
-      )
-      this.label(padNames[k], x + 420, row + 23, 21, selected ? dark : aqua, 'center')
+      const button = k === 'steer' || k === 'left' || k === 'right' ? 'LS' : padName(p.padBindings[k])
+      // Box the column that a press will change.
+      const boxed = (text: string, at: number, width: number) =>
+        this.key(
+          game.rebind === k ? waiting : text,
+          at,
+          row + 22,
+          width,
+          29,
+          selected ? dark : paper,
+          selected ? paper : dark,
+        )
+      const plain = (text: string, at: number) =>
+        this.label(text, at, row + 23, 21, selected ? dark : aqua, 'center', 108)
+      if (buttons) plain(key, x + 302)
+      else boxed(key, x + 302, 112)
+      if (buttons && k !== 'steer') boxed(button, x + 420, 100)
+      else plain(button, x + 420)
     })
-    this.label(tr('Arrow keys always work. Select a key to change it.'), x + 8, y + 542, 18, dark, 'left', 470)
+    const hint = buttons
+      ? tr('Steer with the stick or D-pad. Select a button to change it.')
+      : tr('Arrow keys always work. Select a key to change it.')
+    this.label(hint, x + 8, y + 542, 18, dark, 'left', 470)
     this.button('defaults', tr('RESET KEYS'), x + 5, y + 566, 198, 48, '', game.cursor === game.languageRow + 1)
     this.button('resetAll', tr('RESET ALL'), x + 218, y + 566, 257, 48, '', game.cursor === game.languageRow + 2)
     if (game.privacyPolicy)
       this.button('privacy', tr('Privacy Policy'), x + 5, y + 636, 470, 48, '', game.cursor === game.languageRow + 3)
     this.label(tr('Tips from the pit'), x + 550, y + 118, 24, dark)
-    const key = pad ? 'A' : game.input.label('sprint').toUpperCase()
+    const key = game.input.label('sprint').toUpperCase()
     const carry = game.input.label('carry').toUpperCase()
     const tips = [
       tr('At GO, press {key} or pedal. Keep pedaling.', { key }),
@@ -1154,7 +1186,7 @@ export class Hud extends Ink {
       tr('Press {boost} to boost on foot or on the bike.', { boost: game.input.label('boost').toUpperCase() }),
       tr('Brake, then tap {key} or {alt} per plank. Or hold {carry} to run.', {
         key,
-        alt: pad ? 'Y' : 'Space',
+        alt: pad ? game.input.label('jump') : 'Space',
         carry,
       }),
       tr('Hold {carry} on the left steps. Release on yellow.', { carry }),
@@ -1183,17 +1215,19 @@ export class Hud extends Ink {
     })
     const swap =
       conflict && assigned
-        ? tr('{key} is bound to {action}. Press {key} again to swap, or Esc to cancel.', {
-            key: assigned,
-            action: controls[conflict],
-          })
+        ? tr(
+            buttons
+              ? '{key} is bound to {action}. Press {key} again to swap, or Start to cancel.'
+              : '{key} is bound to {action}. Press {key} again to swap, or Esc to cancel.',
+            { key: assigned, action: controls[conflict] },
+          )
         : ''
     this.panel(x, y + 636, 1072, 48, swap ? gold : teal, 10)
     this.label(
       swap ||
         game.notice ||
         (game.rebind
-          ? tr('Press a new key  /  Esc to cancel')
+          ? tr(buttons ? 'Press a new button  /  Start to cancel' : 'Press a new key  /  Esc to cancel')
           : pad
             ? tr('D-pad   Select     /     A   Confirm     /     B   Back')
             : keyText('Space   Hop     /     Esc   Pause or back     /     {M}   Sound     /     {F}   Full screen')),

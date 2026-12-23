@@ -2,7 +2,7 @@ import { tr } from './i18n/index.ts'
 import { keyName, learnKey } from './keyboard.ts'
 import { upcomingGap } from './game/barriers.ts'
 import type { Race } from './game/race.ts'
-import { bindingKeys, type Binding, type Bindings, type Profile } from './game/profile.ts'
+import { bindingKeys, padBindingKeys, type Binding, type Bindings, type Profile } from './game/profile.ts'
 import { clamp } from './game/math.ts'
 import { hopCue, type Controls } from './game/rider.ts'
 import { tapLimit, TouchControls } from './touch.ts'
@@ -56,16 +56,7 @@ const shortcuts = [
   'F6',
   'F7',
 ]
-export const padNames: Record<Binding | 'jump', string> = {
-  pedal: 'RT',
-  brake: 'LT',
-  left: 'LS',
-  right: 'LS',
-  sprint: 'A',
-  boost: 'X',
-  carry: 'B',
-  jump: 'Y',
-}
+export const padName = (code: string) => code.replace('Pad', '')
 export const boostChord = (keys: Bindings) => keyName(keys.sprint) + '+' + keyName(keys.carry)
 
 const touchNames = {
@@ -101,14 +92,14 @@ export class Input {
   tabSelects = false
   menuKeys?: Readonly<Record<string, Binding>>
   racing = false
-  private readonly profile: Pick<Profile, 'bindings'>
+  private readonly profile: Pick<Profile, 'bindings' | 'padBindings'>
   get bindings() {
     return this.profile.bindings
   }
   command: (key: string, binding?: Binding) => void = () => {}
   unlock: () => void = () => {}
 
-  constructor(profile: Pick<Profile, 'bindings'>) {
+  constructor(profile: Pick<Profile, 'bindings' | 'padBindings'>) {
     this.profile = profile
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
@@ -166,7 +157,7 @@ export class Input {
     })
   }
   label(k: Binding | 'jump') {
-    if (this.usingPad) return padNames[k]
+    if (this.usingPad) return k === 'left' || k === 'right' ? 'LS' : padName(this.profile.padBindings[k])
     if (this.usingTouch) return tr(touchNames[k])
     if (k === 'boost') return boostChord(this.bindings)
     if (k === 'jump' && this.useSpace) return 'Space'
@@ -192,7 +183,7 @@ export class Input {
     return this.press?.kind === 'tap'
   }
   get actionHeld() {
-    return this.pad.has('action')
+    return this.pad.has(this.profile.padBindings.sprint)
   }
   private getBinding(code: string) {
     return (
@@ -203,9 +194,23 @@ export class Input {
     )
   }
   private pressed(binding: Binding) {
-    if (this.pad.has(binding) && !this.waitForRelease.has(binding)) return true
+    // The sprint button also taps to hop. read() times it through actionHeld.
+    const button = binding === 'sprint' ? undefined : this.padButton(binding)
+    if (button && this.pad.has(button) && !this.waitForRelease.has(button)) return true
     for (const key of this.held) if (this.getBinding(key) === binding) return true
     return false
+  }
+
+  private padButton(binding: Binding) {
+    if (binding === 'left') return 'ArrowLeft'
+    if (binding === 'right') return 'ArrowRight'
+    return this.profile.padBindings[binding]
+  }
+  private padControl(button: string): Control | undefined {
+    if (button === 'ArrowLeft') return 'left'
+    if (button === 'ArrowRight') return 'right'
+    const binding = padBindingKeys.find((k) => this.profile.padBindings[k] === button)
+    return binding === 'sprint' ? 'action' : binding
   }
 
   pollPad() {
@@ -216,7 +221,7 @@ export class Input {
     this.axis = 0
     if (!pad) {
       this.waitForRelease.clear()
-      if (previous.has('action')) this.up.add('action')
+      if (previous.has(this.profile.padBindings.sprint)) this.up.add('action')
       if (this.usingPad) this.lastDevice = this.beforePad
       return
     }
@@ -224,27 +229,29 @@ export class Input {
     const x = pad.axes[0] ?? 0,
       y = pad.axes[1] ?? 0
     this.axis = Math.sign(x) * clamp((Math.abs(x) - 0.15) / 0.85, 0, 1)
-    const button = (key: string, pressed: boolean, binding?: Control) => {
-      const token = binding ?? key
+    // Follow the physical button. The race control comes from the rider's
+    // bindings, while menus always see the same command and direction.
+    const button = (name: string, pressed: boolean, menu?: Binding, key = name) => {
+      const control = this.padControl(name)
       if (!pressed) {
-        this.waitForRelease.delete(token)
-        if (binding && previous.has(token)) this.up.add(binding)
+        this.waitForRelease.delete(name)
+        if (control && previous.has(name)) this.up.add(control)
         return
       }
-      this.pad.add(token)
+      this.pad.add(name)
       // A screen change consumes all commands from this sample. Record
       // held buttons so A + Y can't also start a race from the new shop.
-      if (previous.has(token) || this.padConsumed) return
+      if (previous.has(name) || this.padConsumed) return
       if (this.lastDevice !== 'pad') this.beforePad = this.lastDevice
       this.lastDevice = 'pad'
       this.unlock()
-      if (binding) this.down.add(binding)
-      this.command(key, binding === 'action' || binding === 'jump' ? undefined : binding)
+      if (control) this.down.add(control)
+      this.command(key, menu)
     }
-    button('PadA', active(0), 'action')
-    button('PadX', active(2), 'boost')
-    button('PadB', active(1), 'carry')
-    if (!this.racing) button('PadLB', active(4))
+    button('PadA', active(0))
+    button('PadX', active(2))
+    button('PadB', active(1))
+    if (!this.racing || this.padControl('PadLB')) button('PadLB', active(4))
     button('PadRB', active(5))
     button('PadRT', active(7), 'pedal')
     button('PadLT', active(6), 'brake')
@@ -257,7 +264,7 @@ export class Input {
     button('ArrowDown', active(13) || y > 0.69)
     button('PadLeft', x < -0.68)
     button('PadRight', x > 0.68)
-    button('Enter', active(3), 'jump')
+    button('PadY', active(3), undefined, this.remapping ? 'PadY' : 'Enter')
   }
 
   // Wait for a fresh press so menu confirmation cannot trigger a sprint or dismount.
@@ -280,6 +287,8 @@ export class Input {
     if (!this.racing) {
       this.held.delete('KeyJ')
       this.held.delete('KeyK')
+      // The same goes for a menu button that also pedals or carries.
+      for (const name of ['PadA', 'PadY']) if (this.pad.has(name)) this.waitForRelease.add(name)
     }
     // Never turn a held boost into a sprint or a dismount after a menu.
     if (this.press?.kind === 'chord') this.held.delete(this.bindings.sprint)

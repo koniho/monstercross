@@ -366,7 +366,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Next race from the shop | Enter | Y |
 | Mute or fullscreen | M or F | On-screen buttons |
 
-Press **H** to see the race controls. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
+Press **H** to see the race controls. To change a race button on a controller, press **View**, select a row with **A**, then press the new button. If another action already uses it, press it again to swap them. **Start** cancels. Steering stays on the left stick and D-pad, and the menus always use the buttons above. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
 
 For Crossed Heart, press the sprint and carry keys together. To [boost a sprint](docs/screenshots/sprint-boost.webp), keep **J** down and tap **K**. To [boost on foot](docs/screenshots/carry-boost.webp), keep **K** down and tap **J**. Either move uses one can. If you hold both, release **J** to carry or release **K** to sprint. The combination follows both keys if you remap them.
 

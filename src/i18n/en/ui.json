@@ -320,7 +320,6 @@
   "Pedal or carry to resume.": "Pedal or carry to resume.",
   "Maxed out": "Maxed out",
   "Crossed Heart packed!": "Crossed Heart packed!",
-  "Select a key with the keyboard": "Select a key with the keyboard",
   "Reset cancelled": "Reset cancelled",
   "Sound on": "Sound on",
   "Sound off": "Sound off",
@@ -373,5 +372,11 @@
   "PITS": "PITS",
   "MonsterCross couldn’t restart the game.": "MonsterCross couldn’t restart the game.",
   "Try Again": "Try Again",
-  "Close": "Close"
+  "Close": "Close",
+  "Press button": "Press button",
+  "Choose a face button, bumper or trigger": "Choose a face button, bumper or trigger",
+  "Steering stays on the stick and D-pad": "Steering stays on the stick and D-pad",
+  "Steer with the stick or D-pad. Select a button to change it.": "Steer with the stick or D-pad. Select a button to change it.",
+  "Press a new button  /  Start to cancel": "Press a new button  /  Start to cancel",
+  "{key} is bound to {action}. Press {key} again to swap, or Start to cancel.": "{key} is bound to {action}. Press {key} again to swap, or Start to cancel."
 }

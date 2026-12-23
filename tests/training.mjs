@@ -106,7 +106,6 @@ try {
   })
   {
     const { page, tap, approach, press, snap, screen, said } = await visit(1440, 810, 'desktop')
-    await press('Enter')
     await press('Space')
     await screen('title')
     const initial = await page.evaluate(() => JSON.stringify({ ...game.profile, trainingSeen: true }))
