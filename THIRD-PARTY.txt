@@ -2,6 +2,8 @@
 
 The title and rider selection use **Monstercross**. Racing uses **Tire Treads and Teeth**. The post-ride summary and bike shop use **Liquid DnB Jungle Gaming** by Databend (`databend-liquid-dnb-jungle-gaming-549761.mp3`). The riders’ reunion uses **Ambient Music** by MFCC (`mfcc-ambient-ambient-music-479762.mp3`). The game embeds all four recordings as supplied and handles loop points and fades during playback.
 
+**Monstercross** and **Tire Treads and Teeth** are original tracks by the game’s developer. The Databend and MFCC tracks come from [Pixabay](https://pixabay.com/music/) and are used under the [Pixabay Content License](https://pixabay.com/service/license-summary/).
+
 ## Along the tape
 
 The mix uses the following [CC0](https://creativecommons.org/publicdomain/zero/1.0/) recordings. Each was trimmed, filtered and levelled for the game. The wind, chatter, cheers and boos have overlapping ends for continuous playback.
@@ -15,7 +17,7 @@ The mix uses the following [CC0](https://creativecommons.org/publicdomain/zero/1
 
 ## Cowbells
 
-The marshal's bell in `assets/bell-lap.mp3` and the spectator bells in `assets/clank.mp3` come from the supplied Shimano recording **Make some noise with the Shimano cowbells**. The cuts begin at 25.683 and 70.968 seconds. We isolated the centered bell strikes, reduced the background music and voices, softened piercing overtones and faded the tails. The game varies distance, brightness and level as the rider passes the line.
+The marshal's bell in `assets/bell-lap.mp3` and the spectator bells in `assets/clank.mp3` come from the supplied Shimano recording **Make some noise with the Shimano cowbells**, used with permission. The cuts begin at 25.683 and 70.968 seconds. We isolated the centered bell strikes, reduced the background music and voices, softened piercing overtones and faded the tails. The game varies distance, brightness and level as the rider passes the line.
 
 ## Hecklers
 
