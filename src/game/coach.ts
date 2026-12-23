@@ -58,9 +58,11 @@ export function coachLine(game: Session) {
     pad = input.usingPad
   const turn = touch
     ? 'Point Pedal where you want to ride'
-    : pad
-      ? 'Tilt the left stick'
-      : 'Steer with {left} or {right}'
+    : input.pointing
+      ? 'Point the left stick where you want to ride'
+      : pad
+        ? 'Tilt the left stick'
+        : 'Steer with {left} or {right}'
   const controls = {
     pedal: input.label('pedal'),
     brake: input.label('brake'),
@@ -76,7 +78,7 @@ export function coachLine(game: Session) {
   const next = t.nextDrill
   const say = (title: string, tip: string, beat: 'call' | 'now' | 'win' = 'call', guide?: Guide) => ({
     title: tr(title, controls),
-    tip: tr(tip, controls),
+    tip: tr(input.pointing ? tip.replace('{pedal}', 'the left stick') : tip, controls),
     beat,
     guide: touch && guide ? guides[guide].touch : undefined,
     keys: game.trainingKeyboard && guide ? guides[guide].keys : undefined,

@@ -77,6 +77,7 @@ test('Round-trip keeps the rider, remap, audio channels, records, purchases and 
     p.muted = true
     p.music = false
     p.haptics = false
+    p.stickAim = false
     p.avatar = 3
     p.bindings.sprint = 'KeyZ'
     settle(p, [1, 0, 3, 2, 4, 5, 6, 7], 125, 53.4, 17.6)

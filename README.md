@@ -143,7 +143,7 @@ Open **?** on the title screen or **Controls** while paused to switch **Haptics*
 
 Controllers rumble too, in browsers that support it: Chrome, Edge and Safari on a Mac. Firefox, iPhone and iPad don’t. **Haptics** appears under Options on the controls screen while you use a controller with motors.
 
-Turn on **Aim with stick** there to ride with the left stick as you would on a phone. Point it where you want to go on the screen. The bike turns that way and pedals until you let go. Use the D-pad if you want to steer without pedaling.
+The left stick works like the thumb control on a phone. Point it where you want to go on the screen. The bike turns that way and pedals until you let go. Wait for the whistle, because pushing the stick early is a false start. Use the D-pad if you want to steer without pedaling, or turn off **Point with stick** under Options to make the stick steer left and right only.
 
 A double tap marks the lift onto your shoulder. Lighter taps follow your footsteps. A single pulse marks ground contact when you fall in sand or go over the bars. Feel the difference between a bunny hop landing, a hit on the tape and a crash. Ground pulses get farther apart on packed sand and in a firm mud rut. The tires go quiet in the air.
 
@@ -345,7 +345,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Change direction in Stages after finishing a season | Tab | X |
 | Choose a courier | Arrows or WASD | Left stick or D-pad |
 | Confirm the rider or selected stage | J, K or Enter | A |
-| Pedal and brake | W and S or ↑ and ↓ | RT or D-pad up, and LT |
+| Pedal and brake | W and S or ↑ and ↓ | Left stick, RT or D-pad up, and LT |
 | Steer | A and D or ← and → | Left stick or D-pad |
 | Launch at GO | W or J | RT or A |
 | Hop | Press Space or tap J | Tap A or press Y |

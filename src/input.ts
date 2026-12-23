@@ -178,6 +178,10 @@ export class Input {
   get usingPad() {
     return this.lastDevice === 'pad'
   }
+  // The stick both steers and pedals, so prompts describe it like the phone's.
+  get pointing() {
+    return this.usingPad && this.profile.stickAim
+  }
   // Firefox and iOS list controllers without any motors.
   get motors() {
     return this.usingPad ? this.actuator : undefined
@@ -284,8 +288,8 @@ export class Input {
     button('ArrowLeft', active(14), 'left')
     button('ArrowRight', active(15), 'right')
     button('ArrowUp', active(12) || y < -0.69)
-    // The D-pad also pedals, like the up arrow. The stick doesn't, because
-    // steering hard on a diagonal would pedal by accident.
+    // The D-pad also pedals, like the up arrow. A stick that only steers
+    // doesn't, because a hard diagonal would pedal by accident.
     if (active(12)) this.pad.add('PadUp')
     else this.waitForRelease.delete('PadUp')
     button('ArrowDown', active(13) || y > 0.69)

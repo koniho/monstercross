@@ -110,7 +110,7 @@ export function freshProfile() {
     sfx: true,
     music: true,
     haptics: true,
-    stickAim: false,
+    stickAim: true,
     motion: true,
     bindings: { ...defaults },
     padBindings: { ...padDefaults },

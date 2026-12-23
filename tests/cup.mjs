@@ -125,6 +125,8 @@ try {
       for (let i = 0; race.phase === 'ready' && i < 200; i++) game.update(1 / 60)
       button(7, true) // pedal
       button(0, true) // launch and sprint
+      // This rider steers left and right, and pedals with the trigger.
+      game.profile.stickAim = false
       pad.axes[0] = 0.1
       game.input.pollPad()
       game.update(0.075)

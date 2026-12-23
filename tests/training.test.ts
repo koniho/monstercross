@@ -40,6 +40,29 @@ function guidance(drill: Drill, touch: boolean, speed = 0) {
   return { race, r, input, session, line: () => coachLine(session) }
 }
 
+test('Mika describes a pointing stick the way she describes the phone control', () => {
+  const said = (touch: boolean, pointing: boolean) => {
+    const lines = (['pedal', 'steer'] as const).map((drill) => {
+      const { session, input, line } = guidance(drill, touch)
+      const label = (k: string) => (k === 'pedal' ? (touch ? 'Pedal' : 'RT') : 'Carry')
+      Object.assign(input, { usingPad: !touch, pointing, label })
+      Object.assign(session, { trainingKeyboard: false })
+      const riding = line().tip
+      Object.assign(session, { waitingForPedal: true })
+      return [riding, line().tip]
+    })
+    return lines.flat()
+  }
+  const phone = said(true, false)
+  assert.ok(phone.some((tip) => tip.startsWith('Point Pedal')))
+  assert.deepEqual(
+    said(false, true),
+    phone.map((tip) => tip.replace('Pedal', 'the left stick')),
+  )
+  assert.ok(said(false, false).some((tip) => tip.startsWith('Tilt the left stick')))
+  assert.ok(said(false, false).some((tip) => tip.includes('RT')))
+})
+
 test('Mobile guidance follows the current drill and speed and stays out of keyboard play', () => {
   const expected: Record<Drill, ReturnType<typeof coachLine>['guide']> = {
     pedal: 'stick',

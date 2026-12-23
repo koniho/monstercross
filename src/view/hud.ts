@@ -1181,7 +1181,9 @@ export class Hud extends Ink {
     const carry = game.input.label('carry').toUpperCase()
     const tips = [
       tr('At GO, press {key} or pedal. Keep pedaling.', { key }),
-      tr('Turn each bend. Let go to hold your heading.'),
+      game.input.pointing
+        ? tr('Point the left stick where you want to go. Lift to coast.')
+        : tr('Turn each bend. Let go to hold your heading.'),
       tr('Twist in the air to skid on landing.'),
       tr('Press {boost} to boost on foot or on the bike.', { boost: game.input.label('boost').toUpperCase() }),
       tr('Brake, then tap {key} or {alt} per plank. Or hold {carry} to run.', {
@@ -1200,7 +1202,7 @@ export class Hud extends Ink {
     const names = {
       sfx: tr('Sound effects'),
       music: tr('Music'),
-      stickAim: tr('Aim with stick'),
+      stickAim: tr('Point with stick'),
       haptics: tr('Haptics'),
     }
     const step = 218 / game.options.length

@@ -88,7 +88,8 @@ test('D-pad up pedals, but pushing the stick up does not', (t) => {
     if (previous) Object.defineProperty(globalThis, 'navigator', previous)
     else Reflect.deleteProperty(globalThis, 'navigator')
   })
-  const { race, keys, key } = setup(0, 0)
+  const { race, keys, key, profile } = setup(0, 0)
+  profile.stickAim = false
   // setup() starts out pedalling with W.
   key('KeyW', false)
   keys.consume()
@@ -131,7 +132,9 @@ test('An aimed stick rides toward where it points, like the thumb on a phone', (
     return keys.read(race, STEP)
   }
   read(0, 0)
-  // By default the stick only steers.
+  // With aiming off, the stick only steers.
+  assert.equal(profile.stickAim, true, 'aiming is the default')
+  profile.stickAim = false
   assert.equal(read(1, 0).steer, 1)
   assert.equal(read(1, 0).pedal, false)
   assert.equal(read(0, -1).pedal, false)
