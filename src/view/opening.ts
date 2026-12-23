@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import { mix, randomSource, smooth, TAU } from '../game/math.ts'
 import { Ink, dark, paper, gold, drawLogo, teal, pink, shade } from './ink.ts'
@@ -73,7 +74,7 @@ export function drawOpening(
     c.save()
     c.translate(w, h)
     g.panel(-180, -61, 174, 45, dark, 12)
-    g.label((pad ? 'A    ' : 'J    ') + tr('SKIP'), -94, -40, 23, paper, 'center', 146)
+    g.label((pad ? 'A' : keyName('KeyJ')) + '    ' + tr('SKIP'), -94, -40, 23, paper, 'center', 146)
     c.restore()
   }
   const wipe = smooth((t - 2.015) / 0.23)

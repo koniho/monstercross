@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import { smooth, mix } from '../game/math.ts'
 import { categories, roundAt } from '../game/season.ts'
@@ -128,7 +129,7 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   g.panel(4, 1, rw - 4, 64, recordFace, 12, stock, 3)
   const wordX = (rw - (touch ? 0 : 41)) / 2
   g.text(tr('RECORDS'), wordX, 31, 32, recordInk, 'center', flyerFont, wordX * 2 - 32)
-  if (!touch) g.key(game.input.usingPad ? 'RB' : 'R', rw - 34, 31, 32, 32, recordInk, recordFace)
+  if (!touch) g.key(game.input.usingPad ? 'RB' : keyName('KeyR'), rw - 34, 31, 32, 32, recordInk, recordFace)
   c.restore()
   const hot = g.hit('album', x, y, span * scale, 73 * scale) && !touch
   const face = hot ? yellow : dark,
@@ -153,7 +154,7 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
   const right = span - (touch ? 19 : 58)
   g.text(tr('PALMARÈS'), (left + right) / 2, 22, 32, text, 'center', flyerFont, right - left)
   g.label(tr('Photo album'), (left + right) / 2, 49, 21, hot ? dark : aqua, 'center', right - left)
-  if (!touch) g.key(game.input.usingPad ? 'LT' : 'L', span - 34, 31, 32, 32, text, face)
+  if (!touch) g.key(game.input.usingPad ? 'LT' : keyName('KeyL'), span - 34, 31, 32, 32, text, face)
   c.restore()
 }
 

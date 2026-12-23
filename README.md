@@ -289,7 +289,7 @@ Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [
 
 On the forward course, start turning left with **A** as you cross the stripe. Tap **A** or **D** to trim your heading, hold to turn and release to ease the bars straight. Keyboard steering follows the rider’s left and right, including when you’re racing back across the screen. Steer at a stop to shoulder the bike and turn on foot. Pedal to remount or hold **K** to run. The [course tape](docs/screenshots/tape.webp) bends around either tire and springs back as you pull away. A graze lets you keep rolling along it. Steer away to get clear. Hitting it head-on costs more speed. All eight riders start with gentler acceleration, steering and top speed. Upgrades make the bike quicker.
 
-A good start helps you get to the inside. The first rider through the checkpoint after the bend earns the $50 holeshot. Reacting before the whistle costs a little time.
+A good start helps you get to the inside. The first rider through the checkpoint after the bend earns the $50 holeshot. If you pedal before the whistle, you stumble off the bike and have to get back on.
 
 **Uphill steps.** On The Wall, Sand Ladder, High Roller and Stairway to Heaven, the stairs go all the way across the course in either race direction. Blackwater’s De Bult has full-width steps on the front face only. In reverse you climb the sandy side and ride down the steps. Hold **K** to shoulder the bike before the steps. Keep **W** down and release **K** on yellow for a flying remount. If the bike stops against a step before you finish the lift, you go over the bars. Pedaling through it won’t save you. After any fall on the steps you get up running. You remount normally at the top or on the ramp unless you keep holding **K**.
 
@@ -369,6 +369,8 @@ A good start helps you get to the inside. The first rider through the checkpoint
 Press **H** to see the race controls. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
 
 For Crossed Heart, press the sprint and carry keys together. To [boost a sprint](docs/screenshots/sprint-boost.webp), keep **J** down and tap **K**. To [boost on foot](docs/screenshots/carry-boost.webp), keep **K** down and tap **J**. Either move uses one can. If you hold both, release **J** to carry or release **K** to sprint. The combination follows both keys if you remap them.
+
+The controls follow the position of each key, so the same four keys work on every keyboard. The game shows the letters printed on yours, such as **ZQSD** on a French keyboard. Chrome and Edge report the layout. Other browsers start with a guess from your region and correct it when you press a key.
 
 **L** opens Palmarès from the title screen. In **Controls**, select a row and press a new key to rebind it. If another action uses that key, press it again to [confirm the swap](docs/screenshots/key-swap.webp) or **Esc** to cancel. The arrows and **Space** stay fixed during a ride. Music and sound effects have separate switches. The game checks your device’s Reduce Motion setting at launch.
 

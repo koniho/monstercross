@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import type { PodiumLayout } from './podium.ts'
 import { tape } from './binding.ts'
@@ -149,7 +150,7 @@ function save(g: Ink, game: Session, x: number, y: number, w: number, h: number)
     )
     left += h * 0.6
   } else if (!input.usingTouch) {
-    g.key(input.usingPad ? 'RT' : 'J', left + h * 0.32, y + h * 0.5, h * 0.54, h * 0.54)
+    g.key(input.usingPad ? 'RT' : keyName('KeyJ'), left + h * 0.32, y + h * 0.5, h * 0.54, h * 0.54)
     left += h * 0.67
   }
   const right = x + w - h * 0.23

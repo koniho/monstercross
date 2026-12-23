@@ -107,6 +107,27 @@ function crash(p: Physics, r: Rider, cause?: 'stairs' | 'plank' | 'dog' | 'door'
   if (!r.sandFallTime && !r.overBars) p.emit('crash', r.id)
 }
 
+// Jumping the whistle against a held brake. The foot misses the ground
+// and the rider comes off beside the bike, with nothing hit and no
+// stamina spent. The time it takes to get up is the penalty.
+export const stumbleSeconds = 0.95
+export function stumble(p: Physics, r: Rider) {
+  r.carrySlide = true
+  r.crash = stumbleSeconds
+  r.recovery = stumbleSeconds + 0.7
+  r.staminaAtFall = { value: r.stamina, duration: stumbleSeconds }
+  r.travelYaw = p.course.yaw(r.position) + r.yaw
+}
+
+// Riding physics hasn't started on the grid, so run the clocks here.
+export function getUp(r: Rider) {
+  r.crash = Math.max(0, r.crash - dt)
+  r.recovery = Math.max(0, r.recovery - dt)
+  if (r.crash) return
+  r.carrySlide = false
+  r.staminaAtFall = undefined
+}
+
 // Release over the painted steps or just beyond the lip. Queue the actual
 // transition until both wheels can clear the final riser. A distance-based
 // window gives runners more time to release at the slower climbing pace.

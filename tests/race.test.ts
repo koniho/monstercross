@@ -65,6 +65,52 @@ test('Whistle varies. Only the first reaction counts, with a delay for jumping t
   }
 })
 
+test('Pedaling before the whistle drops the rider beside the bike for the same time whenever it happens', () => {
+  const run = (from: number) => {
+    const race = new Race(county, freshProfile(), 900)
+    const r = race.player
+    const { position, side, stamina, cans } = r
+    let fell = -1,
+      up = -1,
+      clock = 0
+    while (!r.launched) {
+      race.tick(clock >= from ? pedal : idle)
+      clock += STEP
+      if (r.crash && fell < 0) fell = clock
+      if (fell >= 0 && up < 0 && !r.crash) up = clock
+      assert.ok(clock < 5)
+      if (r.launched) break
+      assert.equal(r.position, position)
+      assert.equal(r.side, side)
+    }
+    assert.ok(!r.crash && !r.carrySlide && !r.staminaAtFall)
+    assert.deepEqual([r.stamina, r.cans, r.launch], [stamina, cans, 0])
+    assert.deepEqual(
+      race.events
+        .filter((e) => !e.rider && ['early', 'crash', 'perfect', 'good', 'late'].includes(e.kind))
+        .map((e) => e.kind),
+      ['early'],
+    )
+    // Then ride off normally, before the first bend.
+    while (race.time < 2) race.tick(pedal)
+    assert.ok(r.speed > 8 && !r.recovery && !r.carrySlide)
+    return { fell, down: up - fell, start: clock - race.whistle }
+  }
+  const { whistle } = new Race(county, freshProfile(), 900)
+  const soon = run(0.6),
+    last = run(whistle - 0.05)
+  assert.ok(Math.abs(soon.down - 0.95) < 0.02 && Math.abs(last.down - 0.95) < 0.02)
+  // Never back in time for a clean start, even with a long wait to recover.
+  assert.ok(soon.start > 0.55 && last.start > 0.85)
+  // A second tap left over from the menu is not a false start.
+  const race = new Race(county, freshProfile(), 900)
+  while (race.phase === 'ready') race.tick(race.waiting < 0.2 ? pedal : idle)
+  assert.equal(race.launch, undefined)
+  assert.equal(race.player.crash, 0)
+  race.tick(pedal)
+  assert.equal(race.launch, 'perfect')
+})
+
 test('An overtaken rider who crossed the first gate earlier in the tick wins the holeshot once', () => {
   const race = start()
   const [a, b] = race.riders

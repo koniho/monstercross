@@ -18,7 +18,8 @@ import { effortMeter } from './meters.ts'
 import { drinkInset, rackSlide } from './charge.ts'
 import { bogReleaseWindow, releaseGrace, releaseLead, releaseMargin, releaseWindow } from '../game/physics.ts'
 import { available, hopNow } from '../game/rider.ts'
-import { boostChord, keyName, padNames } from '../input.ts'
+import { boostChord, padNames } from '../input.ts'
+import { keyName, keyText } from '../keyboard.ts'
 import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
 import { mascot, wear } from './art.ts'
 import { stamp, handupToken } from './handups.ts'
@@ -273,7 +274,15 @@ export class Hud extends Ink {
           this.chevron(x + 41 - side * 10, y + 15, side * 21, 37, hot ? dark : paper)
         }
       }
-      this.button('next', tr('Continue'), w - this.safeRight - 289, y, 260, 69, game.input.usingPad ? 'A' : 'J/K')
+      this.button(
+        'next',
+        tr('Continue'),
+        w - this.safeRight - 289,
+        y,
+        260,
+        69,
+        game.input.usingPad ? 'A' : keyText('{J}/{K}'),
+      )
     }
     if (game.screen === 'replace') replaceSeason(this, game, w, h)
     if (game.screen === 'grid') {
@@ -424,9 +433,9 @@ export class Hud extends Ink {
       this.c.restore()
       if (over && !touch) {
         const label = {
-          help: tr('Controls  [H]'),
-          toggleMute: blocked ? tr('Enable sound') : tr('Sound  [M]'),
-          fullscreen: tr('Full screen  [F]'),
+          help: keyText('Controls  [{H}]'),
+          toggleMute: blocked ? tr('Enable sound') : keyText('Sound  [{M}]'),
+          fullscreen: keyText('Full screen  [{F}]'),
         }[action]
         const pos = Math.min(w - 168, x + u - 71)
         this.panel(pos, 84, 148, 32)
@@ -988,7 +997,7 @@ export class Hud extends Ink {
         } else this.portrait(badge, -51, -51, 102)
         c.restore()
       }
-    } else if (!p.launched && race.time > 0.54) {
+    } else if (!p.launched && !p.crash && race.time > 0.54) {
       this.text(tr('PEDAL!'), w / 2, 62, 63, gold, 'center', flyerFont, 381, 9)
     } else if (game.unranked) {
       this.label(tr('PRACTICE'), w / 2, 48, 19, paper, 'center')
@@ -1023,7 +1032,9 @@ export class Hud extends Ink {
     this.headline(tr('PAUSED'), w / 2, y - 83, 94, 385, 'center')
     rows.forEach((act, i) => this.button(act, labels[act], w / 2 - 192, y + i * 79, 384, 60, '', i === game.cursor))
     this.label(
-      game.input.usingPad ? tr('D-pad   Select       A   Confirm') : tr('↑  ↓   Select       J / K   Confirm'),
+      game.input.usingPad
+        ? tr('D-pad   Select       A   Confirm')
+        : keyText('↑  ↓   Select       {J} / {K}   Confirm'),
       w / 2,
       y + rows.length * 79 + 23,
       20,
@@ -1153,7 +1164,7 @@ export class Hud extends Ink {
       this.chevron(x + 548, y + 150 + i * 29, 13, 15, pink)
       this.text(text, x + 571, y + 156 + i * 29, 20, dark, 'left', bodyFont, 476)
     })
-    this.label(p.muted ? tr('Options   /   M to unmute') : tr('Options'), x + 550, y + 368, 24, dark)
+    this.label(p.muted ? keyText('Options   /   {M} to unmute') : tr('Options'), x + 550, y + 368, 24, dark)
     const names = { sfx: tr('Sound effects'), music: tr('Music') }
     options.forEach((act, i) => {
       const row = y + 398 + i * 109
@@ -1185,7 +1196,7 @@ export class Hud extends Ink {
           ? tr('Press a new key  /  Esc to cancel')
           : pad
             ? tr('D-pad   Select     /     A   Confirm     /     B   Back')
-            : tr('Space   Hop     /     Esc   Pause or back     /     M   Sound     /     F   Full screen')),
+            : keyText('Space   Hop     /     Esc   Pause or back     /     {M}   Sound     /     {F}   Full screen')),
       w / 2,
       y + 661,
       21,
@@ -1251,7 +1262,16 @@ export class Hud extends Ink {
       this.button('title', tr('Title'), x + 2, top + 650, 245, 92)
       this.button('next', nextButton, x + 262, top + 650, 391, 92, '', true)
     } else {
-      this.button('buy', tr('BUY'), x + 2, top + 662, 245, 72, pad ? 'A' : 'J/K', selected < equipment.length)
+      this.button(
+        'buy',
+        tr('BUY'),
+        x + 2,
+        top + 662,
+        245,
+        72,
+        pad ? 'A' : keyText('{J}/{K}'),
+        selected < equipment.length,
+      )
       this.button('next', nextButton, x + 262, top + 662, 391, 72, pad ? 'Y' : 'Enter', selected === equipment.length)
       this.label(
         pad ? tr('D-pad   Select   /   B   Title screen') : tr('↑  ↓   Select   /   Esc   Title screen'),

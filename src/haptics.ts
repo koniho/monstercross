@@ -42,6 +42,8 @@ export class TouchHaptics {
   private cue({ kind, rider, value }: Cue, player: Rider) {
     if (rider) return
     switch (kind) {
+      case 'early':
+        return this.offer(5, 32, 0.2)
       case 'crash':
         if (player.overBars || player.sandFallTime) return this.offer(5, 32, 0.2)
         return this.offer(5, [62, 42, 29], 0.32)

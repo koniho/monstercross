@@ -1,4 +1,5 @@
 import { tr } from './i18n/index.ts'
+import { keyName, learnKey } from './keyboard.ts'
 import { upcomingGap } from './game/barriers.ts'
 import type { Race } from './game/race.ts'
 import { bindingKeys, type Binding, type Bindings, type Profile } from './game/profile.ts'
@@ -65,16 +66,6 @@ export const padNames: Record<Binding | 'jump', string> = {
   carry: 'B',
   jump: 'Y',
 }
-export const keyName = (code: string) =>
-  code
-    .replace('Key', '')
-    .replace('Digit', '')
-    .replace('ShiftLeft', 'Shift')
-    .replace('ShiftRight', 'R Shift')
-    .replace('Comma', ',')
-    .replace('Period', '.')
-    .replace('Slash', '/')
-
 export const boostChord = (keys: Bindings) => keyName(keys.sprint) + '+' + keyName(keys.carry)
 
 const touchNames = {
@@ -121,6 +112,7 @@ export class Input {
     this.profile = profile
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
+      learnKey(e)
       if (!this.remapping && (e.code === 'KeyC' || (e.code === 'Space' && !this.racing))) return
       if (this.racing && (e.code === 'KeyL' || e.code === 'KeyR')) return
       if (!e.repeat) this.unlock()

@@ -1,3 +1,4 @@
+import { keyText } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import { coachLine, welcomeLine, type TrainingKey } from '../game/coach.ts'
 import { clamp, smooth } from '../game/math.ts'
@@ -49,8 +50,8 @@ export function trainingWelcome(g: Ink, game: Session, w: number, h: number, uni
   g.text(train, 0, 103, 57, paper, 'center', titleFont, 600)
   c.restore()
   if (!touch) {
-    g.label(pad ? tr('D-pad to choose') : tr('A / D to choose'), 283, 338, 29, paper, 'right')
-    g.label(pad ? tr('A to select') : tr('J / K to select'), 337, 338, 29, paper)
+    g.label(pad ? tr('D-pad to choose') : keyText('{A} / {D} to choose'), 283, 338, 29, paper, 'right')
+    g.label(pad ? tr('A to select') : keyText('{J} / {K} to select'), 337, 338, 29, paper)
     g.circle(310, 338, 5, pink)
   }
   c.restore()

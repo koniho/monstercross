@@ -1,4 +1,5 @@
 import { startLanguage, onLanguageChange, tr } from './i18n/index.ts'
+import { startKeyboard } from './keyboard.ts'
 import '@fontsource/bangers/latin-400.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow/latin-700.css'
@@ -24,6 +25,7 @@ import { installApplePrivacy } from './view/applePrivacy.ts'
 
 async function start() {
   startLanguage()
+  startKeyboard()
   document.getElementById('boot')!.setAttribute('aria-label', tr('Loading MonsterCross'))
   const native = import.meta.env.MODE === 'native'
   if (!native) landscapePrompt()

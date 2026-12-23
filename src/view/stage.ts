@@ -1,4 +1,5 @@
-import { locale, tr, onLanguageChange } from '../i18n/index.ts'
+import { keyText, onKeyboardChange } from '../keyboard.ts'
+import { locale, onLanguageChange } from '../i18n/index.ts'
 import type { Film, PhotoSpot } from '../game/photos.ts'
 import { TracksideCamera, frameRiders } from './trackside.ts'
 import { sandBarn } from './jingle.ts'
@@ -160,10 +161,11 @@ export class Stage {
     const describe = () =>
       renderer.domElement.setAttribute(
         'aria-label',
-        tr('MonsterCross. J to start, H for controls. Play in landscape.'),
+        keyText('MonsterCross. {J} to start, {H} for controls. Play in landscape.'),
       )
     describe()
     onLanguageChange(describe)
+    onKeyboardChange(describe)
     // The opaque race image has a spare alpha channel. Preserve rider
     // coverage there for the wide camera without a second geometry pass.
     this.peloton.material.defines = { ...this.peloton.material.defines, RIDER_MASK: 1 }

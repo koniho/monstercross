@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { choices, languagePreference, languages, locale, tr } from '../i18n/index.ts'
 import type { Session } from '../game/session.ts'
 import { aqua, dark, gold, paper, pink, teal, titleFont, type Ink } from './ink.ts'
@@ -38,7 +39,15 @@ export function languageButton(g: Ink, game: Session, x: number, y: number, scal
   )
   if (hover && !touch) {
     g.panel(0, 60, 166, 32)
-    g.label(tr('Language') + '  [' + (game.input.usingPad ? 'LB' : 'I') + ']', 83, 75, 17, paper, 'center', 146)
+    g.label(
+      tr('Language') + '  [' + (game.input.usingPad ? 'LB' : keyName('KeyI')) + ']',
+      83,
+      75,
+      17,
+      paper,
+      'center',
+      146,
+    )
   }
   g.c.restore()
 }

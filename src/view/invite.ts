@@ -1,3 +1,4 @@
+import { keyText } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import neekoURL from '../art/neeko-live.webp'
 import { alleyHost, roster } from '../game/lineup.ts'
@@ -80,7 +81,7 @@ export function invitation(g: Ink, game: Session, w: number, h: number) {
     cy + 237 * scale,
     460 * scale,
     110 * scale,
-    game.input.usingPad ? 'A' : 'J / K',
+    game.input.usingPad ? 'A' : keyText('{J} / {K}'),
     true,
   )
 }

@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { tr } from '../i18n/index.ts'
 import type { Session } from '../game/session.ts'
 import { catUp, categories, scoreSeason } from '../game/season.ts'
@@ -227,7 +228,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
   g.plate(x, cy - size / 2, width, size, bg, pink, size * 0.19, size * 0.078)
   let left = x + size * 0.31
   if (!game.input.usingTouch) {
-    const key = game.input.usingPad ? 'A' : 'K'
+    const key = game.input.usingPad ? 'A' : keyName('KeyK')
     const space = size * 0.51
     g.key(key, left + space / 2, cy, space, size * 0.515, dark, bg)
     left += space + size * 0.125

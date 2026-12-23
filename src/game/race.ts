@@ -7,7 +7,7 @@ import { photoSpots } from './photos.ts'
 import { Course, type Weather } from './course.ts'
 import { MudTracks } from './mud.ts'
 import { mix, randomSource, smooth } from './math.ts'
-import { contact, crossBoard, ride } from './physics.ts'
+import { contact, crossBoard, getUp, ride, stumble } from './physics.ts'
 import { racePressure, rideAI, rivals } from './ai.ts'
 import { part, roster, weatherCycle, type Profile } from './profile.ts'
 import { avatarFor } from './lineup.ts'
@@ -31,6 +31,7 @@ import {
 } from './rider.ts'
 
 const launchWindow = 0.55
+const menuGrace = 0.25
 
 // The finish camera takes over on the stripe. Durations are screen
 // seconds, so the winner rides through before the celebration starts.
@@ -207,7 +208,7 @@ export class Race {
 
   private launchPlayer(keys: Controls) {
     const r = this.player
-    if (this.launch === 'early' && this.time < 0.56) return
+    if (this.launch === 'early' && (r.crash || this.time < 0.56)) return
     if (!keys.pedal && !keys.action) {
       // A direction held through the whistle must leave the opening
       // pedal stroke available. After that window, step off to pivot.
@@ -230,10 +231,12 @@ export class Race {
     if (this.phase === 'ready') {
       this.waiting += STEP
       if (this.waiting < this.whistle) {
-        if (!this.launch && (keys.pedal || keys.action)) {
+        // A double tap on the last menu button isn't a pedal stroke.
+        if (!this.launch && this.waiting > menuGrace && (keys.pedal || keys.action)) {
           this.launch = 'early'
+          stumble(this, this.player)
           this.emit('early', 0)
-        }
+        } else if (this.player.crash) getUp(this.player)
         return
       }
       this.phase = 'running'
@@ -282,6 +285,7 @@ export class Race {
           if (this.time < r.reaction) continue
           r.launch = r.reaction < 0.23 ? 0.62 : 0.28
         } else if (!this.course.practice) {
+          if (r.crash) getUp(r)
           const first = this.launchPlayer(keys)
           if (!first) continue
           keys = first

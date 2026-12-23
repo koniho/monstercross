@@ -291,6 +291,8 @@ export class Mixer {
         this.stands.react(0.96)
         break
       case 'early':
+        this.sound('slide', 0.5, 0.92, 0.057)
+        this.sound('gasp', 0.89, 1, 0.12)
         this.stands.react(0.91, true)
         break
       case 'perfect':

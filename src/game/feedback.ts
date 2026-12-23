@@ -65,6 +65,10 @@ export class Feedback {
         head(tr('GO!'), '', gold, 5, 0.64)
         this.impact = 0.11
         break
+      case 'early':
+        pop(tr('OOF!'), pink, 0.92, 4)
+        this.rumble = 0.08
+        break
       case 'perfect':
         pop(tr('PERFECT!'), gold, 0.92, 4)
         break

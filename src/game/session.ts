@@ -1,3 +1,4 @@
+import { keyText } from '../keyboard.ts'
 import { choices, chooseLanguage, displayDate, languagePreference, languages, tr } from '../i18n/index.ts'
 import { Album, coverLift, type Photograph } from './album.ts'
 import { Film } from './photos.ts'
@@ -520,7 +521,7 @@ export class Session {
     this.resetChoice = undefined
     this.remap()
     if (screen === 'title' && this.profile.seasons.active)
-      this.announce(tr('Resume season. Left or right to change. J or K to select.'))
+      this.announce(keyText('Resume season. Left or right to change. {J} or {K} to select.'))
     else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
       this.coachPrompt = undefined
@@ -545,13 +546,13 @@ export class Session {
           : tr('No completed seasons yet.'),
       )
     } else if (screen === 'replace') this.announce(tr('Replace your unfinished season? Cancel selected.'))
-    else if (screen === 'opening') this.announce(tr('MonsterCross. Press J to skip the intro.'))
+    else if (screen === 'opening') this.announce(keyText('MonsterCross. Press {J} to skip the intro.'))
     else if (screen === 'riders') {
       const rider = roster[this.riderIndex].name
       this.announce(
         this.seasonPicker
-          ? tr(
-              'Choose a rider. {rider}. {category}. {row} row. Up or down moves between rows. Left or right changes selection. T for Stages. J or K to continue.',
+          ? keyText(
+              'Choose a rider. {rider}. {category}. {row} row. Up or down moves between rows. Left or right changes selection. {T} for Stages. {J} or {K} to continue.',
               {
                 rider,
                 category: tr(categories[this.category]),
@@ -564,7 +565,7 @@ export class Session {
       const selection = this.input.usingTouch
         ? tr('Tap Train or Race.')
         : tr('Train selected. Left or right to change. {key} to select.', {
-            key: this.input.usingPad ? 'A' : tr('J or K'),
+            key: this.input.usingPad ? 'A' : keyText('{J} or {K}'),
           })
       this.announce(tr('Coach Mika') + '. ' + welcomeLine(this.riderIndex).join(' ') + ' ' + selection)
     } else if (screen === 'podium') {
@@ -575,25 +576,27 @@ export class Session {
         lines.push(tr('{stage} unlocked.', { stage: raceStages[this.result.unlockedStage].name }))
       const action = this.podiumLabel
       if (this.autoAdvance) lines.push(tr('{action} in {seconds} seconds.', { action, seconds: resultsSeconds }))
-      lines.push(tr('K for {action}.', { action }))
-      if (this.film.current) lines.push(tr('Left and right to flip photos. J to save one.'))
+      lines.push(keyText('{K} for {action}.', { action }))
+      if (this.film.current) lines.push(keyText('Left and right to flip photos. {J} to save one.'))
       this.announce(lines.join(' '))
     } else if (screen === 'celebration') {
       this.announce(
-        tr(
-          'Season celebration at {stage}. All eight riders sharing race photos. Left and right to flip. J or K to continue.',
+        keyText(
+          'Season celebration at {stage}. All eight riders sharing race photos. Left and right to flip. {J} or {K} to continue.',
           { stage: stages[this.celebration!.stage].name },
         ),
       )
     } else if (screen === 'invite') {
       this.announce(
-        tr('Alley Cat. {name} says, {line} J or K to race. Escape to save and return to the title.', {
+        keyText('Alley Cat. {name} says, {line} {J} or {K} to race. Escape to save and return to the title.', {
           name: roster[alleyHost].name,
           line: this.invitation.map((line) => tr(line)).join(' '),
         }),
       )
     } else if (screen === 'shop') {
-      this.announce(tr('Bike shop. Next race at {stage}. Enter to race. J or K to buy.', { stage: this.nextLabel }))
+      this.announce(
+        keyText('Bike shop. Next race at {stage}. Enter to race. {J} or {K} to buy.', { stage: this.nextLabel }),
+      )
     } else {
       const labels = {
         title: 'Title',
@@ -1556,10 +1559,10 @@ export class Session {
     })
     const instructions = gallery
       ? tr(this.album.note) + ' ' + tr('Enter to download. Escape to return.')
-      : tr(
+      : keyText(
           this.seasonOver
-            ? 'J to save this photo. K for season results.'
-            : 'J to save this photo. K for the bike shop.',
+            ? '{J} to save this photo. {K} for season results.'
+            : '{J} to save this photo. {K} for the bike shop.',
         )
     this.announce(info + ' ' + instructions)
   }
@@ -1669,6 +1672,7 @@ export class Session {
     }
     for (const event of race.events) {
       if (!event.rider) {
+        if (event.kind === 'early') this.announce(tr('False start!'))
         if (event.kind === 'go') this.announce(tr('Go! Pedal now.'))
         if (event.kind === 'lap')
           this.announce(tr('Lap {lap} of {total}', { lap: race.lap, total: race.course.laps }))

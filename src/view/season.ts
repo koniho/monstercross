@@ -1,3 +1,4 @@
+import { keyName } from '../keyboard.ts'
 import { displayDate, tr } from '../i18n/index.ts'
 import { points, prizes, roster } from '../game/profile.ts'
 import { categories, catUp, eventAt, highestCategory, roundAt, schedule, promoted } from '../game/season.ts'
@@ -57,8 +58,17 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
     }
     g.text(tr(name), a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
   })
-  g.button('stages', tr('Stages'), x + 2, y + 604, 270, 88, pad ? 'X' : 'T')
-  g.button('startSeason', game.firstPlay ? tr('Next') : tr('Race!'), x + 290, y + 604, 368, 88, pad ? 'A' : 'J', true)
+  g.button('stages', tr('Stages'), x + 2, y + 604, 270, 88, pad ? 'X' : keyName('KeyT'))
+  g.button(
+    'startSeason',
+    game.firstPlay ? tr('Next') : tr('Race!'),
+    x + 290,
+    y + 604,
+    368,
+    88,
+    pad ? 'A' : keyName('KeyJ'),
+    true,
+  )
 }
 
 export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
@@ -357,7 +367,7 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
   const foot = Math.min(h - g.safeBottom - 104, top + 692)
   const pad = input.usingPad
   const x = margin
-  const key = pad ? 'A' : 'J'
+  const key = pad ? 'A' : keyName('KeyJ')
   g.rect(0, 0, w, h, paper)
   mesh(g)
   g.poly([w * 0.58, 0, w, 0, w, h * 0.16], teal)
@@ -395,7 +405,7 @@ export function seasonSheet(g: Ink, game: Session, w: number, h: number) {
         foot,
         width * 0.211,
         83,
-        pad ? 'RB' : 'K',
+        pad ? 'RB' : keyName('KeyK'),
       )
   }
   const mainX = x + width * 0.697
