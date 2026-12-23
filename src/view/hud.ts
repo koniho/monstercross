@@ -20,7 +20,7 @@ import {
   type Binding,
   type PadBinding,
 } from '../game/profile.ts'
-import { options, padRows, resetWarning, type Session } from '../game/session.ts'
+import { padRows, resetWarning, type Session } from '../game/session.ts'
 import type { Race } from '../game/race.ts'
 import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
@@ -1197,16 +1197,23 @@ export class Hud extends Ink {
       this.text(text, x + 571, y + 156 + i * 29, 20, dark, 'left', bodyFont, 476)
     })
     this.label(p.muted ? keyText('Options   /   {M} to unmute') : tr('Options'), x + 550, y + 368, 24, dark)
-    const names = { sfx: tr('Sound effects'), music: tr('Music') }
-    options.forEach((act, i) => {
-      const row = y + 398 + i * 109
-      const selected = this.hit(act, x + 537, row, 521, 100) || game.cursor === bindingKeys.length + i
-      this.panel(x + 537, row, 521, 97, selected ? gold : dark, 10)
-      this.label(names[act], x + 564, row + 47, 31, selected ? dark : paper, 'left', 307)
+    const names = {
+      sfx: tr('Sound effects'),
+      music: tr('Music'),
+      stickAim: tr('Aim with stick'),
+      haptics: tr('Haptics'),
+    }
+    const step = 218 / game.options.length
+    const tall = step - 12
+    game.options.forEach((act, i) => {
+      const row = y + 398 + i * step
+      const selected = this.hit(act, x + 537, row, 521, tall + 3) || game.cursor === bindingKeys.length + i
+      this.panel(x + 537, row, 521, tall, selected ? gold : dark, 10)
+      this.label(names[act], x + 564, row + tall / 2 - 1.5, 31, selected ? dark : paper, 'left', 307)
       this.label(
         p[act] ? tr('ON') : tr('OFF'),
         x + 1033,
-        row + 47,
+        row + tall / 2 - 1.5,
         31,
         selected ? dark : p[act] ? aqua : muted,
         'right',

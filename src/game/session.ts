@@ -69,7 +69,7 @@ import {
 } from './season.ts'
 import { clamp, smooth, wrap } from './math.ts'
 import { Input } from '../input.ts'
-import { TouchHaptics } from '../haptics.ts'
+import { Haptics } from '../haptics.ts'
 
 export type Screen =
   | 'title'
@@ -134,6 +134,7 @@ export type Action =
   | 'confirmReset'
   | 'sfx'
   | 'haptics'
+  | 'stickAim'
   | 'music'
   | 'riders'
   | 'stages'
@@ -161,7 +162,7 @@ const racePause = ['resume', 'restart', 'help', 'title'] as const
 const trainingPause = ['resume', 'help', 'title'] as const
 const pickerKeys: Record<string, Binding> = { KeyW: 'pedal', KeyS: 'brake', KeyA: 'left', KeyD: 'right' }
 export const options = ['sfx', 'music'] as const
-const settings = [...options, 'language', 'defaults', 'resetAll'] as const
+const settings = ['language', 'defaults', 'resetAll'] as const
 const devKey = 'monstercross.dev.access'
 export const devLabels = [
   'My save',
@@ -199,8 +200,17 @@ export class Session {
   devPanel = false
   languageCursor?: number
 
+  // Offer the stick setting to controllers, and Haptics only to one that has
+  // motors. The phone settings show their own switch.
+  get options() {
+    if (!this.input.usingPad) return options
+    return this.input.motors ? ([...options, 'stickAim', 'haptics'] as const) : ([...options, 'stickAim'] as const)
+  }
+  private get settings() {
+    return [...this.options, ...settings]
+  }
   get languageRow() {
-    return bindingKeys.length + options.length
+    return bindingKeys.length + this.options.length
   }
 
   private announceLanguage() {
@@ -208,7 +218,7 @@ export class Session {
     this.announce(tr('Choose language') + '. ' + (code === 'auto' ? tr('Automatic') : languages[code]))
   }
   private readonly profiles = new Map<Access, { profile: Profile; album: Album }>()
-  readonly haptics = new TouchHaptics()
+  readonly haptics = new Haptics()
   county = new Course()
   readonly arena = new Course(true)
   private field?: TrainingField
@@ -917,10 +927,12 @@ export class Session {
         if (back) this.act('back')
         else if (select || accept) {
           if (this.cursor < bindingKeys.length) this.act('remap', this.cursor)
-          else if (this.privacyPolicy && this.cursor === bindingKeys.length + settings.length) this.act('privacy')
-          else this.act(settings[this.cursor - bindingKeys.length] ?? 'devPanel')
+          else if (this.privacyPolicy && this.cursor === bindingKeys.length + this.settings.length)
+            this.act('privacy')
+          else this.act(this.settings[this.cursor - bindingKeys.length] ?? 'devPanel')
         } else {
-          const count = bindingKeys.length + settings.length + Number(!!this.privacyPolicy) + Number(this.devBuild)
+          const count =
+            bindingKeys.length + this.settings.length + Number(!!this.privacyPolicy) + Number(this.devBuild)
           this.cursor = wrap(this.cursor + step, count)
         }
         break
@@ -1422,7 +1434,7 @@ export class Session {
       case 'back':
         if (this.devPanel) {
           this.devPanel = false
-          this.cursor = bindingKeys.length + settings.length + Number(!!this.privacyPolicy)
+          this.cursor = bindingKeys.length + this.settings.length + Number(!!this.privacyPolicy)
           this.announce(tr('Settings. Dev panel.'))
           break
         }
@@ -1504,11 +1516,14 @@ export class Session {
         else this.note(p.muted ? tr('Sound off') : tr('Sound on'))
         break
       case 'haptics':
-        if (!this.haptics.available) return
+        if (!this.haptics.available && !this.input.motors) return
         p.haptics = !p.haptics
+        // Let the hands confirm it.
+        if (p.haptics && this.input.motors) this.haptics.rumble(this.input.motors, [180, 0.6, 0.5])
         this.save()
         this.announce(p.haptics ? tr('Haptics on') : tr('Haptics off'))
         break
+      case 'stickAim':
       case 'sfx':
       case 'music':
         p[action] = !p[action]
@@ -1715,7 +1730,8 @@ export class Session {
       if (title !== previous?.title || tip !== previous.tip)
         this.announce(tr('Coach Mika') + '. ' + title + ' ' + tip)
     }
-    this.haptics.update(race, this.input.usingTouch && this.profile.haptics && !document.hidden)
+    const { motors, usingTouch } = this.input
+    this.haptics.update(race, (usingTouch || !!motors) && this.profile.haptics && !document.hidden, motors)
     race.events.length = 0
     if (race.phase === 'done') {
       if (this.testOnly) this.autoAdvance = false

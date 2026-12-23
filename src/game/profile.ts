@@ -110,6 +110,7 @@ export function freshProfile() {
     sfx: true,
     music: true,
     haptics: true,
+    stickAim: false,
     motion: true,
     bindings: { ...defaults },
     padBindings: { ...padDefaults },
@@ -139,7 +140,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
   const p = freshProfile()
   if (preferences) {
     // A new test save should not turn the music back on or remap keys.
-    for (const option of ['muted', 'music', 'sfx', 'haptics'] as const) p[option] = preferences[option]
+    for (const option of ['muted', 'music', 'sfx', 'haptics', 'stickAim'] as const) p[option] = preferences[option]
     p.bindings = { ...preferences.bindings }
     p.padBindings = { ...preferences.padBindings }
   }
@@ -236,7 +237,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
         if (p[key].some((r) => r.race || r.lap)) retain(stage)
       }
     }
-    for (const k of ['muted', 'sfx', 'music', 'haptics', 'shopDue'] as const) {
+    for (const k of ['muted', 'sfx', 'music', 'haptics', 'stickAim', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]
     }
     p.scores = p.scores.map((_, i) =>

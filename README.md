@@ -141,6 +141,10 @@ The three buttons on the right run from top to bottom.
 
 Open **?** on the title screen or **Controls** while paused to switch **Haptics** on or off. The setting appears in [browsers that support vibration](https://caniuse.com/vibration), including Chrome on Android. Safari on iPhone doesn’t offer it. The game remembers your choice independently of sound.
 
+Controllers rumble too, in browsers that support it: Chrome, Edge and Safari on a Mac. Firefox, iPhone and iPad don’t. **Haptics** appears under Options on the controls screen while you use a controller with motors.
+
+Turn on **Aim with stick** there to ride with the left stick as you would on a phone. Point it where you want to go on the screen. The bike turns that way and pedals until you let go. Use the D-pad if you want to steer without pedaling.
+
 A double tap marks the lift onto your shoulder. Lighter taps follow your footsteps. A single pulse marks ground contact when you fall in sand or go over the bars. Feel the difference between a bunny hop landing, a hit on the tape and a crash. Ground pulses get farther apart on packed sand and in a firm mud rut. The tires go quiet in the air.
 
 **Pause** by tapping the lap counter or timer during a race. In a race or Training, swipe right from the left edge, use your phone’s **Back** action or press **Escape**. A drag that starts on the steering stick stays with the stick. In menus, swipe from the left edge to go back. To flip photos, start the swipe on the print.
@@ -341,7 +345,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Change direction in Stages after finishing a season | Tab | X |
 | Choose a courier | Arrows or WASD | Left stick or D-pad |
 | Confirm the rider or selected stage | J, K or Enter | A |
-| Pedal and brake | W and S or ↑ and ↓ | RT and LT |
+| Pedal and brake | W and S or ↑ and ↓ | RT or D-pad up, and LT |
 | Steer | A and D or ← and → | Left stick or D-pad |
 | Launch at GO | W or J | RT or A |
 | Hop | Press Space or tap J | Tap A or press Y |
@@ -366,7 +370,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Next race from the shop | Enter | Y |
 | Mute or fullscreen | M or F | On-screen buttons |
 
-Press **H** to see the race controls. To change a race button on a controller, press **View**, select a row with **A**, then press the new button. If another action already uses it, press it again to swap them. **Start** cancels. Steering stays on the left stick and D-pad, and the menus always use the buttons above. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
+Press **H** to see the race controls. To change a race button on a controller, press **View**, select a row with **A**, then press the new button. If another action already uses it, press it again to swap them. **Start** cancels. Steering stays on the left stick and D-pad, D-pad up always pedals, and the menus always use the buttons above. Press **Space** to hop on keydown, even while sprinting. Release it before your next hop. A quick tap of **J** hops on release. Holding **J** for 180 ms starts a sprint.
 
 For Crossed Heart, press the sprint and carry keys together. To [boost a sprint](docs/screenshots/sprint-boost.webp), keep **J** down and tap **K**. To [boost on foot](docs/screenshots/carry-boost.webp), keep **K** down and tap **J**. Either move uses one can. If you hold both, release **J** to carry or release **K** to sprint. The combination follows both keys if you remap them.
 

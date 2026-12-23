@@ -4,11 +4,11 @@ import { Course } from '../src/game/course.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import type { RaceEvent } from '../src/game/rider.ts'
-import { TouchHaptics } from '../src/haptics.ts'
+import { Haptics } from '../src/haptics.ts'
 
 function setup(stage = 0) {
   const pulses: VibratePattern[] = []
-  const motor = new TouchHaptics((pattern) => {
+  const motor = new Haptics((pattern) => {
     pulses.push(pattern)
     return true
   })
@@ -151,7 +151,7 @@ test('Frame rate cannot flood the motor, and stopping cancels the active pattern
 
 test('A browser denying vibration cannot interrupt the race', () => {
   const { race } = setup()
-  const denied = new TouchHaptics(() => {
+  const denied = new Haptics(() => {
     throw new Error('Denied')
   })
   race.emit('land', 0)
@@ -159,4 +159,64 @@ test('A browser denying vibration cannot interrupt the race', () => {
   assert.equal(denied.available, false)
   denied.update(race, true)
   denied.stop()
+})
+
+test('A controller gets longer two-motor pulses, and a thud outlasts the ground', () => {
+  const { race, p, motor, pulses } = setup()
+  const effects: GamepadEffectParameters[] = []
+  let resets = 0
+  const pad = {
+    playEffect: async (_: string, effect: GamepadEffectParameters = {}) => (
+      effects.push(effect),
+      'complete' as const
+    ),
+    reset: async () => (resets++, 'complete' as const),
+  }
+  const frame = (seconds: number, ...kinds: RaceEvent[]) => {
+    race.time += seconds
+    for (const kind of kinds) race.emit(kind, 0)
+    motor.update(race, true, pad)
+    race.events.length = 0
+  }
+  p.surface = 'cobbles'
+  frame(0, 'plank', 'bump')
+  assert.deepEqual(effects, [{ duration: 140, strongMagnitude: 0.8, weakMagnitude: 0.45 }])
+  // The phone would already be free for the next cobble here.
+  p.position += 5
+  frame(0.1)
+  assert.equal(effects.length, 1)
+  p.position += 5
+  frame(0.1)
+  assert.equal(effects.length, 2)
+  assert.ok(effects[1].strongMagnitude! < 0.1 && effects[1].weakMagnitude! > 0.3)
+  frame(0.01, 'crash')
+  assert.equal(effects.at(-1)!.strongMagnitude, 1)
+  motor.stop()
+  motor.stop()
+  assert.equal(resets, 1)
+  assert.deepEqual(pulses, [])
+  // Touching the screen hands the pulses back to the phone.
+  race.emit('land', 0)
+  motor.update(race, true)
+  assert.deepEqual(pulses, [23])
+})
+
+test('Unplugging a controller during an effect cannot interrupt the race', async () => {
+  const { race, motor } = setup()
+  const gone = async () => Promise.reject(new Error('Disconnected'))
+  race.emit('crash', 0)
+  motor.update(race, true, { playEffect: gone, reset: gone })
+  motor.stop()
+  await new Promise((resolve) => setTimeout(resolve))
+})
+
+test('A false start thumps once before the whistle', () => {
+  const { race, p, frame, pulses } = setup()
+  race.phase = 'ready'
+  p.speed = 0
+  frame(0)
+  assert.deepEqual(pulses, [])
+  frame(0, 'early')
+  frame(0)
+  assert.deepEqual(pulses, [32])
 })

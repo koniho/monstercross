@@ -72,11 +72,16 @@ const touchNames = {
 
 export class Input {
   readonly touch = new TouchControls()
+  // A controller's stick can point where to ride, like the thumb on a phone.
+  private stick = new TouchControls()
+  private stickWait = false
+  lens = { vertical: 1, across: 0, bearing: 0 }
   private held = new Set<string>()
   private pad = new Set<string>()
   private padConsumed = false
   private waitForRelease = new Set<string>()
   private axis = 0
+  private actuator?: GamepadHapticActuator
   private down = new Set<Control>()
   private up = new Set<Control>()
   private press?: Press
@@ -92,14 +97,14 @@ export class Input {
   tabSelects = false
   menuKeys?: Readonly<Record<string, Binding>>
   racing = false
-  private readonly profile: Pick<Profile, 'bindings' | 'padBindings'>
+  private readonly profile: Pick<Profile, 'bindings' | 'padBindings' | 'stickAim'>
   get bindings() {
     return this.profile.bindings
   }
   command: (key: string, binding?: Binding) => void = () => {}
   unlock: () => void = () => {}
 
-  constructor(profile: Pick<Profile, 'bindings' | 'padBindings'>) {
+  constructor(profile: Pick<Profile, 'bindings' | 'padBindings' | 'stickAim'>) {
     this.profile = profile
     window.addEventListener('keydown', (e) => {
       if (this.blocked || e.metaKey || e.ctrlKey || e.altKey) return
@@ -173,6 +178,10 @@ export class Input {
   get usingPad() {
     return this.lastDevice === 'pad'
   }
+  // Firefox and iOS list controllers without any motors.
+  get motors() {
+    return this.usingPad ? this.actuator : undefined
+  }
   get usingTouch() {
     return this.lastDevice === 'touch'
   }
@@ -197,6 +206,7 @@ export class Input {
     // The sprint button also taps to hop. read() times it through actionHeld.
     const button = binding === 'sprint' ? undefined : this.padButton(binding)
     if (button && this.pad.has(button) && !this.waitForRelease.has(button)) return true
+    if (binding === 'pedal' && this.pad.has('PadUp') && !this.waitForRelease.has('PadUp')) return true
     for (const key of this.held) if (this.getBinding(key) === binding) return true
     return false
   }
@@ -213,13 +223,24 @@ export class Input {
     return binding === 'sprint' ? 'action' : binding
   }
 
+  private pointStick(aiming: boolean, x: number, y: number) {
+    const reach = Math.hypot(x, y)
+    if (reach < 0.2) this.stickWait = false
+    if (aiming && !this.stickWait && reach > (this.stick.driving ? 0.2 : 0.28)) this.stick.point(x, y, this.lens)
+    else this.stick.coast()
+  }
+
   pollPad() {
     const pad = navigator.getGamepads?.().find((g) => g && g.connected)
     this.padConsumed = false
     const previous = this.pad
     this.pad = new Set()
     this.axis = 0
+    // TypeScript's DOM types don't list effects yet. Older browsers omit it.
+    const actuator = pad?.vibrationActuator as (GamepadHapticActuator & { effects?: string[] }) | null | undefined
+    this.actuator = actuator?.playEffect && actuator.effects?.includes('dual-rumble') !== false ? actuator : undefined
     if (!pad) {
+      this.stick.coast()
       this.waitForRelease.clear()
       if (previous.has(this.profile.padBindings.sprint)) this.up.add('action')
       if (this.usingPad) this.lastDevice = this.beforePad
@@ -228,7 +249,9 @@ export class Input {
     const active = (i: number) => pad.buttons[i]?.pressed || pad.buttons[i]?.value > 0.25
     const x = pad.axes[0] ?? 0,
       y = pad.axes[1] ?? 0
-    this.axis = Math.sign(x) * clamp((Math.abs(x) - 0.15) / 0.85, 0, 1)
+    const aiming = this.profile.stickAim && this.racing
+    this.pointStick(aiming, x, y)
+    if (!aiming) this.axis = Math.sign(x) * clamp((Math.abs(x) - 0.15) / 0.85, 0, 1)
     // Follow the physical button. The race control comes from the rider's
     // bindings, while menus always see the same command and direction.
     const button = (name: string, pressed: boolean, menu?: Binding, key = name) => {
@@ -261,6 +284,10 @@ export class Input {
     button('ArrowLeft', active(14), 'left')
     button('ArrowRight', active(15), 'right')
     button('ArrowUp', active(12) || y < -0.69)
+    // The D-pad also pedals, like the up arrow. The stick doesn't, because
+    // steering hard on a diagonal would pedal by accident.
+    if (active(12)) this.pad.add('PadUp')
+    else this.waitForRelease.delete('PadUp')
     button('ArrowDown', active(13) || y > 0.69)
     button('PadLeft', x < -0.68)
     button('PadRight', x > 0.68)
@@ -281,6 +308,9 @@ export class Input {
   consume() {
     this.padConsumed = true
     this.touch.clear()
+    // A stick still held from a menu must center before it can ride.
+    this.stick.coast()
+    this.stickWait = true
     this.down.clear()
     this.up.clear()
     // Starting or confirming with a held key must not launch the bike.
@@ -370,12 +400,11 @@ export class Input {
     }
     this.down.clear()
     this.up.clear()
-    if (this.usingTouch) {
-      // Rider yaw is relative to the local track tangent. The thumb targets
-      // a world heading, including on reversed courses and through bends.
-      const heading = route.yaw(r.position) + r.yaw
-      this.touch.apply(input, dt, heading)
-    }
+    // Rider yaw is relative to the local track tangent. The thumb targets
+    // a world heading, including on reversed courses and through bends.
+    const heading = route.yaw(r.position) + r.yaw
+    if (this.usingTouch) this.touch.apply(input, dt, heading)
+    else if (this.stick.driving) this.stick.apply(input, dt, heading)
     return input
   }
 }

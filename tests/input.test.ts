@@ -78,6 +78,89 @@ test('R and the left bumper leave touch controls active on the track and in Trai
   }
 })
 
+test('D-pad up pedals, but pushing the stick up does not', (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
+  const axes = [0, 0]
+  const navigator = { getGamepads: () => [{ connected: true, buttons, axes }] }
+  Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  const { race, keys, key } = setup(0, 0)
+  // setup() starts out pedalling with W.
+  key('KeyW', false)
+  keys.consume()
+  const pedals = () => {
+    keys.pollPad()
+    return keys.read(race, 1 / 60).pedal
+  }
+  assert.equal(pedals(), false)
+  buttons[12].pressed = true
+  assert.equal(pedals(), true)
+  // Held through a restart in Training, it waits for a fresh press.
+  keys.resetTrainingKeys()
+  assert.equal(pedals(), false)
+  buttons[12].pressed = false
+  assert.equal(pedals(), false)
+  buttons[12].pressed = true
+  assert.equal(pedals(), true)
+  buttons[12].pressed = false
+  axes[1] = -1
+  assert.equal(pedals(), false)
+})
+
+test('An aimed stick rides toward where it points, like the thumb on a phone', (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
+  const axes = [0, 0]
+  const navigator = { getGamepads: () => [{ connected: true, buttons, axes }] }
+  Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'navigator', previous)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  const { race, r, keys, key, profile } = setup(20, 8)
+  key('KeyW', false)
+  keys.consume()
+  const read = (x: number, y: number) => {
+    axes[0] = x
+    axes[1] = y
+    keys.pollPad()
+    return keys.read(race, STEP)
+  }
+  read(0, 0)
+  // By default the stick only steers.
+  assert.equal(read(1, 0).steer, 1)
+  assert.equal(read(1, 0).pedal, false)
+  assert.equal(read(0, -1).pedal, false)
+  profile.stickAim = true
+  read(0, 0)
+  const heading = race.course.yaw(r.position) + r.yaw
+  for (const turn of [-1, 1]) {
+    const input = read(Math.cos(heading + turn), Math.sin(heading + turn))
+    assert.ok(input.pedal && input.touchSteering)
+    assert.equal(Math.sign(input.steer), turn)
+  }
+  const straight = read(Math.cos(heading), Math.sin(heading))
+  assert.ok(straight.pedal && straight.steer === 0)
+  assert.equal(read(0, 0).pedal, false, 'letting go coasts')
+  // The brake wins, and a small nudge does nothing.
+  buttons[6].pressed = true
+  assert.equal(read(1, 0).pedal, false)
+  assert.ok(read(1, 0).brake)
+  buttons[6].pressed = false
+  read(0, 0)
+  assert.equal(read(0.2, 0.1).pedal, false)
+  // A stick held while a menu closes waits for the center.
+  read(1, 0)
+  keys.consume()
+  assert.equal(read(1, 0).pedal, false)
+  read(0, 0)
+  assert.equal(read(1, 0).pedal, true)
+})
+
 test('Carry is never a free downhill brake. A keyboard or touch lift at speed causes one fall', () => {
   const city = new Course(false, 'alley')
   for (const touch of [false, true])

@@ -217,6 +217,7 @@ async function start() {
       if (shutter) audio.menu('shutter')
     }
     touch.update(stage.steeringLens)
+    game.input.lens = stage.steeringLens
     if (game.screen === 'celebration') {
       reunion ??= new Reunion(game.celebration!)
       reunion.draw(stage, game.profile.motion)

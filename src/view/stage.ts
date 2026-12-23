@@ -520,7 +520,7 @@ export class Stage {
       this.active = near
     } else {
       const here = race.course.frame(race.player.position, race.player.side)
-      if (this.touch) this.steeringLens = steeringProjection(view, here)
+      this.steeringLens = steeringProjection(view, here)
       const focus = frameHill(this.nearCamera, view, here)
       const top = focus === undefined ? this.camera : this.nearCamera
       const haze = race.weather === 'Mist'
