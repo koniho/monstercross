@@ -7,6 +7,7 @@ import { devPanel } from './developer.ts'
 import { notebook } from './notebook.ts'
 import { boardGap, plankPace } from '../game/barriers.ts'
 import * as T from 'three'
+import { biteCut, leapCut } from '../game/celebration.ts'
 import { bikeSlope } from '../game/course.ts'
 import { exitSight } from '../game/exitRoute.ts'
 import { clamp, randomSource, smooth, TAU } from '../game/math.ts'
@@ -274,6 +275,24 @@ export class Hud extends Ink {
     if (game.screen === 'celebration') {
       const party = game.celebration!
       const y = h - this.safeBottom - 99
+      const age = party.partyPose(game.profile.motion)
+      // Name the champion over the first and last wide shots.
+      if (age !== undefined && (age < biteCut || age >= leapCut)) {
+        const start = age < biteCut ? 0.15 : leapCut
+        const drop = game.profile.motion ? smooth((age - start) / 0.42) : 1
+        // Below the podium beside Continue, or in the open sky on a tall screen.
+        const tall = w < h
+        const k = tall ? Math.min(1, (w - 48) / 620) : Math.min(0.88, (w - 400) / 620)
+        const x = tall ? w / 2 : this.safeLeft + 34 + 310 * k
+        c.save()
+        c.translate(x, tall ? 150 - (1 - drop) * 280 : y + 24 + (1 - drop) * 230)
+        c.rotate(-0.018)
+        c.scale(k, k)
+        this.plate(-310, -62, 620, 124, paper, gold, 26, 8, 8)
+        this.headline(tr('Champion!'), 0, 22, 78, 560, 'center')
+        this.label(roster[party.avatars[0]].name + '  /  ' + tr('World Cup'), 0, -36, 30, dark, 'center', 540)
+        c.restore()
+      }
       if (party.shot.sharing && party.count > 1) {
         this.hit('holdPrint', 0, 0, w, h)
         for (const side of [-1, 1]) {

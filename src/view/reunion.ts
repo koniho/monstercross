@@ -1,11 +1,26 @@
 import * as T from 'three'
-import { firstPrint, highFiveAt, highFiveCut, patCut, closingTime, type Celebration } from '../game/celebration.ts'
+import {
+  biteCut,
+  closingTime,
+  firstPrint,
+  highFiveAt,
+  highFiveCut,
+  leapCut,
+  partyTime,
+  patCut,
+  raiseAt,
+  toastCut,
+  toasts,
+  type Celebration,
+} from '../game/celebration.ts'
 import { mix, smooth } from '../game/math.ts'
 import { printDate } from '../game/photos.ts'
 import { stages } from '../game/stages.ts'
 import { afterHours, muddyKit } from './afterHours.ts'
 import { Batch, canvasTexture } from './batch.ts'
+import { Confetti } from './confetti.ts'
 import { cardHeight, cardWidth, drawFriend, gather, seats } from './friends.ts'
+import { Medals } from './medals.ts'
 import { WinnerPendant } from './pendant.ts'
 import { print } from './photos.ts'
 import { pendantSheet } from './podiumArt.ts'
@@ -23,6 +38,8 @@ export class Reunion {
   private readonly camera = new T.PerspectiveCamera(33, 1, 0.12, 165)
   private readonly stand = new Rostrum()
   private readonly pendant = new WinnerPendant()
+  private readonly medals?: Medals
+  private readonly confetti?: Confetti
   private readonly kit = new Batch(false)
   private readonly stains = muddyKit(this.kit)
   private readonly strike = afterHours(this.scene)
@@ -60,6 +77,14 @@ export class Reunion {
       this.pendant,
       this.card,
     )
+    if (party.champion) {
+      // Turn the work lights up and warm for a World Cup title.
+      key.color.set(0xffdf9a)
+      key.intensity = 3.05
+      this.medals = new Medals()
+      this.confetti = new Confetti()
+      this.scene.add(this.medals, this.confetti)
+    }
     for (const seat of seats) this.contact.part('disc', '#150c20', seat.x, 0.011, 0, 1.95, 0.013, 2.03)
     this.contact.retain()
   }
@@ -77,6 +102,8 @@ export class Reunion {
       camera.rotateZ(roll)
       camera.updateProjectionMatrix()
     }
+    const partying = party.partyAge
+    if (partying !== undefined) return this.follow(friends, partying, motion, frame)
     if (card) {
       const { pair } = shot
       const age = motion ? shot.age : 2.88
@@ -142,6 +169,57 @@ export class Reunion {
     }
   }
 
+  // Low and moving for the medal party. The closing shot and the next
+  // opening are one long push toward the podium.
+  private follow(
+    friends: Layout['friends'],
+    t: number,
+    motion: boolean,
+    frame: (aim: T.Vector3, offset: T.Vector3, width: number, height: number, roll: number) => void,
+  ) {
+    if (t < biteCut) {
+      const push = motion ? smooth((t + closingTime) / (closingTime + biteCut)) : 0.55
+      frame(
+        new T.Vector3(0, 4.35, 0.8),
+        new T.Vector3(3.6 - push * 6.4, -0.5 + push * 0.3, 20.5),
+        23.4 - push * 2.2,
+        13.4 - push * 0.5,
+        0.02 - push * 0.036,
+      )
+    } else if (t < toastCut) {
+      const p = friends[0]
+      const push = motion ? smooth((t - biteCut) / 1.25) : 1
+      const back = motion ? smooth((t - raiseAt + 0.4) / 0.55) : 0
+      const aim = new T.Vector3(p.x - 0.12 - back * 0.1, 7.35 + back * 0.95, 0.6)
+      frame(
+        aim,
+        new T.Vector3(1.55 - push * 0.7 - back * 1.3, 0.12 - back * 1.35, 7.2),
+        mix(4.5 - push * 0.9, 6.3, back),
+        mix(3.5 - push * 0.75, 5.3, back),
+        -0.04 + back * 0.08,
+      )
+    } else if (t < leapCut) {
+      const across = motion ? smooth((t - toasts[0] - 0.24) / 0.62) : 0
+      const drift = motion ? (t - toastCut) / (leapCut - toastCut) : 0.4
+      frame(
+        new T.Vector3(mix(-1.62, 1.62, across), 7.55 - across * 0.25, 0.5),
+        new T.Vector3(1.1 - drift * 2.2, -0.5, 9.4),
+        7.3,
+        5.5,
+        mix(-0.03, 0.03, across),
+      )
+    } else {
+      const push = motion ? (t - leapCut) / (partyTime - leapCut) : 0.5
+      frame(
+        new T.Vector3(0, 4.5, 0.6),
+        new T.Vector3(-2.6 + push * 5.2, -2.6, 18.5),
+        22 - push * 1.4,
+        13.2 - push * 0.3,
+        0.026 - push * 0.05,
+      )
+    }
+  }
+
   private showPrint(card: Layout['card']) {
     this.card.visible = false
     if (!card) return
@@ -176,15 +254,23 @@ export class Reunion {
     this.contact.begin(true)
     for (const p of friends) {
       drawFriend(this.kit, p)
-      if (!p.seated) this.contact.part('disc', '#24112a', p.x, 0.012, p.z, 1.14, 0.014, 0.57)
+      if (p.seated) continue
+      // Shrink the shadow under a jump. The podium riders cast theirs on a step.
+      const size = 1 - 0.42 * Math.min(1, p.hop)
+      this.contact.part('disc', '#24112a', p.x, p.y - p.hop + 0.012, p.z, 1.14 * size, 0.014, 0.57 * size)
     }
     this.contact.end()
     this.kit.end()
     const winner = friends[0]
     this.pendant.pin(this.party.stage, pendantSheet(), winner)
+    // The gold takes the place of the course prize.
+    if (this.medals) this.pendant.visible = false
     if (this.pendant.visible) this.pendant.scale.multiplyScalar(0.78)
     const [x, y, z] = winner.shoulders
     this.pendant.position.copy(winner.world([x + 0.41 * winner.build.width, y + 0.051, z]))
+    const pose = this.party.partyPose(motion)
+    this.medals?.draw(friends, pose, motion)
+    this.confetti?.draw(friends, motion ? this.party.time : 0, motion ? this.party.partyAge : pose, motion)
     this.camera.aspect = width / height
     // A photo shortcut can be pressed before the first frame renders.
     // Take a group shot first, so nobody ever holds a blank card.
@@ -201,9 +287,10 @@ export class Reunion {
     // A two-frame photo-booth strip for seasons without any negatives.
     // Both halves come from this group, before the controls are painted.
     const t = this.party.time
-    if (!this.party.prints.length && t >= 0.5 && t < patCut) {
+    const { champion, opening } = this.party
+    if (!this.party.prints.length && t >= 0.5 && t < (champion ? opening : patCut)) {
       if (!this.candid) this.capture(renderer.domElement, false)
-      else if (t >= highFiveAt && !this.second) this.capture(renderer.domElement, true)
+      else if (t >= (champion ? toasts[0] : highFiveAt) && !this.second) this.capture(renderer.domElement, true)
     }
   }
 
@@ -225,6 +312,8 @@ export class Reunion {
     this.stains.dispose()
     this.contact.dispose()
     this.stand.dispose()
+    this.medals?.dispose()
+    this.confetti?.dispose()
     this.pendant.material.map?.dispose()
     this.pendant.material.dispose()
     this.paper.dispose()

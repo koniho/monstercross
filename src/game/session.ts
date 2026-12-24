@@ -158,6 +158,9 @@ export type Sound =
   | 'shutter'
   | 'highFive'
   | 'pat'
+  | 'bite'
+  | 'toast'
+  | 'spray'
 const racePause = ['resume', 'restart', 'help', 'title'] as const
 const trainingPause = ['resume', 'help', 'title'] as const
 const pickerKeys: Record<string, Binding> = { KeyW: 'pedal', KeyS: 'brake', KeyA: 'left', KeyD: 'right' }
@@ -599,10 +602,21 @@ export class Session {
       if (this.film.current) lines.push(keyText('Left and right to flip photos. {J} to save one.'))
       this.announce(lines.join(' '))
     } else if (screen === 'celebration') {
+      const party = this.celebration!
+      if (party.champion) {
+        const [name, second, third] = party.avatars.map((id) => roster[id].name)
+        this.announce(
+          keyText(
+            'World Cup champion! {name} holds up the gold medal. {second} has silver and {third} has bronze. All eight riders jump and cheer, then share race photos. Left and right to flip. {J} or {K} to continue.',
+            { name, second, third },
+          ),
+        )
+        return
+      }
       this.announce(
         keyText(
           'Season celebration at {stage}. All eight riders sharing race photos. Left and right to flip. {J} or {K} to continue.',
-          { stage: stages[this.celebration!.stage].name },
+          { stage: stages[party.stage].name },
         ),
       )
     } else if (screen === 'invite') {

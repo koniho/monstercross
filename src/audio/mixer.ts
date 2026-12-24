@@ -64,6 +64,7 @@ export class Mixer {
   private results!: Loop
   private reunion!: Loop
   private city!: Loop
+  private fans!: Loop
   private stands!: Stands
   private activeRace?: Race
   private lastUpdate = 0
@@ -106,6 +107,7 @@ export class Mixer {
       this.results = new Loop(ac, this.sounds, 'results', this.music)
       this.reunion = new Loop(ac, this.sounds, 'reunion', this.music)
       this.city = new Loop(ac, this.sounds, 'city', this.effects)
+      this.fans = new Loop(ac, this.sounds, 'cheer', this.effects)
       // Roll off the close-mic edge of the field, bikes and course cues.
       const outdoors = ac.createBiquadFilter()
       outdoors.type = 'lowpass'
@@ -249,6 +251,18 @@ export class Mixer {
         hands.start(at, this.random(), 0.15)
         break
       }
+      case 'bite':
+        // Teeth on metal, then the fans get the joke.
+        this.ting(3150, 0.1, 0.12)
+        break
+      case 'toast':
+        this.ting(1870, 0.3, 1.1)
+        this.ting(2480, 0.22, 0.9, 0.012)
+        break
+      case 'spray':
+        this.sound('tab', 0.4)
+        this.sound('tab', 0.34, 0.93, 0.12)
+        break
       case 'paper':
         // A print passed between hands should be quieter than turning
         // an album page, especially against the gaps in the music.
@@ -258,6 +272,27 @@ export class Mixer {
       case 'shutter':
         this.sound('shutter', 0.31)
         break
+    }
+  }
+
+  // A small struck medal. The upper partials ring off first.
+  private ting(pitch: number, gain: number, seconds: number, delay = 0) {
+    const ac = this.ctx!
+    const at = ac.currentTime + delay
+    for (const [ratio, share] of [
+      [1, 1],
+      [2.76, 0.52],
+      [5.4, 0.24],
+    ]) {
+      const tone = ac.createOscillator()
+      const level = ac.createGain()
+      tone.frequency.value = pitch * ratio
+      level.gain.setValueAtTime(0, at)
+      level.gain.linearRampToValueAtTime(gain * share, at + 0.002)
+      level.gain.exponentialRampToValueAtTime(0.0001, at + seconds / ratio ** 0.6)
+      tone.connect(level).connect(this.effects)
+      tone.start(at)
+      tone.stop(at + seconds)
     }
   }
 
@@ -478,8 +513,21 @@ export class Mixer {
     // Keep the shop's place in the song. Only the quiet hangout at the
     // podium gets its own music and a separate street ambience.
     const postRide = this.game.postRide
-    if (postRide && this.theme.playing) this.theme.stop(true, 0.42)
-    if (postRide && this.game.celebration) {
+    const party = this.game.celebration
+    // A World Cup title gets the anthem and a crowd that stayed late.
+    const anthem = postRide && !!party?.champion
+    if (postRide && !anthem && this.theme.playing) this.theme.stop(true, 0.42)
+    if (anthem) {
+      if (this.results.playing) this.results.stop(false, 0.55)
+      const partying = party.partyAge !== undefined
+      this.theme.start()
+      this.theme.level(partying ? 0.36 : 0.15, 0.4)
+      this.fans.start()
+      this.fans.level(partying ? 0.3 : 0.045, 0.5)
+    } else if (this.fans.playing) this.fans.stop(true, 0.6)
+    if (anthem) {
+      if (this.city.playing) this.city.stop(true, 0.55)
+    } else if (postRide && party) {
       if (this.results.playing) this.results.stop(false, 0.55)
       this.reunion.start()
       // The drums come in much louder than the keys. Keep the second

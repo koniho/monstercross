@@ -1,12 +1,27 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Euler, Quaternion, Vector3 } from 'three'
-import { Celebration, closingTime, firstPrint, highFiveAt, pats, printTime } from '../src/game/celebration.ts'
+import {
+  biteAt,
+  biteCut,
+  Celebration,
+  closingTime,
+  firstPrint,
+  highFiveAt,
+  leapCut,
+  leaps,
+  partyTime,
+  pats,
+  printTime,
+  toastCut,
+  toasts,
+} from '../src/game/celebration.ts'
 import type { SeasonPrint } from '../src/game/album.ts'
 import { playable, roster } from '../src/game/lineup.ts'
 import { eventAt, schedule } from '../src/game/season.ts'
 import { stages } from '../src/game/stages.ts'
-import { cardHeight, cardWidth, gather } from '../src/view/friends.ts'
+import { cardHeight, cardWidth, gather, seats } from '../src/view/friends.ts'
+import { hangMedal, medalRadius } from '../src/view/medals.ts'
 
 function partyAt(place: number, avatar = 1) {
   const order = roster.map((_, id) => id)
@@ -334,5 +349,121 @@ test('All eight choices get a turn, then the group closes in and laughs together
   ]) {
     const hand = friends[7].world(friends[7].arm(sign).hand)
     assert.ok(hand.distanceTo(friends[rank].world(friends[rank].arm(-sign).top)) < 0.4)
+  }
+})
+
+function champion(avatar: number, place = 1, category = 2) {
+  const party = partyAt(place, avatar)
+  const { order, times } = { order: roster.map((_, id) => id), times: roster.map((_, id) => 60 + id) }
+  order.splice(place - 1, 0, order.shift()!)
+  const finish = { order, times, bestLap: 18, cash: 0 }
+  const title = new Celebration({ avatar, category, reverse: false, results: Array(8).fill(finish) })
+  title.prints = party.prints
+  return title
+}
+
+test('Only a World Cup title opens with the medal party', () => {
+  assert.ok(champion(1).champion)
+  assert.equal(champion(1).partyAge, 0)
+  for (const [place, category] of [
+    [2, 2],
+    [3, 2],
+    [1, 1],
+    [1, 0],
+  ]) {
+    const party = champion(1, place, category)
+    assert.equal(party.champion, false)
+    assert.equal(party.partyAge, undefined)
+    assert.equal(party.opening, firstPrint)
+    assert.ok(gather(party, true).friends[0].seated)
+  }
+})
+
+test('The medal party has one sound per bite and toast, then the usual photos in order', () => {
+  for (const motion of [true, false]) {
+    const party = champion(0)
+    const sounds: string[] = []
+    const length = partyTime + printTime * 4 + closingTime
+    for (let i = 0; i < length / 0.1 - 1; i++) party.advance(0.1, motion, (s) => sounds.push(s))
+    const prints = Array(4).fill('paper')
+    assert.deepEqual(sounds, [...(motion ? ['bite', 'toast', 'toast', 'spray'] : []), ...prints])
+    party.time = 1
+    party.flip(1)
+    assert.ok(party.shot.sharing)
+    assert.equal(party.shot.index, 0)
+    assert.equal(party.partyAge, undefined)
+    const { friends } = gather(party, motion)
+    // Everybody sits back down, with the medals around their necks.
+    for (const rank of [0, 1, 2]) {
+      assert.ok(friends[rank].seated && friends[rank].y === 0)
+      const { at, from } = hangMedal(friends[rank], rank, undefined)
+      assert.equal(from.length, 2)
+      assert.ok(at.y < friends[rank].world(friends[rank].shoulders).y)
+    }
+  }
+})
+
+test('The gold reaches the winner’s teeth and both toasts make contact, whoever wins', () => {
+  for (const avatar of playable) {
+    const party = champion(avatar)
+    party.time = biteAt + 0.1
+    const winner = gather(party, true).friends[0]
+    const gold = hangMedal(winner, 0, party.time)
+    assert.ok(gold.held)
+    assert.ok(gold.at.distanceTo(winner.mouth) < medalRadius + 0.12)
+    for (const [i, at] of toasts.entries()) {
+      party.time = at
+      const { friends } = gather(party, true)
+      const gap = hangMedal(friends[0], 0, at).at.distanceTo(hangMedal(friends[i + 1], i + 1, at).at)
+      assert.ok(Math.abs(gap - 2 * medalRadius) < 0.08, String(gap))
+    }
+  }
+})
+
+test('Everyone leaps together and nobody snaps, sinks into a step or stretches an arm', () => {
+  for (const avatar of playable) {
+    const party = champion(avatar)
+    for (const at of leaps.filter((at) => at > 0)) {
+      party.time = at + 0.3
+      assert.ok(gather(party, true).friends.every((p) => p.hop > 0.7))
+    }
+    let last: Vector3[] | undefined
+    let shot = 0
+    const start = -closingTime
+    for (let i = 0; i < (partyTime + closingTime) * 60; i++) {
+      const t = start + i / 60
+      party.time = t < 0 ? party.opening + printTime * party.count + closingTime + t : t
+      const age = party.partyAge
+      assert.ok(age !== undefined && Math.abs(age - t) < 1e-6)
+      const { friends, card } = gather(party, true)
+      assert.equal(card, undefined)
+      const points = friends.flatMap((p, rank) => {
+        const floor = seats[rank]?.y ?? 0
+        for (const { ankle } of p.legs) assert.ok(p.world(ankle).y > floor + 0.1)
+        for (const { hand, top } of p.arms)
+          assert.ok(p.world(hand).distanceTo(p.world(top)) <= p.build.arm * 2 * p.scale + 0.001)
+        const medal = rank < 3 ? [hangMedal(p, rank, age).at] : []
+        return [p.world(p.head), ...p.arms.map(({ hand }) => p.world(hand)), ...medal]
+      })
+      const now = Number(t >= biteCut) + Number(t >= toastCut) + Number(t >= leapCut)
+      if (last && now === shot) points.forEach((p, j) => assert.ok(p.distanceTo(last![j]) < 0.55, `${j} at ${t}`))
+      last = points
+      shot = now
+    }
+  }
+})
+
+test('Reduced motion holds one pose in each shot of the medal party', () => {
+  const party = champion(3)
+  for (const [from, to] of [
+    [0, biteCut],
+    [biteCut, toastCut],
+    [toastCut, leapCut],
+    [leapCut, partyTime],
+  ]) {
+    party.time = from + 0.05
+    const start = gather(party, false)
+    party.time = to - 0.05
+    assert.deepEqual(gather(party, false), start)
   }
 })

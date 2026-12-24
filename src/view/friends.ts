@@ -1,10 +1,23 @@
 import * as T from 'three'
-import { highFiveAt, patCut, pats, type Celebration } from '../game/celebration.ts'
+import {
+  biteAt,
+  biteCut,
+  highFiveAt,
+  leapCut,
+  leaps,
+  patCut,
+  pats,
+  raiseAt,
+  toastCut,
+  toasts,
+  type Celebration,
+} from '../game/celebration.ts'
 import { roster } from '../game/lineup.ts'
-import { mix, smooth } from '../game/math.ts'
+import { mix, smooth, TAU, wrap } from '../game/math.ts'
 import { builds, kneePoint } from './bike.ts'
 import { face, jacket, sleeve, trousers } from './courier.ts'
 import { finishPose } from './finish.ts'
+import { medalHand, medalRadius, swapAt } from './medals.ts'
 import type { Batch, XYZ } from './batch.ts'
 import { stepHeights } from './podium.ts'
 import { printHeight, printWidth } from './stock.ts'
@@ -33,7 +46,39 @@ function pairAngle([a, b]: readonly number[]) {
   return Math.atan2(places[a][1] - places[b][1], places[b][0] - places[a][0])
 }
 
-type Gesture = 'rest' | 'five' | 'pat' | 'hold' | 'flex' | 'wipe'
+// One jump, in seconds from takeoff: sink, fly, then absorb the landing.
+const airTime = 0.6
+function jump(t: number, height: number) {
+  const air = t > 0 && t < airTime ? (4 * t * (airTime - t)) / airTime ** 2 : 0
+  const sink = Math.max(bell(t, -0.09, 0.2), 0.8 * bell(t, airTime + 0.09, 0.19))
+  return { hop: height * air, sink, air }
+}
+
+// Everyone bounces to their own beat, then finds the same one for the last
+// jumps. Blend neighbouring jumps so one landing loads up the next.
+function bounce(rank: number, id: number, t: number) {
+  const period = 0.98 + 0.05 * ((id * 3) % 5)
+  const beat = wrap(t + rank * 0.37, period) - 0.24
+  // Keep the medals steady for the close-ups. The others carry on behind.
+  const own =
+    t < leapCut ? smooth((t + 0.5) / 0.4) * (rank < seats.length ? 1 - smooth((t - biteCut + 0.55) / 0.45) : 1) : 0
+  const height = 0.42 + 0.06 * (id % 3)
+  const jumps = [
+    ...[beat, beat - period, beat + period].map((at) => ({ ...jump(at, height), amount: own })),
+    ...leaps.map((at) => ({ ...jump(t - at, 0.86), amount: 1 })),
+  ]
+  return {
+    hop: jumps.reduce((n, { hop, amount }) => n + hop * amount, 0),
+    air: jumps.reduce((n, { air, amount }) => n + air * amount, 0),
+    sink: jumps.reduce((n, { sink, amount }) => Math.max(n, sink * amount), 0),
+    turn: leaps.reduce((n, at) => n + spins(rank, at) * smooth((t - at) / airTime), 0),
+  }
+}
+// The two outside riders throw in a full spin on every other jump.
+const spins = (rank: number, at: number) =>
+  leaps.indexOf(at) % 3 === 1 && (rank === 4 || rank === 5) ? (rank === 4 ? -TAU : TAU) : 0
+
+type Gesture = 'rest' | 'five' | 'cheer' | 'pat' | 'hold' | 'flex' | 'wipe'
 type Arm = {
   sign: number
   top: XYZ
@@ -46,10 +91,10 @@ type Leg = { thigh: XYZ; knee: XYZ; ankle: XYZ; toe: number }
 
 // All joint positions are in the rider's own frame. Contact is solved in
 // world space so different leg lengths and step heights cannot break a grip.
-class Friend {
+export class Friend {
   id: number
   x: number
-  readonly y = 0
+  y = 0
   z: number
   yaw: number
   scale: number
@@ -64,18 +109,21 @@ class Friend {
   nod: number
   tilt: number
   seated: boolean
+  // Height of the soles above the ground or the step.
+  hop = 0
   legs: Leg[] = []
   arms: Arm[] = []
 
   constructor(id: number, rank: number, party: Celebration, motion: boolean, reacting: boolean) {
     const { pair, sharing, age } = party.shot
     const { leg, width, seat } = (this.build = builds[id])
-    const t = (this.time = motion ? party.time : highFiveAt)
+    const partying = party.partyPose(motion)
+    const t = (this.time = partying ?? (motion ? party.time : highFiveAt))
     const [x, z, yaw] = places[rank]
     this.id = id
     this.x = x
     this.z = z
-    const sitting = (this.seated = rank < seats.length)
+    const sitting = (this.seated = rank < seats.length && partying === undefined)
     const scale = (this.scale = 1.79 - (leg - 0.86) * 1.05)
     const beat = (this.beat = Math.sin(t * 2.7 + id * 1.67))
     const reading = sharing && (rank === pair[0] || rank === pair[1])
@@ -90,11 +138,12 @@ class Friend {
     const breath = Math.sin(after * 17 + id * 0.61)
     const laugh = (this.laugh = ripple * (0.84 + 0.16 * breath))
     this.jaw = 0.12 + 0.12 * beat + ripple * (0.55 + 0.31 * breath)
-    const recoil = rank === 3 ? pats.reduce((n, at) => n + bell(t, at + 0.08, 0.15), 0) : 0
-    const close = motion ? smooth(party.closingAge / 0.94) : 0
-    const huddle = close + 1 - smooth((t - 0.42) / 1.23)
+    const recoil = rank === 3 && partying === undefined ? pats.reduce((n, at) => n + bell(t, at + 0.08, 0.15), 0) : 0
+    const quiet = partying === undefined
+    const close = motion && quiet ? smooth(party.closingAge / 0.94) : 0
+    const huddle = quiet ? close + 1 - smooth((t - 0.42) / 1.23) : 0
     const turn =
-      rank === 3 ? smooth((t - patCut - 0.48) / 0.81) - smooth((t - patCut - 2.7) / 0.84) + close * 0.79 : 0
+      rank === 3 && quiet ? smooth((t - patCut - 0.48) / 0.81) - smooth((t - patCut - 2.7) / 0.84) + close * 0.79 : 0
     const forward =
       (sitting ? 0.124 : rank === 7 ? 0.36 + huddle * 0.19 : 0.061) +
       lookDown * 0.13 -
@@ -178,6 +227,71 @@ class Friend {
     }
   }
 
+  // Stand up, bounce and wave. The podium riders move to the middle of
+  // their steps so there is room to land.
+  revel(rank: number, t: number) {
+    const { leg, arm: length } = this.build
+    const { hop, sink, air, turn } = bounce(rank, this.id, t)
+    const drop = 0.34 * sink + 0.05
+    if (rank < seats.length) {
+      this.z = 0.2
+      this.y = seats[rank].y
+      this.yaw = [0.02, 0.17, -0.17][rank]
+      // Lean across the gap for the toasts.
+      const reach = (at: number) => smooth((t - at + 0.72) / 0.42) - smooth((t - at - 0.3) / 0.42)
+      const [first, second] = toasts.map(reach)
+      this.x += rank === 0 ? 0.42 * (second - first) : rank === 1 ? 0.5 * first : -0.5 * second
+    }
+    this.hop = hop
+    this.y += hop
+    this.yaw += turn
+    const rise = -drop + 0.03 * this.beat
+    this.hip[1] += rise
+    this.shoulders[1] += rise
+    this.shoulders[0] = 0.05 + 0.24 * sink - 0.05 * air
+    this.nod += 0.17 * air - 0.12 * sink + 0.08
+    this.glance = [0, 0.35, -0.35, -0.45, -0.5, 0.5, 0.45, -0.1][rank] + 0.22 * Math.sin(t * 2.7 + this.id * 2)
+    this.jaw += 0.3 + 0.35 * air
+    for (const [i, sign] of signs.entries()) {
+      const limb = this.legs[i]
+      limb.thigh = [0, this.hip[1], this.hip[2] + sign * 0.155]
+      const tuck = air * (sign === (this.id % 2 ? 1 : -1) ? 0.62 : 0.3)
+      limb.ankle = [limb.ankle[0] - tuck * 0.66, 0.095 + tuck * 0.55, limb.ankle[2] + sign * 0.05]
+      limb.knee = kneePoint(limb.thigh, limb.ankle, leg, 1)
+      limb.toe = -0.5 * air
+      const arm = this.arm(sign)
+      arm.top = [this.shoulders[0], this.shoulders[1] + 0.046, this.shoulders[2] + sign * this.build.width * 0.3]
+      // Fling the arms up on the way off the ground.
+      const wave = 0.34 + 0.24 * Math.sin(t * 8.7 + rank * 1.3 + sign)
+      const up = 0.76 + 0.24 * air - 0.62 * sink
+      const reach = length * 1.88
+      arm.hand = [
+        arm.top[0] + 0.21 * reach,
+        arm.top[1] + reach * 0.93 * Math.cos(wave) * up,
+        arm.top[2] + sign * reach * Math.sin(wave + 0.3 * (1 - up)),
+      ]
+      arm.gesture = 'cheer'
+      arm.amount = 1
+    }
+  }
+
+  // Bring a hand to a point, stopping where the arm runs out.
+  carry(sign: number, target: T.Vector3, amount = 1) {
+    const arm = this.arm(sign)
+    this.reach(sign, target, amount, 'rest')
+    const span = new T.Vector3(...arm.hand).sub(new T.Vector3(...arm.top))
+    span.clampLength(0, this.build.arm * 1.95)
+    arm.hand = span.add(new T.Vector3(...arm.top)).toArray()
+  }
+
+  get mouth() {
+    const lips = new T.Vector3(0.5, -0.2, 0)
+      .multiplyScalar(this.build.head)
+      .applyEuler(new T.Euler(this.tilt, this.glance, this.nod, 'YZX'))
+      .add(new T.Vector3(...this.head))
+    return this.world(lips.toArray())
+  }
+
   world([forward, up, side]: XYZ) {
     const s = Math.sin(this.yaw),
       c = Math.cos(this.yaw)
@@ -225,7 +339,7 @@ class Friend {
     const x = (target.x - this.x) / this.scale,
       z = (target.z - this.z) / this.scale
     hand[0] = mix(hand[0], s * x + c * z, amount)
-    hand[1] = mix(hand[1], target.y / this.scale, amount)
+    hand[1] = mix(hand[1], (target.y - this.y) / this.scale, amount)
     hand[2] = mix(hand[2], s * z - c * x, amount)
     Object.assign(this.arm(sign), { gesture, amount })
   }
@@ -290,6 +404,78 @@ function huddle(friends: Friend[], t: number, closing: number) {
     const [x, y, z] = neighbour.arm(-sign).top
     const shoulder = neighbour.world([x - 0.137, y + 0.132, z - sign * 0.054])
     friends[7].reach(sign, shoulder, reach, 'pat')
+  }
+}
+
+// The winner checks the gold is real, laughs, then shows it to everybody.
+function testGold(p: Friend, t: number) {
+  const taste = smooth((t - biteCut - 0.55) / 0.55) - smooth((t - biteAt - 0.4) / 0.36)
+  const raise = smooth((t - raiseAt + 0.42) / 0.46)
+  p.glance = mix(p.glance * 0.3, -0.08, taste)
+  p.nod = mix(-0.2, 0.05, taste) * (1 - raise) + 0.24 * raise - 0.16 * bell(t, biteAt + 0.12, 0.14)
+  p.jaw = mix(0.35, 1.5 - 1.2 * smooth((t - biteAt + 0.05) / 0.12), taste) + raise
+  const lips = p.mouth
+  const front = p.world([p.shoulders[0] + 0.62, p.shoulders[1] - 0.33, p.shoulders[2] + 0.24])
+  // The hand sits beside the rim, which only just reaches the teeth.
+  const goal = front.lerp(lips.add(new T.Vector3(-0.26 - medalRadius * 0.46, -0.36, 0.1)), taste)
+  const arm = p.arm(1)
+  const top = p.world(arm.top)
+  goal.lerp(top.add(new T.Vector3(-0.12, p.build.arm * 1.93 * p.scale, 0.42)), raise)
+  p.carry(1, goal)
+  const fist = p.world([p.hip[0] + 0.24, p.hip[1] + 0.2, p.build.width * -0.42])
+  fist.lerp(p.world([p.shoulders[0] + 0.3, p.shoulders[1] + 0.72, -0.62]), raise)
+  p.carry(-1, fist)
+}
+
+// Two hands meet above the gap, with the medals swinging underneath.
+function toast(left: Friend, right: Friend, t: number, at: number) {
+  const amount = smooth((t - at + 0.86) / 0.42) - smooth((t - at - 0.46) / 0.4)
+  if (amount <= 0) return
+  const middle = left.world(left.arm(-1).top).lerp(right.world(right.arm(1).top), 0.5)
+  middle.y += 0.86
+  middle.z += 0.78
+  for (const [rider, sign, side] of [
+    [left, -1, -1],
+    [right, 1, 1],
+  ] as const) {
+    const goal = middle.clone()
+    goal.x += side * (medalRadius + 0.02)
+    rider.carry(sign, goal, amount)
+  }
+}
+
+function medalParty(friends: Friend[], t: number) {
+  for (const [rank, p] of friends.entries()) p.revel(rank, t)
+  for (const rank of [0, 1, 2]) {
+    const p = friends[rank]
+    const sign = medalHand(rank, t)
+    // A closed fist around the ribbon, high enough to clear everyone's head.
+    const [x, y, z] = p.arm(sign).top
+    const sway = 0.13 * Math.sin(t * 5.1 + rank * 1.9)
+    const lift = p.build.arm * (1.86 - 0.5 * (p.hop ? 0 : 0.25))
+    p.carry(sign, p.world([x + 0.34, y + lift, z + sign * (0.52 + sway)]))
+  }
+  if (t >= biteCut && t < toastCut) testGold(friends[0], t)
+  if (t >= toastCut && t < leapCut) {
+    toast(friends[1], friends[0], t, toasts[0])
+    toast(friends[0], friends[2], t, toasts[1])
+    // Swap hands overhead between the two.
+    const swap = bell(t, swapAt, 0.24)
+    if (swap) {
+      const p = friends[0]
+      const over = p.world([p.shoulders[0] + 0.3, p.shoulders[1] + p.build.arm * 1.7, p.shoulders[2]])
+      for (const sign of signs) p.carry(sign, over, swap)
+    }
+  }
+  // Point the open cans over the podium.
+  for (const [rank, sign] of [
+    [3, 1],
+    [6, -1],
+  ]) {
+    const p = friends[rank]
+    const [x, y, z] = p.arm(sign).top
+    const shake = 0.05 * Math.sin(t * 31)
+    p.carry(sign, p.world([x + 0.42, y + 0.5 + shake, z + sign * 0.52]))
   }
 }
 
@@ -402,7 +588,12 @@ export function gather(party: Celebration, motion: boolean) {
   const reply = motion ? party.response : undefined
   const friends = party.avatars.map((id, rank) => new Friend(id, rank, party, motion, rank === reply?.rank))
   const t = motion ? party.time : highFiveAt
-  if (!sharing) {
+  const partying = party.partyPose(motion)
+  if (partying !== undefined) {
+    medalParty(friends, partying)
+    const shout = motion && party.voice
+    if (shout) friends[shout.rank].jaw += 1.2 * bell(shout.age, 0.3, 0.4)
+  } else if (!sharing) {
     highFive(friends[1], friends[0], t)
     backPat(friends[3], friends[4], motion ? t : patCut + 0.84, motion ? party.closingAge : -1)
     if (motion) huddle(friends, t, party.closingAge)
@@ -474,8 +665,15 @@ function drawArm(b: Batch, rider: Friend, arm: Arm) {
   if (gesture === 'rest' || gesture === 'flex' || gesture === 'wipe' || amount < 0.01) return
   if (arm.grip) return holdPhoto(b, rider, arm)
   const skin = roster[id].skin
-  const up = gesture === 'five'
-  b.push(...hand, 0, up ? -rider.yaw : 0, 0)
+  const cheer = gesture === 'cheer'
+  const up = cheer || gesture === 'five'
+  // Palms meet across the frame for a high five, and face the crowd to cheer.
+  b.push(...hand, 0, cheer ? Math.PI / 2 : up ? -rider.yaw : 0, 0)
+  if (cheer) {
+    const thumb: XYZ = [-sign * 0.15, 0.085, 0.02]
+    b.beam(skin, [-sign * 0.04, 0.02, 0.02], thumb, 0.027)
+    b.ball(skin, ...thumb, 0.027)
+  }
   if (up)
     b.ball(id === 3 ? skin : id === 6 ? roster[id].color : '#141326', 0, 0.053, sign * 0.018, 0.091, 0.078, 0.046)
   for (let i = 0; i < 4; i++) {
@@ -494,7 +692,7 @@ export function drawFriend(b: Batch, p: Friend) {
   b.push(p.x, p.y, p.z, 0, p.yaw - Math.PI / 2, 0, scale)
   for (const [i, limb] of p.legs.entries()) {
     const { thigh, knee, ankle, toe } = limb
-    if (!p.seated) b.ball('#251627', ankle[0] + 0.051, 0.007, ankle[2], 0.29, 0.01, 0.134)
+    if (!p.seated) b.ball('#251627', ankle[0] + 0.051, 0.007 - p.hop / scale, ankle[2], 0.29, 0.01, 0.134)
     trousers(b, id, thigh, knee, ankle, true, 1, width, toe, -signs[i] * 0.19)
   }
   for (const arm of p.arms) drawArm(b, p, arm)
