@@ -484,6 +484,37 @@ try {
     const bricks = await settle(vegas)
     await settle(frost)
     const bleed = track.burners.gain.value
+    // At equal speed on the same street surface, riding across Chicago
+    // should change neither our tyre sound nor the balance of the pack.
+    const city = new Race(new Course(false, 'alley'), game.profile, 221)
+    city.phase = 'running'
+    const street = async (s, scrub = 0) => {
+      for (const [i, r] of city.riders.entries()) {
+        const position = s + ([0, -4, 4][i] ?? 220)
+        Object.assign(r, {
+          position,
+          side: 0,
+          speed: 16,
+          surface: city.course.surface(position),
+          scrub: i ? 0 : scrub,
+        })
+      }
+      const { tire, hz } = await settle(city)
+      const [me, behind, ahead, distant] = track.wheels
+      return {
+        tire,
+        hz,
+        pan: me.pan.value,
+        behind: behind.pan.value,
+        ahead: ahead.pan.value,
+        close: ahead.gain.value,
+        far: distant.gain.value,
+      }
+    }
+    const start = await street(10)
+    const north = await street(830)
+    const finish = await street(city.course.length - 12)
+    const skid = await street(10, 1)
     track.update()
     output.disconnect()
     return {
@@ -503,8 +534,17 @@ try {
       bleed,
       asphalt,
       bricks,
+      city: { start, north, finish, skid },
     }
   })
+  const { start, north, finish, skid } = terrain.city
+  assert.ok(start.tire > 0.03 && start.tire < 0.1 && start.hz > 250 && start.hz < 650)
+  for (const road of [start, north, finish]) {
+    assert.ok(Math.abs(road.tire - start.tire) < 0.002 && Math.abs(road.hz - start.hz) < 10)
+    assert.ok(Math.abs(road.pan) < 0.01 && road.behind * road.ahead < 0)
+    assert.ok(road.close > 0.01 && road.close < road.tire && road.far < 0.001)
+  }
+  assert.ok(skid.tire > start.tire * 2 && skid.hz > start.hz * 2)
   assert.ok(terrain.near > 0.4 && terrain.dim < 0.01 && terrain.bleed < 0.001)
   assert.ok(terrain.asphalt.tire < 0.64 * terrain.bricks.tire && terrain.asphalt.hz < terrain.bricks.hz)
   console.log('Fire level at the grid, second plank and after leaving Vegas', [

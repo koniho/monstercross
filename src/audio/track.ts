@@ -37,8 +37,7 @@ function filteredNoise(ac: AudioContext, noise: AudioBuffer, bus: AudioNode, ind
   return { hz: tone.frequency, gain: level.gain, pan: side.pan }
 }
 
-/** The viewpoint is above the home straight. Track the sound of each
- * bike independently, including when the player is stopped or on foot. */
+/** Track each bike independently, including when the player is stopped or on foot. */
 export class TrackSound {
   readonly cues: GainNode
   readonly bells: GainNode
@@ -135,15 +134,27 @@ export class TrackSound {
     while (this.wheels.length < race.riders.length) {
       this.wheels.push(filteredNoise(this.ac, this.noise, this.bus, this.wheels.length))
     }
+    // The fixed grandstand mix only fits the small circuits. In Chicago
+    // listen from the bike, including across alley cuts and below street level.
+    const listener = race.course.alley ? race.course.frame(race.player.position, race.player.side) : undefined
+    // Soften the steady street rumble without burying the skid cue.
+    const roll = listener ? 0.5 : 1
     for (const [i, w] of this.wheels.entries()) {
       const r = race.riders[i]
       if (!r || r.finish || r.carry || r.jump || r.crash || r.speed < 0.5) {
         if (w.gain.value > 0.0001) w.gain.setTargetAtTime(0, time, 0.033)
         continue
       }
-      const { x, z } = race.course.frame(r.position, r.side)
+      const { x, y, z } = listener && r === race.player ? listener : race.course.frame(r.position, r.side)
       const speed = clamp(r.speed / 16, 0, 1.35)
-      const near = 0.82 + z * 0.006
+      let near = 0.82 + z * 0.006
+      let pan = x / 81
+      if (listener) {
+        const dx = x - listener.x
+        const distance = Math.hypot(dx, y - listener.y, z - listener.z)
+        near = Math.max(0, 1 - distance / 26) ** 2
+        pan = clamp(dx / 14, -0.8, 0.8)
+      }
       const skid = r.scrub
       // Snow muffles the rasp as the tyre finds the white line.
       const base =
@@ -151,8 +162,8 @@ export class TrackSound {
           ? treadHz.ice - (treadHz.ice - treadHz.snow) * race.course.snowGrip(r.position, r.side)
           : treadHz[r.surface]
       const asphalt = race.course.asphalt(r.position, r.side)
-      const hz = base * (1 - 0.33 * asphalt) * (0.53 + speed * 0.47) + 1080 * skid
-      w.hz.setTargetAtTime(hz * near, time, skid ? 0.022 : 0.092)
+      const hz = base * roll * (1 - 0.33 * asphalt) * (0.53 + speed * 0.47) + 1080 * skid
+      w.hz.setTargetAtTime(listener ? hz : hz * near, time, skid ? 0.022 : 0.092)
       const beach = race.course.beach && r.surface === 'sand'
       const churn = beach
         ? 1.86 - r.sandGrip * sandMomentum(r)
@@ -160,11 +171,11 @@ export class TrackSound {
           ? 1 + 0.72 * (1 - r.balance)
           : 1
       w.gain.setTargetAtTime(
-        (churn * (1 - 0.46 * asphalt) + 1.8 * skid) * (i ? 0.078 : 0.121) * speed * near,
+        (churn * roll * (1 - 0.46 * asphalt) + 1.8 * skid) * (i ? 0.078 : 0.121) * speed * near,
         time,
         skid ? 0.018 : 0.065,
       )
-      w.pan.setTargetAtTime(x / 81, time, 0.078)
+      w.pan.setTargetAtTime(pan, time, 0.078)
     }
   }
 }
