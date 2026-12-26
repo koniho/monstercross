@@ -3,7 +3,6 @@ import { stages } from '../game/stages.ts'
 import { Course, surfaces } from '../game/course.ts'
 import { clamp, mix, randomSource, smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
-import { lakeLight } from './montrose.ts'
 import { cityPlane, tunnelLight } from './wacker.ts'
 import { cityFloor, riverLight } from './alley.ts'
 import { blackwater, polder, waterLight } from './wetland.ts'
@@ -34,9 +33,8 @@ const grounds = [
   ['#e3b96e', '#b8894d', '#ffeaa9', '#875431', '#fff3c7'],
   ['#788346', '#404c2f', '#a98c4a', '#39371a', '#d2d78e'],
   ['#bbd6e8', '#8aa6d2', '#ffffff', '#6a86be', '#ffffff'],
-  ['#6b9957', '#3c6239', '#e6bb4b', '#32452f', '#ead27a'],
-  ['#5e4e64', '#22172e', '#cd9280', '#352638', '#ffca92'],
   ['#809454', '#385543', '#dcad5a', '#2e2830', '#fff0a5'],
+  ['#5e4e64', '#22172e', '#cd9280', '#352638', '#ffca92'],
   ['#646371', '#272539', '#b19a99', '#3a3746', '#dcdddd'],
 ]
 function grass(stage: number) {
@@ -84,13 +82,7 @@ export function lawn(
     }),
   )
   const ripple =
-    stage === 4
-      ? waterLight(plane.material)
-      : stage === 6
-        ? lakeLight(plane.material)
-        : stage === stages.length
-          ? riverLight(plane.material)
-          : undefined
+    stage === 4 ? waterLight(plane.material) : stage === stages.length ? riverLight(plane.material) : undefined
   plane.rotation.x = -Math.PI / 2
   plane.position.y = -0.09
   plane.receiveShadow = true
@@ -175,7 +167,7 @@ function* paintRoad(c: Paint, course: Course) {
       field = segment.surface
     const a = yAt(segment.start),
       b = yAt(course.segments[i + 1]?.start ?? course.length)
-    const paved = field === 'asphalt' || ((course.beach || course.vegas || course.alley) && field === 'cobbles')
+    const paved = field === 'asphalt' || ((course.vegas || course.alley) && field === 'cobbles')
     const base = paved
       ? course.alley
         ? '#465571'
@@ -312,8 +304,7 @@ function* paintRoad(c: Paint, course: Course) {
       }
     }
     if (field === 'sand') {
-      const ripples = course.beach ? 16 * (course.beach.end - course.beach.start) : 500
-      for (let j = 0; j < ripples; ++j) {
+      for (let j = 0; j < 500; ++j) {
         const x = random() * W,
           y = a + random() * (b - a)
         path(c, '#ac663c62', 1.9, [x, y, x + 14, y + 3, x + 39, y - 4])
@@ -349,41 +340,6 @@ function* paintRoad(c: Paint, course: Course) {
       grit(x, y, size, size * 0.47, j % 2 ? '#ffefb554' : '#63311d57')
       if (size > 4.7) grit(x, y - 1, size * 0.78, size * 0.34, '#ffefa774')
     }
-  }
-  if (course.beach) {
-    // The plywood curb ramps sit at the exact road seams on both sides
-    // of the grid. The first one in the direction of travel narrows uphill.
-    for (const seam of [course.segments[1].start, course.segments.at(-1)!.start]) {
-      const y = yAt(seam)
-      const half = yAt(1.4)
-      c.fillStyle = '#332b29'
-      c.fillRect(0, y - half, W, 2 * half)
-      for (let j = 0; j < 14; j++) {
-        c.fillStyle = j % 2 ? '#c28c4d' : '#dfae68'
-        c.fillRect((j * W) / 14 + 1, y - half + 3, W / 14 - 2, 2 * half - 6)
-        for (const d of [-1, 1]) {
-          c.fillStyle = '#3c3a3c'
-          c.fillRect(((j + 0.5) * W) / 14, y + d * (half - 9), 3, 3)
-        }
-      }
-      for (const x of [0, W - 20]) {
-        c.fillStyle = '#221e2c'
-        c.fillRect(x, y - half, 20, half * 2)
-        for (let k = -1; k <= 1; k++) path(c, '#ffd21a', 7, [x, y + 12 * k - 4, x + 20, y + 12 * k + 4])
-      }
-    }
-
-    const { end } = course.beach
-    // Remove the ragged grass spill at the exit, right up to the stripe.
-    c.fillStyle = surfaces.sand.color
-    c.fillRect(0, yAt(end) - 36, W, 36)
-    // Keep the exit threshold visible as tyres pack the sand.
-    const y = yAt(end)
-    c.fillStyle = '#282532'
-    c.fillRect(0, y - 5, W, 22)
-    c.fillStyle = '#ffd016'
-    c.fillRect(0, y - 2, W, 15)
-    for (let x = 0; x < W; x += 32) path(c, '#342532', 8, [x, y - 1, x + 9, y + 12])
   }
   for (const deck of course.flyovers) {
     if (deck.bank) continue
@@ -677,10 +633,6 @@ export function* track(course: Course, b: Batch) {
             extent = Math.min(extent, Math.max(0.35, Math.sqrt(dx * dx + dz * dz) - lane.width - margin))
           }
         }
-        if (course.beach && -Math.sin(f.yaw) * side > 0.01) {
-          const dx = -Math.sin(f.yaw) * side
-          extent = Math.min(extent, Math.max(0.3, (75.8 - f.x) / dx - f.width))
-        }
         const height = course.deckAt(s) ? 0 : f.y + f.camber * f.width * side
         const base = start + rows * i
         // The inside of a hairpin meets the next lane almost immediately.
@@ -817,21 +769,13 @@ export function groundDetails(b: Batch, course: Course) {
   for (let s = 0; s < course.length; s += 0.31) {
     const f = course.frame(s)
     const bridge = course.deckAt(s, 0.5)
-    if (f.y > 0.14 || bridge || (course.beach && course.surface(s) === 'cobbles')) continue
+    if (f.y > 0.14 || bridge) continue
     for (const side of [-1, 1]) {
       b.push(f.x, 0, f.z, 0, -f.yaw)
       const size = random() * 0.35 + 0.08
       b.part(
         'rock',
-        course.beach && f.z < -26
-          ? '#dcb66d'
-          : course.stage === 5
-            ? random() > 0.45
-              ? deep
-              : light
-            : random() > 0.45
-              ? '#99603a'
-              : '#b27b43',
+        course.stage === 5 ? (random() > 0.45 ? deep : light) : random() > 0.45 ? '#99603a' : '#b27b43',
         random() * 0.45,
         -0.038,
         (f.width + size * 0.5) * side,

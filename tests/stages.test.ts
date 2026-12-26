@@ -15,8 +15,8 @@ function near(a: number, b: number, tolerance = 1e-6) {
   assert.ok(Number.isFinite(a) && Math.abs(a - b) < tolerance, a + ' differs from ' + b)
 }
 
-test('Nine original layouts and weather types. The reverse route retraces the same terrain, rails and obstacles', () => {
-  assert.equal(stages.length, 9)
+test('Eight original layouts and weather types. The reverse route retraces the same terrain, rails and obstacles', () => {
+  assert.equal(stages.length, 8)
   assert.equal(new Set(stages.map((s) => s.weather)).size, stages.length)
   const lengths = new Set<number>()
   for (const i of stages.keys()) {
@@ -24,8 +24,8 @@ test('Nine original layouts and weather types. The reverse route retraces the sa
     const reverse = new Course(false, i, true)
     lengths.add(forward.length)
     near(forward.length, reverse.length)
-    assert.equal(forward.hasBridge, i !== 6)
-    assert.equal(forward.hasSteps, i !== 6)
+    assert.ok(forward.hasBridge)
+    assert.ok(forward.hasSteps)
     assert.equal(forward.hasBog, [0, 1, 4].includes(i))
     for (const route of [forward, reverse]) {
       assert.equal(route.handups.length, 7)
@@ -41,7 +41,7 @@ test('Nine original layouts and weather types. The reverse route retraces the sa
       if (route.hasSteps) {
         assert.ok(route.height(route.stairCrest) > route.height(route.stairFoot))
         assert.ok(route.stairs(route.stairFoot + 1, -1))
-        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 7, 8].includes(i) || (i === 4 && !route.reverse))
+        assert.equal(route.stairs(route.stairFoot + 1, 1), [1, 3, 6, 7].includes(i) || (i === 4 && !route.reverse))
       }
     }
     for (const key of ['boards', 'handups', 'gates'] as const) {

@@ -5,7 +5,7 @@ import { Session } from '../src/game/session.ts'
 import { fieldExit } from '../src/game/field.ts'
 import { neutral } from '../src/game/rider.ts'
 import { fixed } from '../src/input.ts'
-import { alleyStage, montroseStage, stages } from '../src/game/stages.ts'
+import { alleyStage, hoogerheideStage, stages } from '../src/game/stages.ts'
 import { circuit, schedule, highestCategory, stockBike, freshSeasons, enterSeason } from '../src/game/season.ts'
 import { stageCards } from '../src/game/selection.ts'
 import { afterSeason } from './finished-season.ts'
@@ -307,7 +307,7 @@ function finish(game: Session, rank = 0) {
 function chooseNextStage(game: Session, stage = game.stageIndex) {
   assert.equal(game.screen, 'stages')
   assert.equal(game.pickedStage, game.race.course.stage)
-  assert.equal(game.reversed, game.race.course.reverse)
+  assert.equal(game.reversed, game.profile.reverse)
   assert.ok(game.profile.shopDue)
   game.act('selectStage', stage)
   game.act('confirmStage')
@@ -885,8 +885,9 @@ test('A last-place season unlocks Reverse in Stages for every rider without prom
   game.input.command('KeyT')
   game.act('selectStage', -1)
   game.input.command('Tab')
-  assert.ok(!game.reversed)
+  assert.ok(game.reversed)
   game.act('selectStage', 2)
+  assert.ok(game.locked && game.reversed)
   game.input.command('PadX')
   assert.ok(game.locked && !game.reversed)
   game.act('selectStage', 0)
@@ -899,19 +900,61 @@ test('A last-place season unlocks Reverse in Stages for every rider without prom
   assert.ok(!game.reversed && game.seasonPicker)
   game.act('startSeason')
   assert.ok(!game.race.course.reverse && !game.season?.reverse)
+  assert.equal(game.profile.reverse, true)
+})
+
+test('Stage direction survives browsing, Training, Back and reload without changing a queued Cup', (t) => {
+  const p = afterSeason()
+  p.unlocked = stageOrder.length
+  p.next = { stage: 0, reverse: false }
+  environment(t, p)
+  const game = new Session()
+  game.act('riders')
+  game.act('stages')
+  game.act('direction', 1)
+  game.act('direction', 1)
+  for (const { id } of stageCards) {
+    game.act('selectStage', id)
+    assert.equal(game.reversed, true)
+  }
+  game.act('back')
+  game.act('stages')
+  assert.ok(game.reversed)
+  game.act('selectStage', -1)
+  game.act('confirmStage')
+  assert.ok(game.race.training && !game.race.course.reverse)
+  const reload = new Session()
+  reload.act('riders')
+  reload.act('stages')
+  assert.ok(reload.reversed)
+  assert.deepEqual(reload.profile.next, p.next)
+  reload.act('direction', 0)
+  reload.act('direction', 0)
+  assert.ok(!reload.reversed)
+  reload.act('direction', 1)
+  reload.act('selectStage', 1)
+  reload.act('confirmStage')
+  assert.ok(reload.race.course.reverse && !reload.scoring)
+  finish(reload)
+  reload.act('stages')
+  assert.ok(reload.reversed)
+  assert.deepEqual(reload.profile.next, p.next)
+  chooseNextStage(reload, 0)
+  reload.act('next')
+  assert.ok(reload.race.course.reverse && reload.scoring)
 })
 
 test('An old reverse checkpoint can resume, but queued reverse stages need a completed season', (t) => {
   const p = freshProfile()
   p.next = { stage: 0, reverse: true }
-  p.reverse.fill(true)
+  p.reverse = true
   p.records[1] = { race: 92, lap: 28 }
   enterSeason(p.seasons, { avatar: 1, category: 0, reverse: true })
   environment(t, p)
   const game = new Session()
   assert.deepEqual(game.profile.records[1], p.records[1])
   assert.deepEqual(game.profile.next, { stage: 0, reverse: false })
-  assert.ok(!game.reverseUnlocked && !game.profile.reverse.some(Boolean))
+  assert.ok(!game.reverseUnlocked && !game.profile.reverse)
   game.act('continueSeason')
   assert.ok(game.race.course.reverse)
   game.act('title')
@@ -949,15 +992,19 @@ test('Stages follows the season rounds and keeps the Chicago bonus separate from
   )
   game.act('selectStage', 0)
   game.input.command('ArrowDown')
-  assert.equal(game.pickedStage, 4)
+  assert.equal(game.pickedStage, 5)
   game.input.command('ArrowUp')
   assert.equal(game.pickedStage, 0)
-  for (const stage of [...circuit.slice(1), alleyStage, montroseStage, -1, 0]) {
+  for (const stage of [...circuit.slice(1), alleyStage, -1, 0]) {
     game.input.command('ArrowRight')
     assert.equal(game.pickedStage, stage)
   }
   game.act('selectStage', 7)
   game.input.command('ArrowRight')
+  assert.equal(game.pickedStage, alleyStage)
+  game.input.command('ArrowUp')
+  assert.equal(game.pickedStage, circuit[3])
+  game.input.command('ArrowDown')
   assert.equal(game.pickedStage, alleyStage)
   game.act('direction')
   game.act('confirmStage')
@@ -975,13 +1022,13 @@ test('Stages follows the season rounds and keeps the Chicago bonus separate from
   game.update(0.5)
   assert.equal(game.podiumLabel, 'Stages')
   game.input.command('KeyK')
-  chooseNextStage(game, montroseStage)
+  chooseNextStage(game, hoogerheideStage)
   game.input.command('Enter')
-  assert.equal(game.race.course.stage, montroseStage)
+  assert.equal(game.race.course.stage, hoogerheideStage)
   finish(game, 7)
   game.update(8)
   assert.equal(game.screen, 'stages')
-  assert.equal(game.pickedStage, montroseStage)
+  assert.equal(game.pickedStage, hoogerheideStage)
   assert.deepEqual(game.profile.next, p.next)
   assert.deepEqual(new Session().profile.seasons, book)
 })
@@ -1503,6 +1550,7 @@ test('The results sheet keeps photo selection inline. The full album opens from 
 test('The stage picker distinguishes the scheduled bonus and saves a manual change of direction', (t) => {
   const profile = afterSeason()
   profile.unlocked = stages.length
+  profile.reverse = true
   profile.next = { stage: cupSize, reverse: true }
   environment(t, profile)
   const game = new Session()
@@ -1521,16 +1569,11 @@ test('The stage picker distinguishes the scheduled bonus and saves a manual chan
   assert.deepEqual(new Session().profile.next, { stage: cupSize, reverse: false })
   finish(game)
   assert.equal(game.profile.round, 0)
-  assert.deepEqual(game.profile.next, { stage: 8, reverse: false })
+  assert.equal(game.race.course.event.name, 'Hoogerheide')
+  assert.deepEqual(game.profile.next, { stage: 7, reverse: false })
   const reload = new Session()
   reload.act('next')
   assert.equal(reload.screen, 'shop')
-  reload.act('next')
-  assert.equal(reload.race.course.event.name, 'Hoogerheide')
-  finish(reload)
-  assert.deepEqual(reload.profile.next, { stage: 7, reverse: false })
-  reload.act('stages')
-  chooseNextStage(reload)
   reload.act('next')
   assert.ok(reload.race.course.vegas)
   finish(reload)
@@ -1658,7 +1701,7 @@ test('Reset All defaults to Cancel, waits for Palmarès, and resets only the car
   profile.next = { stage: 3, reverse: true }
   profile.unlocked = stages.length
   profile.cleared.fill(true)
-  profile.reverse.fill(true)
+  profile.reverse = true
   profile.records[7] = { lap: 21, race: 65 }
   profile.shortBeachRecords[1] = { lap: 18, race: 57 }
   profile.bestLap = 18
@@ -1852,7 +1895,7 @@ test('A link to the current Cup course remains a single. A locked link cannot st
   game.act('riders')
   game.act('stages')
   assert.equal(game.pickedMode, 'Locked')
-  for (const k of ['KeyJ', 'KeyK', 'Enter', 'PadA', 'Tab']) game.input.command(k)
+  for (const k of ['KeyJ', 'KeyK', 'Enter', 'PadA']) game.input.command(k)
   assert.equal(game.screen, 'stages')
   assert.ok(!game.reversed)
   assert.deepEqual(game.profile, p)
@@ -1877,7 +1920,7 @@ test('A link to the current Cup course remains a single. A locked link cannot st
 test('Clearing every standalone course keeps the circuit forward until a season is complete', (t) => {
   environment(t)
   let game = new Session()
-  assert.deepEqual(stageOrder, [0, 1, 2, 3, 4, 5, 6, 8, 7, 9])
+  assert.deepEqual(stageOrder, [0, 1, 2, 3, 4, 5, 6, 7, 8])
   for (const [i, stage] of stageOrder.entries()) {
     assert.equal(game.stageIndex, stage)
     game.act('next')

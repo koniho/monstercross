@@ -271,24 +271,21 @@ function wires(b: Batch, x: number, z: number, width: number) {
   }
 }
 
-// An arrow opposite the mouth is visible down the whole straight. It
-// points down the continuing street, including on reverse laps.
+// The street camera can see either face as it swings out of the alley.
 function exitSign(b: Batch, x: number, z: number, width: number, heading: number, turn: number) {
   b.push(x, 0, z, 0, -heading)
   const back = width + 0.52
   for (const s of [-1, 1]) b.box(iron, back, 0.91, s * 1.23, 0.13, 1.85, 0.13)
   b.box('#f6c820', back, 1.46, 0, 0.24, 1.68, 3.74)
-  b.box(iron, back - 0.14, 1.46, 0, 0.074, 1.53, 3.56)
-  for (let i = -1; i <= 1; i++) {
-    const k = i * 1.08
-    for (const s of [-1, 1])
-      b.beam(
-        '#ffdb29',
-        [back - 0.2, 1.46 + s * 0.53, k - turn * 0.26],
-        [back - 0.2, 1.46, k + turn * 0.33],
-        0.21,
-        'box',
-      )
+  // Only the depth changes. Both faces point along the same outgoing street.
+  for (const face of [-1, 1]) {
+    b.box(iron, back + face * 0.14, 1.46, 0, 0.074, 1.53, 3.56)
+    const arrowX = back + face * 0.2
+    for (let i = -1; i <= 1; i++) {
+      const k = i * 1.08
+      for (const s of [-1, 1])
+        b.beam('#ffdb29', [arrowX, 1.46 + s * 0.53, k - turn * 0.26], [arrowX, 1.46, k + turn * 0.33], 0.21, 'box')
+    }
   }
   b.pop()
 }

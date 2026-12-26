@@ -40,9 +40,8 @@ export function hillside(course: Course) {
     [0.33, 0.13],
     [0.61, 0.08],
     [0.59, 0.36],
-    [0.32, 0.13],
-    [0.63, 0.35],
     [0.41, 0.15],
+    [0.63, 0.35],
     [0.22, 0.01],
   ][course.stage]
   for (const p of samples) {
@@ -89,13 +88,6 @@ export function hillside(course: Course) {
         const bluff = Math.max(0, -x - 20) * 2.1
         height[k] = mix(height[k], Math.min(height[k], bluff), smooth((-z - 25) / 12))
       }
-      // Cricket Hill ends at the pavement on the east and the lake on
-      // the north. The two edges of the park are level with the road.
-      if (course.beach) {
-        const x = x0 + i * step,
-          z = z0 + j * step
-        height[k] *= smooth((75.9 - x) / 5.5) * smooth((z + 34) / 7)
-      }
     }
   }
   const at = (x: number, z: number) => {
@@ -119,9 +111,8 @@ const rock = [
   ['#ffdc86', '#edaa54', '#b55d36', '#8e3f26'],
   ['#949947', '#805232', '#54342e', '#2f2530'],
   ['#f7fbff', '#aabee2', '#696d95', '#3e405d'],
-  ['#88b849', '#af9c50', '#546632', '#322832'],
-  ['#70536a', '#a05445', '#613546', '#281730'],
   ['#7e9445', '#bd824b', '#514736', '#362838'],
+  ['#70536a', '#a05445', '#613546', '#281730'],
   ['#665866', '#976e55', '#4d5364', '#30263b'],
 ]
 export function rockPalette(stage: number) {
@@ -166,18 +157,9 @@ function outcrop(
         )
     }
   } else {
-    const highlight = [
-      '#d5cf43',
-      '#b9be4b',
-      '#f8b346',
-      '#ffc861',
-      '#cee55d',
-      '',
-      '#afbe4a',
-      '#e98254',
-      '#f9aa47',
-      '#c39b82',
-    ][stage]
+    const highlight = ['#d5cf43', '#b9be4b', '#f8b346', '#ffc861', '#cee55d', '', '#f9aa47', '#e98254', '#c39b82'][
+      stage
+    ]
     b.part('rock', palette[2], 0, -0.06, 0, 0.57, 0.19, 0.39)
     for (let j = -2; j <= 2; j++) {
       b.part(

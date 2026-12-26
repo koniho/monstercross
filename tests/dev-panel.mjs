@@ -110,7 +110,7 @@ try {
         await key('j')
       }
       await wait('Ride Alley Cat')
-      for (const label of ['PRACTICE LAP', 'FORWARD', 'REVERSE']) {
+      for (const label of ['PRACTICE LAP', 'FORWARD', 'REVERSE', '9 STAGES  /  ALL CATEGORIES']) {
         assert.ok(await page.evaluate((label) => printed.has(label), label), label)
       }
       await snap('dev-panel-locked')

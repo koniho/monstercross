@@ -50,7 +50,6 @@ export function sandEdge(x: number) {
 // The two coordinates here are Cartesian, so a rider can double back anywhere.
 export class TrainingField extends Course {
   override readonly field = true
-  override readonly beach = sandPit
   override readonly length = 2 * fence.x
   constructor() {
     super(true)

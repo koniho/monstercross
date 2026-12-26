@@ -77,7 +77,6 @@ test('Auto keeps the rider in view, limits zoom rate and holds the lens in each 
       r.launched = true
       const exits = [
         ...course.runUps.map((run) => run.crest),
-        ...(course.beach ? [course.beach.end] : []),
         ...(course.bogs.length > 1 ? course.bogs.map((b) => b.end) : []),
       ]
       let last = 0

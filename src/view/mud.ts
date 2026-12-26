@@ -52,8 +52,7 @@ export function mudPrint(material: T.MeshLambertMaterial, course: Course) {
         float wet=smoothstep(.54,.9,depth);
         vec3 base=diffuseColor.rgb;
         if (${sand}) {
-          // A dark compressed tread with broken, sunlit edges. Leave
-          // the yellow-and-black seam at the beach exit readable.
+          // A dark compressed tread with broken, sunlit edges.
           vec3 track=base*vec3(.37,.22,.21);
           vec3 ridge=vec3(.33,.175,.039)*lip*(.5+.5*gleam);
           vec3 grit=mix(base,track,cut)+ridge;

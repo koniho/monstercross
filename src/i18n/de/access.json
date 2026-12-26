@@ -29,6 +29,8 @@
   "{count} points in {category} to unlock": "Zum Freischalten brauchst du {count} Punkte in {category}",
   "{stage} locked.": "{stage} gesperrt.",
   "{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.": "{stage}, {direction}, {mode}. {length} Meter pro Runde. Höchster Punkt {height} Meter über dem Start.",
+  "All stages run in reverse.": "Alle Strecken werden in Gegenrichtung gefahren.",
+  "All stages run in the standard direction.": "Alle Strecken werden in Normalrichtung gefahren.",
   "Confirm for the bike shop.": "Bestätige, um zum Radladen zu gehen.",
   "Cancel selected.": "„Abbrechen“ ausgewählt.",
   "Photo {n} of {count}. {course}, lap {lap}. {date}.": "Foto {n} von {count}. {course}, Runde {lap}. {date}.",

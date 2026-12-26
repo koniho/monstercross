@@ -1,8 +1,8 @@
 # The World Cup races behind MonsterCross
 
-[Choose a stage](screenshots/circuit.webp) to race it on its own. Complete a season to unlock Reverse for all riders in **Stages**. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All nine elevation profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
+[Choose a stage](screenshots/circuit.webp) to race it on its own. Complete a season to unlock Reverse for all riders in **Stages**. Each original three-lap layout takes one tactical decision from a World Cup race. The weather, landmarks, distances and obstacles are game designs. The arrows on each map show the way out of the grid. Read the profile from left to right to see how soon you’ll have to climb. The number is the peak above the start. All eight elevation profiles use the same vertical scale. Each Cup lap has two planks 9.5 metres apart. Brake before the first one and give each its own hop. [See the measured lap challenges and race times](stage-scores.md).
 
-In **Stages**, the six Cup races lead to [Montrose Cross](montrose.md), [Hoogerheide](#hoogerheide-noord-brabant), [CrossVegas](../README.md#crossvegas) and one lap of [Alley Cat](../README.md#start-a-season). In **Start Season**, you go straight from Frostbite Pass to Hoogerheide and CrossVegas. Alley Cat closes the season after the points are settled.
+Both modes follow the same route after Frostbite Pass. Race [Hoogerheide](#hoogerheide-noord-brabant), [CrossVegas](../README.md#crossvegas) and one lap of [Alley Cat](../README.md#start-a-season). In **Stages**, Cup scoring ends at Frostbite Pass. In **Start Season**, the first eight races count toward the standings.
 
 ## 01 · Cowbell County, Wisconsin
 

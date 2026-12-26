@@ -3,7 +3,6 @@ import { riverwalk } from './alley.ts'
 import { fairgrounds } from './jingle.ts'
 import { hoogerheide } from './hoogerheide.ts'
 import { desert } from './vegas.ts'
-import { montrose } from './montrose.ts'
 import { duneEdge } from './hills.ts'
 import { creek, farms, frog, willow } from './wetland.ts'
 import type { Course, Frame } from '../game/course.ts'
@@ -27,9 +26,8 @@ export const liveries = [
   { tape: '#ec561c', accent: '#17728d' },
   { tape: '#59437e', accent: '#cbec46' },
   { tape: '#e62555', accent: '#066dd2' },
-  { tape: '#c21839', accent: '#0ba9d9' },
-  { tape: '#ff287a', accent: '#43eaff' },
   { tape: '#ff5516', accent: '#163c7e' },
+  { tape: '#ff287a', accent: '#43eaff' },
   { tape: '#fcc324', accent: '#ff2460' },
 ]
 
@@ -431,7 +429,6 @@ export function scenery(
   const { stage } = course
   if (course.alley) return riverwalk(b, course, offRoad, signs)
   if (course.vegas) return desert(b, course, offRoad, groundAt)
-  if (course.beach) return montrose(b, course, offRoad, trackside, signs)
   if (course.sandBarn) return fairgrounds(b, course, signs, groundAt, offRoad)
   if (course.grove) return hoogerheide(b, course, signs, groundAt, offRoad)
   const scene = [citadel, undefined, strand, marsh, alpine][stage - 1]

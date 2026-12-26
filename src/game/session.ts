@@ -269,7 +269,6 @@ export class Session {
   private singleReverse?: boolean
   private autoAdvance = false
   pickedStage = 0
-  reversed = false
   riderIndex: number
   notice = ''
   noticeTime = 0
@@ -372,20 +371,16 @@ export class Session {
   get reverseUnlocked() {
     return canReverse(this.profile, this.access)
   }
-  stageDirection(index: number) {
-    if (!this.reverseUnlocked || index === trainingStage) return false
-    // A direct link can be ridden backwards without changing a saved
-    // direction. Keep that ride's map and record together on return.
-    if (this.race.phase === 'done' && this.race.course.stage === index) return this.race.course.reverse
-    return index === this.stageIndex ? this.reverse : this.profile.reverse[index]
+  get reversed() {
+    return this.screen === 'stages' && this.reverseUnlocked && this.profile.reverse
   }
   get reverse() {
     if (this.practiceLap) return this.race.course.reverse
     if (this.season) return this.season.reverse
     if (!this.reverseUnlocked) return false
-    if (clearsNeeded(this.profile, this.single ?? this.scheduled)) return this.profile.reverse[this.stageIndex]
+    if (clearsNeeded(this.profile, this.single ?? this.scheduled)) return this.profile.reverse
     const direction = this.single === undefined ? this.profile.next?.reverse : this.singleReverse
-    return direction ?? this.profile.reverse[this.stageIndex]
+    return direction ?? this.profile.reverse
   }
   get scoring() {
     if (this.practiceLap) return false
@@ -493,7 +488,7 @@ export class Session {
     this.single = this.singleReverse = this.linkedStage = undefined
     this.riderIndex = p.avatar
     this.selection = this.pickedStage = this.category = 0
-    this.waitingForPedal = this.reversed = this.autoAdvance = false
+    this.waitingForPedal = this.autoAdvance = false
     try {
       localStorage.setItem(devKey, access)
       this.storage = access === 'saved' || saveProfile(p, access)
@@ -724,7 +719,7 @@ export class Session {
     this.single = this.singleReverse = undefined
     this.selection = this.pickedStage = 0
     this.riderIndex = this.profile.avatar
-    this.reversed = this.autoAdvance = this.waitingForPedal = false
+    this.autoAdvance = this.waitingForPedal = false
     this.resetChoice = undefined
     this.act('title')
     this.note(
@@ -1269,16 +1264,13 @@ export class Session {
         if (this.screen !== 'stages' || index === undefined || (index !== trainingStage && !raceStages[index])) return
         this.pickedStage = index
         if (index === trainingStage) {
-          this.reversed = false
           this.announce(tr('Get trained. Practice in the open field.'))
           return
         }
         if (this.locked) {
-          this.reversed = false
           this.announce(tr('{stage} locked.', { stage: raceStages[index].name }))
           return
         }
-        this.reversed = this.stageDirection(index)
         const track = preview(index)
         this.announce(
           tr('{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.', {
@@ -1290,16 +1282,21 @@ export class Session {
           }) + (p.shopDue ? ' ' + tr('Confirm for the bike shop.') : ''),
         )
         return
-      case 'direction':
-        if (this.screen !== 'stages' || this.locked || this.pickedStage === trainingStage) return
+      case 'direction': {
+        if (this.screen !== 'stages') return
+        // A pointer chooses a specific route. Tab and gamepad X switch sides.
+        const reverse = index === undefined ? !this.reversed : index === 1
+        if (reverse === this.reversed) return
         if (!this.reverseUnlocked) {
           this.onMenu('deny')
           this.announce(tr('Finish a season to unlock Reverse.'))
           return
         }
-        this.reversed = !this.reversed
-        this.announce(tr(this.reversed ? 'Reverse' : 'Forward'))
+        p.reverse = reverse
+        this.save()
+        this.announce(tr(reverse ? 'All stages run in reverse.' : 'All stages run in the standard direction.'))
         break
+      }
       case 'confirmStage':
         if (this.screen !== 'stages') return
         if (this.locked) {
@@ -1314,8 +1311,7 @@ export class Session {
           return
         }
         this.single = this.pickedMode === 'Single race' ? this.pickedStage : undefined
-        this.singleReverse = this.pickedStage === this.linkedStage ? this.reversed : undefined
-        if (this.pickedStage !== this.linkedStage) p.reverse[this.pickedStage] = this.reversed
+        this.singleReverse = this.single === undefined ? undefined : this.reversed
         this.linkedStage = undefined
         if (this.single === undefined) p.next = { stage: this.pickedStage, reverse: this.reversed }
         this.save()
@@ -1327,10 +1323,7 @@ export class Session {
         this.titleTime = this.titlePosition() ?? this.titleTime
         this.riderIndex = p.avatar
         this.riderRow = 'rider'
-        if (this.seasonPicker) {
-          this.category = this.maxCategory
-          this.reversed = false
-        }
+        if (this.seasonPicker) this.category = this.maxCategory
         this.chosenTime = 0
         this.show('riders')
         return
@@ -1393,10 +1386,7 @@ export class Session {
         // field until the rider can put a thumb back on it without falling.
         const { course, player } = this.race
         this.waitingForPedal =
-          !!course.beach &&
-          !player.crash &&
-          player.speed > 0 &&
-          course.surface(player.position, player.side) === 'sand'
+          course.field && !player.crash && player.speed > 0 && course.surface(player.position, player.side) === 'sand'
         if (this.waitingForPedal) this.announce(tr('Pedal or carry to resume.'))
         break
       }
@@ -1452,7 +1442,6 @@ export class Session {
           this.announce(tr('Settings. Dev panel.'))
           break
         }
-        if (this.screen === 'stages') this.reversed = false
         this.show(this.screen === 'stages' || this.screen === 'welcome' ? 'riders' : this.previous)
         break
       case 'shop':
@@ -1800,7 +1789,12 @@ export class Session {
         } else if (this.single !== undefined) {
           this.single = clearsNeeded(this.profile, next.stage) ? race.course.stage : next.stage
           this.singleReverse = next.reverse
-        } else this.profile.next = next
+        } else {
+          this.profile.next = next
+          // When a full Cup rolls over, the next circuit changes direction
+          // as a whole. One-off races never change the scheduled Cup.
+          this.profile.reverse = next.reverse
+        }
         this.save()
       }
       this.show('podium')

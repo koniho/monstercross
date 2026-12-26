@@ -2,7 +2,6 @@ import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
-import { raceStages } from '../src/game/stages.ts'
 import { afterSeason } from './finished-season.ts'
 
 // Exercise the browser's input and session code. Drive all six stages
@@ -31,7 +30,7 @@ try {
   })
   await page.addInitScript(() => {
     // Keep rival decisions repeatable. This run must earn enough podiums to
-    // unlock Montrose through the regular shop, even when CI timing varies.
+    // unlock Hoogerheide through the regular shop, even when CI timing varies.
     Date.now = () => 1767225600719
     window.pad = {
       connected: true,
@@ -228,11 +227,10 @@ try {
     if (i === 5) assert.equal(score.scores[score.order[0]], Math.max(...score.scores))
     cash = score.total
     if (i === 5) {
-      // The last Cup podium also returns to the picker. Move past the
-      // two remaining season cards and Alley Cat to pick Montrose.
+      // Hoogerheide follows the last scoring Cup race.
       await page.waitForFunction(() => game.screen === 'stages' && game.elapsed > 0, undefined, { timeout: 12500 })
       assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.stageIndex]), [5, 6])
-      for (let j = 0; j < 4; j++) await tap(15)
+      await tap(15)
       await tap(0)
       await wait('shop')
       await tap(3)
@@ -270,10 +268,7 @@ try {
   assert.equal(saved.races, 6)
   assert.equal(saved.round, 0)
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
-  assert.deepEqual(
-    saved.reverse,
-    raceStages.map((_, i) => i <= 6),
-  )
+  assert.equal(saved.reverse, true)
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
   assert.equal(saved.cash, cash)
   assert.equal(saved.avatar, 3)
@@ -286,7 +281,7 @@ try {
   await wait('stages')
   await tap(0)
   await wait('race')
-  assert.equal(await page.evaluate(() => game.race.weather), 'Overcast')
+  assert.equal(await page.evaluate(() => game.race.weather), 'Winter Sun')
   assert.deepEqual(await page.evaluate(() => [game.race.course.stage, game.race.course.reverse, game.scoring]), [
     6,
     true,

@@ -120,16 +120,6 @@ export class TrackSound {
       const gust = course.gust(r.position, race.time) * (1 - 0.72 * shelter)
       wind.hz.setTargetAtTime(240 + 480 * gust, time, 0.13)
       wind.gain.setTargetAtTime(0.075 + 0.28 * gust, time, 0.14)
-    } else if (race.course.beach) {
-      // The shore gets louder as the riders come off the hill. Use the
-      // same noise source as the dunes so switching courses leaves no loop.
-      const surf = (this.wind ??= filteredNoise(this.ac, this.noise, this.bus, 8))
-      const { start, end } = race.course.beach
-      const at = race.course.local(race.player.position)
-      const shore = clamp(1 - Math.max(start - at, at - end) / 50, 0, 1)
-      const swell = 0.5 + 0.5 * Math.sin(time * 1.44)
-      surf.hz.setTargetAtTime(515 + 315 * swell, time, 0.18)
-      surf.gain.setTargetAtTime(shore * (0.105 + 0.071 * swell), time, 0.14)
     } else if (this.wind && this.wind.gain.value > 0.0001) this.wind.gain.setTargetAtTime(0, time, 0.09)
     while (this.wheels.length < race.riders.length) {
       this.wheels.push(filteredNoise(this.ac, this.noise, this.bus, this.wheels.length))
@@ -164,12 +154,12 @@ export class TrackSound {
       const asphalt = race.course.asphalt(r.position, r.side)
       const hz = base * roll * (1 - 0.33 * asphalt) * (0.53 + speed * 0.47) + 1080 * skid
       w.hz.setTargetAtTime(listener ? hz : hz * near, time, skid ? 0.022 : 0.092)
-      const beach = race.course.beach && r.surface === 'sand'
-      const churn = beach
-        ? 1.86 - r.sandGrip * sandMomentum(r)
-        : race.course.inBog(r.position)
-          ? 1 + 0.72 * (1 - r.balance)
-          : 1
+      const churn =
+        race.course.field && r.surface === 'sand'
+          ? 1.86 - r.sandGrip * sandMomentum(r)
+          : race.course.inBog(r.position)
+            ? 1 + 0.72 * (1 - r.balance)
+            : 1
       w.gain.setTargetAtTime(
         (churn * roll * (1 - 0.46 * asphalt) + 1.8 * skid) * (i ? 0.078 : 0.121) * speed * near,
         time,

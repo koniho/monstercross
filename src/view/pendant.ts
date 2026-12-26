@@ -2,11 +2,10 @@ import * as T from 'three'
 import { smooth } from '../game/math.ts'
 import { canvasTexture } from './batch.ts'
 import type { podiumPose } from './ceremony.ts'
-import type { PerStage } from './podium.ts'
+import { alleyStage, hoogerheideStage } from '../game/stages.ts'
 
-// The original eight castings share a sheet. A zero eye marks the custom
-// antlered skull, drawn directly at the end of the chain.
-const eyes: PerStage<number> = [0.098, 0.08, 0.077, 0.126, 0.079, 0.127, 0.08, 0.103, 0]
+// The eight castings are indexed by cell on the artwork sheet.
+const eyes = [0.098, 0.08, 0.077, 0.126, 0.079, 0.127, 0.08, 0.103]
 
 function stag(c: CanvasRenderingContext2D) {
   const metal = c.createLinearGradient(-103, 0, 103, 66)
@@ -59,13 +58,14 @@ function stag(c: CanvasRenderingContext2D) {
 }
 
 export function pendantPrint(c: CanvasRenderingContext2D, sheet: HTMLImageElement, stage: number) {
-  if (stage === 8) return stag(c)
+  if (stage === hoogerheideStage) return stag(c)
+  const cell = stage === alleyStage ? 6 : stage
   const size = sheet.naturalWidth / 4
   const seam = sheet.naturalHeight * 0.487
-  const y = stage < 4 ? 0 : seam
-  const height = stage < 4 ? seam : sheet.naturalHeight - seam
+  const y = cell < 4 ? 0 : seam
+  const height = cell < 4 ? seam : sheet.naturalHeight - seam
   const w = 284
-  c.drawImage(sheet, (stage % 4) * size, y, size, height, -w / 2, -eyes[stage] * w, w, (w * height) / size)
+  c.drawImage(sheet, (cell % 4) * size, y, size, height, -w / 2, -eyes[cell] * w, w, (w * height) / size)
 }
 
 function necklace(c: CanvasRenderingContext2D, sheet: HTMLImageElement, stage: number) {

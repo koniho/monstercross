@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Course } from '../src/game/course.ts'
-import { TrainingField } from '../src/game/field.ts'
+import { TrainingField, sandPit } from '../src/game/field.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { stages } from '../src/game/stages.ts'
@@ -470,13 +470,13 @@ test('Late K on a stair cannot dodge a stall or spend a can, even when J is stil
   }
 })
 
-test('Lifting W or the pedal stick in sand is safe only once the bike is fully up', () => {
-  const route = new Course(false, 6)
-  const at = route.beach!.start + 20
+test('Lifting W or the pedal stick in the training sand pit is safe only once the bike is fully up', () => {
+  const route = new TrainingField()
+  const at = sandPit.start + 7
   for (const mode of ['KeyK', 'stick', 'brake']) {
     for (const when of ['never', 'late', 'early']) {
       const { r, key, frames, keys } = setup(at, 12, route)
-      r.side = 2
+      r.side = sandPit.z
       if (mode === 'stick' || mode === 'brake') {
         key('KeyW', false)
         keys.enableTouch()

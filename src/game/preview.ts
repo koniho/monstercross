@@ -74,15 +74,13 @@ export function preview(stage: number | 'alley') {
       // Keep the fast and slow sectors fixed when the direction changes.
       const marked = course.vegas
         ? course.surface(s) === 'mud'
-        : course.beach
-          ? course.surface(s) === 'sand'
-          : course.highBank
-            ? f.y > 7
-            : course.bogs.length
-              ? course.inBog(s)
-              : course.event.weather === 'Wind'
-                ? course.surface(s) === 'sand'
-                : course.surface(s) === 'ice'
+        : course.highBank
+          ? f.y > 7
+          : course.bogs.length
+            ? course.inBog(s)
+            : course.event.weather === 'Wind'
+              ? course.surface(s) === 'sand'
+              : course.surface(s) === 'ice'
       if (!marked) run = undefined
       else {
         if (!run) {

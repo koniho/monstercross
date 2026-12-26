@@ -89,7 +89,7 @@ export class TracksideCamera {
     const scale = sky.scale.clone()
     try {
       fog.near = distance + 6
-      fog.far = distance + (weather === 'Mist' ? 43 : course.beach ? 124 : 78)
+      fog.far = distance + (weather === 'Mist' ? 43 : 78)
       sky.position.copy(near.position)
       sky.scale.setScalar(1)
       fill.position.copy(direction).multiplyScalar(7)

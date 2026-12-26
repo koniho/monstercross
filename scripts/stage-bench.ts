@@ -121,8 +121,7 @@ function run(course: Course, mode: (typeof solo)[number] | 'race', seed = 335, c
       const climb = course.runUpAt(s, Math.max(4.5, r.speed * (carryTime(r) + 0.12)))
       // On the steps release the bike on yellow, just as a player would.
       const release = r.mountQueued || releaseWindow(course, r)
-      const runSand =
-        sand && (r.carry || (r.sandGrip < packedSandGrip && (course.beach || (r.exhausted && r.sandTime > 1))))
+      const runSand = sand && (r.carry || (r.sandGrip < packedSandGrip && r.exhausted && r.sandTime > 1))
       keys.carry =
         (!!climb && (line || climb.fullStairs || course.stairs(s, r.side)) && !release) ||
         (line && runSand && !release) ||

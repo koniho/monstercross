@@ -1,7 +1,7 @@
-import type { stages } from '../game/stages.ts'
+import type { raceStages } from '../game/stages.ts'
 
 // Adding a course also requires a stand and a matching prize.
-export type PerStage<T> = readonly T[] & { length: (typeof stages)['length'] }
+export type PerStage<T> = readonly T[] & { length: (typeof raceStages)['length'] }
 
 export const stepHeights = [2.8, 2.24, 1.83]
 

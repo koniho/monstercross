@@ -17,8 +17,8 @@ const ink = '#192139',
 function flight(b: Batch, course: Course, run: Flight) {
   const { count, step, cap } = treads(run)
   const direction = Math.sign(step)
-  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '#e5aa63', '#c5e6ff', '', '#93f5ff', '#ffc368']
-  const face = ['#693927', '#56444c', '#153147', '#80442f', '#4a2e29', '#3e4c76', '', '#452552', '#5d3228']
+  const caps = ['#e99b49', '#c6b697', '#67dad6', '#ffb869', '#e5aa63', '#c5e6ff', '#ffc368', '#93f5ff']
+  const face = ['#693927', '#56444c', '#153147', '#80442f', '#4a2e29', '#3e4c76', '#5d3228', '#452552']
   for (let i = 0; i < count; i++) {
     const s = run.foot + (i + 0.5) * step
     const go = direction > 0 && run.crest - s <= releaseLead
@@ -57,8 +57,8 @@ function span(b: Batch, c: Course, d: Flyover, signs: Signs) {
   const { stage } = c
   const press = photoSpots(c)
   const tone = liveries[stage] ?? { tape: '#e54327', accent: '#ffd256' }
-  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '#114248', '#2c4569', '', '#282541', '#17284c'][stage]
-  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '#ffd165', '#ffffff', '', '#ff77ac', '#ffa225'][stage]
+  const leg = ['#793a24', '#5c5056', '#812131', '#894934', '#114248', '#2c4569', '#17284c', '#282541'][stage]
+  const cap = ['#efb472', '#ccb796', '#ffda67', '#ffe4a9', '#ffd165', '#ffffff', '#ffa225', '#ff77ac'][stage]
   const length = d.end - d.foot
   const sections = Math.ceil(length / 1.7)
   const far = d.bank ? Math.sign(d.bank) : Math.cos(c.yaw(d.top)) > 0 ? -1 : 1

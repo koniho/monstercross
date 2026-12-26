@@ -14,6 +14,7 @@ import { avatarFor } from './lineup.ts'
 import {
   available,
   CHASE_GAP,
+  handupApproach,
   handupKinds,
   HOLESHOT_PRIZE,
   neutral,
@@ -50,7 +51,15 @@ function supplies(course: Course, lap: number): Handup[] {
     cooldown: 0,
     taken: 0,
   })
-  if (course.alley) return course.handups.map((s, i) => ({ ...station(s, i, 'cash'), courier: true }))
+  if (course.alley) {
+    const drops = course.handups.map((s, i) => ({ ...station(s, i, 'cash'), courier: true }))
+    const drinks = course.cuts.map((alley) => {
+      const at = alley.world(alley.drink.along, alley.drink.side)
+      const { position, side } = course.project((alley.start + alley.end) / 2, at.x, at.z, true)
+      return { ...station(position, 0, 'drink'), side, alley }
+    })
+    return [...drops, ...drinks]
+  }
   const row = course.handups.map((s, i) => station(s, i, handupKinds[i]))
   // Leave room to change lines after the regular offer. These three run-ins
   // give a chaser a can for the sand, a kick out of the mud and a final sprint.
@@ -180,8 +189,11 @@ export class Race {
   get items() {
     return this.supplies[this.lap - 1]
   }
+  get courierTotal() {
+    return this.course.handups.length
+  }
   courierDrops(id = 0) {
-    return this.items.reduce((n, item) => n + ((item.taken >> id) & 1), 0)
+    return this.items.reduce((n, item) => n + (item.courier ? (item.taken >> id) & 1 : 0), 0)
   }
   get lap() {
     return Math.min(this.player.lap + 1, this.course.laps)
@@ -431,14 +443,13 @@ export class Race {
     r.reaching = 0
     if (r.crash || r.finish || (this.course.practice && !this.training)) return
     for (const item of this.supplies[r.lap]) {
-      const along = item.s + r.lap * this.course.length - r.position
-      const backward = (this.training || this.course.alley) && Math.cos(r.yaw) < 0
-      const gap = this.training ? Math.abs(along) : backward ? -along : along
-      if (this.training && Math.hypot(along, r.side - item.side) > 5.5) item.taken = 0
+      const approach = handupApproach(this.course, item, r)
+      if (!approach) continue
+      const { gap, lateral, side } = approach
+      if (this.training && Math.hypot(gap, lateral) > 5.5) item.taken = 0
       if (gap < -1.15 || gap > 5.3 || !available(item, r)) continue
-      const lateral = Math.abs(r.side - item.side)
       if (lateral > (item.chase ? 1.93 : 1.66)) continue
-      r.reachSide = Math.sign(item.side) * (backward ? -1 : 1)
+      r.reachSide = side
       r.reaching = smooth((5.3 - gap) / 4.4)
       if (gap > 0.85) continue
       r.reach = 0.43
@@ -465,7 +476,7 @@ export class Race {
           break
       }
       this.emit(item.kind, r.id, value)
-      item.cooldown = item.courier ? 0 : REFILL
+      item.cooldown = this.course.alley ? 0 : REFILL
       item.taken |= 1 << r.id
     }
   }

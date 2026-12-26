@@ -9,7 +9,7 @@ import { afterSeason } from './finished-season.ts'
 const live = process.argv.includes('--live')
 const site = 'https://koniho.github.io/monstercross/'
 const training = site + '?stage=training'
-const montrose = site + '?stage=montrose-cross'
+const retired = site + '?stage=montrose-cross'
 const swamp = site + '?stage=blackwater'
 const vegas = site + '?stage=crossvegas'
 const brabant = site + '?stage=hoogerheide'
@@ -18,8 +18,8 @@ const iowa = site + '?stage=jingle-cross'
 const files = new Map([
   [site, 'index.html'],
   [training, 'index.html'],
+  [retired, 'index.html'],
   [swamp, 'index.html'],
-  [montrose, 'index.html'],
   [brabant, 'index.html'],
   [citadel, 'index.html'],
   [iowa, 'index.html'],
@@ -236,20 +236,21 @@ try {
     const menu = await printed('stage menu')
     assert.match(menu, /CHOOSE A STAGE/)
     assert.match(menu, /GET TRAINED/)
+    assert.match(menu, /ALL STAGES.*STANDARD ROUTE.*REVERSE ROUTE/is)
     assert.match(menu, /FINISH A SEASON/i)
     assert.match(menu, /HOOGERHEIDE.*CROSSVEGAS.*ALLEY CAT/is)
     assert.match(menu, /1 LAP  *\/  *3071 M/)
     assert.match(menu, /366 M \/ LAP/)
     assert.match(menu, /529 M \/ LAP/)
-    assert.doesNotMatch(menu, /Coach Mika|Next Cup stage|\b(Clear|Rain|Sunset|Wind|Mist|Night|Overcast)\b/i)
+    assert.doesNotMatch(menu, /Montrose|Coach Mika|Next Cup stage|\b(Clear|Rain|Sunset|Wind|Mist|Night)\b/i)
     assert.doesNotMatch(menu, /\b(SPACE|ENTER|J|K)\b/i)
-    await pick(357, 118, 'ArrowRight')
+    await pick(422, 118, 'ArrowRight')
     await status('Citadel Grind forward')
     assert.match(await page.locator('#status').textContent(), /529 metres per lap\. Peak 32 metres/)
     await shot('peaks')
-    await pick(471, 345, 'Tab')
+    await pick(622, 23, 'Tab')
     await status(mobile ? 'Citadel Grind forward' : 'Finish a season to unlock Reverse')
-    await pick(487, 118, 'ArrowRight')
+    await pick(578, 118, 'ArrowRight')
     await status('Jingle Cross locked')
     await pick(650, 345, 'j')
     await status('Jingle Cross locked')
@@ -347,6 +348,10 @@ try {
       await page.touchscreen.tap(422, 144)
       await page.locator('[data-control="brake"]').waitFor({ state: 'visible' })
     }
+    // Old bookmarks must not launch the venue that inherited the slot.
+    await page.goto(retired, { timeout: 45000 })
+    await page.locator('#boot').waitFor({ state: 'detached', timeout: 25000 })
+    assert.match(await printed('retired stage link'), /PALMARÈS PHOTO ALBUM.*START SEASON/)
     await page.goto(citadel, { timeout: 45000 })
     await openStages()
     await status('Citadel Grind forward')
@@ -368,7 +373,6 @@ try {
     }, afterSeason().seasons)
     for (const [url, name, city, peak] of [
       [iowa, 'Jingle Cross', 'iowa-city', 30],
-      [montrose, 'Montrose Cross', 'montrose', 10],
       [vegas, 'CrossVegas', 'vegas', 14.5],
       [brabant, 'Hoogerheide', 'hoogerheide', 14.4],
       [swamp, 'Blackwater', 'blackwater'],
@@ -383,11 +387,12 @@ try {
       await shot('pick-' + city)
       if (url === iowa) {
         assert.match(selected, /627 metres per lap/)
-        await pick(471, 345, 'Tab')
-        await status('Reverse')
+        await pick(622, 23, 'Tab')
+        await status('All stages run in reverse.')
+        assert.match(await printed('reverse route'), /SAME START LINE\. RACE THE OTHER WAY\./i)
         await shot('reverse')
-        await pick(471, 345, 'Tab')
-        await status('Forward')
+        await pick(487, 23, 'Tab')
+        await status('All stages run in the standard direction.')
       }
       await startRace()
       await shot(city)
@@ -519,7 +524,7 @@ try {
     console.log(
       live ? 'Live' : 'Local',
       device,
-      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, NEEKO’s invitation, Alley Cat and the Citadel, Jingle Cross, Montrose, CrossVegas, Hoogerheide and Blackwater race links.',
+      'passed title, training with Mika, stage profiles, reverse selection, rider selection, start, controls, pause, NEEKO’s invitation, Alley Cat and the Citadel, Jingle Cross, CrossVegas, Hoogerheide and Blackwater race links.',
       loaded.size,
       'requests.',
     )

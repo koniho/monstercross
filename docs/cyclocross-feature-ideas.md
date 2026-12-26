@@ -28,7 +28,7 @@ Make the two faces steeper, crowd the rim and put the photographer low in the bo
 
 ## Other experiments
 
-- [Chicago Relay Cross](https://www.xxxracing.org/relay-cross-chicago/) was organized by a [team founded by bike messengers](https://www.xxxracing.org/mission-history/). Pair couriers at Montrose and switch the player to the waiting teammate each lap.
+- [Chicago Relay Cross](https://www.xxxracing.org/relay-cross-chicago/) was organized by a [team founded by bike messengers](https://www.xxxracing.org/mission-history/). Pair couriers in the park and switch the player to the waiting teammate each lap.
 - Put a [tape spiral](https://www.madscramble.org/course) in Training. Ride the long arc or dismount to pivot through the tight center.
 - Use a [top-tube lift for short barriers](https://usacycling.org/article/complete-guide-to-getting-started-in-cyclocross) and a shoulder carry for long runs. Let the same **Carry** input cover both.
 - Stage a [Campton-style costume race](https://chicrosscup.com/2018/10/30/ccc-tuesday-updates-20181030/) with a special Palmarès print for catching a costumed rival in frame.

@@ -11,7 +11,7 @@ const classes = [
 ] as const
 export const categories = classes.map((c) => c.name)
 // Course IDs are stable for Courses records. They needn't be in series order.
-export const circuit = [0, 1, 2, 3, 4, 5, 8, 7] as const
+export const circuit = [0, 1, 2, 3, 4, 5, 6, 7] as const
 export const finalStage = circuit[circuit.length - 1]
 export const catUp = circuit.length * points[2] // Average third or better across the eight scoring races.
 export const seasonLaps = (category: number) => classes[category].laps

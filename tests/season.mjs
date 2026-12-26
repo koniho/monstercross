@@ -156,7 +156,7 @@ try {
             const s = c.local(r.position)
             const sand = c.surface(s) === 'sand'
             const climb = c.runUpAt(s, 8)
-            const drop = c.alley && race.items.find((i) => i.s > s && i.s < s + 17)
+            const drop = c.alley && race.items.find((i) => i.courier && i.s > s && i.s < s + 17)
             // Give the rematch run a clear deficit even with a favourable pack.
             keys.pedal = race.phase !== 'ready' && (!late || race.time > 18)
             const target = s + 4.4 + 0.33 * r.speed
@@ -165,7 +165,7 @@ try {
             keys.brake = brakeForBoards(race) || brakeForDescent(race)
             keys.sprint = !keys.brake && (r.stamina > 0.32 || sand)
             keys.jump = tapForBoard(race)
-            keys.carry = !!climb || c.inBog(s) || (sand && !!c.beach)
+            keys.carry = !!climb || c.inBog(s)
             brakeBeforeCarry(race, keys)
           } else keys.jump = false
           return keys
@@ -245,7 +245,7 @@ try {
         await snap('photographer')
         await tunnel()
       } else {
-        assert.equal(current.stage, slot === 6 ? 8 : slot)
+        assert.equal(current.stage, slot)
         // Render some real exposures. The accelerated clock ordinarily
         // passes both camera stations between animation frames.
         if ([0, 2, 3, 5, 7].includes(slot)) {

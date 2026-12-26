@@ -57,8 +57,8 @@ export class Feedback {
       case 'cash': {
         if (!race.course.alley) return pop(itemText.cash, aqua, 0.89, 3)
         const count = race.courierDrops()
-        pop(tr('DROP {count} / {total}  +${cash}', { count, total: race.items.length, cash: value }), aqua, 1, 4)
-        if (count === race.items.length) this.confetti = 0.85
+        pop(tr('DROP {count} / {total}  +${cash}', { count, total: race.courierTotal, cash: value }), aqua, 1, 4)
+        if (count === race.courierTotal) this.confetti = 0.85
         break
       }
       case 'go':

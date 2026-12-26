@@ -27,14 +27,14 @@ import { tabSnap, type Flash } from '../game/feedback.ts'
 import { effortMeter } from './meters.ts'
 import { drinkInset, rackSlide } from './charge.ts'
 import { bogReleaseWindow, releaseGrace, releaseLead, releaseMargin, releaseWindow } from '../game/physics.ts'
-import { available, hopNow } from '../game/rider.ts'
+import { available, handupApproach, hopNow } from '../game/rider.ts'
 import { boostChord, padName } from '../input.ts'
 import { keyName, keyText } from '../keyboard.ts'
 import { splitFlyer, tear, spotlight, riderName } from './flyer.ts'
 import { mascot, wear } from './art.ts'
 import { stamp, handupToken } from './handups.ts'
 import { handupPanel, racePanel, shoulderPanel } from './showcase.ts'
-import { helperScale, offering, railOffset } from './volunteer.ts'
+import { handupFrame, helperScale, offering } from './volunteer.ts'
 import {
   Ink,
   type Hit,
@@ -649,17 +649,15 @@ export class Hud extends Ink {
           : 1.08
         : 1
     const p = race.player
-    // The cash drops are on the avenues, behind solid alley walls.
-    if (this.stage.inAlley) return
     for (const [i, item] of race.items.entries()) {
       if (!available(item, p)) continue
-      if (race.course.alley && Math.abs(item.s - p.position) > 64) continue
-      if (!race.training && p.position > item.s + item.lap * race.course.length + 1.15) continue
+      const line = handupApproach(race.course, item, p)
+      if (!line || line.gap < -1.15 || (race.course.alley && line.gap > 64)) continue
       const pose = offering(race, item, t, motion)
-      const side = Math.sign(item.side) * (race.course.width(item.s) + railOffset - pose.z * helperScale)
-      const xy = this.project(item.s, side, helperScale * pose.y)
+      const f = handupFrame(race.course, item, pose.z)
+      const xy = this.stage.project(f.x, f.y + helperScale * pose.y, f.z)
       c.save()
-      c.translate(xy.x, xy.y)
+      c.translate(xy.x / this.unit, xy.y / this.unit)
       c.scale(scale, scale)
       // On the whole-field phone view the tents sit immediately below
       // the speech bubble. Hang the tokens just inside the fence there.
@@ -803,7 +801,7 @@ export class Hud extends Ink {
     this.text(practice ? tr('LAP') : '/ 8', 194, 59, 24, paper, 'center', titleFont, 42)
     this.label(race.course.alley ? tr('DROPS') : tr('LAP'), 257, 36, 18, dark, 'center', 76)
     const progress = race.course.alley
-      ? race.courierDrops() + ' / ' + race.items.length
+      ? race.courierDrops() + ' / ' + race.courierTotal
       : race.lap + ' / ' + race.course.laps
     this.text(practice ? String(p.lap + 1) : progress, 257, 69, 34, dark, 'center')
     this.plate(305, 18, 155, 54, dark, teal, 11, 4, 2)
@@ -853,8 +851,7 @@ export class Hud extends Ink {
     const course = race.course
     const climb = course.runUpAt(here, 5, releaseGrace(p) + 0.1)
     const bog = course.bogAt(here)
-    const shoreExit = course.beach && p.carry && here >= course.beach.end - 1 && here <= course.beach.end + 5
-    const now = (releaseWindow(course, p) || bogReleaseWindow(course, p) || shoreExit) && !p.mountQueued
+    const now = (releaseWindow(course, p) || bogReleaseWindow(course, p)) && !p.mountQueued
     const handup = handupPanel(game)
     if (now && game.feedback.drinkAge !== undefined && motion) {
       // The drink owns the inset, but keep the timed remount cue above its gauge.

@@ -208,7 +208,6 @@ export class Course {
   readonly traverse: typeof traverse
   readonly highBank: boolean
   readonly hill?: { name: string; start: number; crest: number; end: number }
-  readonly beach?: { start: number; end: number }
   readonly grove?: { start: number; tree: number; end: number }
   readonly sandBarn?: { start: number; end: number }
   readonly bends: number[]
@@ -433,10 +432,6 @@ export class Course {
     } else if (original) {
       this.hill = { name: 'Cowbell Hill', ...section(99, 174), crest: distance(138) }
     }
-    if (layout?.beach) {
-      const [start, end] = layout.beach
-      this.beach = section(markers[start], markers[end])
-    }
     if (layout?.sandBarn) {
       const [start, end] = layout.sandBarn
       this.sandBarn = section(markers[start], markers[end])
@@ -516,9 +511,6 @@ export class Course {
     for (let gap = 0; gap < this.length; gap++) {
       for (const at of [preferred + direction * gap, preferred - direction * gap]) {
         if (at < 10 || at > this.length - 10 || this.deckAt(at, 2.25)) continue
-        // Leave the straight clear to set up for the packed sand and
-        // to remount at the other end, in either direction.
-        if (this.beach && at > this.beach.start - 18 && at < this.beach.end + 18) continue
         if (this.sandBarn && at > this.sandBarn.start - 10 && at < this.sandBarn.end + 10) continue
         if (this.bowl && at > this.bowl.start - 12 && at < this.bowl.end + 12) continue
         if (this.grove && Math.abs(at - this.grove.tree) < 14) continue

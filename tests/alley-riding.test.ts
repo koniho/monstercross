@@ -7,7 +7,8 @@ import { signed, TAU } from '../src/game/math.ts'
 import { contact } from '../src/game/physics.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
-import { hopNow, neutral, STEP } from '../src/game/rider.ts'
+import { available, handupApproach, hopNow, neutral, STEP } from '../src/game/rider.ts'
+import { handupFrame, helperScale, offering } from '../src/view/volunteer.ts'
 import { dumpster } from '../src/game/shortcut.ts'
 import { stages } from '../src/game/stages.ts'
 import { TouchControls } from '../src/touch.ts'
@@ -69,6 +70,57 @@ test('The stick can make a U-turn, collect a missed drop once and rejoin the sam
     for (let i = 0; i < 1 / STEP; i++) race.tick(keys)
   }
   assert.equal(race.events.filter(({ kind }) => kind === 'cash').length, 1)
+})
+
+test('Each shortcut offers one Crossed Heart per rider, on the correct rail in either direction', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    for (const lane of course.cuts) {
+      const race = solo(course)
+      const r = race.player
+      const item = race.items.find((item) => item.alley === lane)!
+      assert.equal(item.kind, 'drink')
+      r.position = item.s
+      const initial = r.cans
+      // Riding past at the same race distance on the avenue is not a catch.
+      assert.equal(handupApproach(course, item, r), undefined)
+      race.tick(neutral())
+      assert.equal(r.cans, initial)
+      const f = course.frame(item.s, item.side)
+      const { along, across } = lane.local(f.x, f.z)
+      assert.ok(!lane.onOil(f.x, f.z))
+      assert.equal(lane.collide(f, f, 1), undefined)
+      if (lane.board) assert.ok(Math.abs(along - lane.length / 2) > 9)
+      const ridePast = (direction: number) => {
+        const p = lane.world(along - direction * 2.5, across)
+        const at = course.project(item.s, p.x, p.z, true)
+        Object.assign(r, {
+          position: at.position,
+          side: at.side,
+          yaw: lane.yaw - at.yaw + (direction < 0 ? Math.PI : 0),
+          speed: 14,
+        })
+        for (let i = 0; i < 0.28 / STEP; ++i) race.tick(neutral())
+      }
+      Object.assign(r, { position: item.s, side: item.side, yaw: lane.yaw - f.yaw })
+      for (const drop of race.items.filter((d) => d.courier)) assert.equal(handupApproach(course, drop, r), undefined)
+      const pose = offering(race, item, 0, true)
+      const token = handupFrame(course, item, pose.z)
+      const helper = handupFrame(course, item)
+      assert.ok(pose.holder && Math.hypot(token.x - f.x, token.z - f.z) < 0.01)
+      assert.ok(Math.abs(lane.local(helper.x, helper.z).across) > lane.halfLane)
+      assert.ok(Math.abs(lane.local(helper.x, helper.z).along - along - helperScale * 0.218) < 0.01)
+      ridePast(1)
+      assert.equal(r.cans, initial + 1)
+      assert.equal(r.reachSide, Math.sign(across))
+      assert.ok(!available(item, r))
+      ridePast(-1)
+      assert.equal(r.cans, initial + 1)
+      assert.equal(race.events.filter(({ kind }) => kind === 'drink').length, 1)
+      assert.equal(race.courierDrops(), 0)
+      assert.equal(race.courierTotal, 4)
+    }
+  }
 })
 
 test('Backtracking a whole city lap through all six alleys neither earns gates nor skips hazards', () => {

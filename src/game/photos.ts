@@ -32,7 +32,7 @@ export function photoSpots(course: Course) {
         spot('River crossing', course.river[0] - 1, 5, -direction),
       ]
     switch (course.stage) {
-      case 8: {
+      case 6: {
         const tree = course.grove!.tree
         return [
           spot('Twelve Apostles', tree - 2.2, 4.9, outer(tree), 1.6),
@@ -76,18 +76,11 @@ export function photoSpots(course: Course) {
           spot('Blue Run', carve, 6.6, outer(carve + 6)),
         ]
       }
-      case 7: {
+      default: {
         const chute = section('mud')
         return [
           spot('Ring of fire', course.boards[1] - 0.35, 4.1, -direction, 1.05),
           spot('Snake Eyes', chute + (course.reverse ? 22 : 11), 4.6, direction, 1.75),
-        ]
-      }
-      default: {
-        const sand = course.beach!
-        return [
-          spot('Lake Michigan', sand.start + (sand.end - sand.start) * 0.49, 5.5, -direction, 3.5),
-          spot('Cricket Hill', hill!.crest - 1.3, 4.55, -direction, 2.2),
         ]
       }
     }

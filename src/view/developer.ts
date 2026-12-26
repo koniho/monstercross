@@ -1,5 +1,5 @@
 import { tr } from '../i18n/index.ts'
-import { accessModes } from '../game/profile.ts'
+import { accessModes, stageOrder } from '../game/profile.ts'
 import { devLabels, type Session } from '../game/session.ts'
 import { mesh } from './flyer.ts'
 import { aqua, dark, gold, paper, pink, teal, type Ink } from './ink.ts'
@@ -34,7 +34,11 @@ export function devPanel(g: Ink, game: Session, w: number, h: number) {
   const x = w / 2 - 608
   const y = h / 2 - 354
   const current = accessModes.indexOf(game.access)
-  const infos = [tr('Earned access'), tr('2 stages  /  Cat 4-5'), tr('8 stages  /  All categories')]
+  const infos = [
+    tr('Earned access'),
+    tr('2 stages  /  Cat 4-5'),
+    tr('{count} stages  /  All categories', { count: stageOrder.length }),
+  ]
   g.rect(0, 0, w, h, paper)
   mesh(g)
   g.headline(tr('DEV PANEL'), x, y + 48, 92, 630)

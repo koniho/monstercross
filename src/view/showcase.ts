@@ -4,7 +4,7 @@ import { type Session } from '../game/session.ts'
 import { reach, stance, trackWidth } from '../game/stride.ts'
 import { riderScale } from './running.ts'
 import { plankRail } from './venue.ts'
-import { available, newRider } from '../game/rider.ts'
+import { available, handupApproach, newRider } from '../game/rider.ts'
 import { smooth, TAU } from '../game/math.ts'
 import { Batch, canvasTexture } from './batch.ts'
 import { ceremony } from './ceremony.ts'
@@ -25,8 +25,8 @@ export function handupPanel(game: Session) {
     return
   if (player.reach) return player.heldItem
   for (const item of items) {
-    const gap = item.s + player.lap * course.length - player.position
-    if (gap >= 0 && gap <= 12.5 && Math.abs(player.side - item.side) < 2.12 && available(item, player)) return item
+    const line = handupApproach(course, item, player)
+    if (line && line.gap >= 0 && line.gap <= 12.5 && line.lateral < 2.12 && available(item, player)) return item
   }
 }
 
@@ -42,10 +42,7 @@ export function shoulderPanel(game: Session) {
     !p.crash &&
     !p.pivoting &&
     (p.carry || p.onFoot > 0 || p.remount > 0) &&
-    ((course.beach && s >= course.beach.start - 5 && s <= course.beach.end + 7) ||
-      course.inBog(s, 5) ||
-      course.runUpAt(s, 7, 17) ||
-      course.boards.some((board) => Math.abs(s - board) < 13))
+    (course.inBog(s, 5) || course.runUpAt(s, 7, 17) || course.boards.some((board) => Math.abs(s - board) < 13))
   )
 }
 
@@ -53,16 +50,13 @@ export function shoulderPanel(game: Session) {
 // Share one rectangle so neither can spill into the player's thumb area.
 export function racePanel(game: Session, w: number, h: number, handup?: { s: number }) {
   const { course } = game.race
-  const left = handup ? course.frame(handup.s).x > 0 : !!course.beach && course.reverse
+  const left = handup && course.frame(handup.s).x > 0
   if (!game.input.usingTouch) return { x: left ? 0 : w - 311, y: h - 310, scale: 1 }
   if (h > w) {
     // Fit on either side of the centred mini-map, below the lap strip.
     const scale = Math.min(1.33, h / 2100)
     return { x: left ? 7 : w - 329 * scale - 7, y: h * 0.16 - 98 * scale, scale }
   }
-  // On the beach, leave the exit stripe in front of the rider visible
-  // from the first step. Tuck the inset behind them beside the map.
-  if (!handup && course.beach && !left) return { x: w * 0.64, y: 110, scale: Math.min(0.9, (w * 0.155) / 330) }
   return { x: w * 0.034, y: 155, scale: Math.min(1.12, h / 836) }
 }
 
@@ -113,8 +107,9 @@ export class Showcase {
     b.begin()
     if (handup) {
       const { player, course } = game.race
-      const side = Math.sign(handup.side)
-      const gap = handup.s + player.lap * course.length - player.position
+      const line = handupApproach(course, handup, player)
+      const side = line?.side ?? player.reachSide
+      const gap = line?.gap ?? -1
       const pose = offering(game.race, handup, game.clock, motion)
       b.push(-5.7 * side, 0, 0, 0, 1.31 * side, 0, 3.1 * helperScale)
       volunteer(b, handup, pose, true)
@@ -188,8 +183,7 @@ export class Showcase {
       b.part('disc', dark, 0, -0.07, 0, 4.9, 0.021, 0.76, 0, turn)
     } else if (podium) {
       // Every course uses the same printed sunburst behind the live podium.
-      // Both Chicago races use the city podium and its pendant.
-      const stage = game.race.course.alley ? 6 : game.race.course.stage
+      const stage = game.race.course.stage
       const key = [w, h, podium.x, podium.y, podium.h].join('/')
       if (key !== this.backSize) {
         this.backSize = key

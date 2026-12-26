@@ -119,7 +119,7 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
     g.label(duration(race.riders[id].finish), time, cy, mw, fg, 'right', w * 0.218)
     g.label(
       race.course.alley
-        ? race.courierDrops(id) + ' / ' + race.items.length
+        ? race.courierDrops(id) + ' / ' + race.courierTotal
         : result.single
           ? duration(Math.min(...race.riders[id].splits))
           : String((season?.scores ?? profile.scores)[id]),

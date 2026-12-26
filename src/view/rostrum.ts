@@ -317,7 +317,7 @@ function grandstand(m: Model, h: number, rank: number) {
   return 1.792
 }
 
-const build: PerStage<Builder> = [barrel, battlement, showCrate, pier, stump, glacier, chicago, chips, grandstand]
+const build: PerStage<Builder> = [barrel, battlement, showCrate, pier, stump, glacier, grandstand, chips, chicago]
 function stepGeometry(stage: number, rank: number) {
   const m = new Model()
   const h = stepHeights[rank]

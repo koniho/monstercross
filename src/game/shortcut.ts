@@ -78,6 +78,7 @@ export class Shortcut {
   private readonly startX: number
   private readonly startZ: number
   readonly board?: number
+  readonly drink: { along: number; side: number }
   readonly slicks: { x: number; z: number; side: number; halfWidth: number; halfLength: number }[]
   readonly dumpsters: { x: number; z: number; along: number; side: number }[]
   private readonly reach: number
@@ -106,6 +107,10 @@ export class Shortcut {
     this.length = last - first
     this.startX = (reverse ? bx : x) - this.dz * sign * offset
     this.startZ = (reverse ? bz : z) + this.dx * sign * offset
+    this.drink = {
+      along: this.length / 2 + block.drink[0] * direction,
+      side: sign * block.drink[1] * (halfLane - 1.65),
+    }
     this.dumpsters = block.dumpsters.map(([station, wall]) => {
       const along = this.length / 2 + station * direction
       const side = sign * wall * (halfLane - 1.14)

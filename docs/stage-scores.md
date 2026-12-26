@@ -1,6 +1,6 @@
 # Stage benchmark
 
-**17 of 18 routes pass.** Both directions of the longer Blackwater circuit pass. The last finisher on Jingle Cross forward takes 164.92 seconds, just over the benchmark limit. The same finish time was recorded before the Blackwater change. Players have no time limit.
+**15 of 16 routes pass.** Both directions of the longer Blackwater circuit pass. The last finisher on Jingle Cross forward takes 164.92 seconds, just over the benchmark limit. The same finish time was recorded before the Blackwater change. Players have no time limit.
 
 These are simulated design checks. A person rated the first stage. Only playtesting can establish whether a person enjoys the new ones more.
 
@@ -15,12 +15,11 @@ node scripts/stage-bench.ts
 node scripts/stage-bench.ts --json
 node scripts/stage-bench.ts --pace
 node scripts/stage-bench.ts --cup
-node scripts/montrose-bench.ts
 node scripts/steering-bench.ts
-node --test tests/stage-lines.test.ts tests/elevation.test.ts tests/descent.test.ts tests/mud.test.ts tests/montrose.test.ts
+node --test tests/stage-lines.test.ts tests/elevation.test.ts tests/descent.test.ts tests/mud.test.ts
 ```
 
-Use `npm run test:stages` to run the benchmark and the separate thumb control check. The baseline option scores the [original recorded measurements](stage-before.json) through the same formula without requiring an older checkout. A normal run simulates all eighteen routes and exits unsuccessfully if a redesigned route misses the target or a hard check. The JSON option includes per-seed results, every rider's time, raw speed percentiles, tape hits and point contributions. For courses with a main climb, `line.hill` also gives first-lap distances, ride times and seconds on the bank. The pace report times every route in clear weather and again in its usual conditions. The beach trial isolates the cost of riding and carrying. The last command checks the mechanics in isolation and repeats all sixteen routes outside Cowbell County with level-three parts and experienced opponents.
+Use `npm run test:stages` to run the benchmark and the separate thumb control check. The baseline option scores the [original recorded measurements](stage-before.json) through the same formula without requiring an older checkout. A normal run simulates all sixteen routes and exits unsuccessfully if a redesigned route misses the target or a hard check. The JSON option includes per-seed results, every rider's time, raw speed percentiles, tape hits and point contributions. For courses with a main climb, `line.hill` also gives first-lap distances, ride times and seconds on the bank. The pace report times every route in clear weather and again in its usual conditions. The last command checks the mechanics in isolation and repeats all fourteen routes outside Cowbell County with level-three parts and experienced opponents.
 
 ## Definition set before tuning
 
@@ -41,7 +40,7 @@ B is the original raw forward Cowbell total, frozen at 6.946135606984913. Conver
 
 **Hard checks** for the redesigned courses require every solo hop on the chosen line (six for a pair, nine for the Vegas triple), at least 10 m/s solo on the middle line and eight finishes in each of three seeded races. Players can take as long as they need to finish. The benchmark allows 140 simulated seconds for the last rider. It scales that check with lap length at Jingle Cross (about 164 s for 627 m), Hoogerheide (175 s for 655 m) and Blackwater (232 s for 886 m). In the last seed the player starts one second late and intentionally misses the first hop to test recovery. The simulation uses only ordinary controls. The driver can see the map and reacts 20 times a second. Its reaction time and knowledge are optimistic. Close racing between two AI riders also counts, so proximity is a pack measure and cannot establish how competitive an individual player will feel.
 
-The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It runs through fresh sand at Montrose and can dismount elsewhere when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
+The driver steers from a point ahead of the bike and never sets its speed or position. Both solos run three laps on stock parts without cans or hand-ups. They use the same sprint, hop and braking rules. Both brake before the planks and tap separately for each jump. On descents both riders sample the next six metres of bends and brake when the speed and curvature together would carry them wide. This [test driver](../tests/steering.ts) controls only simulated runs. The middle rider takes ramps where available, pedals along the center and tries to sprint through the mud. The other rider runs the stairs, aims for the high bank, snow, gates or smooth strip in Vegas, and shoulders through fresh bogs. In loose sand it takes the inside of the bend and looks for tracks on later passes. It can dismount in loose sand when it runs out of stamina. In the full field it can switch to a worn rut, take hand-ups and spend drinks. The driver now looks for traffic instead of following a preset curve. The formula, calibration and seeds 335, 2026 and 777 remain fixed. The comparison includes changes to the riding strategy and physics alongside the layouts.
 
 ## Current results
 
@@ -63,12 +62,10 @@ Uphill gravity is 50% stronger. The [slope test](../tests/elevation.test.ts) giv
 | Blackwater R | mud 32.5% | 206.58 | 190.02 | 8.0% | 8.85 | 13.99 | 12 | 49.4% | 226.63 | 9.27 | 9.04 | pass |
 | Frostbite Pass F | ice 51.2% | 118.86 | 108.05 | 9.1% | 10.30 | 14.21 | 12 | 55.3% | 139.17 | 9.65 | 9.55 | pass |
 | Frostbite Pass R | ice 51.2% | 121.75 | 103.93 | 14.6% | 11.67 | 14.78 | 12 | 63.8% | 134.03 | 9.93 | 9.90 | pass |
-| Montrose Cross F | cobbles 27.1% | 110.21 | 101.59 | 7.8% | 7.74 | 14.91 | 12 | 53.0% | 137.69 | 9.12 | 8.85 | pass |
-| Montrose Cross R | cobbles 27.1% | 111.75 | 102.61 | 8.2% | 8.06 | 14.76 | 12 | 61.3% | 129.95 | 9.27 | 9.04 | pass |
-| CrossVegas F | cobbles 48.4% | 117.34 | 109.89 | 6.3% | 13.35 | 15.17 | 18 | 52.4% | 136.18 | 9.29 | 9.07 | pass |
-| CrossVegas R | cobbles 48.4% | 119.48 | 111.71 | 6.5% | 15.00 | 14.93 | 18 | 59.3% | 138.18 | 9.43 | 9.25 | pass |
 | Hoogerheide F | steep 31.5% | 138.33 | 131.62 | 4.8% | 9.50 | 14.93 | 12 | 54.8% | 168.19 | 8.52 | 8.07 | pass |
 | Hoogerheide R | steep 31.1% | 136.82 | 127.78 | 6.6% | 10.87 | 15.38 | 12 | 48.1% | 168.44 | 8.97 | 8.65 | pass |
+| CrossVegas F | cobbles 48.4% | 117.34 | 109.89 | 6.3% | 13.35 | 15.17 | 18 | 52.4% | 136.18 | 9.29 | 9.07 | pass |
+| CrossVegas R | cobbles 48.4% | 119.48 | 111.71 | 6.5% | 15.00 | 14.93 | 18 | 59.3% | 138.18 | 9.43 | 9.25 | pass |
 
 ### Cup difficulty
 
@@ -108,15 +105,6 @@ The ten redesigned routes averaged **9.48/10**, up from **5.41/10** on the origi
 | Frostbite Pass F | ice 51.2% | 104.53 | 93.18 | 10.9% | 6.12 | 16.48 | 12 | 64.2% | 133.67 | 9.71 | 9.62 | pass |
 | Frostbite Pass R | ice 51.2% | 103.77 | 93.91 | 9.5% | 7.62 | 16.35 | 12 | 68.5% | 132.81 | 10.00 | 10.00 | pass |
 
-## Montrose Cross
-
-Chicago passes the same 8.00 target in each direction. It was added after the Cup redesign, so its scores stay separate from the before and after averages. The benchmark counts the Chicago paving as cobbles. The new 505-metre lap includes 67 metres of sand in two bends. The previous 30-metre straight scored 8.40 forward and 8.52 in reverse. The beach now starts loose. A rider with momentum can follow the grooves cut by the field. If the line is still fresh, running can win. The [Chicago trials](montrose.md) compare riding and running through the shared exit.
-
-| Course | Feature | Middle s | Line s | Saved | Swing | Flow | Hops | Pack | Last s | Raw | /10 | Gates |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Montrose Cross F | cobbles 27.1% | 113.55 | 98.96 | 12.9% | 6.01 | 15.30 | 12 | 53.4% | 133.76 | 8.91 | 8.57 | pass |
-| Montrose Cross R | cobbles 27.1% | 114.21 | 99.41 | 13.0% | 6.25 | 15.23 | 12 | 63.8% | 130.09 | 9.12 | 8.84 | pass |
-
 ## CrossVegas
 
 The 556 m [night race](../README.md#crossvegas) crosses its own route twice. The 53 m wooden turn rises to 8 m at the center, with a 21° bank across the track. The [elevation test](../tests/elevation.test.ts) sprints through the entire turn on a stock bike in both directions. High Roller rises to 7.25 m and requires a dismount. The [Chrome race](../tests/vegas.mjs) checks that the rider passes over and under both structures in order.
@@ -127,13 +115,13 @@ The [woodland test](../tests/elevation.test.ts) samples the track every 25 cm, i
 
 ## Close planks
 
-The [contact tests](../tests/barriers.test.ts) compare seven starting distances across all 18 routes. Each approach uses the first available tap for the next plank. At 19.65 m/s on entry, the rider hit the second plank in **122 of 126** trials. Braking from 21 m/s before the first hop cleared **124 of 126** sets. Carrying cleared **18 of 18**. The gaps are 9.5 m for the pairs and 9.75 m for the triple.
+The [contact tests](../tests/barriers.test.ts) compare seven starting distances across all 16 routes. Each approach uses the first available tap for the next plank. At 19.65 m/s on entry, the rider hit the second plank in **108 of 112** trials. Braking from 21 m/s before the first hop cleared **110 of 112** sets. Carrying cleared **16 of 16**. The gaps are 9.5 m for the pairs and 9.75 m for the triple.
 
 The [Chrome race](../tests/vegas.mjs) uses the same keys as a player. In both directions, lap one earned $77, lap two hit plank two under boost, and lap three cleared all three on foot. The [two-thumb check](../tests/touch.mjs) combines a downward pull and three separate 100 ms taps on the Space button.
 
 ## How long the hills last
 
-The solo line rider pedals a stock bike, takes the stairs where available and remounts on yellow. Cricket Hill stays rideable throughout. The clock starts at the foot of each hill. The descent ends at the next valley. The bank can cross a hill, so its time overlaps the ascent and descent. The hill splits do not add points.
+The solo line rider pedals a stock bike, takes the stairs where available and remounts on yellow. The clock starts at the foot of each hill. The descent ends at the next valley. The bank can cross a hill, so its time overlaps the ascent and descent. The hill splits do not add points.
 
 | Forward course | Peak above start | Uphill | Downhill | Off camber |
 | --- | ---: | ---: | ---: | ---: |
@@ -143,7 +131,6 @@ The solo line rider pedals a stock bike, takes the stairs where available and re
 | Dune Patrol | 12 m | 60 m in 6.82 s | 32 m in 1.82 s | — |
 | Blackwater | 14.2 m | 24 m in 3.07 s | 110 m in 7.92 s | 2.52 s on the first bank |
 | Frostbite Pass | 23 m | 124 m in 10.55 s | 105 m in 6.47 s | — |
-| Montrose Cross | 10 m | 48 m in 3.91 s | 55 m in 3.27 s | 4.23 s |
 | CrossVegas | 14.5 m | 67 m in 5.73 s | 49 m in 3.06 s | 1.41 s |
 
 In reverse, climbing the switchbacks takes 11.91 s at Citadel, 11.72 s at Blackwater and 8.66 s at Frostbite.
@@ -208,13 +195,11 @@ Screen used 22% less stick travel than Rider. It averaged 0.32 more tape hits an
 
 The [thumb control test](../scripts/stage-touch.ts) runs separately from the score with three other seeds, 2147, 5891 and 99. It updates the stick every 200 ms in eighths of the available travel and waits at least 350 ms to start. This rider takes the ramp on split climbs, lifts early for full-width stairs, aims near the center, carries through mud, skips the first plank hop and taps the middle button for 100 ms at the remaining hop prompts. It sprints on loose sand, releases in time for the next hop and brakes before steep bends. It never uses a can. The driver already knows where each bend starts, which gives it an advantage over a first-time player.
 
-All 54 slower-reaction runs finished in **84.4 to 141.1 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
+All 48 slower-reaction runs finished in **84.6 to 197.0 seconds**. Every route included at least one crash at the first plank. At lower speed the rider stumbles. After a hard impact the test checks that the thud coincides with ground contact.
 
-The driver touched the tape 3 to 8 times at Citadel and up to 6 times at Frostbite. At Jingle Cross the longest contact lasted 0.13 seconds forward and 0.27 seconds in reverse. On the reverse routes the driver spent 87% to 97% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
+The driver touched the tape 6 to 11 times at Citadel and up to 6 times at Frostbite. At Jingle Cross the longest contact lasted 0.14 seconds forward and 0.28 seconds in reverse. On the reverse routes the driver spent 94% to 100% of Citadel and 26% to 87% of Frostbite within 12 m of a rival.
 
-At Montrose the rider finished first or second in both directions. Three laps took 113.9 to 115.9 seconds forward and 111.7 to 116.8 in reverse. Across the six runs the rider spent 66% to 95% of each race within 12 m of a rival.
-
-The six CrossVegas trials took 118.6 to 121.7 seconds. After the deliberate miss the driver cleared seven or eight planks forward and eight in reverse. The test rider finished second in all six races.
+The six CrossVegas trials took 118.7 to 122.4 seconds. After the deliberate miss the driver cleared eight planks in both directions and finished first or second every time.
 
 At Hoogerheide the six trials with delayed steering took 138.9 to 141.1 seconds. The rider finished first in both directions and spent at most 0.17 seconds pinned against the tape.
 

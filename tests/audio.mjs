@@ -463,16 +463,6 @@ try {
     const bog = track.marsh.value
     await settle(frost)
     const snow = track.marsh.value
-    // On Montrose the surf follows distance to the lake. At a constant
-    // speed, only the tread changes when leaving the packed line.
-    const chicago = on(6, 'sand')
-    chicago.player.sandGrip = 1
-    const shore = await settle(chicago)
-    chicago.player.sandGrip = 0
-    const loose = await settle(chicago)
-    chicago.player.carry = true
-    const run = await settle(chicago)
-    const park = await settle(on(6, 'cobbles'))
     const vegas = on(7, 'cobbles')
     await settle(vegas)
     const dim = track.burners.gain.value
@@ -525,10 +515,6 @@ try {
       bank,
       bog,
       snow,
-      shore,
-      loose,
-      run,
-      park,
       dim,
       near,
       bleed,
@@ -552,15 +538,6 @@ try {
     terrain.near,
     terrain.bleed,
   ])
-  assert.ok(terrain.shore.wind > 0.09 && terrain.park.wind < 0.009)
-  assert.ok(terrain.loose.tire > terrain.shore.tire * 1.9)
-  assert.ok(terrain.run.tire < 0.001 && terrain.run.wind > 0.09)
-  console.log(
-    'Montrose surf at beach and grid, tire on packed sand, loose sand and on foot',
-    [terrain.shore.wind, terrain.park.wind, terrain.shore.tire, terrain.loose.tire, terrain.run.tire].map((n) =>
-      n.toFixed(3),
-    ),
-  )
   assert.ok(terrain.exposed.wind > terrain.sheltered.wind * 1.8)
   assert.ok(terrain.packed.wind < 0.005)
   assert.ok(terrain.bank > 0 && terrain.bog > 1.8 * terrain.bank && terrain.snow < 0.002)

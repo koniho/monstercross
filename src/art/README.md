@@ -147,11 +147,11 @@ All nine courses share the original sunburst backdrop. [Rostrum](../view/rostrum
 | Dune Patrol | Rope and jetty timbers | Winged bird skull |
 | Blackwater | Mossy stump with sawn end grain | Tentacled skull |
 | Frostbite Pass | Fractured ice | Ram skull |
-| Montrose Cross | Riveted steel with Chicago stars | Chain-link diamond |
-| CrossVegas | Stacks of casino chips | Burning spade |
 | Hoogerheide | Orange timber with Dutch tricolour trim | Antlered skull |
+| CrossVegas | Stacks of casino chips | Burning spade |
+| Alley Cat | Riveted steel with Chicago stars | Chain-link diamond |
 
-Only the winner wears a pendant. OpenAI image generation produced the [first eight pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows in course order. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain. The same module draws the antlered skull for Hoogerheide directly on the canvas.
+Only the winner wears a pendant. OpenAI image generation produced the [eight cast pendants](podium/pendants.webp) using the jewelry references and the title cyclist’s scratchy ink and worn halftones. The transparent 1280 × 640 sheet has four columns and two rows. The Chicago pendant for Alley Cat is in the third column of the second row. The eye positions in [pendant.ts](../view/pendant.ts) align each casting with its chain. The same module draws the antlered skull for Hoogerheide directly on the canvas.
 
 ## Alley Cat murals
 

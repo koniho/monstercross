@@ -162,7 +162,7 @@ export function bogReleaseWindow(course: Course, r: Rider) {
   return course.bogs.some(({ end }) => here >= end - 4 - margin && here <= end + 1.5 + margin)
 }
 
-// Fast wheels stay on top of the packed shoreline. Once they sink,
+// Fast wheels stay on top of the packed practice sand. Once they sink,
 // pedalling alone cannot recover the lost momentum in a few metres.
 export function sandMomentum(r: Rider) {
   return smooth((r.speed - (9.3 - r.skills * 0.22)) / 1.35)
@@ -297,7 +297,7 @@ function controls(p: Physics, r: Rider, input: Controls) {
     return
   }
   // Pedal through the lift. On the way back down the wheels touch last.
-  if (course.beach && r.surface === 'sand' && !input.pedal && onWheels(r) && !r.jump && r.speed > 0) {
+  if (course.field && r.surface === 'sand' && !input.pedal && onWheels(r) && !r.jump && r.speed > 0) {
     crash(p, r)
     return
   }
@@ -547,7 +547,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const soft = surface === 'mud' || surface === 'sand' || surface === 'snow'
   const affinity = spec.specialty === surface
   const dunes = sand && p.weather === 'Wind'
-  const beach = sand && !!course.beach
+  const trainingSand = sand && course.field
   const gust = dunes ? course.gust(r.position, p.time) : 0
   const alley = course.alley ? course.shortcut(street) : undefined
   const tunnelOil =
@@ -576,8 +576,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       roll += groove * 0.19
       grip += groove * 0.2
     } else if (sand) {
-      if (!beach) roll += packed * 0.09
-      if (!dunes && !beach) grip += packed * 0.2
+      if (!trainingSand) roll += packed * 0.09
+      if (!dunes && !trainingSand) grip += packed * 0.2
     } else if (surface === 'snow' || surface === 'grass') {
       const wear = p.wear[wearIndex]
       p.wear[wearIndex] = Math.min(1, wear + dt * r.speed * 0.086)
@@ -593,9 +593,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       roll += packed * 0.32 - 0.12 + tail * (tail < 0 ? 0.12 - packed * 0.08 : 0.17)
       grip += packed * 0.32
     }
-    if (beach) {
-      // Even the damp strip yields under a fat tyre. Keep the grip,
-      // but take speed off every lap, including after the line wears in.
+    if (trainingSand) {
+      // Tyre tracks improve grip in the practice pit, but the sand still costs speed.
       roll *= 0.9
       grip += packed * 0.29
     }
@@ -771,7 +770,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.balance = 0
     r.powering = false
   }
-  if (beach && !running && !r.jump) {
+  if (trainingSand && !running && !r.jump) {
     const plow = 6.6 + 0.16 * wheels + 0.12 * sandSkill + (r.sprint ? 0.65 : 0) + (r.boost ? 3.2 : 0)
     target = mix(plow, target, packed * sandMomentum(r))
   }
@@ -780,7 +779,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // metres of momentum, never a bike-speed run up the whole flight.
     target = stairs
       ? 7.6 + fitness * 0.22
-      : beach
+      : trainingSand
         ? 9.7 + fitness * 0.24
         : bog
           ? 12.35 + fitness * 0.32
@@ -801,10 +800,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     target /= 1 + uphill * (resistance + slip)
   }
   // Coast through the dismount and the swing back into the saddle.
-  if (course.beach && (!course.field || beach) && (r.carryTimer || (!r.carry && r.onFoot))) {
-    const at = course.local(r.position)
-    if (at > course.beach.start - 5 && at < course.beach.end + 5) target = Math.min(target, speed)
-  }
+  if (trainingSand && (r.carryTimer || (!r.carry && r.onFoot))) target = Math.min(target, speed)
   if (r.stepsRun && surface !== 'wood' && (!r.carry || !course.runUpAt(r.position, 0, releaseGrace(r) + 0.5)))
     r.stepsRun = 0
   if (r.crash) target = 0

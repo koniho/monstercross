@@ -29,6 +29,8 @@
   "{count} points in {category} to unlock": "Consigue {count} puntos en {category} para desbloquear esta categoría",
   "{stage} locked.": "La etapa {stage} está bloqueada.",
   "{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.": "{stage} en sentido {direction}, {mode}. {length} metros por vuelta. La cima está a {height} metros sobre la salida.",
+  "All stages run in reverse.": "Todas las etapas se corren en sentido inverso.",
+  "All stages run in the standard direction.": "Todas las etapas se corren en sentido normal.",
   "Confirm for the bike shop.": "Confirma para ir a la tienda de bicis.",
   "Cancel selected.": "Has elegido Cancelar.",
   "Photo {n} of {count}. {course}, lap {lap}. {date}.": "Foto {n} de {count}. {course}, vuelta {lap}. {date}.",

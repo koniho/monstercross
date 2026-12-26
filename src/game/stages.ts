@@ -48,11 +48,11 @@ export const stages = [
     tip: 'Turn on packed snow. Glide on ice.',
   },
   {
-    name: 'Montrose Cross',
-    region: 'Chicago',
-    weather: 'Overcast',
-    color: aqua,
-    tip: 'Sprint in loose sand. Carry if slow.',
+    name: 'Hoogerheide',
+    region: 'Noord-Brabant',
+    weather: 'Winter Sun',
+    color: '#ff7629',
+    tip: 'Brake for the big tree. Run all 36 steps.',
   },
   {
     name: 'CrossVegas',
@@ -60,13 +60,6 @@ export const stages = [
     weather: 'Night',
     color: rose,
     tip: 'Run High Roller. Brake for the $77 triple.',
-  },
-  {
-    name: 'Hoogerheide',
-    region: 'Noord-Brabant',
-    weather: 'Winter Sun',
-    color: '#ff7629',
-    tip: 'Brake for the big tree. Run all 36 steps.',
   },
 ] as const
 export type Weather = (typeof stages)[number]['weather']
@@ -104,7 +97,6 @@ export interface Layout {
     stepCount?: number
     fullStairs?: boolean
   }
-  beach?: [number, number]
   sandBarn?: [number, number]
   grove?: [number, number, number]
   bends?: number[]
@@ -543,157 +535,6 @@ export const layouts: (Layout | undefined)[] = [
     flyovers: [{ name: 'Ski Jump', node: 7, offset: -8, height: 8.9, climb: 17, table: 7, descent: 16 }],
   },
   {
-    // The paved start funnels onto the grass. Swing around Cricket Hill,
-    // cross the beach along the lake and wind back through the tent rows.
-    nodes: [
-      [0, 26, 0, 6.7],
-      [11, 26, 0, 6.7],
-      [18, 26, 0, 6.7],
-      [25, 23, 0.75, 4.8],
-      [29, 13, 0.35, 5.2],
-      [37, 11, 0, 5.15],
-      [43, 20, 2.55, 4.37],
-      [53, 25.9, 5.7, 3.95],
-      [59, 17, 8.15, 4.17],
-      [66, 5, 10, 4.8],
-      [59, -5, 8, 4.32],
-      [46, -10, 5.6, 3.9],
-      [48, -20, 3.65, 4.16],
-      [50, -28, 1.45, 3.96],
-      [42, -33, 0, 5.45],
-      // Both directions get 17 metres of grass to line up for the two sand bends.
-      [25, -33, 0, 5.9],
-      [15, -34.6, 0, 6.1],
-      [6, -35.5, 0, 5.35],
-      [-8, -33, 0, 6.5],
-      [-22, -30.5, 0, 5.35],
-      [-31, -31.4, 0, 6.1],
-      [-41, -33, 0, 5.9],
-      [-58, -33, 0, 5.45],
-      [-66, -30, 0, 5.15],
-      [-69, -22, 0, 4.7],
-      [-64, -14, 0, 4.95],
-      [-51, -12, 0, 5.1],
-      [-31, -12, 0, 5.1],
-      [-13, -13, 0, 5.15],
-      [4, -13, 0, 5.6],
-      [16, -8, 0, 4.65],
-      [16, 4, 0, 4.85],
-      [7, 7, 0.9, 5.15],
-      [-6, 4, 0, 5.4],
-      [-17, 8, 0.6, 5.21],
-      [-31, 3, 0, 5.15],
-      [-45, 4, 0.75, 4.65],
-      [-51, 12, 0, 5.1],
-      [-45, 21, 0.5, 5.35],
-      [-34, 22, 0.1, 5.05],
-      [-26, 19.8, 0.75, 4.8],
-      [-18, 26, 0, 6.7],
-      [-11, 26, 0, 6.7],
-    ],
-    sectors: [
-      [0, 'cobbles'],
-      [2, 'grass'],
-      [15, 'sand'],
-      [21, 'grass'],
-      [22, 'cobbles'],
-      [26, 'grass'],
-      [29, 'cobbles'],
-      [32, 'grass'],
-      [35, 'cobbles'],
-      [37, 'grass'],
-      [41, 'cobbles'],
-    ],
-    boards: 27,
-    boardOffset: 6,
-    hill: { name: 'Cricket Hill', start: 5, crest: 9, end: 14 },
-    traverses: [[7, 12, 0.36]],
-    beach: [15, 21],
-  },
-  {
-    // The fairground climbs the east berm, drops into the watered chute
-    // and opens onto the fire straight. Two loops share the infield.
-    nodes: [
-      [0, 26, 0, 6.7],
-      [16, 26, 0, 6.7],
-      [31, 26, 0, 5.95],
-      [42, 25, 0.5, 5.25],
-      [54, 21, 2.3, 4.7],
-      [62, 10, 5.1, 4.8],
-      [62, -5, 9.55, 4.45],
-      [53, -15, 14.5, 4.34],
-      [42, -10, 12.75, 4.45],
-      [43, 2, 5.85, 4.95],
-      [34, 10, 1.45, 5.65],
-      [24, 5, 0, 4.65],
-      [22, -9, 0, 4.25],
-      [30, -22, 0.9, 4.55],
-      [26, -33, 0, 5.1],
-      [14, -37, 0, 5.4],
-      [1, -37, 0, 5.4],
-      [-10, -37, 0, 5.4],
-      [-21, -37, 0, 5.4],
-      [-36, -37, 0, 5.4],
-      [-44, -37, 0, 5.15],
-      [-57, -36, 0, 4.72],
-      [-67, -29, 0, 4.4],
-      // The boards sweep around the outside of the western turn.
-      [-60, -23, 0, 4.5],
-      [-52, -18, 0, 4.6],
-      [-45.4, -12.5, 0, 4.65],
-      [-43, -5, 0, 4.65],
-      [-45, 3, 0, 4.65],
-      [-51, 9, 0, 4.65],
-      [-59, 11, 0, 4.6],
-      [-67, 10, 0, 4.4],
-      [-74, 3, 0, 4.25],
-      [-71, -3, 0, 4.25],
-      [-64, -5, 0, 4.52],
-      [-55, -5, 0, 4.55],
-      // Dive under the turn, then run the full-width High Roller steps.
-      [-43, -5, 0, 4.55],
-      [-28, -5, 0, 4.5],
-      [-22, -5, 0, 4.5],
-      [-11, -5, 0, 4.5],
-      [1, -5, 0, 4.6],
-      [9, -10, 0, 4.55],
-      [8, -18, 0, 4.45],
-      [0, -23, 0, 4.6],
-      [-8, -19, 0, 4.5],
-      [-11, -12, 0, 4.45],
-      // Return under the staircase landing and out onto the casino road.
-      [-11, -5, 0, 4.45],
-      [-14, 4, 0, 4.6],
-      [-25, 10, 0, 4.55],
-      [-26, 20, 0, 4.45],
-      [-18, 25, 0, 5.6],
-      [-11, 26, 0, 6.7],
-    ],
-    sectors: [
-      [0, 'cobbles'],
-      [2, 'dirt'],
-      [5, 'grass'],
-      [8, 'mud'],
-      [11, 'cobbles'],
-      [20, 'sand'],
-      [22, 'dirt'],
-      [30, 'cobbles'],
-      [36, 'dirt'],
-      [40, 'grass'],
-      [42, 'water'],
-      [44, 'cobbles'],
-    ],
-    boards: 16,
-    boardOffset: 1.25,
-    boardGaps: [9.75, 9.75],
-    hill: { name: 'Snake Eyes', start: 2, crest: 7, end: 11 },
-    traverses: [[8, 10, 0.26]],
-    flyovers: [
-      { name: 'Velodrome', node: 26, under: 35, height: 8, climb: 19, table: 15, descent: 19, bank: 0.39 },
-      { name: 'High Roller', node: 38, under: 45, height: 7.25, climb: 15, table: 12, descent: 15, fullStairs: true },
-    ],
-  },
-  {
     nodes: [
       // A long Scheldeweg sprint feeds the De Wal bridge.
       [37.5, -25.5, 0, 6.7],
@@ -817,6 +658,89 @@ export const layouts: (Layout | undefined)[] = [
     ],
     flyovers: [{ name: 'De Wal', node: 4, height: 6.6, climb: 14, table: 7, descent: 14 }],
   },
+  {
+    // The fairground climbs the east berm, drops into the watered chute
+    // and opens onto the fire straight. Two loops share the infield.
+    nodes: [
+      [0, 26, 0, 6.7],
+      [16, 26, 0, 6.7],
+      [31, 26, 0, 5.95],
+      [42, 25, 0.5, 5.25],
+      [54, 21, 2.3, 4.7],
+      [62, 10, 5.1, 4.8],
+      [62, -5, 9.55, 4.45],
+      [53, -15, 14.5, 4.34],
+      [42, -10, 12.75, 4.45],
+      [43, 2, 5.85, 4.95],
+      [34, 10, 1.45, 5.65],
+      [24, 5, 0, 4.65],
+      [22, -9, 0, 4.25],
+      [30, -22, 0.9, 4.55],
+      [26, -33, 0, 5.1],
+      [14, -37, 0, 5.4],
+      [1, -37, 0, 5.4],
+      [-10, -37, 0, 5.4],
+      [-21, -37, 0, 5.4],
+      [-36, -37, 0, 5.4],
+      [-44, -37, 0, 5.15],
+      [-57, -36, 0, 4.72],
+      [-67, -29, 0, 4.4],
+      // The boards sweep around the outside of the western turn.
+      [-60, -23, 0, 4.5],
+      [-52, -18, 0, 4.6],
+      [-45.4, -12.5, 0, 4.65],
+      [-43, -5, 0, 4.65],
+      [-45, 3, 0, 4.65],
+      [-51, 9, 0, 4.65],
+      [-59, 11, 0, 4.6],
+      [-67, 10, 0, 4.4],
+      [-74, 3, 0, 4.25],
+      [-71, -3, 0, 4.25],
+      [-64, -5, 0, 4.52],
+      [-55, -5, 0, 4.55],
+      // Dive under the turn, then run the full-width High Roller steps.
+      [-43, -5, 0, 4.55],
+      [-28, -5, 0, 4.5],
+      [-22, -5, 0, 4.5],
+      [-11, -5, 0, 4.5],
+      [1, -5, 0, 4.6],
+      [9, -10, 0, 4.55],
+      [8, -18, 0, 4.45],
+      [0, -23, 0, 4.6],
+      [-8, -19, 0, 4.5],
+      [-11, -12, 0, 4.45],
+      // Return under the staircase landing and out onto the casino road.
+      [-11, -5, 0, 4.45],
+      [-14, 4, 0, 4.6],
+      [-25, 10, 0, 4.55],
+      [-26, 20, 0, 4.45],
+      [-18, 25, 0, 5.6],
+      [-11, 26, 0, 6.7],
+    ],
+    sectors: [
+      [0, 'cobbles'],
+      [2, 'dirt'],
+      [5, 'grass'],
+      [8, 'mud'],
+      [11, 'cobbles'],
+      [20, 'sand'],
+      [22, 'dirt'],
+      [30, 'cobbles'],
+      [36, 'dirt'],
+      [40, 'grass'],
+      [42, 'water'],
+      [44, 'cobbles'],
+    ],
+    boards: 16,
+    boardOffset: 1.25,
+    boardGaps: [9.75, 9.75],
+    hill: { name: 'Snake Eyes', start: 2, crest: 7, end: 11 },
+    traverses: [[8, 10, 0.26]],
+    flyovers: [
+      { name: 'Velodrome', node: 26, under: 35, height: 8, climb: 19, table: 15, descent: 19, bank: 0.39 },
+      { name: 'High Roller', node: 38, under: 45, height: 7.25, climb: 15, table: 12, descent: 15, fullStairs: true },
+    ],
+  },
 ]
 
 // This side race has its own venue, but no slot in the Cup or its unlocks.
@@ -830,7 +754,7 @@ export const alleyCat = {
 
 // Save files, the track renderer and the photo album all use these IDs.
 // Keep them independent of the order of cards and rounds.
-export const montroseStage = 6
+export const hoogerheideStage = 6
 export const alleyStage = stages.length
 export const raceStages = [...stages, alleyCat] as const
 
@@ -927,7 +851,7 @@ export const alleyLandmarks = {
 } as const
 
 // Metres from the physical alley midpoint. Slicks have a lateral offset
-// in metres and dumpsters sit on the inside (+1) or street (-1) wall.
+// in metres. Bins and drink volunteers use the inside (+1) or street (-1) wall.
 export const cityBlocks = [
   {
     node: 3,
@@ -935,6 +859,7 @@ export const cityBlocks = [
     offset: 17,
     halfLane: 2.85,
     hurdle: true,
+    drink: [-13, -1],
     slicks: [],
     dumpsters: [
       [-14, 1],
@@ -947,6 +872,7 @@ export const cityBlocks = [
     offset: 26,
     halfLane: 3.45,
     hurdle: true,
+    drink: [28, 1],
     dumpsters: [[-32, 1]],
     slicks: [
       [-17, 1.1],
@@ -959,6 +885,7 @@ export const cityBlocks = [
     offset: 24,
     halfLane: 3.3,
     hurdle: false,
+    drink: [0, -1],
     dumpsters: [[-24, -1]],
     slicks: [
       [-13, -1],
@@ -971,6 +898,7 @@ export const cityBlocks = [
     offset: 18,
     halfLane: 3.3,
     hurdle: true,
+    drink: [12, -1],
     slicks: [],
     dumpsters: [
       [-17, -1],
@@ -983,11 +911,21 @@ export const cityBlocks = [
     offset: 22,
     halfLane: 2.9,
     hurdle: false,
+    drink: [0, 1],
     dumpsters: [[23, -1]],
     slicks: [
       [-12, 0.9],
       [12, -0.9],
     ],
   },
-  { node: 54, reach: 45, offset: 25, halfLane: 3.4, hurdle: true, slicks: [[19, 1]], dumpsters: [[-22, -1]] },
+  {
+    node: 54,
+    reach: 45,
+    offset: 25,
+    halfLane: 3.4,
+    hurdle: true,
+    drink: [12, -1],
+    slicks: [[19, 1]],
+    dumpsters: [[-22, -1]],
+  },
 ] as const

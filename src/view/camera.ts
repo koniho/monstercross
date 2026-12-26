@@ -27,7 +27,7 @@ type Point = { x: number; y: number; z: number }
 
 // A small, fixed offset per hillside exposes the side of the grade.
 // No camera roll or tracking the bars, including on reverse laps.
-const hillsideAngle = [0.36, -0.31, -0.29, -0.29, -0.46, -0.29, -0.32, 0.28, -0.3, 1.11]
+const hillsideAngle = [0.36, -0.31, -0.29, -0.29, -0.46, -0.29, -0.3, 0.28, 1.11]
 const streetPitch = 0.49
 const velodromeLead = 28 // Metres to start the sweep before the wood.
 const phoneHeight = 16 // Metres across the short edge at the closest zoom.
@@ -176,13 +176,6 @@ function remountCue(race: Race) {
     const crest = ahead(race, climb.crest)
     cue = Math.max(cue, smooth((41 - crest) / 23) * smooth((crest + 23) / 17))
     if (crest <= 6 && crest >= -3) hold = true
-  }
-  if (course.beach) {
-    // Approach at speed, then hold the framing for the shared exit even
-    // when the rider slows to run or accelerates back onto the grass.
-    const exit = ahead(race, course.beach.end)
-    if (exit <= 5 && exit >= -2.5) hold = true
-    cue = Math.max(cue, smooth((48 - exit) / 24) * smooth((exit + 19) / 15))
   }
   if (course.bogs.length > 1) {
     for (const { end } of course.bogs) {
@@ -493,9 +486,9 @@ export class RaceCamera {
         const front = cutLane.frontView
         const direction = front ? -1 : 1
         const turn = signed((-direction * Math.PI) / 2 - cutLane.yaw - bearing, TAU)
-        // Perspective enlarges a near obstacle. Pull back a little so
-        // approaching bins and planks enter the frame in time to react.
-        const laneHeight = Math.max(front ? 18 : 11.6, 14.2 / aspect)
+        // In the front view the near edge of the frame cuts off the road.
+        // Keep a second of pavement in sight at a 20 m/s sprint.
+        const laneHeight = front ? Math.max(28.5, 17.6 / aspect) : Math.max(11.6, 14.2 / aspect)
         const size = height * (laneHeight / height) ** t
         // Blend the rider's position in screen units. Interpolating
         // world metres directly would shove them off-centre as we zoom.

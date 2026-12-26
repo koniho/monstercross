@@ -1,6 +1,7 @@
 import { clamp, signed, smooth } from './math.ts'
 import { contactLead } from './barriers.ts'
-import type { Surface } from './course.ts'
+import type { Course, Surface } from './course.ts'
+import type { Shortcut } from './shortcut.ts'
 import type { Hurdle, Stride } from './stride.ts'
 
 export interface Controls {
@@ -222,6 +223,7 @@ export interface Handup {
   lap: number
   chase: boolean
   courier?: boolean
+  alley?: Shortcut
   taken: number
 }
 // Ten metres is about half a second at race speed. A second or third group
@@ -230,9 +232,36 @@ export const CHASE_GAP = 10
 export const REFILL = 0.55
 export function available(item: Handup, rider: Rider) {
   if (item.lap !== rider.lap || rider.finish || item.cooldown > 0) return false
-  if (item.courier) return !(item.taken & (1 << rider.id))
   if (item.kind === 'drink' && rider.cans >= 5) return false
+  if (item.courier || item.alley) return !(item.taken & (1 << rider.id))
   return item.chase ? rider.chasing && !(item.taken & (1 << rider.id)) : !item.taken
+}
+
+// The avenue bends around the block. Measure approaches to a volunteer
+// inside it in actual alley metres, including when doubling back.
+export function handupApproach(course: Course, item: Handup, r: Rider) {
+  const cut = item.alley
+  if (cut) {
+    if (r.position < cut.start || r.position > cut.end) return
+    const p = course.frame(r.position, r.side)
+    const { along, across } = cut.local(p.x, p.z)
+    if (Math.abs(across) > cut.halfLane || along < 0 || along > cut.length) return
+    const direction = Math.cos(p.yaw + r.yaw - cut.yaw) < 0 ? -1 : 1
+    return {
+      gap: (cut.drink.along - along) * direction,
+      lateral: Math.abs(cut.drink.side - across),
+      side: Math.sign(cut.drink.side) * direction,
+    }
+  }
+  // Cash couriers stay on the avenue, even in the fixed camera view.
+  if (item.courier && Math.abs(r.side) > course.width(r.position)) return
+  const along = item.s + item.lap * course.length - r.position
+  const direction = (course.field || course.alley) && Math.cos(r.yaw) < 0 ? -1 : 1
+  return {
+    gap: course.field ? Math.abs(along) : along * direction,
+    lateral: Math.abs(r.side - item.side),
+    side: Math.sign(item.side) * direction,
+  }
 }
 
 // A hop takes about 0.63 s, with just over half a second above the planks.

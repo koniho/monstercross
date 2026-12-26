@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Matrix4, Mesh, Raycaster, Vector3 } from 'three'
 import { roster } from '../src/game/profile.ts'
-import { stages } from '../src/game/stages.ts'
+import { raceStages } from '../src/game/stages.ts'
 import { Rostrum } from '../src/view/rostrum.ts'
 import { Batch, type XYZ } from '../src/view/batch.ts'
 import { ceremony, clasp, podiumArm, podiumPose } from '../src/view/ceremony.ts'
@@ -66,7 +66,7 @@ test('All combinations of short and tall finishers can lift their joined hands w
 test('All nine podiums have three solid coloured models with raised details and no image maps', () => {
   const stand = new Rostrum()
   const silhouettes = new Set<number>()
-  for (const stage of stages.keys()) {
+  for (const stage of raceStages.keys()) {
     const poses = [0, 1, 2].map((id) => podiumPose(id, id, 2))
     const previous = stand.children.slice()
     let disposed = 0
@@ -101,5 +101,5 @@ test('All nine podiums have three solid coloured models with raised details and 
     stand.draw(stage, poses)
     assert.ok(stand.children.every((child, i) => stable[i] === child))
   }
-  assert.equal(silhouettes.size, stages.length)
+  assert.equal(silhouettes.size, raceStages.length)
 })

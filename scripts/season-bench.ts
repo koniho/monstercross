@@ -79,7 +79,7 @@ for (const [category, name] of categories.entries()) {
           !releaseWindow(course, r) &&
           (!!course.runUpAt(s, Math.max(4.5, r.speed * (carryTime(r) + 0.13))) ||
             (!!mud && s < mud.end - 2) ||
-            (sand && (course.beach !== undefined || r.exhausted || r.carry)))
+            (sand && (r.exhausted || r.carry)))
         keys.sprint =
           !keys.brake &&
           !keys.carry &&

@@ -8,7 +8,7 @@ import { preview } from '../src/game/preview.ts'
 import { freshProfile } from '../src/game/profile.ts'
 import { Race } from '../src/game/race.ts'
 import { newRider, neutral, STEP } from '../src/game/rider.ts'
-import { brabantPoint, stages } from '../src/game/stages.ts'
+import { brabantPoint, hoogerheideStage, stages } from '../src/game/stages.ts'
 import { bridgeOpacity } from '../src/view/flyover.ts'
 import { steer } from './steering.ts'
 
@@ -19,7 +19,7 @@ test('The picker shows the same lap length, peaks and climbs as the forward or r
   for (const c of tracks) {
     const { peak, profile, lapMetres } = preview(c.stage)
     assert.equal(lapMetres, Math.round(c.length))
-    assert.equal(peak, [8, 32, 30, 12, 14.2, 23, 10, 14.5, 14.4][c.stage])
+    assert.equal(peak, [8, 32, 30, 12, 14.2, 23, 14.4, 14.5][c.stage])
     let top = 0
     for (let s = 0; s < c.length; s += 0.1) top = Math.max(top, c.height(s))
     near(peak, top - c.height(0), 0.051)
@@ -99,7 +99,7 @@ test('Jingle Cross keeps three hill passes, the low mud line and the sand barn i
 
 test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 36 steps both ways', () => {
   for (const reverse of [false, true]) {
-    const c = new Course(false, 8, reverse)
+    const c = new Course(false, hoogerheideStage, reverse)
     const { grove } = c
     assert.ok(grove)
     const tree = c.frame(grove.tree, reverse ? -7.92 : 7.92)
@@ -139,7 +139,7 @@ test('Hoogerheide winds through five gaps around the Twelve Apostles and climbs 
 })
 
 test('Hoogerheide adds distance around the pits, through the woods and on the ridge as well as in the mud', () => {
-  const c = new Course(false, 8)
+  const c = new Course(false, hoogerheideStage)
   assert.ok(c.grove && c.hill)
   near(c.length, 655, 3)
   assert.ok(c.grove.start > 135)
@@ -162,7 +162,7 @@ test('Hoogerheide adds distance around the pits, through the woods and on the ri
 
 test('The first bend below the Hoogerheide stairs falls toward the muddy outside in both directions', () => {
   for (const reverse of [false, true]) {
-    const c = new Course(false, 8, reverse)
+    const c = new Course(false, hoogerheideStage, reverse)
     const run = c.runUps.find((r) => r.name === 'Stairway to Heaven')!
     const down = c.descents.find((d) => d.name === run.name)!
     for (let s = run.foot; s <= down.foot; s += 0.25) near(c.camber(s), 0)
@@ -221,8 +221,8 @@ test('CrossVegas banks the outside rail and keeps the full velodrome rideable bo
 test('Full-width stair climbs cover both lanes. Split flights keep the right ramp', () => {
   assert.equal(new Course(true).runUps.length, 0)
   for (const c of tracks) {
-    assert.equal(c.flyovers.length, [2, 1, 2, 1, 2, 1, 0, 2, 1][c.stage])
-    assert.equal(c.runUps.length, [2, 2, 2, 2, c.reverse ? 2 : 3, 2, 0, 1, 2][c.stage])
+    assert.equal(c.flyovers.length, [2, 1, 2, 1, 2, 1, 1, 2][c.stage])
+    assert.equal(c.runUps.length, [2, 2, 2, 2, c.reverse ? 2 : 3, 2, 2, 1][c.stage])
     for (const run of c.runUps) {
       const middle = (run.foot + run.crest) / 2
       assert.ok(run.crest - run.foot >= 10)

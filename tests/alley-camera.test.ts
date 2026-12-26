@@ -95,6 +95,39 @@ test('The lens stays on the alley axis even when the rider swerves, hops or spin
   }
 })
 
+test('The front camera shows a second of road at sprint speed, including both edges of the lane', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    const race = new Race(course, freshProfile(), 719)
+    const r = race.player
+    for (const cut of course.cuts) {
+      if (!cut.frontView) continue
+      Object.assign(r, {
+        position: (cut.start + cut.end) / 2,
+        side: cut.sign * cut.offset,
+        speed: 20,
+        launched: true,
+      })
+      const here = course.frame(r.position, r.side)
+      for (const [w, h, touch] of [
+        [1280, 720, false],
+        [844, 390, true],
+        [390, 844, true],
+      ] as const) {
+        const view = new RaceCamera().update(race, w / h, touch, true, 1 / 60, true)
+        near(view.alleyBlend!, 1)
+        for (const edge of [-cut.halfLane, cut.halfLane]) {
+          const ground = cut.world(cut.length / 2 + r.speed, edge)
+          const p = screenOffset(view, here, { ...ground, y: here.y })
+          // Leave the bottom strip for stamina and the sides for thumbs.
+          assert.ok(Math.abs(p.x) < ((view.height * w) / h) * 0.38)
+          assert.ok(p.y > 0 && p.y < view.height * 0.43)
+        }
+      }
+    }
+  }
+})
+
 test('Each shortcut gets one fixed view, with the junction back in street view before the turn', () => {
   for (const reverse of [false, true]) {
     const course = new Course(false, 'alley', reverse)

@@ -10,7 +10,7 @@ Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics
 
 [See Bonk roast Trackstand](docs/screenshots/line-up.webp) · [View the custom lettering](docs/screenshots/monstercross-cut.webp) · [See the phone layout](docs/screenshots/title-phone.webp)
 
-[See the race photos](#race-photos) · [Play on a phone](#play-on-a-phone) · [Courses and their World Cup inspirations](docs/world-cup.md) · [Ride or run at Montrose Beach](docs/montrose.md) · [Hear 20 seconds from the starting line](docs/crowd.mp3) · [Trackstand](docs/screenshots/trackstand.webp) · [Jett](docs/screenshots/jett.webp) · [Bonk](docs/screenshots/bonk.webp)
+[See the race photos](#race-photos) · [Play on a phone](#play-on-a-phone) · [Courses and their World Cup inspirations](docs/world-cup.md) · [Hear 20 seconds from the starting line](docs/crowd.mp3) · [Trackstand](docs/screenshots/trackstand.webp) · [Jett](docs/screenshots/jett.webp) · [Bonk](docs/screenshots/bonk.webp)
 
 Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Press **J + K** together to use a Crossed Heart. The stamina bars appear during a sprint, a crash, recovery or a refill. Yellow means sprinting, pink means exhausted and teal means recovering. A separate strip counts down an active boost. [See the keyboard layout](docs/screenshots/controls.webp).
 
@@ -24,17 +24,19 @@ The web game loads the selected dub on demand. The [offline edition](#run-it) an
 
 ## Start a season
 
-Every new season runs forward. You start on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 2-3. World Cup runs for four laps. Alley Cat stays a single bonus lap. All eight are in the season from day one. Your finishing place changes your points. Even eighth place takes you to the next round. Locks in **Stages** only apply there. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight. Montrose Cross stays in **Stages** for standalone races.
+Every new season runs forward. You start on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 2-3. World Cup runs for four laps. Alley Cat stays a single bonus lap. All eight are in the season from day one. Your finishing place changes your points. Even eighth place takes you to the next round. Locks in **Stages** only apply there. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight.
 
 Your last chance to buy upgrades is after Hoogerheide. CrossVegas decides the standings. Choose **Celebrate** on its podium to go straight to the reunion. All eight riders pass around photos from the season, starting with the shots you kept. Win the World Cup and they throw a medal party first. The top three jump on the podium with gold, silver and bronze, the champion bites the gold, and their friends spray Crossed Heart over the toasts. When you leave, [NEEKO invites you to the Alley Cat](docs/screenshots/neeko.webp). If you leave the invitation with **Esc**, **Resume Season** brings you back to it.
 
 Press **J** or **K**, tap **I’m in!** or use **A** to accept. This final, unscored lap takes you over two Chicago River bridges and around the park fountain. Pass five slow buses and watch for yellow paw signs at five crossings. Two more dogs run around the fountain. They change pace and try to cut across the leader’s line. Dodge or hop over them. A collision sends you over the bars while the dog keeps running. Under the city, follow Lower Wacker along the river and steer around the bins and oil. After the tunnel, watch five parked cars for a blinking light and a warning diamond. You have just over half a second to swerve or brake before the door swings out.
 
-The 3.07 km street circuit has 38 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit to a shortcut, the camera eases into line with the alley. On touchscreens, push up when you see the rider’s back. In the two alleys where you face the rider, push down to keep going. Watch for yellow chevrons as you turn back onto the street.
+The 3.07 km street circuit has 38 square corners. Six brick alleys cut up to 264 metres off the route. Once you commit to a shortcut, the camera eases into line with the alley. On touchscreens, push up when you see the rider’s back. In the two alleys where you face the rider, the camera pulls back to show more of the road ahead. Push down to keep going. Watch for yellow chevrons as you turn back onto the street.
 
 Hop the rails and follow the painted arrows around the steel dumpsters. The bins stop even a full hop. Ride through a rainbow oil slick and you keep your speed, but the tyres slide wide on the next turn. The yellow **OIL!** badge stays under the timer until the skid starts. Brake before turning for a shorter slide, or countersteer to catch it.
 
-You can double back in Alley Cat. Steer through a U-turn and pedal with the usual controls. The camera pulls back to the street view as you retrace your route. You can pick up a missed cash drop once, then turn around and continue the race. Only forward crossings count toward the finish.
+Each shortcut has a **Crossed Heart** handup. Ride close to the volunteer with the heart icon to grab a can. Each rider can collect one can per alley and carry up to five. The **Drops** counter tracks the four cash couriers on the streets.
+
+You can double back in Alley Cat. Steer through a U-turn and pedal with the usual controls. The camera pulls back to the street view as you retrace your route. You can pick up a missed can or cash drop once, then turn around and continue the race. Only forward crossings count toward the finish.
 
 With Reduce Motion on, the camera keeps a steady three-quarter view through the alleys. Four couriers each have a $75 cash drop. Your final race sheet shows how much cash you picked up. The next season starts with an empty wallet. This unsanctioned lap awards no points and stays out of the head-to-head stats.
 
@@ -63,7 +65,7 @@ On a debug phone, tap **?** on the title screen, then **Dev panel**. On a keyboa
 | --- | --- | --- |
 | My save | Earned | Earned by each rider |
 | Lock extras | First two | Cat 4-5 |
-| Unlock all | All ten, including Alley Cat | All three, including World Cup |
+| Unlock all | All nine, including Alley Cat | All three, including World Cup |
 
 Under **Practice lap**, choose **Ride Alley Cat** in the **Forward** or **Reverse** direction. Both buttons start an unranked lap on a stock bike in any access mode. Your season checkpoint stays intact.
 
@@ -129,13 +131,13 @@ The [Home Screen version](public/manifest.webmanifest) requests landscape and la
 
 [Turn the phone sideways](docs/screenshots/rotate-phone.webp) or tap **Play in landscape** if available. If it stays upright, turn off **Portrait Orientation Lock** in Control Center on iPhone or turn on **Auto-rotate** in Quick Settings on Android. Tap **Start!** on the flyer and tap again to skip the intro. Choose a courier, tap **Choose a stage**, then select a map and **Start race** or **Train**. Turning upright during a ride clears the controls and pauses the race. Turn back and tap **Resume** when you’re ready. The camera follows your bike and looks into the next bend. The view widens before paired barriers.
 
-Hold **Pedal** to ride straight. The first touch sets the center. Drag toward the direction you want to ride on the screen. Dragging down steers toward the bottom edge. Lift your thumb to coast. The pedals stay put while the wheels roll. In the sand at Montrose, keep pedaling until the bike is on your shoulder.
+Hold **Pedal** to ride straight. The first touch sets the center. Drag toward the direction you want to ride on the screen. Dragging down steers toward the bottom edge. Lift your thumb to coast. The pedals stay put while the wheels roll.
 
 At a stop, including on the starting grid, your rider puts one foot down. Drag sideways to shoulder the bike and turn. Keep pointing where you want to go to ride away.
 
 The three buttons on the right run from top to bottom.
 
-- **Carry** — Hold to run through sand or mud, up steps or over barriers. Dismounting above normal pedaling speed sends you sliding and costs 30% of your remaining stamina. Your speed and the surface determine how far you slide. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater. At Montrose, the yellow stripe marks the return to firm grass.
+- **Carry** — Hold to run through sand or mud, up steps or over barriers. Dismounting above normal pedaling speed sends you sliding and costs 30% of your remaining stamina. Your speed and the surface determine how far you slide. Release to remount. Miss the dismount and you’ll fall as the bike stops, then get up running. For a clean climb, hold **Carry** until you reach the yellow steps. Release on yellow for a flying remount on the stairs or in Blackwater.
 - **Hop** — Tap to hop, hold to sprint or swipe up to boost. The label changes to **Sprint** while sprinting. To hop out of a sprint, release and tap again. Each boost uses one Crossed Heart. The can icon and count disappear when you run out.
 - **Brake** — Hold to slow down. You can keep steering with your left thumb.
 
@@ -199,7 +201,7 @@ After deployment, run `npm run test:pages -- --live` to check the public URL. Th
 
 ## Race photos
 
-Watch for a photographer in a yellow bib at the double planks, the switchbacks or the lakeside sand. Each course has two shooting spots. One photographer works both sides of the tape, waits for a gap in all eight riders and runs to the other spot. A small flash and shutter click mark the shot. Traffic and your pace determine how many pictures you get. With Reduce Motion on, the flash and pen animation are off and photos switch instantly.
+Watch for a photographer in a yellow bib at the double planks, the switchbacks or the sand barn. Each course has two shooting spots. One photographer works both sides of the tape, waits for a gap in all eight riders and runs to the other spot. A small flash and shutter click mark the shot. Traffic and your pace determine how many pictures you get. With Reduce Motion on, the flash and pen animation are off and photos switch instantly.
 
 ![Palmarès open to three race photos, with Trackstand jumping the Cowbell County boards](docs/screenshots/palmares.jpg)
 
@@ -210,13 +212,13 @@ Watch for a photographer in a yellow bib at the double planks, the switchbacks o
 - **Read your journal** beneath each print. The game picks one of [100 handwritten lines](docs/journal.md) based on your finish in that race. Second place might get “Beat six. Forgot one.” Your line stays the same while you flip through the album. Reopen Palmarès for a fresh one. Older photos with no recorded place get a neutral line.
 - **Download** the selected print as a 920 × 1078 PNG with **Enter**. **Esc** goes back. The album lives in this browser on this site. If the browser blocks storage or runs out of space, download the photo before closing or reloading the tab.
 
-[Three examples](docs/prints/ballpoint.jpg) · [Sand, snow and Chicago](docs/prints/three.jpg) · [Cowbell County](docs/prints/cowbell-county.png) · [Citadel Grind](docs/prints/citadel-grind.png) · [Retired Costa Blanca print](docs/prints/costa-blanca.png) · [Dune Patrol](docs/prints/dune-patrol.png) · [Try the handwriting](src/art/fonts/ballpoint.html) · [Download both fonts and the sample](docs/prints/MonsterCrossBallpoint.zip)
+[Three examples](docs/prints/ballpoint.jpg) · [Cowbell County](docs/prints/cowbell-county.png) · [Citadel Grind](docs/prints/citadel-grind.png) · [Retired Costa Blanca print](docs/prints/costa-blanca.png) · [Dune Patrol](docs/prints/dune-patrol.png) · [Try the handwriting](src/art/fonts/ballpoint.html) · [Download both fonts and the sample](docs/prints/MonsterCrossBallpoint.zip)
 
 ## Keep racing
 
 After the finish replay, the top three stand together and raise their joined hands. Each venue has its own [3D podium](docs/screenshots/podiums.webp), from the oak barrels at Cowbell County to the poker chips at CrossVegas. In a season, the next course starts loading once the riders have raised their hands. Only the winner wears the venue’s [pendant](src/art/podium/pendants.webp). The final Cup podium goes to the top three in the overall standings. The results sheet shows all eight riders and your earnings.
 
-In **Stages**, every race takes you back to the map with the course and direction you just rode selected. Confirm for a rematch or pick another open course. Spend your prize money in the **Bike shop**, then choose **Next race** to ride the course you picked. In a season, the first seven podiums lead to the shop. The CrossVegas podium leads straight to the celebration. **Season results** opens after Alley Cat.
+In **Stages**, every race takes you back to the map with the course you just rode selected. Confirm for a rematch or pick another open course. Spend your prize money in the **Bike shop**, then choose **Next race** to ride the course you picked. In a season, the first seven podiums lead to the shop. The CrossVegas podium leads straight to the celebration. **Season results** opens after Alley Cat.
 
 Results stay up for eight seconds. Tap the yellow button, press **K** or use **Y** or **A** to move on sooner. Browse or save a photo, open help or switch away and the countdown stops.
 
@@ -224,9 +226,9 @@ In the shop, tap a part to buy it. With a keyboard, choose a part and press **J*
 
 In **Stages**, Training, Cowbell County and Citadel Grind are open on a fresh save. Your first top-three finish at each venue unlocks one more course. Forward and reverse count together. For example, a podium at either starting venue opens Jingle Cross. Season results leave these locks alone. If your next Cup race is locked, pick an open course without a checkmark and finish in the top three. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
 
-The Cup pays out at Frostbite Pass. Montrose Cross, Hoogerheide, CrossVegas and Alley Cat follow for cash and records. They open after five, six, seven and eight distinct podiums respectively. The next Cup starts at Cowbell County.
+The Cup pays out at Frostbite Pass. After that, you can race for cash and records. Five different podium finishes unlock Hoogerheide, six unlock CrossVegas and seven unlock Alley Cat. The next Cup starts at Cowbell County.
 
-Finish a season, including its bonus Alley Cat lap, to unlock **Reverse** in **Stages** for every rider. Any placing counts. Until then, every Cup runs forward. Once you’ve unlocked Reverse, finishing the standalone Alley Cat race flips the direction for the next Cup. The next stop and direction survive a reload with browser storage enabled.
+Finish a season, including its bonus Alley Cat lap, to unlock **Reverse Route** in **Stages** for every rider. Any placing counts. Until then, every Cup runs forward. Once both routes are available, finishing the Cup’s scheduled Alley Cat lap flips the whole grid for the next Cup. The next stop and direction survive a reload with browser storage enabled.
 
 ### How the pack responds
 
@@ -260,13 +262,15 @@ After the sand, stay on the bike for the 21° wooden bank. Follow the red line a
 
 ## Pick a stage
 
-[Ride the highest climb](https://koniho.github.io/monstercross/?stage=citadel-grind). Stage links open the rider picker in single-race mode using the saved direction for that venue. After the race you return to the map with your saved Cup intact. Choose the next Cup stage from the map to resume scoring.
+[Ride the highest climb](https://koniho.github.io/monstercross/?stage=citadel-grind). Stage links open the rider picker in single-race mode using your saved Stages direction. After the race you return to the map with your saved Cup intact. Choose the next Cup stage from the map to resume scoring.
 
-On the rider screen, tap **Stages** or press **T**. Select a map. Once you’ve completed a season, tap **Reverse** or press **Tab** to change direction. The arrows on the map show the route. On [phones](docs/screenshots/circuit-phone.webp) and desktop, read the elevation profile from left to right. The number beside it gives the height of the peak above the starting grid. Switching direction flips the profile. Confirm to save the direction for that stage.
+On the rider screen, tap **Stages** or press **T**. Above the maps, **All Stages** lets you choose **Standard Route** or **Reverse Route**. Press **Tab** or controller **X** to switch. Your choice is saved immediately and applies to every race on the grid. Training and new seasons stay unchanged.
 
-![Training and the ten race maps on the stage selection screen](docs/screenshots/circuit.webp)
+On [phones](docs/screenshots/circuit-phone.webp) and desktop, the arrows show which way you’ll race. Read each elevation profile from left to right. The number beside it gives the height of the peak above the starting grid. Switching direction flips the arrows and profiles together.
 
-**Stages** has its own Cup, bike, cash and records. You can race here while a season is paused and resume that season where you left off. The eight numbered cards follow the season order. Training and Montrose sit on the left, with Alley Cat on the right.
+![Training and the nine race maps on the stage selection screen](docs/screenshots/circuit.webp)
+
+**Stages** has its own Cup, bike, cash and records. You can race here while a season is paused and resume that season where you left off. The two rows run from Training through the eight numbered season rounds to Alley Cat. Use left and right to follow the race order, or up and down to switch rows.
 
 Race the current [Cup stage](docs/world-cup.md) to score Cup points. Other races pay cash and save times without changing the standings. Each direction has its own records. A checkmark means you’ve already placed in the top three there.
 
@@ -280,7 +284,6 @@ Race the current [Cup stage](docs/world-cup.md) to score Cup points. Other races
 | [Frostbite Pass](https://koniho.github.io/monstercross/?stage=frostbite-pass) | 23 m | Launch off the [Ski Jump](docs/screenshots/ski-jump.webp) and hold the 95 cm grip strip in the [packed snow](docs/screenshots/snow-line.webp) down [Blue Run](docs/screenshots/blue-run.webp). |
 | [Hoogerheide](https://koniho.github.io/monstercross/?stage=hoogerheide) | 14.4 m | Brake for the [Twelve Apostles tree](docs/screenshots/hoogerheide.webp), thread the [muddy S bends](docs/screenshots/hoogerheide-mud.webp) and take the high line [below the stairs](docs/screenshots/hoogerheide-descent.webp). |
 | [CrossVegas](#crossvegas) | 14.5 m | Find the gold-edged line, brake for the [flaming triple](#crossvegas) and ride the [banked Velodrome](docs/screenshots/crossvegas.webp) before running up [High Roller](docs/screenshots/high-roller.webp). |
-| [Montrose Cross](https://koniho.github.io/monstercross/?stage=montrose-cross) | 10 m | Stay high on [Cricket Hill](docs/screenshots/cricket-hill.webp). Sprint or carry until riders cut [tracks in the sand](docs/screenshots/montrose-beach.webp). Coasting means a fall. Hold **K** or **Carry** to run if you lose speed. Release on yellow. |
 | [Alley Cat](#start-a-season) | 2.6 m | Race one 3.07 km lap through Chicago. Take the alleys to cut corners, dodge the dumpsters and brake before the oil slicks. |
 
 The [course benchmark](docs/stage-scores.md) scores every route against a fixed 6/10 reference for Cowbell County. It estimates how much the course rewards your choices. The scores come from simulated riders.
@@ -313,7 +316,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **Loose sand.** Every pit starts fresh. Sprint or shoulder the bike. After about two seconds of ordinary riding in loose sand, the front wheel digs in and you fall. Watch for darker grooves where tires have packed the sand. You can pedal along those tracks without sprinting. Carrying the bike leaves the sand loose.
 
-**[Montrose sand](docs/montrose.md).** The beach stretches for 67 metres. If you’re first into fresh sand, start lifting the bike before your sprint runs out. Hold **K** or **Carry** and keep pedaling until the bike is on your shoulder. Coasting on the beach or in the Training pit tips you over immediately, even in a groove. Hold **K** during a fall to get up running. Release on the yellow stripe and pedal away. After a pause on the sand, the field waits for you to pedal or carry.
+**Training sand pit.** Keep pedaling until the bike is on your shoulder. Coasting here tips you over immediately, even in a groove. Hold **K** or **Carry** during a fall to get up running. If you pause in the pit, the drill waits for you to pedal or carry.
 
 **Muddy corners.** Mud slows your pedaling and limits how much you gain from sprinting. Brake before the bend and ease into the turn. A sharp turn at speed can send you skidding wide, especially in rain. Watch for the spray behind your tires. Grip returns over 1.25 seconds after you leave the mud. Riding through water rinses the tires immediately.
 
@@ -401,7 +404,7 @@ The [shop tests](tests/stages.test.ts) change one purchase at a time. Speeds are
 
 **Fitness** also helps you run up steps and through bogs and beach sand. At level five, one full sprint lasts about 4.6 seconds, up from 3.3.
 
-**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. In the [Montrose test](tests/skills.test.ts), the same fast approach took 6.33 seconds through the runout on a stock bike and 5.90 seconds with max Skills. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
+**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
 
 You start each race with one free can of [Crossed Heart](docs/screenshots/boost.webp). Buy up to three [extra cans](docs/screenshots/crossed-heart.webp) for $45 each. Each gives a 1.38-second boost on the bike or on foot. You can hold five with handups. The extras expire at the end of the race.
 
@@ -425,8 +428,6 @@ node scripts/steering-bench.ts --compare
 npm run test:audio
 npm run test:photos
 npm run test:cup
-npm run test:montrose
-npm run test:montrose -- --reverse
 npm run test:vegas
 npm run test:stages
 node scripts/stage-bench.ts --cup
@@ -438,8 +439,8 @@ npm run test:pages
 The unit tests and stage benchmark use Node's TypeScript support. The browser checks launch an isolated desktop Chrome through Playwright. Set `CHROME_PATH` to a Chromium executable if Chrome isn't installed. Browser tests use temporary local servers or open the offline build. Screenshots go to `playtest/`. On machines without an audio output, set `MCX_SILENT_OUTPUT=1` for the audio, browser and offline tests. Chromium still renders the audio for measurement.
 
 - [HUD tests](tests/meters.test.ts) cover sprint, exhaustion, recovery and overlapping boosts. The desktop and phone tests check that the speed readout stays off in races and Training.
-- [Barrier tests](tests/barriers.test.ts) check front tire contact, falls, recovery, launch and landing sounds. They compare seven takeoff timings at sprint speed and under braking on all 18 routes, then check a separate running jump and landing over each plank. They also compare each airborne position against the takeoff velocity while the player steers, brakes or boosts.
-- [Photo tests](tests/photos.test.ts) drive all 18 routes and put each rider in the photographer’s path. `test:photos` also checks the WebGL shots, flash, pen strokes, one saved frame per race, page turns, touch controls, PNG export, reload and storage fallback. [Journal tests](tests/journal.test.ts) cover all 100 lines, the handwritten alphabet, repeat visits and older photos.
+- [Barrier tests](tests/barriers.test.ts) check front tire contact, falls, recovery, launch and landing sounds. They compare seven takeoff timings at sprint speed and under braking on all 16 routes, then check a separate running jump and landing over each plank. They also compare each airborne position against the takeoff velocity while the player steers, brakes or boosts.
+- [Photo tests](tests/photos.test.ts) drive all 16 routes and put each rider in the photographer’s path. `test:photos` also checks the WebGL shots, flash, pen strokes, one saved frame per race, page turns, touch controls, PNG export, reload and storage fallback. [Journal tests](tests/journal.test.ts) cover all 100 lines, the handwritten alphabet, repeat visits and older photos.
 - [Running tests](tests/stride.test.ts) check each boot from landing to push-off on turns, uneven ground and stair treads. [Downhill tests](tests/downhill.test.ts) compare eight pairs of runs with the same entry speed and steering rules. [Course order tests](tests/sequence.test.ts) cover the full 14-race cycle, reloads, the shop, focus changes and direct links.
 - [Mud tests](tests/mud.test.ts) check tire-only wear, branching routes, AI decisions, fresh starts, grip, and crossing times in dry and rainy conditions.
 - [Elevation tests](tests/elevation.test.ts) compare the picker profiles to the actual lap heights, exercise all 26 stair approaches, and check clearance and visibility at the crossings. [Stair descent tests](tests/descent.test.ts) check that the stairs stay in the same place in reverse and that each tire clears the tread edges. The elevation tests also cover launch, braking, flight and landing in both directions.
@@ -452,7 +453,6 @@ The unit tests and stage benchmark use Node's TypeScript support. The browser ch
 - `test:touch` uses Chrome mobile emulation and multi-touch events. It records vibration requests at the browser boundary. It checks timer taps, canceled and completed edge swipes, saved haptics across reloads, the pause menu, camera framing, analog steering and the Brake button, taps, holds, swipes, cancellation, pause, the upright rotation prompt, and keyboard switching. It rides three laps of Frostbite Pass in reverse, returns to the Cup through the shop and tests the flaming triple with three 100 ms taps.
 - `test:audio` checks automatic playback, the first-gesture fallback, the song clock and the race music loop. It measures both ends of the four outdoor loops, the pre-start crowd and the whistle. It also checks the moving bikes, an opponent's sprint, wind shelter, swamp calls, lake surf, fire, tire sounds on sand and ice, the audio switches and reduced motion. At the reunion it checks the cheers, quiet conversations, city sounds and return to the bike shop song.
 - `test:cup` starts with a completed season, supplies simulated gamepad inputs and advances the regular simulation through six reverse Cup stages, course selection after each podium, purchases, the bonus race and a reload.
-- `test:montrose` races seven rivals on the Chicago course in desktop Chrome. It sprints into fresh sand and dismounts, runs after a slow entry, then rides the groove left by earlier laps. The [timing notes](docs/montrose.md) compare the choices and show lap times for every course.
 - `test:vegas` races in both directions with seven rivals. It checks the $77 prize, a boosted crash at plank two, carrying all three, the photos, results, records and the return to daylight through the shop.
 - `test:stages` measures both directions of every stage and fails if a redesigned route scores below 8/10 or misses a completion check. A second driver reacts five times a second and misses the first jump to test recovery.
 - `node scripts/stage-bench.ts --cup` compares [20 stock-bike Cups and 20 with purchases](docs/stage-scores.md#cup-difficulty). Each result affects the next race.

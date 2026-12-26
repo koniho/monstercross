@@ -47,9 +47,9 @@ function fullRun(book: RecordBook, positions: number[], entry = starter) {
 test('Eight distinct scoring races plus an unranked one-lap delivery sprint in both directions', () => {
   assert.deepEqual(
     schedule.filter((x) => x !== 'alley'),
-    [0, 1, 2, 3, 4, 5, 8, 7],
+    [0, 1, 2, 3, 4, 5, 6, 7],
   )
-  assert.equal(stages[6].name, 'Montrose Cross')
+  assert.equal(stages.length, 8)
   assert.equal(eventAt(6).name, 'Hoogerheide')
   assert.equal(roundAt(6), 'Round 7 / 8')
   assert.equal(eventAt(7).name, 'CrossVegas')
@@ -71,13 +71,20 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
       if (event !== 'alley') continue
       assert.notDeepEqual(preview(event).path, preview(0).path)
       const race = new Race(c, freshProfile(), 719)
-      assert.equal(race.items.length, 4)
+      const drops = race.items.filter((item) => item.courier)
+      const drinks = race.items.filter((item) => item.kind === 'drink')
+      assert.equal(race.courierTotal, 4)
+      assert.equal(drinks.length, 6)
+      assert.equal(race.items.length, drops.length + drinks.length)
       assert.deepEqual(
-        race.items.map((i) => Math.sign(i.side)),
+        drops.map((i) => Math.sign(i.side)),
         [-1, 1, -1, 1],
       )
+      race.player.cans = 5
+      for (const item of drinks) assert.ok(!available(item, race.player))
+      race.player.cans = 0
       for (const item of race.items) {
-        assert.equal(item.kind, 'cash')
+        assert.equal(item.kind, item.courier ? 'cash' : 'drink')
         item.taken = 1 << 1
         assert.ok(available(item, race.player))
         assert.ok(!available(item, race.riders[1]))

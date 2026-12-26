@@ -242,7 +242,7 @@ try {
   await swipe(4, 135, 102, 0, true)
   assert.equal(await page.evaluate(() => game.screen), 'stages')
   await swipe()
-  assert.equal(await page.evaluate(() => game.profile.reverse[1]), false)
+  assert.equal(await page.evaluate(() => game.profile.reverse), false)
   await wait('riders')
   await page.waitForTimeout(450)
   await snap('riders')
@@ -488,7 +488,12 @@ try {
   await wait('stages')
   await tap('selectStage', 5)
   assert.match(await page.locator('#status').textContent(), /Frostbite Pass.*Peak 23 metres/)
-  await tap('direction')
+  await tap('direction', 1)
+  await tap('direction', 1)
+  assert.ok(await page.evaluate(() => game.reversed))
+  await tap('selectStage', 0)
+  assert.ok(await page.evaluate(() => game.reversed))
+  await tap('selectStage', 5)
   await snap('second-stages')
   await tap('confirmStage')
   await wait('race')
@@ -685,14 +690,26 @@ try {
     await start()
     await tap('stages')
     await wait('stages')
+    await until(() => hud.hits.some((hit) => hit.action === 'selectStage'))
+    const cards = await page.evaluate(() =>
+      hud.hits.filter((hit) => hit.action === 'selectStage').map(({ index, x, y, w, h }) => ({ index, x, y, w, h })),
+    )
+    assert.deepEqual(
+      cards.map((c) => c.index),
+      [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8],
+    )
+    assert.equal(new Set(cards.map((c) => c.x)).size, 5)
+    assert.equal(new Set(cards.map((c) => c.y)).size, 2)
+    assert.ok(cards.every((c) => c.w === cards[0].w && c.h === cards[0].h))
     await tap('selectStage', 6)
-    assert.match(await page.locator('#status').textContent(), /Montrose Cross.*single race/)
+    assert.match(await page.locator('#status').textContent(), /Hoogerheide.*single race/)
     await snap('stages-' + width)
     await tap('selectStage', 8)
-    assert.match(await page.locator('#status').textContent(), /Hoogerheide.*single race/)
+    assert.match(await page.locator('#status').textContent(), /Alley Cat.*single race/)
     await tap('selectStage', 7)
     assert.match(await page.locator('#status').textContent(), /CrossVegas.*single race/)
-    await tap('direction')
+    await tap('direction', 0)
+    assert.ok(await page.evaluate(() => !game.reversed))
     await snap('vegas-' + width)
     assert.ok(
       await page.evaluate(() =>

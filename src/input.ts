@@ -361,7 +361,7 @@ export class Input {
         r.carry ||
         boards <= 1.8 ||
         route.runUpAt(r.position, 3.2) ||
-        (route.beach && !active('pedal') && route.surface(r.position, r.side) === 'sand')
+        (route.field && !active('pedal') && route.surface(r.position, r.side) === 'sand')
       )
         k.kind = 'carry'
     }

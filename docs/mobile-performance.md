@@ -11,7 +11,6 @@ Each cell shows average FPS and the 95th percentile frame time. At 60 FPS the ti
 | Vegas Inferno | 60.0 / 16.7 ms | 58.3 / 20 ms |
 | Cowbell County | 60.0 / 16.8 ms | 58.1 / 21 ms |
 | Costa Blanca | 60.0 / 16.7 ms | 58.9 / 20 ms |
-| Montrose Cross | 60.0 / 16.7 ms | 59.0 / 19 ms |
 
 On the same iPhone, a development build averaged 53.0 FPS at 844 × 390. Reducing the 3D buffer to 800 pixels wide and shrinking the HUD buffer yielded 54.4 FPS in shorter 22-second runs. After reusing tire marks and spectator poses, the game kept a 928 × 429 scene and a 1393 × 644 HUD at the lowest setting. The phone had a break between runs, so the measurements include any changes in temperature and system load.
 

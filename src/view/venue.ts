@@ -107,7 +107,7 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
   const step = course.length / count
   const press = photoSpots(course)
   const gate = crossing(course, press)
-  const height = course.beach ? 0.29 : livery ? 0.22 : 0.169
+  const height = livery ? 0.22 : 0.169
   const opening = (s: number, sign: number) => {
     if (course.lower && s >= course.lower.start && s <= course.lower.end) return true
     if (course.city?.crossings.some((site) => Math.abs(site.s - s) < 2.68)) return true
@@ -139,7 +139,7 @@ export function tapeAndObstacles(b: Batch, course: Course, signs: Signs, tape: C
         if (course.alley && opening(((k + 0.5) * step) / 4, sign)) continue
         const a = knots[k],
           d = knots[(k + 1) % knots.length]
-        const stripe = j === 1 && (course.beach || i % 2 === 0)
+        const stripe = j === 1 && i % 2 === 0
         const paint = stripe ? chalk : (livery?.tape ?? blue)
         if (!access) {
           tape.ribbon(a, d, paint, height)
@@ -542,11 +542,6 @@ export function festival(b: Batch, signs: Signs, course: Course, groundAt: (x: n
     tent(b, 11.2, 17.6, flags[0], 0)
     tent(b, 16.7, 17.6, flags[1], 0)
   } else if (!course.alley && !course.grove) {
-    if (course.beach) {
-      for (const [i, x] of [-20, -7, -1, 5, 20].entries())
-        tent(b, x, 40.5, i % 2 ? flags[0] : i === 2 ? ink : chalk, 0.045 * (i - 2))
-      signs.put(tr('PIT CREW'), [-1, 2.1, 43.1], 0, 5.11, 1.08, ink, yellow, -0.67)
-    }
     for (const side of [-1, 1]) {
       const f = course.frame(side * 13)
       tent(b, f.x, 39, flags[side === 1 ? 1 : 0], 0.14 * side)

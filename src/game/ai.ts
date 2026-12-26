@@ -69,6 +69,9 @@ export function rideAI(
   let target = spec.line * 0.73 + clamp(turn * 1.2, -1.4, 1.4) * skill
   target += 0.75 * Math.sin(0.96 * time + r.id * 3.8)
   for (const item of items) {
+    // Shortcut steering below follows the safe line through the bins.
+    // Never chase a can across a wall from the parallel street.
+    if (item.alley) continue
     const gap = course.gap(item.s, s)
     if (gap < 0 || gap > 14 || !available(item, r) || (item.kind === 'cash' && r.id === 1)) continue
     if (Math.abs(item.side - r.side) < 4 || (item.kind === 'drink' && !r.cans)) {
@@ -129,11 +132,7 @@ export function rideAI(
   // sprinting through fresh sand to pass. Run if the effort gives out.
   const sand = course.surface(s) === 'sand'
   const rideSand = spec.specialty === 'sand' || (r.id + r.lap) % 3 !== 0
-  const shoulderSand =
-    sand &&
-    !r.mountQueued &&
-    !r.stepsRun &&
-    (r.carry || r.sandTime > 1.18 || (!!course.beach && r.speed < 10.5 && (!rideSand || r.exhausted)))
+  const shoulderSand = sand && !r.mountQueued && !r.stepsRun && (r.carry || r.sandTime > 1.18)
   if (rideSand && !shoulderSand && course.surface(s + look) === 'sand') {
     const rut = tracks.best(s + look, target)
     if (rut !== undefined) target = rut + spec.line * (1 - skill) * 0.42

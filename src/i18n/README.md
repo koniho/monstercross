@@ -15,6 +15,10 @@ Mika names the control printed on the player’s screen. The carry action dismou
 | Handups | Verpflegung | Avituallamientos | Ravitos | Rifornimenti | Bevoorrading |
 | Drafting call | Windschatten! | ¡A rueda! | Aspiration ! | In scia! | Uit de wind! |
 | Bell lap | Letzte Runde | Última vuelta | Dernier tour | Ultimo giro | Laatste ronde |
+| Standard route | Normalrichtung | Sentido normal | Sens normal | Senso normale | Normale route |
+| Reverse route | Gegenrichtung | Sentido inverso | Sens inverse | Senso inverso | Route andersom |
+
+In Stages, route direction applies to every race map. It means riding the course the other way around. The Dutch buttons use short route labels to keep the distinction readable on phones.
 
 Rider names, venue names, Crossed Heart and physical key symbols stay recognizable. Keep jokes short enough for a rider to say in the original time slot. For example, the spare race bike in Trackstand’s bag is a *muletto* in Italian and a *wisselfiets* in Dutch.
 

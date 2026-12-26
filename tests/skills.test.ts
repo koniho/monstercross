@@ -1,6 +1,5 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { timeBeach } from '../scripts/montrose-bench.ts'
 import { Course } from '../src/game/course.ts'
 import { TrainingField } from '../src/game/field.ts'
 import { bogReleaseWindow, ride } from '../src/game/physics.ts'
@@ -90,22 +89,6 @@ test('Skills give a rider more time to remount after a real run, never a free re
     Object.assign(fall.player, { position: hill.stairCrest - 7, side: -2, crash: STEP })
     for (let i = 0; i < 180 && fall.player.position < hill.stairCrest + 1; i++) ride(fall, fall.player, pedal)
     assert.ok(fall.player.position > hill.stairCrest && !fall.player.carry && !fall.player.perfectMounts)
-  }
-})
-
-test('On both Montrose lines, skill rewards pedalling but deep sand and coasting still punish mistakes', () => {
-  for (const reverse of [true, false]) {
-    const c = new Course(false, 6, reverse)
-    const p = build(5)
-    const quick = timeBeach(c, 16, 'ride', p)
-    assert.ok(quick.total + 0.3 < timeBeach(c, 16, 'ride').total)
-    assert.ok(timeBeach(c, 16, 'run', p).total < timeBeach(c, 16, 'loose', p).total)
-    assert.ok(timeBeach(c, 4, 'run', p).total < timeBeach(c, 4, 'ride', p).total)
-    const race = new Race(c, p, 42)
-    const position = c.beach!.start + 6
-    Object.assign(race.player, { position, side: 1.8, speed: 13 })
-    ride(race, race.player, neutral())
-    assert.ok(race.player.sandFallTime > 0)
   }
 })
 

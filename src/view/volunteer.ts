@@ -1,6 +1,7 @@
 import { smooth } from '../game/math.ts'
+import type { Course } from '../game/course.ts'
 import type { Race } from '../game/race.ts'
-import { available, REFILL, type Handup } from '../game/rider.ts'
+import { available, handupApproach, REFILL, type Handup } from '../game/rider.ts'
 import type { Batch, XYZ } from './batch.ts'
 import { provision } from './handups.ts'
 
@@ -8,8 +9,20 @@ const ink = '#161624',
   skin = '#d68758',
   hiVis = '#ffb41b',
   chalk = '#fff6dc'
-export const railOffset = 0.41
+const railOffset = 0.41
+const palmOffset = 0.218
 export const helperScale = 1.22
+
+// Place both the volunteer and the token on the correct side of the
+// tape. In a shortcut the two rails belong to the alley, not the avenue.
+export function handupFrame(course: Course, item: Handup, reach?: number) {
+  const cut = item.alley
+  const sign = Math.sign(cut ? cut.drink.side : item.side)
+  const offset = reach === undefined ? palmOffset * helperScale : 0
+  const side = sign * ((cut?.halfLane ?? course.width(item.s)) + railOffset - (reach ?? 0) * helperScale)
+  if (cut) return { ...cut.world(cut.drink.along + offset, side), y: 0, yaw: cut.yaw, sign }
+  return { ...course.frame(item.s + offset, side), sign }
+}
 
 // The same reach drives the rail, its marker and the close-up. The free arm
 // braces over the tape as the offering hand goes out. A catch releases it.
@@ -18,9 +31,9 @@ export function offering(race: Race, item: Handup, time: number, motion: boolean
     holder = false
   for (const r of race.riders) {
     if ((race.training && r.id) || !available(item, r)) continue
-    const delta = race.training
-      ? Math.hypot(item.s - r.position, item.side - r.side)
-      : item.s + item.lap * race.course.length - r.position
+    const approachLine = handupApproach(race.course, item, r)
+    if (!approachLine) continue
+    const delta = race.training ? Math.hypot(approachLine.gap, approachLine.lateral) : approachLine.gap
     if (delta < -1.2) continue
     holder = true
     if (delta < 18) approach = Math.max(approach, smooth((18 - delta) / 12))
@@ -35,7 +48,7 @@ export function offering(race: Race, item: Handup, time: number, motion: boolean
 
 export function volunteer(b: Batch, item: Handup, pose: ReturnType<typeof offering>, detail = false) {
   const { reach, holder, y, z } = pose
-  const side = Math.sign(item.side)
+  const side = Math.sign(item.alley?.drink.side ?? item.side)
   const top = item.chase ? '#05d9cf' : hiVis
   const hip = 1.08 - 0.078 * reach
   const lean = 0.13 + 0.53 * reach
@@ -80,7 +93,7 @@ export function volunteer(b: Batch, item: Handup, pose: ReturnType<typeof offeri
   }
   b.pop()
 
-  const palm: XYZ = [side * 0.218, y - 0.037, z - 0.085]
+  const palm: XYZ = [side * palmOffset, y - 0.037, z - 0.085]
   const elbow: XYZ = [side * (0.48 - 0.157 * reach), shoulder - 0.409 + 0.224 * reach, chest + 0.076 + 0.378 * reach]
   const brace: XYZ = [-side * 0.442, 1.101, 0.382]
   const other: XYZ = [-side * 0.467, shoulder - 0.338, chest - 0.21]
@@ -105,7 +118,7 @@ export function volunteer(b: Batch, item: Handup, pose: ReturnType<typeof offeri
     }
   }
   if (holder) {
-    b.push(side * 0.218, y, z, -0.1, side * 1.19, side * -0.13, 1.13)
+    b.push(side * palmOffset, y, z, -0.1, side * 1.19, side * -0.13, 1.13)
     provision(b, item.kind)
     b.pop()
     b.ball(skin, side * 0.3, y + 0.045, z + 0.012, 0.054, 0.081, 0.05)

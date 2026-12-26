@@ -29,6 +29,8 @@
   "{count} points in {category} to unlock": "Haal {count} punten in {category} om dit vrij te spelen",
   "{stage} locked.": "{stage} zit op slot.",
   "{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.": "{stage} {direction}, {mode}. {length} meter per ronde. Hoogste punt op {height} meter boven de start.",
+  "All stages run in reverse.": "Je rijdt alle parcoursen in omgekeerde richting.",
+  "All stages run in the standard direction.": "Je rijdt alle parcoursen in de normale richting.",
   "Confirm for the bike shop.": "Bevestig om naar de fietswinkel te gaan.",
   "Cancel selected.": "Annuleren geselecteerd.",
   "Photo {n} of {count}. {course}, lap {lap}. {date}.": "Foto {n} van {count}. {course}, ronde {lap}. {date}.",

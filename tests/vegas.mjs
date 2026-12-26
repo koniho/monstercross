@@ -189,7 +189,7 @@ async function play(page, url, reverse) {
   assert.deepEqual(result.carries, [0, 1, 2])
   assert.ok(!result.planks.some(([lap]) => lap === 2))
   assert.equal(result.finish, result.record)
-  assert.deepEqual(result.upNext, [9, reverse])
+  assert.deepEqual(result.upNext, [8, reverse])
   assert.equal(result.prints[0], 'Ring of fire')
   assert.ok(result.prints.includes('Snake Eyes'))
   const prints = await page.evaluate(() =>
@@ -213,7 +213,7 @@ async function play(page, url, reverse) {
       !!stage.night,
       stage.peloton.material.customProgramCacheKey().includes(':night:'),
     ]),
-    [9, reverse, 'Clear', false, false],
+    [8, reverse, 'Clear', false, false],
   )
   await snap('daylight')
 }

@@ -11,7 +11,7 @@ import { clamp, randomSource, TAU } from '../game/math.ts'
 import type { Race } from '../game/race.ts'
 import type { Rider, Cue, HandupKind } from '../game/rider.ts'
 import { Batch } from './batch.ts'
-import { helperScale, offering, railOffset, volunteer } from './volunteer.ts'
+import { handupFrame, helperScale, offering, volunteer } from './volunteer.ts'
 import type { Spectator } from './venue.ts'
 import { crowdAt, finishCrowd } from '../game/atmosphere.ts'
 
@@ -105,7 +105,7 @@ export class Effects extends T.Group {
   spectators: Spectator[] = []
   private readonly bounds = new T.Sphere(new T.Vector3(), 5)
 
-  private inView(view: T.Frustum, origin: Frame) {
+  private inView(view: T.Frustum, origin: Pick<Frame, 'x' | 'y' | 'z'>) {
     // Allow for the rail offset, raised arms and a jumping spectator.
     this.bounds.center.set(origin.x, origin.y + 2, origin.z)
     return view.intersectsSphere(this.bounds)
@@ -319,10 +319,9 @@ export class Effects extends T.Group {
     this.flash = race.photographer ? photographer(this.press, race, race.photographer, motion) : undefined
     this.press.end()
     for (const item of race.items) {
-      const side = Math.sign(item.side)
-      const f = race.course.frame(item.s + 0.265, (race.course.width(item.s) + railOffset) * side)
+      const f = handupFrame(race.course, item)
       if (view && !this.inView(view, f)) continue
-      b.push(f.x, f.y, f.z, 0, -f.yaw + (side > 0 ? Math.PI : 0), 0, helperScale)
+      b.push(f.x, f.y, f.z, 0, -f.yaw + (f.sign > 0 ? Math.PI : 0), 0, helperScale)
       volunteer(b, item, offering(race, item, clock, motion))
       b.pop()
     }
@@ -394,7 +393,7 @@ export class Effects extends T.Group {
       if (motion) {
         const drag =
           r.surface === 'sand'
-            ? 1 - r.sandGrip * (course.beach ? sandMomentum(r) : 1) + r.sandTime * 0.45
+            ? 1 - r.sandGrip * (course.field ? sandMomentum(r) : 1) + r.sandTime * 0.45
             : course.inBog(r.position)
               ? 1 - r.balance
               : 0
