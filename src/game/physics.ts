@@ -40,16 +40,20 @@ export interface Physics {
 }
 
 const dt = STEP
+// Technique has twice the influence of the tyres. Filling both rows keeps
+// the same upper limit on how fast the bike can change direction.
+export const corneringLevel = (wheels: number, skills: number) => (wheels + 2 * skills) / 3
+
 // A critically damped bar response. Integrate the spring analytically to
 // keep it stable even when both keys are flicked within a single frame.
 // Reverse quickly through centre, then ease into the new side normally.
-function steerBars(r: Rider, target: number, wheels: number, touch = false) {
+function steerBars(r: Rider, target: number, cornering: number, touch = false) {
   const delta = r.steer - target
   const reverse = r.steer * target < 0
   // A dragging thumb already travels through the intermediate steering
   // values. Shorten the spring's lag without changing maximum turn speed.
   const response = reverse ? 35 : Math.abs(target) < Math.abs(r.steer) ? 27 : 18
-  const rate = response * (touch ? 2 : 1) + wheels * 1.05
+  const rate = response * (touch ? 2 : 1) + cornering * 1.05
   const fade = Math.exp(-rate * dt)
   const travel = (r.steerRate + rate * delta) * dt
   const next = (delta + travel) * fade
@@ -73,13 +77,15 @@ function crash(p: Physics, r: Rider, cause?: 'stairs' | 'plank' | 'dog' | 'door'
   // slides alongside the bike instead of going over a stopped front wheel.
   r.carrySlide = cause === 'carry'
   const obstacle = cause === 'carry' ? undefined : cause
-  const wheels = r.id ? p.difficulty : p.levels[part.wheels]
-  const base = obstacle === 'stairs' ? 0.96 - wheels * 0.045 : 0.76 - wheels * 0.057
+  // The field keeps its class-based recovery. Player equipment never
+  // shortens a fall at the same impact speed.
+  const rivalLevel = r.id ? p.difficulty : 0
+  const base = obstacle === 'stairs' ? 0.96 - rivalLevel * 0.045 : 0.76 - rivalLevel * 0.057
   // Read impact speed before stopping the bike. On stairs the risers
   // have already scrubbed it to zero when the rider tips over.
   r.barImpact = obstacle ? barImpact(r.speed) : 0
   r.overBars = obstacle ? base * 1.3 * (1 + 1.5 * r.barImpact) : 0
-  r.sandFallTime = !obstacle && r.surface === 'sand' ? 1.28 - wheels * 0.045 : 0
+  r.sandFallTime = !obstacle && r.surface === 'sand' ? 1.28 - rivalLevel * 0.045 : 0
   r.crash = r.overBars || r.sandFallTime || base
   // Charge the fall once, even when the ground-contact sound comes later.
   // The meter can replay the loss using the same clock as the rider.
@@ -248,8 +254,10 @@ function mount(p: Physics, r: Rider, flying: boolean) {
 }
 
 const cruiseSpeed = 16.2
-function bikePace(fitness: number, wheels: number, gears: number) {
-  return 1 + fitness * 0.041 + wheels * 0.026 + gears * 0.008
+function bikePace(gears: number, rivalLevel = 0) {
+  // Keep the field's class and equipment bonuses in their original order
+  // so seeded races with stock bikes play out identically.
+  return 1 + rivalLevel * 0.041 + rivalLevel * 0.026 + gears * 0.008
 }
 function bankLine(course: Course, side: number, camber: number) {
   return course.highBank && camber
@@ -271,7 +279,7 @@ export function carryLimit({ course, levels, wear }: Physics, r: Rider) {
   const high = course.highBank && surface !== 'wood' ? bankLine(course, side, course.camber(position)) : 0
   const snow = surface === 'snow' ? wheels * 0.027 + wear[course.wearIndex(position, side)] * 0.09 : 0
   const roll = Math.max(1, surfaces[surface].roll + snow + fastLine(asphalt, packedIce, high))
-  return cruiseSpeed * roll * bikePace(levels[part.fitness], wheels, levels[part.drivetrain])
+  return cruiseSpeed * roll * bikePace(levels[part.drivetrain])
 }
 
 export function unsafeCarry(p: Physics, r: Rider) {
@@ -444,9 +452,11 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.boardHit = false
   }
   const spec = rivals[r.id]
+  const rivalLevel = r.id ? p.difficulty : 0
   const gears = r.id ? p.difficulty : p.levels[part.drivetrain]
   const fitness = r.id ? p.difficulty : p.levels[part.fitness]
   const wheels = r.id ? p.difficulty : p.levels[part.wheels]
+  const cornering = r.id ? p.difficulty : corneringLevel(wheels, r.skills)
   const frame = course.frame(r.position, r.side)
   const surface = course.surface(r.position, r.side)
   if (surface === 'water' && r.surface !== surface && r.jump < 0.3) p.emit('splash', r.id)
@@ -559,15 +569,18 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   else r.tyreMud = Math.max(0, r.tyreMud - dt / 1.25)
   const ice = surface === 'ice' && !running
   const snow = ice ? course.snowGrip(r.position, r.side) : 0
-  // Keep pedalling with a quiet front wheel to carry momentum. Tires
-  // still help on a messy line. Skills never steer or pedal for the rider.
-  const sandSkill =
-    surface === 'sand' && input.pedal && !input.brake && !running && !r.jump && !r.crash
+  // A steady front wheel reduces drag in loose ground. Hard steering
+  // digs the tyre back in, and a skid or a dismount breaks the line.
+  const technique =
+    (sand || surface === 'mud') && grounded && !r.carry && !r.skid && !input.brake
       ? r.skills * (1 - smooth((Math.abs(r.steer) - 0.22) / 0.55))
       : 0
-  const tread = surface === 'mud' ? 0.005 : soft ? 0.027 : 0
-  let roll = terrain.roll + wheels * tread + (affinity ? 0.055 : 0) + sandSkill * 0.013
-  let grip = terrain.grip * (1 + wheels * 0.048) * (wet ? 1 - terrain.wetLoss : 1)
+  let roll = terrain.roll
+  if (surface === 'mud') roll += wheels * 0.005 + technique * 0.007
+  else if (sand && !r.id) roll += wheels * 0.012 + technique * 0.028
+  else if (soft) roll += wheels * 0.027
+  if (affinity) roll += 0.055
+  let grip = terrain.grip * (1 + rivalLevel * 0.048) * (wet ? 1 - terrain.wetLoss : 1)
   if (r.jump > 0) {
     grip *= 0.6
     roll = 1
@@ -608,6 +621,10 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.mud = clamp(r.mud + dt * (surface === 'mud' ? 1.5 : surface === 'water' ? -2.6 : -0.1), 0, 1)
   }
 
+  // Brakes and a fallen rider see the actual ground, including ruts,
+  // rain and ice. Only lateral traction benefits from cornering upgrades.
+  const brakeGrip = grip
+  if (!r.id && grounded) grip *= 1 + cornering * 0.048
   const speed = r.speed
   const steer = r.crash ? 0 : input.steer
   const dabbing =
@@ -616,7 +633,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     !r.crash &&
     (r.sandTime > 1.35 || (speed < 10 && (r.wobble || (input.brake && Math.abs(steer) > 0.4))))
   r.footDab = mix(r.footDab, dabbing ? Math.sign(steer || r.lean || 1) : 0, dt * 14)
-  steerBars(r, steer, wheels, input.touchSteering)
+  steerBars(r, steer, cornering, input.touchSteering)
   // Resolve gravity across the hillside, independently of the bars.
   // Wheels and shoes bite into dry turf, while the low rut washes out.
   if (!r.jump) {
@@ -628,7 +645,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     // Gusts blow inland across the exposed dunes. On ice, the tyres
     // need time to redirect momentum. Neither force turns the bars.
     const wind = dunes && !running ? Math.cos(frame.yaw) * (4.2 + 10 * gust) * (1 - 0.72 * packed) : 0
-    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + wheels * 0.13) : 0
+    const drift = ice ? (-r.steer * speed * 0.87 * (1 - snow)) / (1 + cornering * 0.13) : 0
     const drag = cross ? contact : ice ? 2.9 + 4 * snow : wind ? 3.6 : 7
     r.slide = (r.slide + (gravity + wind + drift) * dt * Math.min(1, r.speed / 6)) * Math.exp(-drag * dt)
   }
@@ -640,7 +657,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const pivot = !course.field && r.blocked && steer * r.blocked < 0 ? 1 + 0.64 * Math.abs(Math.sin(r.yaw)) : 1
   const rate =
     pivot *
-    (2.75 + wheels * 0.115) *
+    (2.75 + cornering * 0.115) *
     (0.65 + 0.35 * Math.min(grip, 1.16)) *
     (r.jump ? 0.7 : 1) *
     (r.blocked || r.pivoting ? 1 : clamp(speed / 9, course.field ? 0.6 : 0.25, 1))
@@ -656,7 +673,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const sliding = r.carrySlide && r.crash && r.staminaAtFall
   const canTurn = !sliding && (r.carry || r.jump || speed > 0)
   const requested = canTurn ? rate * r.steer * (r.pivoting ? smooth(r.onFoot * 2) : 1) : 0
-  const limitRate = (31 * (0.6 + 0.4 * grip) + wheels * 0.62) / Math.max(1, speed)
+  const limitRate = (31 * (0.6 + 0.4 * grip) + cornering * 0.62) / Math.max(1, speed)
   const turn = mix(requested, clamp(requested, -limitRate, limitRate), load)
   if (turn) r.yaw = course.field || freeCity ? r.yaw + turn * dt : clamp(r.yaw + turn * dt, -Math.PI / 2, Math.PI / 2)
   // Let a turn unload before breaking loose again. A left-right switchback
@@ -681,7 +698,9 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   } else if (canSkid && r.tyreMud && !r.carry && !r.blocked && speed > 7 && r.mudTurn !== Math.sign(turn)) {
     // Lateral acceleration loads the tyre. A firm rut holds a faster
     // line, while a sprint through fresh mud breaks away earlier.
-    const loose = (r.tyreMud * (1 - 0.8 * smooth(groove / 0.75))) / (1 + wheels * 0.05)
+    // Extra bite must also cover the sharper turn from the same stick input.
+    const bite = 1 + cornering * (r.id ? 0.05 : 0.12)
+    const loose = (r.tyreMud * (1 - 0.8 * smooth(groove / 0.75))) / bite
     const cornerLoad = speed * Math.abs(turn) * loose * (r.sprint ? 1.16 : 1)
     const threshold = wet ? 8.5 : 10
     if (Math.abs(turn) > 0.48 && cornerLoad > threshold) {
@@ -716,7 +735,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Change the pace a rival pedals towards. Acceleration, grip, momentum
   // and the speed of a rider on foot still come from the ordinary physics.
   const effort = 1 + pressure * (pressure > 0 ? 0.16 : 0.05)
-  const pace = bikePace(fitness, wheels, gears) * effort
+  const pace = bikePace(gears, rivalLevel) * effort
   // The field is mixed. The front group is quick, the back row gives
   // itself room to react, especially in a first race on stock equipment.
   // Cautious riders hold back at speed. On a mountain the gradient
@@ -727,8 +746,12 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   const cruise = cruiseSpeed * power
   // Extra power spins the rear tyre in soft mud. Even a fully upgraded
   // bike benefits more from a packed line than from holding sprint.
-  const sprintBonus = surface === 'mud' ? 1.1 : spec.specialty === 'sprint' ? 4 : 3.45
-  const drivePace = surface === 'mud' ? Math.sqrt(pace) : pace
+  const fullSprint = spec.specialty === 'sprint' ? 4 : 3.45
+  const sprintBonus = surface === 'mud' ? 1.1 : fullSprint
+  // The player's Fitness adds power only while sprinting. Mud limits
+  // how much of that extra effort reaches the ground.
+  const sprintPower = !r.id && r.sprint ? fitness * 0.023 * (sprintBonus / fullSprint) : 0
+  const drivePace = surface === 'mud' ? Math.sqrt(pace + sprintPower) : pace + sprintPower
   let target =
     (cruise +
       (r.sprint ? sprintBonus : 0) +
@@ -738,7 +761,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       (r.remount ? 6.2 : 0)) *
     roll *
     drivePace
-  target *= 1 - corner * 0.15
+  target *= 1 - corner * (0.15 - (!r.id && grounded && !r.skid ? cornering * 0.016 : 0))
   target -= edge * 1.42 + (r.wobble ? 3 : 0)
   if (!r.jump && slope < 0) {
     const descentGain = course.highBank ? 13.8 : course.mountain && descent ? 17 : 0
@@ -758,6 +781,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
         (r.launch ? 2.35 : 0) +
         2.25 * r.balance +
         wheels * 0.25 +
+        technique * 0.42 +
         groove * 0.87 +
         (affinity ? 0.76 : 0) +
         (r.powering ? 1 : 0)) *
@@ -771,7 +795,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     r.powering = false
   }
   if (trainingSand && !running && !r.jump) {
-    const plow = 6.6 + 0.16 * wheels + 0.12 * sandSkill + (r.sprint ? 0.65 : 0) + (r.boost ? 3.2 : 0)
+    const plow = 6.6 + 0.08 * wheels + 0.2 * technique + (r.sprint ? 0.65 : 0) + (r.boost ? 3.2 : 0)
     target = mix(plow, target, packed * sandMomentum(r))
   }
   if (running) {
@@ -809,10 +833,14 @@ export function ride(p: Physics, r: Rider, input: Controls) {
   // Pick up the first pedal stroke sooner on a rolling remount. No
   // impulse for tapping carry, and no acceleration above the normal target.
   const pickup = !r.carry && r.onFoot && input.pedal ? r.skills * 1.6 : 0
+  // Wheels and gearing share the initial push. As the gears improve,
+  // the wheels do more of their work getting back up to speed out of turns.
+  const spinUp = !r.id && grounded && !r.carry && input.pedal ? wheels : 0
   const accel =
     drive *
     (14.2 +
       gears * 2.1 +
+      spinUp * (1.7 - gears * 0.3) +
       pickup +
       (r.launch ? 9.5 : 0) +
       (r.sprint ? 4.5 : 0) +
@@ -827,7 +855,7 @@ export function ride(p: Physics, r: Rider, input: Controls) {
     } else if (sliding) {
       // Sample the ground on every tick, including transitions off ice
       // or into sand. Soft ground plows even when tyre grip is poor.
-      const drag = 25 * grip + 86 * terrain.rough + (bog ? 16 : 0)
+      const drag = 25 * brakeGrip + 86 * terrain.rough + (bog ? 16 : 0)
       const gradeDrag = (9.81 * incline) / Math.hypot(1, incline)
       const { duration } = sliding
       const plant = 0.5 + 0.5 * smooth((duration - r.crash) / 0.22)
@@ -836,13 +864,14 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       r.speed = clamp(r.speed - dt * Math.max(1, plant * drag + gradeDrag), 0, 90 * remaining)
     } else if (planted) r.speed = 0
     else if (input.brake || r.crash)
-      r.speed = Math.max(0, r.speed - dt * 40 * grip * (r.crash ? 1 : (input.brakePressure ?? 1)))
-    else if (!input.pedal && !running && !r.remount && !r.boost && !r.launch)
-      r.speed = Math.max(0, r.speed - dt * (6 + terrain.rough * 12 + 1.85 * uphill + Math.min(0, slope) * 8))
-    else {
+      r.speed = Math.max(0, r.speed - dt * 40 * brakeGrip * (r.crash ? 1 : (input.brakePressure ?? 1)))
+    else if (!input.pedal && !running && !r.remount && !r.boost && !r.launch) {
+      const drag = terrain.rough * 12 * (1 - technique * 0.12)
+      r.speed = Math.max(0, r.speed - dt * (6 + drag + 1.85 * uphill + Math.min(0, slope) * 8))
+    } else {
       const diff = Math.max(4, target) - r.speed
       if (stairs && diff < 0) r.speed += dt * Math.max(-88, diff * 12)
-      else r.speed += dt * clamp(diff * (diff < 0 ? 5.4 : 4), -35, accel)
+      else r.speed += dt * clamp(diff * (diff < 0 ? 5.4 : 4 + spinUp * 0.2), -35, accel)
     }
   }
   // In the last few metres a standing sprint throws the bike forward.
@@ -1080,7 +1109,8 @@ export function ride(p: Physics, r: Rider, input: Controls) {
       r.hopped = false
     }
   }
-  // Reference pace is independent of the sprint input and temporary boosts.
+  // Equal impact speeds produce the same throw regardless of Fitness,
+  // sprint input or temporary boosts.
   const sprintPace = (cruise + sprintBonus) * roll * pace
   if (p.traffic?.hitsDog(course, r)) overTheBars(p, r, sprintPace, 'dog')
   else if (p.traffic?.hitsDoor(course, r)) {

@@ -326,7 +326,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 
 **Running over planks.** Hold **K** or **Carry** early. Once the bike is on your shoulder, your rider jumps each plank automatically. Until then, the front wheel can still catch the board. Pick your line before takeoff. Steering can turn your body in the air, but your landing point stays fixed. A boost used in the air kicks in on landing. Release to remount after the last plank. If you release midair, the rider lands first. When other riders crowd their line or someone falls directly ahead, rivals shoulder early and run the whole set.
 
-**Going over the bars.** Hit a plank at speed or stall on the way up the steps and the rear wheel kicks up. The rider lets go, braces with both hands and rolls over a shoulder. They dive back over the plank, catch the bars and put a foot down. On stock wheels a low-speed tumble over a plank lasts about a second. A slow tumble lands just beyond the plank. At full sprint you travel about twice as far as at normal pedaling pace, and recovery can take 2.47 seconds. Stalling on stairs always counts as a low-speed crash. You get up carrying the bike. A slow knock against a plank costs speed but leaves your stamina alone.
+**Going over the bars.** Hit a plank at speed or stall on the way up the steps and the rear wheel kicks up. The rider lets go, braces with both hands and rolls over a shoulder. They dive back over the plank, catch the bars and put a foot down. A low-speed tumble lasts about a second and lands you just beyond the plank. At full sprint you travel about twice as far as at normal pedaling pace, and recovery can take 2.47 seconds. Stalling on stairs always counts as a low-speed crash. You get up carrying the bike. A slow knock against a plank costs speed but leaves your stamina alone.
 
 **Crash recovery.** Going over the bars empties your stamina. A rolling crash or a fall in sand takes 30% of what you have left. The [bar flashes red, then white](docs/screenshots/crash-stamina.webp) and shrinks to the new level. You start recovering when you get up. If you ran out, you can sprint again at 32%. Rivals take the same penalties.
 
@@ -393,18 +393,20 @@ In Stages, your upgrades and Cup points stay with you when you switch riders. Th
 
 | Purchase | First price | What changes | Stock | Level 1 | Level 5 |
 | --- | ---: | --- | ---: | ---: | ---: |
-| Monster Wheels | $110 | More grip, faster rolling and sharper turns. Speed after 0.85 s in fresh mud | 5.45 m/s | 5.77 m/s | 7.10 m/s |
-| Drivetrain | $105 | Faster starts and exits. Speed after 0.8 s from rest | 11.36 m/s | 12.98 m/s | 15.47 m/s |
-| Fitness | $145 | Faster pace and recovery. Stamina left after a 2.5 s sprint | 24% | 29.6% | 45.7% |
+| Monster Wheels | $110 | Speed after 0.8 s from a standing start | 11.36 m/s | 12.71 m/s | 15.15 m/s |
+| Drivetrain | $105 | Cruising speed on flat dirt | 16.20 m/s | 16.33 m/s | 16.85 m/s |
+| Fitness | $145 | Stamina left after a 2.5 s sprint | 24% | 29.6% | 45.7% |
 | Skills | $120 | Time to shoulder the bike or get back in the saddle | 333 ms | 300 ms | 167 ms |
 
-The [shop tests](tests/stages.test.ts) change one purchase at a time. Speeds are internal simulation values.
+The [shop tests](tests/stages.test.ts) and [handling tests](tests/skills.test.ts) change one purchase at a time. Speeds are internal simulation values.
 
-**Monster Wheels** also improves braking and landing grip, cuts time lost in a crash and helps you hold your line in a crowd. At 16 m/s, the same 0.29-second turn covers 29.4° stock, 32.1° at level one and 42.3° at level five. On the flat, speed after 2.5 seconds from 15 m/s rises from 16.20 to 16.62 and 18.31 m/s respectively.
+**Monster Wheels** help you accelerate from the line and out of corners. They add grip on landings and in turns, help you hold your line in a crowd and roll better through sand, mud and snow. Flat cruising speed, braking force and crash recovery stay the same.
 
-**Fitness** also helps you run up steps and through bogs and beach sand. At level five, one full sprint lasts about 4.6 seconds, up from 3.3.
+**Drivetrain** improves acceleration and gives you a little more speed on the straights. At level five you reach 15.47 m/s after 0.8 seconds from rest. As you improve the drivetrain, each wheel upgrade adds less to your initial acceleration.
 
-**Skills** gives you more time to release the bike at a stair crest or between Blackwater bogs. You can tap earlier, hop higher and set up the next hop sooner. Brake for the pair and tap once per plank. Keep pedaling with steady bars on the packed sand. When you lose momentum, running can still win. Buying Skills leaves rival difficulty unchanged.
+**Fitness** lets you sprint faster and longer, recover stamina sooner and run faster up steps and through bogs. On flat dirt with stock gears, you cruise at 16.2 m/s at every Fitness level. Max Fitness raises sprint speed from 19.65 to 21.91 m/s and extends a full sprint from 3.3 to 4.6 seconds. Mud limits the extra speed you get from sprinting.
+
+**Skills** gives twice the cornering bonus per level of Monster Wheels. At 16 m/s, the same 0.29-second turn covers 29.4° on a stock bike, 33.9° with max Wheels and 38.6° with max Skills. Keep the bars steady to lose less speed in mud and sand. You still need to sprint or run through loose sand. Skills also lets you shoulder and remount faster, tap earlier, hop higher and set up the next hop sooner. You have more time to release the bike at a stair crest or between Blackwater bogs. Buying Skills leaves rival difficulty unchanged.
 
 You start each race with one free can of [Crossed Heart](docs/screenshots/boost.webp). Buy up to three [extra cans](docs/screenshots/crossed-heart.webp) for $45 each. Each gives a 1.38-second boost on the bike or on foot. You can hold five with handups. The extras expire at the end of the race.
 

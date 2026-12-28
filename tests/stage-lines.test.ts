@@ -6,7 +6,7 @@ import { Race } from '../src/game/race.ts'
 import { freshProfile, playable } from '../src/game/profile.ts'
 import { LAPS, neutral, newRider, STEP } from '../src/game/rider.ts'
 import { stages } from '../src/game/stages.ts'
-import { steer } from './steering.ts'
+import { brakeBeforeCarry, steer } from './steering.ts'
 
 const keys = { ...neutral(), pedal: true }
 const both = [false, true]
@@ -181,10 +181,13 @@ test('All eight upgraded riders finish every new route, including both direction
       for (let tick = 0; race.phase !== 'done' && tick < (limit + 5) / STEP; tick++) {
         const s = c.local(r.position)
         input.pedal = race.phase !== 'ready'
-        input.carry = c.inBog(s) || c.stairs(s, r.side)
+        input.carry = c.inBog(s) || c.shoulderZone(s, r.side)
         input.jump = !r.jump && c.nextBoard(s) - s < r.speed * 0.32
         input.steer = steer(race, c.runUpAt(s, 10, 5) ? 1.7 : 0)
         input.brake = r.speed > 15 && Math.abs(c.curvature(s + 4, 5)) > 0.12
+        // Use Fitness on straights and through sand, then slow down before lifting.
+        input.sprint = !input.brake && !input.carry && (c.surface(s) === 'sand' || Math.abs(input.steer) < 0.2)
+        brakeBeforeCarry(race, input)
         race.tick(input)
       }
       assert.equal(race.phase, 'done')
