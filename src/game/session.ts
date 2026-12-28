@@ -1461,10 +1461,11 @@ export class Session {
         if (this.screen !== 'shop') return
         if (index !== undefined) this.selection = index
         this.shortfall = undefined
+        this.notice = ''
         if (buy(this.bike, this.selection)) {
           this.save()
           this.onMenu('spend')
-          this.note(
+          this.announce(
             this.selection === part.drink
               ? tr('Crossed Heart packed!')
               : tr('{item} upgraded!', { item: tr(equipment[this.selection].name) }),
@@ -1473,7 +1474,6 @@ export class Session {
           this.onMenu('deny')
           this.note(tr('Maxed out'))
         } else {
-          this.notice = ''
           this.shortfall = { slot: this.selection, remaining: 0.2 }
           this.onMenu('shortfall')
           this.announce(tr('Insufficient funds for {item}', { item: tr(equipment[this.selection].name) }))

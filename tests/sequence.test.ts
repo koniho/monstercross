@@ -1641,10 +1641,14 @@ test('A cash shortfall buzzes once and flashes only the attempted shop item', (t
   assert.equal(sounds.at(-1), 'spend')
   assert.ok(!game.shortfall)
   assert.equal(game.profile.levels[2], 1)
+  assert.equal(game.notice, '')
   game.profile.levels[2] = 5
   game.act('buy', 2)
   assert.equal(sounds.at(-1), 'deny')
   assert.equal(game.notice, 'Maxed out')
+  game.act('buy', 1)
+  assert.equal(game.profile.levels[1], 1)
+  assert.equal(game.notice, '')
 })
 
 for (const code of ['KeyJ', 'KeyK']) {
