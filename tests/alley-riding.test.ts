@@ -72,6 +72,29 @@ test('The stick can make a U-turn, collect a missed drop once and rejoin the sam
   assert.equal(race.events.filter(({ kind }) => kind === 'cash').length, 1)
 })
 
+test('Lower Wacker has two Sugar Rush handups clear of obstacles in both directions', () => {
+  for (const reverse of [false, true]) {
+    const course = new Course(false, 'alley', reverse)
+    const race = solo(course)
+    const donuts = race.items.filter((item) => item.kind === 'donut')
+    assert.equal(donuts.length, 2)
+    assert.ok(donuts[0].side * donuts[1].side < 0)
+    const r = race.player
+    for (const item of donuts.sort((a, b) => a.s - b.s)) {
+      assert.ok(item.s > course.lower!.entry && item.s < course.lower!.exit)
+      assert.ok(handupFrame(course, item).y < -9)
+      for (const obstacle of [...course.city!.bins, ...course.city!.oil])
+        assert.ok(Math.abs(item.s - obstacle.s) > 12)
+      Object.assign(r, { position: item.s - 0.5, side: item.side, speed: 10, launch: 0 })
+      race.tick(neutral())
+      assert.equal(r.heldItem, item)
+      assert.ok(r.launch > 1 && r.speed > 13)
+      assert.ok(!available(item, r))
+      assert.equal(race.courierDrops(), 0)
+    }
+  }
+})
+
 test('Each shortcut offers one Crossed Heart per rider, on the correct rail in either direction', () => {
   for (const reverse of [false, true]) {
     const course = new Course(false, 'alley', reverse)

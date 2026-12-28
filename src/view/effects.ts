@@ -292,7 +292,7 @@ export class Effects extends T.Group {
     }
   }
 
-  update(race: Race, time: number, dt: number, motion: boolean, close: boolean, view?: T.Frustum) {
+  update(race: Race, time: number, dt: number, motion: boolean, close: boolean, view?: T.Frustum, tunnel?: Batch) {
     if (this.last !== race) {
       this.particles.length = this.carry.length = this.trailClock = 0
       this.tracks.reset()
@@ -318,13 +318,17 @@ export class Effects extends T.Group {
     this.press.begin()
     this.flash = race.photographer ? photographer(this.press, race, race.photographer, motion) : undefined
     this.press.end()
+    tunnel?.begin()
     for (const item of race.items) {
       const f = handupFrame(race.course, item)
       if (view && !this.inView(view, f)) continue
-      b.push(f.x, f.y, f.z, 0, -f.yaw + (f.sign > 0 ? Math.PI : 0), 0, helperScale)
-      volunteer(b, item, offering(race, item, clock, motion))
-      b.pop()
+      // Keep Lower Wacker's volunteers visible when the street crowd fades out.
+      const crew = tunnel && f.y < 0 ? tunnel : b
+      crew.push(f.x, f.y, f.z, 0, -f.yaw + (f.sign > 0 ? Math.PI : 0), 0, helperScale)
+      volunteer(crew, item, offering(race, item, clock, motion))
+      crew.pop()
     }
+    tunnel?.end()
     b.end()
     this.marker.visible = !close && !race.training && !race.player.finish && !race.player.crash
     this.bits.visible = !close

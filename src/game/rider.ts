@@ -222,6 +222,7 @@ export interface Handup {
   cooldown: number
   lap: number
   chase: boolean
+  perRider?: boolean
   courier?: boolean
   alley?: Shortcut
   taken: number
@@ -233,7 +234,7 @@ export const REFILL = 0.55
 export function available(item: Handup, rider: Rider) {
   if (item.lap !== rider.lap || rider.finish || item.cooldown > 0) return false
   if (item.kind === 'drink' && rider.cans >= 5) return false
-  if (item.courier || item.alley) return !(item.taken & (1 << rider.id))
+  if (item.perRider) return !(item.taken & (1 << rider.id))
   return item.chase ? rider.chasing && !(item.taken & (1 << rider.id)) : !item.taken
 }
 

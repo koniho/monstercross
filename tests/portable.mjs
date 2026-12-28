@@ -87,7 +87,6 @@ try {
   await page.waitForTimeout(450)
   await page.screenshot({ path: 'playtest/offline-menu.png' })
   await page.keyboard.press('Tab')
-  await page.keyboard.press('r')
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(250)
   await page.screenshot({ path: 'playtest/offline-pick.png' })

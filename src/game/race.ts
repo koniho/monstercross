@@ -48,6 +48,7 @@ function supplies(course: Course, lap: number): Handup[] {
     kind,
     lap,
     chase,
+    perRider: course.alley,
     cooldown: 0,
     taken: 0,
   })
@@ -58,7 +59,14 @@ function supplies(course: Course, lap: number): Handup[] {
       const { position, side } = course.project((alley.start + alley.end) / 2, at.x, at.z, true)
       return { ...station(position, 0, 'drink'), side, alley }
     })
-    return [...drops, ...drinks]
+    // Alternate curbs, halfway between the pillars and clear of bins and oil.
+    const { entry, exit } = course.lower!
+    const at = (m: number) => (course.reverse ? exit - m : entry + m)
+    const donuts = [
+      station(at(72), course.reverse ? 0 : 1, 'donut'),
+      station(at(148.8), course.reverse ? 1 : 0, 'donut'),
+    ]
+    return [...drops, ...drinks, ...donuts]
   }
   const row = course.handups.map((s, i) => station(s, i, handupKinds[i]))
   // Leave room to change lines after the regular offer. These three run-ins

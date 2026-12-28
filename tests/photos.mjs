@@ -382,7 +382,7 @@ try {
   await page.waitForFunction(() => mixer.music.gain.value > 0.99)
   assert.ok(await page.evaluate((song) => mixer.results.source === song, song))
   await page.screenshot({ path: 'playtest/results-desktop.jpg', quality: 94 })
-  for (const key of ['l', 'v', 'Enter', 'Space']) {
+  for (const key of ['l', 'v', 'Space']) {
     await press(key)
     assert.equal(await page.evaluate(() => game.screen), 'podium')
   }
@@ -645,7 +645,7 @@ try {
   assert.ok(
     await phone.evaluate(() =>
       hud.hits
-        .filter((h) => ['holdPrint', 'keep', 'stages'].includes(h.action))
+        .filter((h) => ['holdPrint', 'keep', 'stages', 'nextTrack'].includes(h.action))
         .every((h) => Math.min(h.w, h.h) * hud.unit >= 44),
     ),
   )
@@ -663,10 +663,9 @@ try {
   await tap(phone, 'keep')
   await phone.waitForFunction(() => game.film.saved && game.film.saveMessage.includes('session'))
   assert.ok(await phone.evaluate(() => !hud.hits.some((h) => ['album', 'photos', 'flip'].includes(h.action))))
-  await tap(phone, 'stages')
-  await screen(phone, 'stages')
-  await tap(phone, 'confirmStage')
+  await tap(phone, 'nextTrack')
   await screen(phone, 'shop')
+  assert.deepEqual(await phone.evaluate(() => [game.stageIndex, game.reverse]), [5, true])
   await phone.waitForFunction(() => hud.hits.some((h) => h.action === 'next'))
   assert.ok(await phone.evaluate(() => !hud.hits.some((h) => h.action === 'stages')))
   await phone.waitForFunction(() => mixer.results.playing && !mixer.theme.playing)

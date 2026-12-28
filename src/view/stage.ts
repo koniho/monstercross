@@ -567,6 +567,7 @@ export class Stage {
       motion,
       close,
       this.touch && !shot ? this.frustum : undefined,
+      this.wacker?.volunteers,
     )
     if (this.effects.marker.visible) this.effects.marker.fade(this.markerOpacity)
     this.print.draw(this.renderer, this.scene, this.active, finish ? 1 : 1 - t, race.weather, this.width, this.height)

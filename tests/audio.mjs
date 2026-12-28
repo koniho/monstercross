@@ -174,7 +174,6 @@ try {
   await press('j')
   await press('Escape')
   await press('t')
-  await press('r')
   await press('ArrowLeft')
   await press('j')
   await page.waitForFunction(() => game.screen === 'stages')

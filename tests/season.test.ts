@@ -75,7 +75,9 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
       const drinks = race.items.filter((item) => item.kind === 'drink')
       assert.equal(race.courierTotal, 4)
       assert.equal(drinks.length, 6)
-      assert.equal(race.items.length, drops.length + drinks.length)
+      const donuts = race.items.filter((item) => item.kind === 'donut')
+      assert.equal(donuts.length, 2)
+      assert.equal(race.items.length, drops.length + drinks.length + donuts.length)
       assert.deepEqual(
         drops.map((i) => Math.sign(i.side)),
         [-1, 1, -1, 1],
@@ -84,7 +86,7 @@ test('Eight distinct scoring races plus an unranked one-lap delivery sprint in b
       for (const item of drinks) assert.ok(!available(item, race.player))
       race.player.cans = 0
       for (const item of race.items) {
-        assert.equal(item.kind, item.courier ? 'cash' : 'drink')
+        assert.equal(item.kind, item.courier ? 'cash' : item.alley ? 'drink' : 'donut')
         item.taken = 1 << 1
         assert.ok(available(item, race.player))
         assert.ok(!available(item, race.riders[1]))

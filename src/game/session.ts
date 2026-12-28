@@ -141,6 +141,7 @@ export type Action =
   | 'selectStage'
   | 'direction'
   | 'confirmStage'
+  | 'nextTrack'
   | 'pick'
 export interface UICommand {
   action: Action
@@ -267,6 +268,7 @@ export class Session {
   sheet?: { run: Season; stats: ReturnType<typeof report>; best: ReturnType<typeof previousBest> }
   single?: number
   private singleReverse?: boolean
+  private changingRider = false
   private autoAdvance = false
   pickedStage = 0
   riderIndex: number
@@ -429,8 +431,15 @@ export class Session {
     if (this.season) return this.seasonBreak
     return this.unranked ? 'shop' : 'stages'
   }
+  get nextTrack() {
+    if (this.screen !== 'podium' || this.podiumAction !== 'stages') return
+    // Always follow the race just ridden, even with a different Cup stop queued.
+    const { stage, reverse } = this.race.course
+    const next = nextCourse(stage, reverse, this.reverseUnlocked)
+    return { ...next, name: raceStages[next.stage].name, locked: !!clearsNeeded(this.profile, next.stage) }
+  }
   get podiumLabel() {
-    if (this.podiumAction === 'stages') return tr('Just Race!')
+    if (this.podiumAction === 'stages') return tr('Choose track')
     if (this.podiumAction === 'title') return tr('Title')
     if (this.podiumAction === 'celebrate') return tr('Celebrate')
     return this.seasonOver ? tr('Season results') : tr('Bike shop')
@@ -614,9 +623,19 @@ export class Session {
       const lines = [tr('Place {place} of 8.', { place: this.race.place })]
       if (!this.testOnly && this.result?.unlockedStage !== undefined)
         lines.push(tr('{stage} unlocked.', { stage: raceStages[this.result.unlockedStage].name }))
+      const next = this.nextTrack
+      if (next) {
+        if (next.locked) lines.push(tr('{stage} locked.', { stage: next.name }))
+        else if (this.input.usingTouch) lines.push(tr('Next track') + ' ' + next.name + '.')
+        else
+          lines.push(
+            tr('{key} for next track, {stage}.', { key: this.input.usingPad ? 'Y' : 'Enter', stage: next.name }),
+          )
+      }
       const action = this.podiumLabel
       if (this.autoAdvance) lines.push(tr('{action} in {seconds} seconds.', { action, seconds: resultsSeconds }))
-      lines.push(keyText('{K} for {action}.', { action }))
+      if (!this.input.usingTouch)
+        lines.push(keyText('{K} for {action}.', this.input.usingPad ? { K: 'A', action } : { action }))
       if (this.film.current) lines.push(keyText('Left and right to flip photos. {J} to save one.'))
       this.announce(lines.join(' '))
     } else if (screen === 'celebration') {
@@ -871,6 +890,10 @@ export class Session {
     // Menu actions stay on J/K even if the rider remapped a cycling key.
     if (this.screen === 'podium') {
       if (key === 'KeyJ' || key === 'PadRT') return this.act('keep')
+      if (key === 'Enter' && this.nextTrack) {
+        if (this.elapsed > 0.25) this.act('nextTrack')
+        return
+      }
       if (key === 'KeyK' || key === 'PadA' || (key === 'Enter' && this.input.usingPad) || back) {
         if (this.elapsed > 0.25) this.act(this.podiumAction)
         return
@@ -1266,10 +1289,8 @@ export class Session {
         return
       case 'stages': {
         const returning = this.screen === 'podium' && this.podiumAction === 'stages'
-        if (this.screen === 'title') {
-          this.riderIndex = p.avatar
-          this.pickedStage = this.linkedStage ?? this.stageIndex
-        } else if (this.screen === 'riders' && !this.seasonPicker) {
+        if (this.screen === 'title') return this.act('riders')
+        if (this.screen === 'riders' && !this.seasonPicker) {
           p.avatar = this.riderIndex
           this.save()
         } else if (returning) this.pickedStage = this.race.course.stage
@@ -1338,6 +1359,7 @@ export class Session {
         return
       case 'riders': {
         if (this.season || (this.screen !== 'title' && this.screen !== 'stages' && this.screen !== 'opening')) return
+        this.changingRider = this.screen === 'stages'
         if (this.screen === 'title') this.pickedStage = this.linkedStage ?? this.stageIndex
         this.seasonPicker = this.screen === 'opening' && this.linkedStage === undefined
         this.titleTime = this.titlePosition() ?? this.titleTime
@@ -1377,6 +1399,8 @@ export class Session {
         else this.begin(this.race.course.practice)
         return
       case 'title':
+        Object.assign(p, stockBike(), { shopDue: false })
+        this.single = this.singleReverse = undefined
         this.season = undefined
         this.celebration = undefined
         this.prepared = undefined
@@ -1464,6 +1488,7 @@ export class Session {
         }
         if (this.screen === 'stages') return this.act('title')
         if (this.screen === 'riders' && !this.seasonPicker) {
+          if (!this.changingRider) return this.act('title')
           this.riderIndex = p.avatar
           this.show('stages')
           this.act('selectStage', this.pickedStage)
@@ -1471,16 +1496,26 @@ export class Session {
         }
         this.show(this.screen === 'welcome' ? 'riders' : this.previous)
         break
+      case 'nextTrack':
       case 'shop':
-        if (this.screen === 'podium' && this.podiumAction !== 'shop') return this.act(this.podiumAction)
+        if (action === 'nextTrack') {
+          const next = this.nextTrack
+          if (!next) return
+          if (next.locked) {
+            this.onMenu('deny')
+            this.announce(tr('{stage} locked.', { stage: next.name }))
+            return
+          }
+          if (this.single !== undefined || next.stage !== this.scheduled || next.reverse !== this.reverse) {
+            this.single = next.stage
+            this.singleReverse = next.reverse
+          }
+        } else if (this.screen === 'podium' && this.podiumAction !== 'shop') return this.act(this.podiumAction)
         this.autoAdvance = false
         if (this.practiceLap) return this.act('title')
         if (this.seasonOver) return this.openSheet('final')
         if (this.seasonBreak === 'celebrate') return this.act('celebrate')
-        if (!this.season && p.shopDue) {
-          p.shopDue = false
-          this.save()
-        }
+        if (!this.season) p.shopDue = false
         this.selection = 0
         this.show('shop')
         break
@@ -1490,7 +1525,7 @@ export class Session {
         this.shortfall = undefined
         this.notice = ''
         if (buy(this.bike, this.selection)) {
-          this.save()
+          if (this.season) this.save()
           this.onMenu('spend')
           this.announce(
             this.selection === part.drink

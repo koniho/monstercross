@@ -580,7 +580,7 @@ export class Hud extends Ink {
       c.restore()
       if (pad) this.label(tr('D-pad'), a, v, 23, dark, 'center', 126)
     }
-    this.button('stages', tr('Next'), x + 98, row, 461, 87, pad ? 'A' : keyName('KeyJ'), true)
+    this.button('stages', tr('Choose track'), x + 98, row, 461, 87, pad ? 'A' : keyName('KeyJ'), true)
   }
 
   private marker(x: number, y: number, position: 'grid' | 'above' | 'below') {

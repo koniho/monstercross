@@ -309,6 +309,8 @@ try {
     await screen('title')
     assert.equal(await page.evaluate(() => JSON.stringify(game.profile)), initial)
     await press('t')
+    await screen('riders')
+    await press('j')
     await screen('stages')
     await press('k')
     await screen('race')
@@ -590,6 +592,9 @@ try {
     await screen('title')
     // The direct link opened practice, so this is still the first Start Game.
     assert.equal(await page.evaluate(() => game.firstPlay), name === 'wide')
+    await tap('stages')
+    await screen('riders')
+    await page.waitForFunction(() => hud.hits.some((h) => h.action === 'pick'))
     await tap('stages')
     await tap('confirmStage')
     await screen('race')

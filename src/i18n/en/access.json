@@ -31,6 +31,7 @@
   "{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.": "{stage} {direction}, {mode}. {length} metres per lap. Peak {height} metres above the start.",
   "All stages run in reverse.": "All stages run in reverse.",
   "All stages run in the standard direction.": "All stages run in the standard direction.",
+  "{key} for next track, {stage}.": "{key} for next track, {stage}.",
   "Confirm for the bike shop.": "Confirm for the bike shop.",
   "Cancel selected.": "Cancel selected.",
   "Photo {n} of {count}. {course}, lap {lap}. {date}.": "Photo {n} of {count}. {course}, lap {lap}. {date}.",

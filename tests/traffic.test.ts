@@ -144,7 +144,8 @@ test('Riders circle the fountain, then follow the curved drive below street leve
 test('Dogs keep running after a collision. Only the rider goes over the bars and a high hop clears them', () => {
   for (const course of routes) {
     assert.equal(course.city!.crossings.length, 5)
-    for (const [i, site] of course.city!.crossings.entries()) {
+    assert.equal(course.city!.dogRuns.length, 10)
+    for (const [i, site] of course.city!.dogRuns.entries()) {
       assert.ok(site.s >= course.park!.start && site.s <= course.park!.end)
       assert.ok(course.boards.every((board) => Math.abs(board - site.s) > 30))
       const time = (TAU * 2 - site.phase) / site.rate
@@ -172,20 +173,19 @@ test('Dogs keep running after a collision. Only the rider goes over the bars and
   }
 })
 
-test('Two dogs circle the fountain continuously. Riders can pass wide or hop either dog in both directions', () => {
+test('Four dogs circle the fountain continuously. Riders can pass wide or hop each dog in both directions', () => {
   for (const course of routes) {
     const s = course.park!.centre - 20
     const race = solo(course, s, 0)
     const t = race.traffic!
-    assert.equal(t.chase.length, 2)
+    assert.equal(t.chase.length, 4)
     const seen = new Set<number>()
     const initial = structuredClone(t.chase)
     const lap = (TAU * chaseRadius) / t.chase[0].speed
     for (let step = 0; step <= 360; ++step) {
       t.update((step * lap) / 360, s)
-      const [a, b] = t.chase
-      assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 5)
       for (const [i, dog] of t.chase.entries()) {
+        for (const other of t.chase.slice(i + 1)) assert.ok(Math.hypot(dog.x - other.x, dog.z - other.z) > 5)
         assert.ok(Math.abs(Math.hypot(dog.x - fountain.x, dog.z - fountain.z) - chaseRadius) < 1e-6)
         const start = initial[i]
         const arc = (TAU * step) / 360
@@ -206,7 +206,7 @@ test('Two dogs circle the fountain continuously. Riders can pass wide or hop eit
         assert.deepEqual(rider.traffic!.chase[i], before)
       }
     }
-    assert.equal(seen.size, 2)
+    assert.equal(seen.size, 4)
   }
 })
 

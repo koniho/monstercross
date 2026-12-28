@@ -15,7 +15,7 @@ import {
   settle,
   validBinding,
 } from '../src/game/profile.ts'
-import { enterSeason, finishRound, schedule } from '../src/game/season.ts'
+import { enterSeason, finishRound, schedule, stockBike } from '../src/game/season.ts'
 import { alleyStage, hoogerheideStage } from '../src/game/stages.ts'
 import { afterSeason } from './finished-season.ts'
 
@@ -52,7 +52,7 @@ test('Retired options cannot override screen steering or the system motion prefe
     withBrowser(JSON.stringify({ cash: 125, steering, autoCamera: true, motion: true }), () => {
       const p = loadProfile()
       assert.equal(p.motion, false)
-      assert.equal(p.cash, 125)
+      assert.equal(p.cash, 0)
       assert.ok(saveProfile(p))
       const saved = JSON.parse(localStorage.getItem(saveKey)!)
       for (const key of ['autoCamera', 'motion', 'steering']) assert.ok(!(key in saved))
@@ -72,7 +72,7 @@ test('An old announcer preference is discarded without changing music or effects
   })
 })
 
-test('Round-trip keeps the rider, remap, audio channels, records, purchases and cup scores', () => {
+test('Round-trip keeps the rider, remap, audio channels, records and cup scores while leaving purchases in memory', () => {
   withBrowser(null, () => {
     const p = loadProfile()
     assert.equal(p.motion, false)
@@ -88,7 +88,7 @@ test('Round-trip keeps the rider, remap, audio channels, records, purchases and 
     assert.equal(buy(p, part.drink), true)
     assert.equal(p.cash, 235)
     assert.equal(saveProfile(p), true)
-    assert.deepEqual(loadProfile(), p)
+    assert.deepEqual(loadProfile(), { ...p, ...stockBike(), shopDue: false })
   })
 })
 
@@ -99,7 +99,7 @@ test('Old saves free up L, C and the fixed Space jump without resetting progress
     const bindings = { ...keys, action: 'Space', brake: 'KeyU' }
     withBrowser(JSON.stringify({ cash: 410, bindings }), () => {
       const p = loadProfile()
-      assert.equal(p.cash, 410)
+      assert.equal(p.cash, 0)
       assert.deepEqual(p.bindings, { ...defaults, brake: 'KeyU' })
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile().bindings, p.bindings)
@@ -129,8 +129,8 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
   withBrowser(JSON.stringify({ avatar: 7, cash: 920, levels: [2, 4, 0, 1, 1] }), () => {
     const p = loadProfile()
     assert.equal(p.avatar, 0)
-    assert.equal(p.cash, 920)
-    assert.deepEqual(p.levels, [2, 4, 0, 0])
+    assert.equal(p.cash, 0)
+    assert.deepEqual(p.levels, stockBike().levels)
   })
   withBrowser('broken!', () => {
     const p = loadProfile()
@@ -161,9 +161,9 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
       assert.equal(p.races, 3)
       assert.equal(p.avatar, 0)
       assert.equal(p.cash, 0)
-      assert.equal(p.cans, 3)
+      assert.equal(p.cans, 0)
       assert.equal(p.bestLap, 0)
-      assert.deepEqual(p.levels, [5, 0, 0, 0])
+      assert.deepEqual(p.levels, stockBike().levels)
       assert.deepEqual(p.scores, [8, 45, 0, 0, 0, 0, 0, 0])
       assert.deepEqual(p.bindings, defaults)
     },
@@ -173,67 +173,25 @@ test('Old, corrupt and blocked storage fall back to safe values', () => {
   for (const k of [...Object.values(defaults), 'Digit1', 'KeyZ']) assert.ok(validBinding(k))
 })
 
-test('Old Training becomes Fitness and the highest bike upgrade carries over to Monster Wheels', () => {
-  const old = { ...freshProfile(), levels: [1, 2, 3, 4, 5], cans: 2, cash: 120, races: 8 }
-  withBrowser(JSON.stringify(old), () => {
-    const p = loadProfile()
-    assert.deepEqual(p, { ...old, motion: false, levels: [5, 2, 3, 0] })
-    assert.equal(equipment[part.fitness].name, 'Fitness')
-    assert.equal(equipment[part.skills].name, 'Skills')
-    assert.equal(equipment[part.wheels].name, 'Monster Wheels')
-    assert.equal(price(p, part.wheels), Infinity)
-    assert.equal(price(p, part.skills), 120)
-    assert.ok(buy(p, part.skills))
-    assert.deepEqual(p.levels, [5, 2, 3, 1])
-    assert.equal(p.cash, 0)
-    assert.equal(p.cans, 2)
-    assert.ok(saveProfile(p))
-    assert.deepEqual(loadProfile(), p)
-  })
-})
-
-test('Monster Wheels keeps the best old rank without folding Skills or cans into it on reload', () => {
-  for (const [levels, expected] of [
-    [
-      [4, 1, 3, 2, 0],
-      [4, 1, 3, 0],
-    ],
-    [
-      [1, 2, 3, 4, 2],
-      [4, 2, 3, 0],
-    ],
-    [
-      [1, 2, 3, 5, 4, 2],
-      [4, 2, 3, 5],
-    ],
-    [
-      [2, 1, 0, 2, 1, 3],
-      [3, 1, 0, 2],
-    ],
-    [
-      [4, 3, 2, 1, 0, 1],
-      [4, 3, 2, 1],
-    ],
-    [
-      [1, 2, 3, 5],
-      [1, 2, 3, 5],
-    ],
-    [
-      [-1, 2, 3, 5, 9, 1.5],
-      [5, 2, 3, 5],
-    ],
+test('Current and legacy Just Race! purchases expire on reload without losing progress', () => {
+  for (const levels of [
+    [2, 1, 5, 4],
+    [1, 2, 3, 4, 5],
+    [4, 3, 1, 2, 3, 5],
   ]) {
-    const old = { ...freshProfile(), levels, cash: 370, cans: 3 }
+    const old = { ...freshProfile(), levels, cans: 2, cash: 370, shopDue: true, races: 8 }
     withBrowser(JSON.stringify(old), () => {
       const p = loadProfile()
-      assert.deepEqual(p, { ...old, motion: false, levels: expected })
+      assert.deepEqual(p, { ...old, motion: false, ...stockBike(), shopDue: false })
       assert.ok(saveProfile(p))
+      const saved = JSON.parse(localStorage.getItem(saveKey)!)
+      for (const key of ['levels', 'cash', 'cans', 'shopDue']) assert.ok(!(key in saved))
       assert.deepEqual(loadProfile(), p)
     })
   }
 })
 
-test('Older saves keep points, keys, levels and the original course records', () => {
+test('Older saves keep points, keys and the original course records', () => {
   withBrowser(
     JSON.stringify({
       races: 8,
@@ -252,9 +210,9 @@ test('Older saves keep points, keys, levels and the original course records', ()
       assert.deepEqual(p.records[0], { lap: 22, race: 72 })
       assert.deepEqual(p.records[1], { lap: 0, race: 0 })
       assert.equal(p.bindings.pedal, 'KeyI')
-      assert.equal(p.cash, 198)
+      assert.equal(p.cash, 0)
       assert.equal(p.scores[0], 30)
-      assert.equal(p.levels[0], 3)
+      assert.equal(p.levels[0], 0)
       assert.ok(saveProfile(p))
       assert.deepEqual(loadProfile(), p)
     },
@@ -331,7 +289,7 @@ test('The 534 m Jingle Cross retains its results without competing with the new 
     assert.deepEqual(p.records[14], old.records[14])
     assert.ok(settle(p, result.order, 0, 125, 40, 2, false, true).personalBest)
     assert.ok(saveProfile(p))
-    assert.deepEqual(loadProfile(), p)
+    assert.deepEqual(loadProfile(), { ...p, ...stockBike(), shopDue: false })
   })
 })
 
@@ -430,7 +388,7 @@ test('The longer Hoogerheide keeps short-lap results separate from current times
   })
 })
 
-test('Ten-course saves keep both directions, clears, the shop queue and season results across reloads', () => {
+test('Ten-course saves keep both directions, clears, the race queue and season results across reloads', () => {
   const { courseVersion: _, ...old } = afterSeason()
   old.unlocked = 10
   old.shopDue = true
@@ -446,7 +404,7 @@ test('Ten-course saves keep both directions, clears, the shop queue and season r
     withBrowser(JSON.stringify({ ...old, next }), () => {
       const p = loadProfile()
       assert.deepEqual(p.next, { stage: expected, reverse: true })
-      assert.ok(p.shopDue)
+      assert.ok(!p.shopDue)
       assert.equal(p.unlocked, 9)
       assert.deepEqual(p.cleared, [true, true, true, true, true, true, false, false, true])
       assert.deepEqual(p.retiredBeachRecords, old.records.slice(12, 14))
@@ -493,6 +451,7 @@ test('The original 465 m Chicago times stay archived when the same slot opens Ho
     const p = loadProfile()
     assert.deepEqual(p, {
       ...old,
+      ...stockBike(),
       courseVersion,
       motion: false,
       reverse: freshProfile().reverse,
@@ -502,7 +461,7 @@ test('The original 465 m Chicago times stay archived when the same slot opens Ho
     const result = settle(p, [0, 1, 2, 3, 4, 5, 6, 7], 0, 98, 32, 6, true)
     assert.ok(result.personalBest && saveProfile(p))
     const reopened = loadProfile()
-    assert.deepEqual(reopened, p)
+    assert.deepEqual(reopened, { ...p, ...stockBike() })
     assert.deepEqual(reopened.shortBeachRecords, old.records.slice(12))
     assert.deepEqual(reopened.records[13], { lap: 32, race: 98 })
   })
@@ -530,7 +489,7 @@ test('A six-stage save can record Hoogerheide times without moving the Cup or to
     assert.equal(p.records[12].race, 91)
     assert.equal(p.records[13].race, 88)
     assert.ok(saveProfile(p))
-    assert.deepEqual(loadProfile(), p)
+    assert.deepEqual(loadProfile(), { ...p, ...stockBike(), shopDue: false })
   })
 })
 
@@ -645,6 +604,6 @@ test('Controller buttons load only as a complete set without duplicates', () => 
     withBrowser(JSON.stringify({ cash: 410, padBindings }), () => {
       const p = loadProfile()
       assert.deepEqual(p.padBindings, padDefaults)
-      assert.equal(p.cash, 410)
+      assert.equal(p.cash, 0)
     })
 })

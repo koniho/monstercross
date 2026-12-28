@@ -73,8 +73,6 @@ try {
   assert.ok(await page.evaluate(() => game.profile.muted))
   await page.keyboard.press('Escape')
   await tap(2) // X opens Just Race!
-  await wait('stages')
-  await tap(5) // RB changes the rider
   await wait('riders')
   await tap(14)
   assert.equal(await page.evaluate(() => game.riderIndex), 3)
@@ -244,12 +242,17 @@ try {
       ])
       break
     }
-    await tap(i === 1 ? 3 : 0) // Both Y and A return to the stage picker.
-    await wait('stages')
-    assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.reversed]), [i, true])
-    await tap(15)
-    await tap(0)
+    if (i === 1)
+      await tap(3) // Y takes the next track directly to the shop.
+    else {
+      await tap(0)
+      await wait('stages')
+      assert.deepEqual(await page.evaluate(() => [game.pickedStage, game.reversed]), [i, true])
+      await tap(15)
+      await tap(0)
+    }
     await wait('shop')
+    assert.equal(await page.evaluate(() => game.stageIndex), i + 1)
     if (i === 0) {
       if (cash >= 110) {
         await tap(0)
@@ -272,10 +275,14 @@ try {
   assert.deepEqual(saved.next, { stage: 6, reverse: true })
   assert.equal(saved.reverse, true)
   assert.equal(saved.records.filter((record) => record.lap > 0 && record.race > 0).length, 6)
-  assert.equal(saved.cash, cash)
+  assert.equal(saved.cash, 0)
+  assert.deepEqual(saved.levels, [0, 0, 0, 0])
+  assert.equal(saved.shopDue, false)
   assert.equal(saved.avatar, 3)
   assert.ok(saved.muted && !saved.music && saved.sfx)
   await tap(2)
+  await wait('riders')
+  await tap(0)
   await wait('stages')
   await tap(0)
   await wait('race')
@@ -292,6 +299,8 @@ try {
   assert.ok(await page.evaluate(() => game.unranked))
   await page.evaluate(() => game.act('title'))
   await tap(2)
+  await wait('riders')
+  await tap(0)
   await wait('stages')
   await tap(0)
   await wait('race')

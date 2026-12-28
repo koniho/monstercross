@@ -75,10 +75,12 @@ function chaseAt(index: number, time: number, dog = { x: 0, z: 0, yaw: 0, speed:
   // Surge with the dog at the fountain crossing. One takes a wider arc
   // across the path, then both tuck back inside through the rail opening.
   const t = dash ? clamp((time - dash.start) / dash.duration, 0, 1) : 0
-  const angle = Math.PI / 4 + (phase + time * rate + (dash ? dash.shift * smooth(t) : 0)) / 2 + (index ? -0.26 : 0.26)
+  // Two pairs half a lap apart leave a gap for riders on the inside line.
+  const offset = (index < 2 ? 0 : Math.PI) + (index % 2 ? -0.26 : 0.26)
+  const angle = Math.PI / 4 + (phase + time * rate + (dash ? dash.shift * smooth(t) : 0)) / 2 + offset
   const change = dash ? (6 * t * (1 - t)) / dash.duration : 0
   const pace = (rate + (dash ? change * dash.shift : 0)) / 2
-  const reach = dash ? (index ? 0.65 : 2.15) : 0
+  const reach = dash ? (index === 0 ? 2.15 : 0.65) : 0
   const swing = reach * smooth(t)
   const sin = Math.sin(angle),
     cos = Math.cos(angle)
@@ -111,6 +113,7 @@ export class Riverfront {
   readonly bins: Obstacle[]
   readonly oil: Obstacle[]
   readonly crossings: Crossing[]
+  readonly dogRuns: Crossing[]
   readonly fountainDog: number
   readonly lines: { start: number; stop: number }[]
   readonly centre: number
@@ -154,6 +157,9 @@ export class Riverfront {
     ]
     this.fountainDog = this.crossings.findIndex((site) => site.s === park.centre)
     if (reverse) for (const site of this.crossings) site.phase += Math.PI
+    // A second dog follows a quarter cycle behind through the same opening.
+    // When one dog crosses the path, its partner is turning on the grass.
+    this.dogRuns = this.crossings.concat(this.crossings.map((site) => ({ ...site, phase: site.phase - Math.PI / 2 })))
     // Each direction exits Lower Wacker into a different neighbourhood.
     // Distances run forward from the named corner in race direction.
     const spots = reverse
@@ -201,7 +207,7 @@ export class Traffic {
   readonly cars: ParkedCar[]
   readonly buses: Bus[]
   readonly dogs: ReturnType<typeof dogAt>[]
-  readonly chase = [chaseAt(0, 0), chaseAt(1, 0)]
+  readonly chase = Array.from({ length: 4 }, (_, i) => chaseAt(i, 0))
   readonly solids: Obstacle[]
   readonly hazards: Obstacle[]
   private readonly dashes: (Dash | undefined)[] = []
@@ -221,7 +227,7 @@ export class Traffic {
     this.cars = layout.parking.map((spot) => ({ ...carBody, ...spot, angle: 0, blink: false }))
     this.solids = [...this.buses, ...layout.bins, ...this.cars]
     this.hazards = [...this.solids, ...layout.oil]
-    this.dogs = layout.crossings.map((site) => dogAt(site, 0))
+    this.dogs = layout.dogRuns.map((site) => dogAt(site, 0))
   }
 
   update(time: number, leader: number, riders: readonly Rider[] = []) {
@@ -245,7 +251,7 @@ export class Traffic {
     }
     const first = riders.find((r) => r.position === leader)
     const pace = first ? first.speed * Math.cos(first.yaw) : 0
-    for (let i = 0; i < this.dogs.length; ++i) {
+    for (let i = 0; i < this.layout.crossings.length; ++i) {
       const site = this.layout.crossings[i]
       if (!this.dashes[i] && first && pace > 4) {
         const distance = site.s - leader
@@ -253,7 +259,9 @@ export class Traffic {
         if (distance < 48 && eta > 1 && eta <= 2.25)
           this.dashes[i] = intercept(site, time, eta, first.side, this.random)
       }
+      const partner = i + this.layout.crossings.length
       dogAt(site, time, this.dogs[i], this.dashes[i])
+      dogAt(this.layout.dogRuns[partner], time, this.dogs[partner], this.dashes[i])
     }
     for (let i = 0; i < this.chase.length; ++i) chaseAt(i, time, this.chase[i], this.dashes[this.layout.fountainDog])
   }
@@ -274,12 +282,19 @@ export class Traffic {
       const gap = (site.s - s) * direction
       if (gap < -9 || gap > 13) continue
       const arrival = Math.max(0, (site.s - local) * direction - 1.4) / Math.max(9, r.speed)
-      const dog = dogAt(site, time + arrival, undefined, this.dashes[i])
+      const first = dogAt(site, time + arrival, undefined, this.dashes[i])
+      const second = dogAt(
+        this.layout.dogRuns[i + this.layout.crossings.length],
+        time + arrival,
+        undefined,
+        this.dashes[i],
+      )
+      const dog = Math.abs(first.side) < Math.abs(second.side) ? first : second
       const pass = -Math.sign(dog.side + Math.sin(dog.angle) * 1.3) * 2.36
       target = mix(target, pass, smooth((13 - Math.abs(gap)) / 8))
       break
     }
-    // The chase occupies the inside of the bend. Look at where the pair
+    // The chase occupies the inside of the bend. Look at where the dogs
     // will be when we arrive, including on the counter-running course.
     const { centre, inside } = this.layout
     if (Math.abs(s - centre) < 46) {

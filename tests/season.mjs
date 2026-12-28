@@ -83,6 +83,8 @@ try {
     await action('Escape', 'leaveRecords')
     await wait('title')
     await action('t', 'stages')
+    await wait('riders')
+    await action('j', 'stages')
     await wait('stages')
     await snap('first-stages')
     assert.ok(await page.evaluate(() => !hud.hits.some((h) => h.action === 'direction')))

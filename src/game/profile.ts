@@ -2,7 +2,7 @@ import { clamp } from './math.ts'
 import { alleyStage, hoogerheideStage, raceStages, stages, type Weather } from './stages.ts'
 
 import { equipment, part, playable, points, prizes, roster } from './lineup.ts'
-import { categories, circuit, freshSeasons, loadSeasons, schedule, type Bike } from './season.ts'
+import { categories, circuit, freshSeasons, loadSeasons, schedule, stockBike, type Bike } from './season.ts'
 export { equipment, part, playable, points, prizes, roster } from './lineup.ts'
 
 // Bonus races have their own records and prize money. Keep existing
@@ -89,15 +89,13 @@ export function freshProgress() {
       { lap: 0, race: 0 },
       { lap: 0, race: 0 },
     ],
-    cash: 0,
+    ...stockBike(),
     wins: 0,
     cups: 0,
     bestLap: 0,
     bestRace: 0,
     avatar: 0,
     scores: roster.map(() => 0),
-    levels: equipment.slice(0, -1).map(() => 0),
-    cans: 0,
   }
 }
 
@@ -149,8 +147,8 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     p.seasons = loadSeasons(v.seasons, access === 'unlocked' ? categories.length - 1 : undefined)
     p.trainingSeen = v.trainingSeen === true
     if (playable.includes(v.avatar)) p.avatar = v.avatar
-    for (const k of ['races', 'cash', 'wins', 'cups', 'cans'] as const) {
-      if (Number.isSafeInteger(v[k]) && v[k] >= 0) p[k] = Math.min(v[k], k === 'cans' ? 3 : 1e8)
+    for (const k of ['races', 'wins', 'cups'] as const) {
+      if (Number.isSafeInteger(v[k]) && v[k] >= 0) p[k] = Math.min(v[k], 1e8)
     }
     for (const k of ['bestLap', 'bestRace'] as const) {
       if (Number.isFinite(v[k]) && v[k] > 0) p[k] = v[k]
@@ -265,21 +263,12 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       }
       if (active?.earlyAlley) clearCourse(p, alleyStage, active.earlyAlley.order.indexOf(0))
     }
-    for (const k of ['muted', 'sfx', 'music', 'haptics', 'stickAim', 'shopDue'] as const) {
+    for (const k of ['muted', 'sfx', 'music', 'haptics', 'stickAim'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]
     }
     p.scores = p.scores.map((_, i) =>
       Number.isInteger(v.scores?.[i]) ? clamp(v.scores[i], 0, legacy ? 45 : cupSize * points[0]) : 0,
     )
-    const levels = Array.isArray(v.levels) ? v.levels : []
-    const level = (i: number) => (Number.isInteger(levels[i]) ? clamp(levels[i], 0, 5) : 0)
-    p.levels = p.levels.map((_, i) => level(i))
-    // Both older shops put tires first and wheels and handling last.
-    // Five slots predate Skills. Training already occupies the Fitness slot.
-    if (levels.length === 5 || levels.length === 6) {
-      p.levels[part.wheels] = Math.max(level(0), level(levels.length - 2), level(levels.length - 1))
-      if (levels.length === 5) p.levels[part.skills] = 0
-    }
     const buttons = padBindingKeys.map((k) => v.padBindings?.[k])
     if (buttons.every(validPadButton) && new Set(buttons).size === buttons.length)
       padBindingKeys.forEach((k, i) => (p.padBindings[k] = buttons[i]))
@@ -328,8 +317,9 @@ export function validBinding(code: string) {
 
 export function saveProfile(p: Profile, access: Access = 'saved') {
   try {
-    // The system's reduced-motion preference is read on each device.
-    const { motion: _motion, ...saved } = p
+    // A Just Race! bike and its shop visit last until the title screen or reload.
+    // The separate bike in seasons.active stays with the season checkpoint.
+    const { motion, levels, cash, cans, shopDue, ...saved } = p
     localStorage.setItem(profileKey(access), JSON.stringify(saved))
     return true
   } catch {

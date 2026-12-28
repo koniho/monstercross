@@ -64,6 +64,13 @@ try {
     )
     await page.touchscreen.tap(x, y)
   }
+  async function openStages() {
+    await tap('stages')
+    await wait('riders')
+    await page.waitForFunction(() => hud.hits.some((h) => h.action === 'pick'))
+    await tap('stages')
+    await wait('stages')
+  }
   async function start(firstPlay = false) {
     await wait('title')
     await tap('play')
@@ -217,8 +224,7 @@ try {
   await wait('title')
   await start(true)
   await tap('title')
-  await tap('stages')
-  await wait('stages')
+  await openStages()
   await tap('riders')
   await wait('riders')
   // If the browser takes over the edge, its Back action must move through
@@ -228,8 +234,7 @@ try {
   await wait('stages')
   await page.goBack()
   await wait('title')
-  await tap('stages')
-  await wait('stages')
+  await openStages()
   assert.equal(await page.evaluate(() => history.length), menuSize)
   await tap('selectStage', 3)
   assert.match(await page.locator('#status').textContent(), /locked/)
@@ -247,7 +252,7 @@ try {
   assert.equal(await page.evaluate(() => game.profile.reverse), false)
   await wait('title')
   await tap('stages')
-  await tap('riders')
+
   await wait('riders')
   await page.waitForTimeout(450)
   await snap('riders')
@@ -487,7 +492,7 @@ try {
   await snap('second-help')
   await tap('back')
   await tap('stages')
-  await tap('riders')
+
   await wait('riders')
   await page.waitForTimeout(460)
   await snap('second-riders')
@@ -694,8 +699,7 @@ try {
       ([w, h]) => innerWidth === w && innerHeight === h && stage.width === w && stage.height === h,
       [width, height],
     )
-    await tap('stages')
-    await wait('stages')
+    await openStages()
     await until(() => hud.hits.some((hit) => hit.action === 'selectStage'))
     const cards = await page.evaluate(() =>
       hud.hits.filter((hit) => hit.action === 'selectStage').map(({ index, x, y, w, h }) => ({ index, x, y, w, h })),
@@ -724,7 +728,7 @@ try {
     )
     await tap('back')
     await wait('title')
-    await tap('stages')
+    await openStages()
     await tap('confirmStage')
     await wait('race')
     await snap('grid-' + width)

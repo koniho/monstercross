@@ -152,6 +152,11 @@ function standings(g: Ink, game: Session, area: PodiumLayout['board']) {
 function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayout) {
   const { foot, margin, tall, board } = layout
   const depth = h - foot
+  const next = game.nextTrack
+  const gap = depth * 0.17
+  const width = tall ? Math.min(next ? (w - 2 * margin - gap) / 2 : w - 2 * margin, depth * 4.5) : board.w
+  const span = next ? width * 2 + gap : width
+  const start = tall ? (w - span) / 2 : board.x + board.w - span
   const lap = game.race.riders.map((r) => Math.min(...r.splits))
   const winner = lap.indexOf(Math.min(...lap))
   const best = duration(lap[0])
@@ -173,7 +178,7 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
       w - 2 * margin,
     )
   } else {
-    const span = board.x - margin
+    const span = start - margin
     const run = game.season
     const scoring = run && scoreSeason(run)
     const need = scoring && catUp - scoring.scores[0]
@@ -218,31 +223,45 @@ function footer(g: Ink, game: Session, w: number, h: number, layout: PodiumLayou
       g.text(value, x, foot + depth * 0.638, depth * 0.326, paper, 'center', titleFont, max)
     })
   }
-  const width = tall ? Math.min(w - 2 * margin, depth * 4.5) : board.w
-  const x = tall ? (w - width) / 2 : board.x
-  const y = foot + depth * (tall ? 0.37 : 0.178)
-  const size = depth * (tall ? 0.45 : 0.638)
-  const hot = g.hit(game.podiumAction, x, foot + (tall ? depth * 0.315 : 0), width, depth * (tall ? 0.685 : 1))
-  const bg = hot ? paper : gold
-  const cy = y + size * 0.5 - (hot ? 4 : 0)
-  g.plate(x, cy - size / 2, width, size, bg, pink, size * 0.19, size * 0.078)
-  let left = x + size * 0.31
-  if (!game.input.usingTouch) {
-    const key = game.input.usingPad ? 'A' : keyName('KeyK')
-    const space = size * 0.51
-    g.key(key, left + space / 2, cy, space, size * 0.515, dark, bg)
-    left += space + size * 0.125
+  const size = Math.min(depth * (tall ? 0.45 : 0.638), width * 0.25)
+  const center = foot + depth * (tall ? 0.595 : 0.497)
+  const hitY = foot + (tall ? depth * 0.315 : 0)
+  const { usingPad: pad, usingTouch: touch } = game.input
+  function choice(x: number, shortcut: boolean) {
+    const track = shortcut ? next : undefined
+    const locked = track?.locked
+    const hot = !locked && g.hit(track ? 'nextTrack' : game.podiumAction, x, hitY, width, h - hitY)
+    const primary = track || !next || next.locked
+    const bg = locked ? shade : hot ? paper : primary ? gold : aqua
+    const ink = locked ? paper : dark
+    const cy = center - (hot ? 4 : 0)
+    g.plate(x, cy - size / 2, width, size, bg, locked ? empty : primary ? pink : teal, size * 0.19, size * 0.078)
+    let left = x + size * 0.31
+    if (!touch && !locked) {
+      const key = track ? (pad ? 'Y' : 'Enter') : pad ? 'A' : keyName('KeyK')
+      const space = size * (key === 'Enter' ? 1 : 0.51)
+      g.key(key, left + space / 2, cy, space, size * 0.515, dark, bg)
+      left += space + size * 0.125
+    }
+    let right = x + width - size * 0.53
+    if (!locked) g.chevron(right, cy - size * 0.229, size * 0.238, size * 0.458, dark)
+    else right += size * 0.22
+    const countdown = game.countdown
+    if (!track && countdown !== undefined) {
+      const clock = right - size * 0.49
+      g.circle(clock, cy, size * 0.341, dark)
+      g.text(countdown + 's', clock, cy - size * 0.01, size * 0.412, bg, 'center', labelFont)
+      right -= size * 0.9
+    }
+    const mid = (left + right) / 2
+    const room = right - left - size * 0.15
+    if (track) {
+      g.text(tr(locked ? 'Locked' : 'Next track'), mid, cy - size * 0.14, size * 0.48, ink, 'center', titleFont, room)
+      g.label(track.name, mid, cy + size * 0.24, size * 0.27, ink, 'center', room)
+    } else g.text(game.podiumLabel, mid, cy, size * 0.63, dark, 'center', titleFont, room)
   }
-  let right = x + width - size * 0.53
-  g.chevron(right, cy - size * 0.229, size * 0.238, size * 0.458, dark)
-  const countdown = game.countdown
-  if (countdown !== undefined) {
-    const clock = right - size * 0.49
-    g.circle(clock, cy, size * 0.341, dark)
-    g.text(countdown + 's', clock, cy - size * 0.01, size * 0.412, bg, 'center', labelFont)
-    right -= size * 0.9
-  }
-  g.text(game.podiumLabel, (left + right) / 2, cy, size * 0.63, dark, 'center', titleFont, right - left - size * 0.15)
+  choice(start, false)
+  if (next) choice(start + width + gap, true)
 }
 
 export function results(g: Ink, game: Session, w: number, h: number) {

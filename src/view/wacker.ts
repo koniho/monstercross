@@ -71,6 +71,7 @@ function serviceFloor() {
 export class LowerWacker extends T.Group {
   private readonly floor = serviceFloor()
   readonly works = new Batch(false)
+  readonly volunteers = new Batch(false)
   readonly signs = new Signs()
   readonly ribs: { s: number; batch: Batch }[] = []
   private readonly slicks: T.PlaneGeometry[] = []
@@ -202,7 +203,7 @@ export class LowerWacker extends T.Group {
       this.add(new T.Mesh(g, oil))
     }
     b.end()
-    this.add(b, signs, this.floor)
+    this.add(b, signs, this.floor, this.volunteers)
   }
 
   update(position: number) {
@@ -218,6 +219,7 @@ export class LowerWacker extends T.Group {
     this.floor.material.map!.dispose()
     this.floor.material.dispose()
     this.works.dispose()
+    this.volunteers.dispose()
     this.signs.dispose()
     for (const g of this.slicks) g.dispose()
     for (const { batch } of this.ribs) batch.dispose()
