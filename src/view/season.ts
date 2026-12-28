@@ -58,13 +58,12 @@ export function categoryPicker(g: Ink, game: Session, x: number, y: number) {
     }
     g.text(tr(name), a + (locked ? 115 : 100), y + 480, 40, fg, 'center', titleFont, locked ? 133 : 170)
   })
-  g.button('stages', tr('Stages'), x + 2, y + 604, 270, 88, pad ? 'X' : keyName('KeyT'))
   g.button(
     'startSeason',
     game.firstPlay ? tr('Next') : tr('Race!'),
-    x + 290,
+    x + 100,
     y + 604,
-    368,
+    460,
     88,
     pad ? 'A' : keyName('KeyJ'),
     true,
@@ -88,18 +87,18 @@ export function replaceSeason(g: Ink, game: Session, w: number, h: number) {
     dark,
     'center',
   )
-  g.label(tr('You’ll lose this unfinished season and its bike.'), cx, cy + 39, 27, dark, 'center', 790)
+  g.label(tr('Choosing Race! replaces this season and its bike.'), cx, cy + 39, 27, dark, 'center', 790)
   g.button(
-    'cancelReplace',
-    tr('Keep season'),
-    cx - 390,
-    cy + 83,
-    376,
-    90,
+    'title',
+    tr('Back'),
+    w - g.safeRight - 246,
+    30,
+    216,
+    game.input.usingTouch ? 90 : 60,
     game.input.usingPad ? 'B' : 'Esc',
-    !game.cursor,
   )
-  g.button('replaceSeason', tr('Replace'), cx + 10, cy + 83, 370, 90, '', !!game.cursor)
+  g.button('continueSeason', tr('Resume season'), cx - 390, cy + 83, 376, 90, '', !game.cursor)
+  g.button('replaceSeason', tr('New season'), cx + 10, cy + 83, 370, 90, '', !!game.cursor)
 }
 
 type Sheet = NonNullable<Session['sheet']>

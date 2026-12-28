@@ -511,7 +511,15 @@ export class Hud extends Ink {
     const choose = game.profile.motion ? 1 - smooth(game.chosenTime / 0.26) : 0
     const c = this.c
     this.headline(tr('PICK YOUR RIDER'), x + 4, y + 51 - beat * 3, 61 + beat * 2, 466)
-    this.button('title', tr('BACK'), x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
+    this.button(
+      season ? 'title' : 'back',
+      tr('BACK'),
+      x + 481,
+      y + 15,
+      182,
+      game.input.usingTouch ? 78 : 55,
+      pad ? 'B' : 'Esc',
+    )
     this.checkers(x + 7, y + 113, 58, 11, pink)
     for (const [i, id] of playable.entries()) {
       const a = x + 106 + 220 * i,
@@ -572,7 +580,7 @@ export class Hud extends Ink {
       c.restore()
       if (pad) this.label(tr('D-pad'), a, v, 23, dark, 'center', 126)
     }
-    this.button('stages', tr('Choose a stage'), x + 98, row, 461, 87, '', true)
+    this.button('stages', tr('Next'), x + 98, row, 461, 87, pad ? 'A' : keyName('KeyJ'), true)
   }
 
   private marker(x: number, y: number, position: 'grid' | 'above' | 'below') {

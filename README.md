@@ -4,7 +4,7 @@
 
 Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
 
-**Play in landscape.** Choose **Start Game** and pick your rider. On your first ride and after **Reset All**, select **Next** and Mika will offer a choice. Pick **Race!** to line up at Cowbell County or **Train** to [practice with Mika](docs/screenshots/first-ride-phone.webp) first. To revisit Training, tap **Stages** on the rider screen or press **T**, then choose **Get Trained** in the top left. To try the first ride without losing your save, open the game in a fresh private browser window.
+**Play in landscape.** Choose **Start Game** and pick your rider. On your first ride and after **Reset All**, select **Next** and Mika will offer a choice. Pick **Race!** to line up at Cowbell County or **Train** to [practice with Mika](docs/screenshots/first-ride-phone.webp) first. To revisit Training, choose **Just Race!** on the title screen or press **T**, then pick **Get Trained** in the top left. To try the first ride without losing your save, open the game in a fresh private browser window.
 
 ![MonsterCross race flyer with a courier in a yellow cap on a pink fatbike](docs/screenshots/title.webp)
 
@@ -24,7 +24,7 @@ The web game loads the selected dub on demand. The [offline edition](#run-it) an
 
 ## Start a season
 
-Every new season runs forward. You start on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 2-3. World Cup runs for four laps. Alley Cat stays a single bonus lap. All eight are in the season from day one. Your finishing place changes your points. Even eighth place takes you to the next round. Locks in **Stages** only apply there. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight.
+Every new season runs forward. You start on a stock bike with an empty wallet. Each of the eight venues runs for three laps in Cat 4-5 and Cat 2-3. World Cup runs for four laps. Alley Cat stays a single bonus lap. All eight are in the season from day one. Your finishing place changes your points. Even eighth place takes you to the next round. Course locks apply only in **Just Race!**. After Frostbite Pass, race [Hoogerheide](docs/world-cup.md#hoogerheide-noord-brabant) in round seven and [CrossVegas](#crossvegas) in round eight.
 
 Your last chance to buy upgrades is after Hoogerheide. CrossVegas decides the standings. Choose **Celebrate** on its podium to go straight to the reunion. All eight riders pass around photos from the season, starting with the shots you kept. Win the World Cup and they throw a medal party first. The top three jump on the podium with gold, silver and bronze, the champion bites the gold, and their friends spray Crossed Heart over the toasts. When you leave, [NEEKO invites you to the Alley Cat](docs/screenshots/neeko.webp). If you leave the invitation with **Esc**, **Resume Season** brings you back to it.
 
@@ -44,15 +44,15 @@ To practice just the city race, add `?stage=alley-cat` or `?stage=alley-cat&reve
 
 Earn **15, 12, 10, 8, 6, 4, 2 or 1** points for first through eighth. If riders tie on points, the better finish in the last scoring race wins. Score **80 points in a single completed season** to move that rider up a category. Eight third places do it. One bad race can be covered by a win. Each rider progresses from **Cat 4-5** through **Cat 2-3** to **World Cup**, where the goal is to win the title. You can race any class you’ve opened.
 
-Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. On the title screen use **Left** and **Right** to choose **Resume Season** or **Start Season** and **J** or **K** to confirm. **Resume Season** returns to the shop or the start of the unfinished race. Starting another season asks before replacing that checkpoint.
+Use **Standings** in the shop to check the points race. Pause with **Esc** or mobile Back to take a break. **Save & quit** keeps finished races, cash and purchases on this device. Use **Left** and **Right** on the title screen and **J** or **K** to confirm. **Resume Season** takes you back to your last stop. **New Season** shows the rider, category and round you’d give up. You can still back out of rider selection. Your old season and bike stay saved until you choose **Race!**.
 
 Only a completed season goes into **Records**. The sheet tracks each finish, race time, points, wins, podiums and head-to-head gaps. A dashed line compares each round with your highest-scoring previous season on the same rider, class and route direction. After a loss, the yellow strip shows how much faster you’d have needed to ride on one course to change the outcome or gain points. Press **J** for **Run it back** to restart immediately with the same rider and class. **K** takes you up a class when available. Your bike, cash and extra cans stay behind.
 
 | Screen | Keyboard | Controller |
 | --- | --- | --- |
-| Title | Left/right chooses Resume or Start, J or K confirms, R opens Records | D-pad left/right, A, RB |
-| [Rider and category](docs/screenshots/season-picker.webp) | W/↑ for rider, S/↓ for category, A/← and D/→ to change the selection, J or K to race, T for Stages | D-pad up/down for row, left/right to choose, A to race, X for Stages |
-| Stages | Arrows to pick a course, Tab to reverse after completing a season, J or K to race | D-pad, X, A |
+| Title | Left/right to choose a mode, J or K to confirm, T for Just Race!, R for Records | D-pad left/right, A, X, RB |
+| [Rider and category](docs/screenshots/season-picker.webp) | W/↑ for rider, S/↓ for category, A/← and D/→ to change the selection, J or K to race | D-pad up/down for row, left/right to choose, A to race |
+| Just Race! | Arrows to pick a course, R to change rider, Tab to reverse after completing a season, J or K to race | D-pad, RB, X, A |
 | Shop | Tab opens Standings, Enter races | RB, Y |
 | Records | Left/right browses seasons, Tab switches to head-to-head | D-pad, X |
 | Results | J starts a rematch, K moves up if unlocked | A, RB |
@@ -218,17 +218,17 @@ Watch for a photographer in a yellow bib at the double planks, the switchbacks o
 
 After the finish replay, the top three stand together and raise their joined hands. Each venue has its own [3D podium](docs/screenshots/podiums.webp), from the oak barrels at Cowbell County to the poker chips at CrossVegas. In a season, the next course starts loading once the riders have raised their hands. Only the winner wears the venue’s [pendant](src/art/podium/pendants.webp). The final Cup podium goes to the top three in the overall standings. The results sheet shows all eight riders and your earnings.
 
-In **Stages**, every race takes you back to the map with the course you just rode selected. Confirm for a rematch or pick another open course. Spend your prize money in the **Bike shop**, then choose **Next race** to ride the course you picked. In a season, the first seven podiums lead to the shop. The CrossVegas podium leads straight to the celebration. **Season results** opens after Alley Cat.
+In **Just Race!**, every race takes you back to the map with the course you just rode selected. Confirm for a rematch or pick another open course. Spend your prize money in the **Bike shop**, then choose **Next race** to ride the course you picked. In a season, the first seven podiums lead to the shop. The CrossVegas podium leads straight to the celebration. **Season results** opens after Alley Cat.
 
 Results stay up for eight seconds. Tap the yellow button, press **K** or use **Y** or **A** to move on sooner. Browse or save a photo, open help or switch away and the countdown stops.
 
 In the shop, tap a part to buy it. With a keyboard, choose a part and press **J** or **K** to buy it, or **A** on a controller. If you’re short on cash, the part flashes red and a buzzer sounds. Tap **Next race**, press **Enter** or use **Y** to ride the course shown under the rider. A **Reverse** label marks courses run backwards.
 
-In **Stages**, Training, Cowbell County and Citadel Grind are open on a fresh save. Your first top-three finish at each venue unlocks one more course. Forward and reverse count together. For example, a podium at either starting venue opens Jingle Cross. Season results leave these locks alone. If your next Cup race is locked, pick an open course without a checkmark and finish in the top three. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
+In **Just Race!**, Training, Cowbell County and Citadel Grind are open on a fresh save. Your first podium at each venue unlocks one more course. You can earn it in a season or in **Just Race!**. Each venue counts once across all riders, modes and directions. For example, a podium at either starting venue opens Jingle Cross. If your next Cup race is locked, pick an open course without a checkmark and finish in the top three. Replays keep your Cup score intact. A link to a locked course opens its tile after rider selection and shows how many podiums you need.
 
 The Cup pays out at Frostbite Pass. After that, you can race for cash and records. Five different podium finishes unlock Hoogerheide, six unlock CrossVegas and seven unlock Alley Cat. The next Cup starts at Cowbell County.
 
-Finish a season, including its bonus Alley Cat lap, to unlock **Reverse Route** in **Stages** for every rider. Any placing counts. Until then, every Cup runs forward. Once both routes are available, finishing the Cup’s scheduled Alley Cat lap flips the whole grid for the next Cup. The next stop and direction survive a reload with browser storage enabled.
+Finish a season, including its bonus Alley Cat lap, to unlock **Reverse Route** in **Just Race!** for every rider. Any placing counts. Until then, every Cup runs forward. Once both routes are available, finishing the Cup’s scheduled Alley Cat lap flips the whole grid for the next Cup. The next stop and direction survive a reload with browser storage enabled.
 
 ### How the pack responds
 
@@ -262,15 +262,15 @@ After the sand, stay on the bike for the 21° wooden bank. Follow the red line a
 
 ## Pick a stage
 
-[Ride the highest climb](https://koniho.github.io/monstercross/?stage=citadel-grind). Stage links open the rider picker in single-race mode using your saved Stages direction. After the race you return to the map with your saved Cup intact. Choose the next Cup stage from the map to resume scoring.
+[Ride the highest climb](https://koniho.github.io/monstercross/?stage=citadel-grind). Stage links open the rider picker in single-race mode using your saved route direction. After the race you return to the map with your saved Cup intact. Choose the next Cup stage from the map to resume scoring.
 
-On the rider screen, tap **Stages** or press **T**. Above the maps, **All Stages** lets you choose **Standard Route** or **Reverse Route**. Press **Tab** or controller **X** to switch. Your choice is saved immediately and applies to every race on the grid. Training and new seasons stay unchanged.
+Choose **Just Race!** on the title screen or press **T**. The map opens with your last rider. Tap the portrait or press **R** to change riders without losing your course selection. Above the maps, **All Stages** lets you choose **Standard Route** or **Reverse Route**. Press **Tab** or controller **X** to switch. Your choice is saved immediately and applies to every race on the grid. Training and new seasons stay unchanged.
 
 On [phones](docs/screenshots/circuit-phone.webp) and desktop, the arrows show which way you’ll race. Read each elevation profile from left to right. The number beside it gives the height of the peak above the starting grid. Switching direction flips the arrows and profiles together.
 
 ![Training and the nine race maps on the stage selection screen](docs/screenshots/circuit.webp)
 
-**Stages** has its own Cup, bike, cash and records. You can race here while a season is paused and resume that season where you left off. The two rows run from Training through the eight numbered season rounds to Alley Cat. Use left and right to follow the race order, or up and down to switch rows.
+**Just Race!** has its own Cup, bike, cash and records. You can race here while a season is paused and resume that season where you left off. The two rows run from Training through the eight numbered season rounds to Alley Cat. Use left and right to follow the race order, or up and down to switch rows.
 
 Race the current [Cup stage](docs/world-cup.md) to score Cup points. Other races pay cash and save times without changing the standings. Each direction has its own records. A checkmark means you’ve already placed in the top three there.
 
@@ -290,7 +290,7 @@ The [course benchmark](docs/stage-scores.md) scores every route against a fixed 
 
 ## The first corner at Cowbell County
 
-Press **J** to start the intro on the beat. Press it again to skip. Choose your rider with **left** or **right** and press **J** to race the season. For the original three-lap races, press **T** at the picker to open **Stages**, then choose a map and confirm with **J** or **K**. Let go and wait for the whistle. At GO, hold **W** to pedal and hold **J** to sprint. Press **J + K** together to drink a Crossed Heart.
+Press **J** to start the intro on the beat. Press it again to skip. Choose your rider with **left** or **right** and press **J** to race the season. For a single race, choose **Just Race!** from the title, pick a map and confirm with **J** or **K**. Let go and wait for the whistle. At GO, hold **W** to pedal and hold **J** to sprint. Press **J + K** together to drink a Crossed Heart.
 
 Trackstand, Jett and Bonk sprint out of the saddle at 95 RPM in the picker and [bike shop](docs/screenshots/shop.webp). Watch their bikes rock away from the pedal on each downstroke. With Reduce Motion on, they hold the sprint pose.
 
@@ -343,9 +343,9 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Start or skip the intro | J, K or Enter | A |
 | Open Records from the title | R | RB |
 | Start the season from your first Training ride | Enter | Press the right stick |
-| Go straight to rider selection | Tab | X |
-| Open Stages from rider selection | T | X |
-| Change direction in Stages after finishing a season | Tab | X |
+| Open Just Race! from the title | T or Tab | X |
+| Change rider in Just Race! | R | RB |
+| Change direction in Just Race! after finishing a season | Tab | X |
 | Choose a courier | Arrows or WASD | Left stick or D-pad |
 | Confirm the rider or selected stage | J, K or Enter | A |
 | Pedal and brake | W and S or ↑ and ↓ | Left stick, RT or D-pad up, and LT |
@@ -368,7 +368,7 @@ A good start helps you get to the inside. The first rider through the checkpoint
 | Save or replace a photo from results | J | RT |
 | Download in Palmarès | K or Enter | A |
 | Close Palmarès | Esc | B |
-| Continue from results to Stages or the next season screen | K | Y or A |
+| Continue from results to the map or the next season screen | K | Y or A |
 | Buy a part in the shop | J or K | A |
 | Next race from the shop | Enter | Y |
 | Mute or fullscreen | M or F | On-screen buttons |
@@ -389,7 +389,7 @@ Ride close to an outstretched hand to grab the item without slowing down. Seven 
 
 **[Catch-up handups](docs/screenshots/chase.webp).** Fall ten metres behind the leader and three extra handups open on the opposite side of the last regular offer. The extra can restores 34% of your stamina bar and adds one Crossed Heart to your rack. The donut helps you accelerate out of mud. The waffle refills stamina for the finish sprint. The prompt shows which way to steer. The offers stay open until you close to within six metres. Volunteers restock after 0.55 seconds. Each rider can claim each offer once per lap. The computer riders follow the same rules.
 
-In Stages, your upgrades and Cup points stay with you when you switch riders. The [bike shop](docs/screenshots/shop.webp) has four permanent upgrades with five levels each. Each level costs $65 more than the previous one. Older saves keep the highest of the tires, wheels and handling levels as **Monster Wheels**. Training carries over to **Fitness**. Riders who already bought **Skills** keep those levels too.
+In Just Race!, your upgrades and Cup points stay with you when you switch riders. The [bike shop](docs/screenshots/shop.webp) has four permanent upgrades with five levels each. Each level costs $65 more than the previous one. Older saves keep the highest of the tires, wheels and handling levels as **Monster Wheels**. Training carries over to **Fitness**. Riders who already bought **Skills** keep those levels too.
 
 | Purchase | First price | What changes | Stock | Level 1 | Level 5 |
 | --- | ---: | --- | ---: | ---: | ---: |

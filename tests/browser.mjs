@@ -67,8 +67,10 @@ try {
   await checkLettering(page)
   await snap('title')
   assert.deepEqual(
-    await page.evaluate(() => hud.hits.filter((h) => ['stages', 'riders', 'pick'].includes(h.action))),
-    [],
+    await page.evaluate(() =>
+      hud.hits.filter((h) => ['stages', 'riders', 'pick'].includes(h.action)).map((h) => h.action),
+    ),
+    ['stages'],
   )
   await page.evaluate(() => {
     // Exercise the returning player's uninterrupted title-to-picker transition.
@@ -157,10 +159,6 @@ try {
   await press('h')
   await page.evaluate(() => game.act('defaults'))
   await press('Escape')
-  await press('j')
-  await waitFor('opening')
-  await press('j')
-  await waitFor('riders')
   await press('t')
   await waitFor('stages')
   await snap('stages')
@@ -471,6 +469,7 @@ try {
   await page.evaluate(() => game.act('title'))
   await snap('laptop')
   await press('Tab')
+  await press('r')
   await press('ArrowLeft')
   await press('Enter')
   await waitFor('stages')

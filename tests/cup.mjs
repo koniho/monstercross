@@ -72,7 +72,9 @@ try {
   await page.keyboard.press('m')
   assert.ok(await page.evaluate(() => game.profile.muted))
   await page.keyboard.press('Escape')
-  await tap(2) // X opens the rider picker
+  await tap(2) // X opens Just Race!
+  await wait('stages')
+  await tap(5) // RB changes the rider
   await wait('riders')
   await tap(14)
   assert.equal(await page.evaluate(() => game.riderIndex), 3)
@@ -273,10 +275,6 @@ try {
   assert.equal(saved.cash, cash)
   assert.equal(saved.avatar, 3)
   assert.ok(saved.muted && !saved.music && saved.sfx)
-  await tap(0)
-  await wait('opening')
-  await tap(0)
-  await wait('riders')
   await tap(2)
   await wait('stages')
   await tap(0)
@@ -293,8 +291,6 @@ try {
   await page.keyboard.press('Backslash')
   assert.ok(await page.evaluate(() => game.unranked))
   await page.evaluate(() => game.act('title'))
-  await tap(0)
-  await wait('riders')
   await tap(2)
   await wait('stages')
   await tap(0)

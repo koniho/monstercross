@@ -277,7 +277,7 @@ test('Jingle Cross inherits access but keeps its own times and leaves Costa Blan
   active.bike.cash = 1200
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
-    assert.equal(p.unlocked, 5)
+    assert.equal(p.unlocked, 9) // The other eight season podiums carry over.
     assert.equal(p.cleared[2], true)
     assert.deepEqual(p.costaBlancaRecords, old.records.slice(4, 6))
     assert.deepEqual(p.records.slice(4, 6), [
@@ -327,7 +327,7 @@ test('The 534 m Jingle Cross retains its results without competing with the new 
     assert.deepEqual(p.next, { stage: 7, reverse: false })
     assert.equal(clearsNeeded(p, 7), 0)
     assert.equal(clearsNeeded(p, hoogerheideStage), 0)
-    assert.equal(clearsNeeded(p, alleyStage), 1)
+    assert.equal(clearsNeeded(p, alleyStage), 0) // First two podiums in the active season.
     assert.deepEqual(p.records[14], old.records[14])
     assert.ok(settle(p, result.order, 0, 125, 40, 2, false, true).personalBest)
     assert.ok(saveProfile(p))
@@ -358,8 +358,8 @@ test('Retired races keep their season finishes and times without clearing their 
   active.shop = true
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
-    assert.equal(p.unlocked, 8)
-    assert.ok(!p.cleared[hoogerheideStage])
+    assert.equal(p.unlocked, 9)
+    assert.ok(!p.cleared[hoogerheideStage] && !p.cleared[7])
     assert.deepEqual(p.retiredBeachRecords, old.records.slice(12, 14))
     assert.deepEqual(p.vegasInfernoRecords, old.records.slice(14))
     assert.ok(p.records.slice(12).every((r) => !r.lap && !r.race))
@@ -408,6 +408,9 @@ test('The longer Hoogerheide keeps short-lap results separate from current times
   const earlier = schedule.map(() => ({ ...result }))
   old.seasons.records.push({ ...rider, results: earlier, completed: 1000 })
   old.seasons.records[1].results[slot].retired = 'Montrose Cross'
+  // No Chicago podium. A clear on old course ID 8 belongs to Hoogerheide.
+  for (const run of old.seasons.records)
+    run.results[schedule.indexOf('alley')] = { ...result, order: [1, 2, 3, 0, 4, 5, 6, 7] }
   withBrowser(JSON.stringify(old), () => {
     const p = loadProfile()
     assert.equal(p.unlocked, 9)
