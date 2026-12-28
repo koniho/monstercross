@@ -43,7 +43,7 @@ test('The roll stays short of the next plank and the return dive clears the firs
       r.travelYaw = r.yaw = angle + (id % 2 ? Math.PI : 0)
       const f = field.frame(r.position)
       // At upgraded speeds a short throw can still have a long recovery.
-      for (const [wheels, impact, distance] of [
+      for (const [difficulty, impact, distance] of [
         [0, 0, -1],
         [5, 0, -1],
         [5, 1, -0.5],
@@ -55,7 +55,7 @@ test('The roll stays short of the next plank and the return dive clears the firs
       ]) {
         r.barImpact = impact
         r.barThrow = distance
-        r.overBars = (0.76 - 0.057 * wheels) * 1.3 * (1 + impact * 1.5)
+        r.overBars = (0.76 - 0.057 * difficulty) * 1.3 * (1 + impact * 1.5)
         let crossed = false
         for (let tick = 0; tick * STEP < r.overBars; tick++) {
           r.crash = r.overBars - tick * STEP
@@ -110,7 +110,7 @@ test('The front hub stays put, the rear kicks up, and the rider passes the bars 
           assert.ok(z * Math.cos(yaw) > 0.9)
         }
         // The shoulder takes the impact before the frame falls flat.
-        // This order must survive even the shortest upgraded crash.
+        // This order must survive even the shortest rival crash.
         if (tick === Math.round((barContact(r.overBars) * 1.32) / STEP)) {
           assert.ok(pitch < -1.25 && Math.abs(pose.roll) < 0.45)
           assert.ok(pose.bank * Math.cos(yaw) < -0.45 && pose.sweep < 0.65)

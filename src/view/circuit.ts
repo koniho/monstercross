@@ -1,7 +1,8 @@
 import { tr } from '../i18n/index.ts'
 import { preview, previewArrow, type Preview } from '../game/preview.ts'
 import type { Session } from '../game/session.ts'
-import { clearsNeeded, trainingStage } from '../game/profile.ts'
+import { keyName } from '../keyboard.ts'
+import { clearsNeeded, roster, trainingStage } from '../game/profile.ts'
 import { stageCards, stageColumns } from '../game/selection.ts'
 import { alleyStage, raceStages } from '../game/stages.ts'
 import { stageBadge, trainingBadge } from './badges.ts'
@@ -91,7 +92,7 @@ export function radioMap(g: Ink, game: Session, x: number, y: number, scale: num
     if (rider.id) {
       g.rect(px - 2.3, pz - 2.3, 4.6, 4.6, dark)
       g.rect(px - 1.65, pz - 1.65, 3.3, 3.3, paper)
-    } else g.circle(px, pz, 4.2, gold, dark, 2)
+    } else g.circle(px, pz, 4.2, game.race.markerColor, dark, 2)
   }
   c.restore()
 }
@@ -175,10 +176,18 @@ export function circuit(g: Ink, game: Session, w: number, h: number) {
   g.rect(0, 0, w, h, paper)
   mesh(g, false)
   g.checkers(x + 6, y - 35, Math.floor(span / 11), 11, pink)
-  const titleW = Math.min(544, span * 0.36)
-  g.headline(tr('CHOOSE A STAGE'), x + 7, y - 89, 76, titleW)
-  const pickerW = Math.min(748, span - titleW - 286)
-  routePicker(g, game, x + span - 251 - pickerW, y - 87.5, pickerW)
+  const titleW = Math.min(335, span * 0.224)
+  g.headline(tr('JUST RACE!'), x + 7, y - 89, 68, titleW)
+  const left = x + titleW + 26
+  const riderW = Math.min(323, span * 0.222)
+  const over = g.hit('riders', left, y - 132, riderW, 90)
+  g.plate(left, y - 129, riderW, 80, over ? teal : dark, teal, 10, 4, 3)
+  g.portrait(game.riderIndex, left + 8, y - 126, 73, 73, 5, true)
+  g.text(roster[game.riderIndex].name, left + 93, y - 104, 34, over ? dark : paper, 'left', titleFont, riderW - 110)
+  g.label(tr('Change rider'), left + 93, y - 69, 23, over ? dark : gold, 'left', riderW - (touch ? 108 : 164))
+  if (!touch) g.key(pad ? 'RB' : keyName('KeyR'), left + riderW - 36, y - 70, 43, 28, paper, dark)
+  const pickerW = Math.min(748, span - titleW - riderW - 286)
+  routePicker(g, game, x + span - 245 - pickerW, y - 87.5, pickerW)
   // Leave a thumb-sized target above the checks even on short screens.
   const backH = touch ? 90 : 57
   g.button('back', tr('Back'), x + span - 214, y - (87.5 + backH / 2), 201, backH, pad ? 'B' : 'Esc')

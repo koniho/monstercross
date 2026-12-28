@@ -52,12 +52,14 @@ test('Impact speed scales throw and recovery through sprint speed. A slow bump s
       const race = solo(c, c.boards[0] - 2.3, speed)
       race.levels[part.wheels] = wheels
       const r = race.player
-      for (let i = 0; i < 10 && !r.boardHit; i++) race.tick(pedal)
+      // Coast the last few centimetres so acceleration upgrades cannot
+      // change the impact speed between the two runs.
+      for (let i = 0; i < 10 && !r.boardHit; i++) race.tick(neutral())
       assert.ok(r.boardHit)
       const impact = race.events.find((e) => e.kind === 'plank')!.value
       const severity = barImpact(impact)
-      const baseline = (0.76 - wheels * 0.057) * 1.3
-      const duration = speed > 11 ? baseline * (1 + 1.5 * severity) : 0
+      const baseline = 0.76 * 1.3
+      const duration = impact > 11 ? baseline * (1 + 1.5 * severity) : 0
       assert.equal(r.crash, duration)
       assert.equal(r.overBars, duration)
       assert.equal(r.stamina, duration ? 0 : 1)

@@ -315,7 +315,7 @@ export class Hud extends Ink {
     if (game.screen === 'replace') replaceSeason(this, game, w, h)
     if (game.screen === 'grid') {
       const p = this.project(game.race.player.position, game.race.player.side, 3.5)
-      this.marker(p.x, p.y, true)
+      this.marker(p.x, p.y, 'grid')
     }
     if (game.screen === 'race') {
       const flash = this.stage.effects.flash
@@ -511,7 +511,15 @@ export class Hud extends Ink {
     const choose = game.profile.motion ? 1 - smooth(game.chosenTime / 0.26) : 0
     const c = this.c
     this.headline(tr('PICK YOUR RIDER'), x + 4, y + 51 - beat * 3, 61 + beat * 2, 466)
-    this.button('title', tr('BACK'), x + 481, y + 15, 182, game.input.usingTouch ? 78 : 55, pad ? 'B' : 'Esc')
+    this.button(
+      season ? 'title' : 'back',
+      tr('BACK'),
+      x + 481,
+      y + 15,
+      182,
+      game.input.usingTouch ? 78 : 55,
+      pad ? 'B' : 'Esc',
+    )
     this.checkers(x + 7, y + 113, 58, 11, pink)
     for (const [i, id] of playable.entries()) {
       const a = x + 106 + 220 * i,
@@ -572,17 +580,22 @@ export class Hud extends Ink {
       c.restore()
       if (pad) this.label(tr('D-pad'), a, v, 23, dark, 'center', 126)
     }
-    this.button('stages', tr('Choose a stage'), x + 98, row, 461, 87, '', true)
+    this.button('stages', tr('Next'), x + 98, row, 461, 87, pad ? 'A' : keyName('KeyJ'), true)
   }
 
-  private marker(x: number, y: number, full = false) {
-    const s = full ? 1 : 0.83
+  private marker(x: number, y: number, position: 'grid' | 'above' | 'below') {
+    const color = this.game.race.markerColor
     this.c.save()
     this.c.translate(x, y)
-    this.c.scale(s, s)
-    this.poly([-11, -11, 11, -11, 0, 0], gold, dark, 5)
-    this.plate(-27, -35, 56, 24, gold, pink, 5, 3, 4)
-    this.text(tr('YOU'), 0, -23, 21, dark, 'center')
+    if (position === 'above') this.c.scale(0.83, 0.83)
+    if (position === 'below') {
+      this.panel(-37, 17, 74, 25, color, 6, dark, 5)
+      this.poly([-9, 18, 0, 10, 9, 18], color, dark, 3)
+    } else {
+      this.poly([-11, -11, 11, -11, 0, 0], color, dark, 5)
+      this.plate(-27, -35, 56, 24, color, pink, 5, 3, 4)
+    }
+    this.text(tr('YOU'), 0, position === 'below' ? 29 : -23, 21, dark, 'center')
     this.c.restore()
   }
   private finishPanel() {
@@ -769,11 +782,7 @@ export class Hud extends Ink {
       c.save()
       c.globalAlpha *= this.stage.markerOpacity
       if (touch) magnify(player.x, below ? foot.y : markerY, 1.13)
-      if (below) {
-        this.panel(player.x - 37, foot.y + 17, 74, 25, gold, 6, dark, 5)
-        this.poly([player.x - 9, foot.y + 18, player.x, foot.y + 10, player.x + 9, foot.y + 18], gold, dark, 3)
-        this.text(tr('YOU'), player.x, foot.y + 29, 21, dark, 'center')
-      } else this.marker(player.x, markerY)
+      this.marker(player.x, below ? foot.y : markerY, below ? 'below' : 'above')
       c.restore()
     }
     if (game.feedback.pop) {

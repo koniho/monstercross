@@ -67,7 +67,8 @@ test('Normal sand tips a pedaling rider after two seconds even with upgrades. Ho
       assert.equal(r.surface, 'sand')
       assert.ok(r.sandGrip < packedSandGrip)
     }
-    assert.ok(r.sandFallTime > 0 && r.crash === r.sandFallTime && !r.overBars)
+    assert.equal(r.sandFallTime, 1.28)
+    assert.ok(r.crash === r.sandFallTime && !r.overBars)
     assert.ok(!race.events.some((e) => e.kind === 'crash'))
   }
 })

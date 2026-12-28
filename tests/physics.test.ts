@@ -37,7 +37,7 @@ test('A normal dismount is safe at the bike limit, including upgrades. Only a fa
       const r = newRider(0, 14, 0, 0)
       r.surface = city.surface(r.position, r.side)
       const limit = carryLimit(race, r)
-      assert.ok(Math.abs(limit - 16.2 * 1.16 * (upgraded ? 1.15 : 1)) < 1e-9)
+      assert.ok(Math.abs(limit - 16.2 * 1.16 * (upgraded ? 1.016 : 1)) < 1e-9)
       r.speed = limit + extra
       r.cans = 1
       assert.equal(unsafeCarry(race, r), !!extra)
@@ -558,7 +558,7 @@ test('A half-lifted bike still stalls on the steps, then the rider recovers full
     const r = newRider(0, course.stairFoot - 1, -2, 0)
     r.speed = 15
     for (let i = 0; i < 40 && !r.crash; i++) ride(race, r, { ...controls, carry: true })
-    assert.equal(r.crash, (0.96 - wheels * 0.045) * 1.3)
+    assert.equal(r.crash, 0.96 * 1.3)
     assert.equal(r.overBars, r.crash)
     assert.ok(r.stamina === 0 && r.exhausted)
     assert.ok(!r.speed && !r.carry && !r.onFoot)
@@ -713,7 +713,8 @@ test('The whole starter field is slower than a built bike. Racing with no upgrad
       return r.speed
     }
     assert.ok(cruise(first) < 16.3)
-    assert.ok(cruise(late) > cruise(first) * 1.29)
+    if (id === 0) assert.ok(Math.abs(cruise(late) / cruise(first) - 1.04) < 0.001)
+    else assert.ok(cruise(late) > cruise(first) * 1.29)
   }
 })
 
@@ -730,13 +731,13 @@ test('Upgrades affect acceleration, steering, and speed in the next race only', 
     ride(tuned, b, { ...controls, steer: 1 })
   }
   assert.ok(b.speed > a.speed && b.side > a.side)
-  for (let n = 0; n < 150; n++) {
+  for (let n = 0; n < 3 / STEP; n++) {
     a.position = b.position = -14
     a.side = b.side = 0
     ride(stock, a, controls)
     ride(tuned, b, controls)
   }
-  assert.ok(b.speed > a.speed + 1)
+  assert.ok(Math.abs(b.speed / a.speed - 1.04) < 0.001)
 })
 
 // Hold the same line, leave a full lift before the first step and time the

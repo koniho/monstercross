@@ -159,20 +159,24 @@ function albumTab(g: Ink, game: Session, w: number, a: Layout) {
 }
 
 function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: number, beat: number) {
-  const { floor, tall, minTap } = a
+  const { floor, minTap } = a
   const depth = h - floor
   const height = Math.max(minTap, depth * 0.64)
   const active = game.profile.seasons.active
-  const width = Math.min(w * (active ? 0.41 : tall ? 0.74 : 0.51), height * (active ? 5.25 : 5.9))
+  const actions = game.titleActions
+  const gap = height * 0.32
+  const space = w - g.safeLeft - g.safeRight - (actions.length - 1) * gap - 60
+  const width = Math.min(space / actions.length, height * (active ? 4.5 : 5.25))
   const cy = Math.min(floor + depth * 0.53, h - g.safeBottom - height * 0.55)
   const { c } = g
-  for (let i = 0; i < (active ? 2 : 1); i++) {
-    const resume = active && i === 0
-    const selected = !active || (game.screen === 'opening' ? 1 : game.cursor) === i
-    const cx = w / 2 + (active ? (i - 0.5) * (width + height * 0.39) : 0)
+  for (const [i, action] of actions.entries()) {
+    const resume = active && action === 'continueSeason'
+    const selected = game.screen === 'opening' ? action === 'play' : game.cursor === i
+    const arrows = selected && !game.input.usingTouch
+    const cx = (w + g.safeLeft - g.safeRight) / 2 + (i - (actions.length - 1) / 2) * (width + gap)
     const hover =
       game.screen === 'title' &&
-      g.hit(resume ? 'continueSeason' : 'play', cx - width / 2, cy - height / 2, width, height) &&
+      g.hit(action, cx - width / 2, cy - height / 2, width, height) &&
       !game.input.usingTouch
     c.save()
     c.translate(cx, cy - (hover ? 4 : 0) + (selected ? Math.sin(t * 3.5) * 2 : 0))
@@ -183,19 +187,19 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
     const left = -width * 0.5
     g.panel(left + height * 0.08, -height * 0.42, width, height, selected ? pink : cyan, height * 0.16)
     g.panel(left, -height * 0.5, width, height, face, height * 0.16)
-    if (active && selected) {
+    if (arrows) {
       for (const side of [-1, 1])
         g.chevron(side * width * 0.382, -height * 0.17, side * height * 0.14, height * 0.34, dark)
     }
     g.text(
-      resume ? tr('RESUME SEASON') : game.firstPlay ? tr('START GAME') : tr('START SEASON'),
+      game.titleLabel(action).toUpperCase(),
       0,
       resume ? -height * 0.138 : 0,
       height * (active ? 0.492 : 0.61),
       dark,
       'center',
       flyerFont,
-      width * (active ? 0.69 : 0.84),
+      width * (arrows ? 0.68 : 0.84),
     )
     if (resume)
       g.label(

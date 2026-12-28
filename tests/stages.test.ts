@@ -225,7 +225,7 @@ test('Each shop purchase changes an observable metric for the very next start', 
     assert.ok(metric(true) > metric(false), name)
   }
   improves('mud grip', (paid) => measure(part.wheels, paid, 11, 0.85, 0, false, mud, mud.bog.start + 1).speed)
-  improves('rolling speed', (paid) => measure(part.wheels, paid, 15, 2.5).speed)
+  improves('wheel acceleration', (paid) => measure(part.wheels, paid, 0, 0.8).speed)
   improves('turning', (paid) => measure(part.wheels, paid, 16, 0.29, 1).angle)
   improves('acceleration', (paid) => measure(part.drivetrain, paid, 0, 0.8).speed)
   improves('stamina', (paid) => measure(part.fitness, paid, 15, 2.5, 0, true).legs)
@@ -233,29 +233,35 @@ test('Each shop purchase changes an observable metric for the very next start', 
   assert.equal(measure(part.drink, true, 0, 0).cans - measure(part.drink, false, 0, 0).cans, 1)
 })
 
-test('Each Monster Wheels level improves braking and crash recovery and counts once toward rival pace', () => {
+test('Wheels improve acceleration without raising cruising speed or shortening recovery', () => {
   const course = new Course()
+  const flat = new Course(true)
   const p = freshProfile()
   p.races = 20
   p.cash = 1200
-  let previousSpeed = Infinity
-  let previousCrash = Infinity
+  let previousSpeed = 0
+  const pedal = { ...neutral(), pedal: true }
   for (let level = 0; level <= 5; ++level) {
     if (level) assert.ok(buy(p, part.wheels))
+    const start = new Race(flat, p, 42)
+    const rider = start.player
+    Object.assign(rider, { position: 0, side: 0 })
+    for (let i = 0; i < 0.5 / STEP; ++i) ride(start, rider, pedal)
+    assert.ok(rider.speed > previousSpeed)
+    previousSpeed = rider.speed
+    for (let i = 0; i < 3 / STEP; ++i) ride(start, rider, pedal)
+    near(rider.speed, 16.2, 0.001)
+
     const race = new Race(course, p, 42)
     near(race.difficulty, 0.9 + 0.25 * level)
     const r = race.player
-    Object.assign(r, { position: 0, side: 0, speed: 15 })
-    for (let i = 0; i < 20; ++i) ride(race, r, { ...neutral(), brake: true })
-    assert.ok(r.speed > 0 && r.speed < previousSpeed)
-    previousSpeed = r.speed
-
     race.phase = 'running'
     race.riders.length = 1
-    Object.assign(r, { position: course.boards[0] - 3, speed: 15, launched: true })
-    for (let i = 0; i < 30 && !r.crash; ++i) race.tick({ ...neutral(), pedal: true })
-    assert.ok(r.boardHit && r.crash > 0 && r.crash < previousCrash)
-    previousCrash = r.crash
+    Object.assign(r, { position: course.boards[0] - 3, side: 0, speed: 21, launched: true })
+    for (let i = 0; i < 30 && !r.crash; ++i) race.tick(neutral())
+    assert.ok(r.boardHit)
+    near(r.crash, 0.76 * 1.3 * 2.5)
+    near(r.recovery, r.crash + 0.7)
   }
   assert.equal(p.cash, 0)
 })

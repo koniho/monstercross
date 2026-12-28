@@ -243,7 +243,7 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
     // with a recorded ride and the scheduled course, without inventing wins.
     if (Number.isInteger(v.unlocked)) {
       p.unlocked = clamp(v.unlocked, startingCourses, stageOrder.length)
-      p.cleared = p.cleared.map((_, i) => !clearsNeeded(p, i) && v.cleared?.[savedStage(i)] === true)
+      p.cleared = p.cleared.map((_, i) => v.cleared?.[savedStage(i)] === true)
     } else {
       const retain = (stage: number) => (p.unlocked = Math.max(p.unlocked, stageOrder.indexOf(stage) + 1))
       retain(p.next?.stage ?? p.round)
@@ -254,6 +254,16 @@ export function loadProfile(access: Access = 'saved', preferences?: Profile): Pr
       for (const [stage, key] of archives) {
         if (p[key].some((r) => r.race || r.lap)) retain(stage)
       }
+    }
+    // Credit podiums in saves from before seasons shared the course list.
+    if (access === 'saved') {
+      const { records, active } = p.seasons
+      for (const run of [...records, active]) {
+        run?.results.forEach((result, slot) => {
+          if (!result.retired) clearCourse(p, stageOrder[slot], result.order.indexOf(0))
+        })
+      }
+      if (active?.earlyAlley) clearCourse(p, alleyStage, active.earlyAlley.order.indexOf(0))
     }
     for (const k of ['muted', 'sfx', 'music', 'haptics', 'stickAim', 'shopDue'] as const) {
       if (typeof v[k] === 'boolean') p[k] = v[k]
@@ -343,6 +353,14 @@ export function buy(p: Bike, slot: number) {
   return true
 }
 
+// A first podium at each venue opens one course across both modes and directions.
+// A season can visit a venue before it is available in Just Race!
+export function clearCourse(p: Profile, stage: number, rank: number) {
+  if (p.seasons.categoryLimit !== undefined || rank < 0 || rank >= 3 || p.cleared[stage] !== false) return
+  p.cleared[stage] = true
+  if (p.unlocked < stageOrder.length) return stageOrder[p.unlocked++]
+}
+
 export function settle(
   p: Profile,
   order: number[],
@@ -354,19 +372,7 @@ export function settle(
   single = stage >= cupSize,
 ) {
   const rank = order.indexOf(0)
-  // Each distinct venue earns one unlock, in either direction. Use the
-  // finish order here, before a Cup finale switches to the standings.
-  let unlockedStage: number | undefined
-  if (
-    p.seasons.categoryLimit === undefined &&
-    rank >= 0 &&
-    rank < 3 &&
-    !clearsNeeded(p, stage) &&
-    !p.cleared[stage]
-  ) {
-    p.cleared[stage] = true
-    if (p.unlocked < stageOrder.length) unlockedStage = stageOrder[p.unlocked++]
-  }
+  const unlockedStage = clearsNeeded(p, stage) ? undefined : clearCourse(p, stage, rank)
   if (!single) {
     if (!p.round) p.scores.fill(0)
     order.forEach((id, i) => {

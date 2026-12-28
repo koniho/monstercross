@@ -349,7 +349,7 @@ export class Effects extends T.Group {
         bits.pop()
       }
     }
-    // Small yellow brackets sit outside the tires and stay visible in a pack.
+    // Brackets outside the tires match the rider's tag in a pack.
     const f = race.course.frame(player.position, player.side)
     this.marker.begin()
     this.marker.push(
@@ -363,10 +363,11 @@ export class Effects extends T.Group {
     if (this.marker.visible) {
       // Leave the supporting boot visible when the rider puts a foot down.
       const width = 1.07 + 0.31 * stopWeight(player)
+      const color = race.markerColor
       for (const d of [-1, 1]) {
         this.marker.box('#191424', 0, 0, width * d, 2.5, 0.055, 0.417)
-        this.marker.box('#fff53b', 0, 0.041, width * d, 2.26, 0.079, 0.23)
-        this.marker.box('#fff53b', 1.01, 0.048, (width - 0.191) * d, 0.75, 0.079, 0.23, 0, d * 0.58)
+        this.marker.box(color, 0, 0.041, width * d, 2.26, 0.079, 0.23)
+        this.marker.box(color, 1.01, 0.048, (width - 0.191) * d, 0.75, 0.079, 0.23, 0, d * 0.58)
       }
     }
     this.marker.pop()

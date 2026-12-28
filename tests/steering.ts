@@ -1,6 +1,6 @@
 import { boardGap, plankPace } from '../src/game/barriers.ts'
 import { hopNow, type Controls } from '../src/game/rider.ts'
-import { carryLimit } from '../src/game/physics.ts'
+import { carryLimit, corneringLevel } from '../src/game/physics.ts'
 import { part } from '../src/game/profile.ts'
 import type { Race } from '../src/game/race.ts'
 
@@ -22,7 +22,7 @@ export function steer(race: Race, target = 0, direction = 1, avoidTraffic = true
     dz = b.z - a.z
   const turn = Math.atan2(dz, dx) - a.yaw - r.yaw
   const diff = Math.atan2(Math.sin(turn), Math.cos(turn))
-  const rate = 2.75 + race.levels[part.wheels] * 0.115
+  const rate = 2.75 + corneringLevel(race.levels[part.wheels], r.skills) * 0.115
   const gain = Math.max(1.35, (2 * r.speed) / Math.max(3, Math.hypot(dx, dz)) / rate)
   return Math.max(-1, Math.min(1, gain * Math.sin(Math.min(1.5, Math.max(-1.5, diff)))))
 }

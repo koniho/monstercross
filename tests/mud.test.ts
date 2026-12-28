@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { Course } from '../src/game/course.ts'
 import { MudTracks } from '../src/game/mud.ts'
 import { Race } from '../src/game/race.ts'
-import { freshProfile } from '../src/game/profile.ts'
+import { freshProfile, part } from '../src/game/profile.ts'
 import { neutral, newRider, STEP } from '../src/game/rider.ts'
 import { ride } from '../src/game/physics.ts'
 import { rideAI } from '../src/game/ai.ts'
@@ -104,8 +104,9 @@ test('Only rolling tyres mark the mud. Walking, airborne wheels and crashes leav
 test('Blackwater limits sprinting even with a full bike, but a packed racing line still pays', () => {
   const first = swamp.segments.find((s) => s.surface === 'mud')!.start
   function speed(level: number, sprint: boolean, packed = false) {
-    const field = race()
-    field.levels.fill(level)
+    const profile = freshProfile()
+    profile.levels.fill(level)
+    const field = new Race(swamp, profile, 335)
     if (packed) field.mud.depth.fill(255)
     const r = Object.assign(field.player, { position: first, side: 0, launched: true, speed: 17 })
     for (let i = 0; i < 1 / STEP; i++) ride(field, r, { ...neutral(), pedal: true, sprint, steer: steer(field) })
@@ -118,6 +119,22 @@ test('Blackwater limits sprinting even with a full bike, but a packed racing lin
     assert.ok(sprint > cruise && sprint < cruise + 1.5 && sprint < 16)
     assert.ok(speed(level, false, true) > sprint)
   }
+})
+
+test('Skills carry more speed through a fresh Blackwater bog than Wheels do', () => {
+  function throughBog(wheels: number, skills: number) {
+    const profile = freshProfile()
+    profile.levels[part.wheels] = wheels
+    profile.levels[part.skills] = skills
+    const field = new Race(swamp, profile, 335)
+    const r = Object.assign(field.player, { position: start + 1, side: 0, speed: 11 })
+    for (let i = 0; i < 0.85 / STEP; ++i) ride(field, r, { ...neutral(), pedal: true })
+    assert.ok(swamp.inBog(r.position) && !r.blocked && !r.crash)
+    return r.speed
+  }
+  const wheels = throughBog(5, 0)
+  const skills = throughBog(0, 5)
+  assert.ok(throughBog(0, 0) < wheels && wheels < skills && skills < throughBog(5, 5))
 })
 
 test('Fast turns slide wide in loose mud. Gentle steering, early braking and a rut protect the line', () => {
