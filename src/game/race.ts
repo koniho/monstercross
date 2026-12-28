@@ -174,6 +174,10 @@ export class Race {
   get player() {
     return this.riders[0]
   }
+  get markerColor() {
+    const kit = this.kit(0)
+    return kit.marker ?? kit.color
+  }
   get finishShot() {
     return this.phase === 'coast' && this.animateFinish
   }

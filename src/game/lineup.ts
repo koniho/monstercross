@@ -1,6 +1,8 @@
+import { gold } from '../palette.ts'
+
 export const roster = [
-  { name: 'Trackstand', color: '#ffdb22', trim: '#151d39', skin: '#c07951', bib: 17 },
-  { name: 'Jett', color: '#ed2346', trim: '#fff6de', skin: '#955139', bib: 1 },
+  { name: 'Trackstand', color: '#ffdb22', trim: '#151d39', skin: '#c07951', bib: 17, marker: gold },
+  { name: 'Jett', color: '#ed2346', trim: '#fff6de', skin: '#955139', bib: 1, marker: '#ff38a0' },
   { name: 'Mika', color: '#08c7e8', trim: '#1d2956', skin: '#f4b47c', bib: 23 },
   { name: 'Bonk', color: '#f87516', trim: '#4a2134', skin: '#e8a46a', bib: 88 },
   { name: 'Lola', color: '#ba62ff', trim: '#faf6d7', skin: '#c0845f', bib: 9 },

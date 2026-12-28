@@ -197,13 +197,15 @@ test('All three selectable riders yield a unique pack of eight and keep upgrades
     playable.map((id) => roster[id].name),
     ['Trackstand', 'Jett', 'Bonk'],
   )
-  playable.forEach((avatar) => {
+  const markers = ['#ffcf21', '#ff38a0', '#f87516']
+  playable.forEach((avatar, i) => {
     const p = freshProfile()
     p.avatar = avatar
     p.levels[1] = 2
     const race = new Race(county, p, 33)
     assert.equal(race.kit(0), roster[avatar])
     assert.equal(race.name(0), 'You')
+    assert.equal(race.markerColor, markers[i])
     assert.equal(race.riders.length, 8)
     assert.equal(new Set(race.riders.map((r) => r.avatar)).size, 8)
     assert.equal(race.levels[1], 2)

@@ -91,7 +91,7 @@ export function radioMap(g: Ink, game: Session, x: number, y: number, scale: num
     if (rider.id) {
       g.rect(px - 2.3, pz - 2.3, 4.6, 4.6, dark)
       g.rect(px - 1.65, pz - 1.65, 3.3, 3.3, paper)
-    } else g.circle(px, pz, 4.2, gold, dark, 2)
+    } else g.circle(px, pz, 4.2, game.race.markerColor, dark, 2)
   }
   c.restore()
 }
