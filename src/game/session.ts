@@ -242,6 +242,9 @@ export class Session {
   onDownload: (photo: Photograph) => void = () => {}
   fullscreenHelp?: () => void
   privacyPolicy?: () => void
+  review?: ReturnType<typeof import('./review.ts').firstPodiumReview>
+  private reviewPending = false
+  private started = false
   clock = 0
   elapsed = 0
   titleTime = 0
@@ -325,6 +328,7 @@ export class Session {
   }
 
   get titleActions() {
+    if (this.firstPlay && !this.started) return ['play'] as const
     return this.profile.seasons.active
       ? (['continueSeason', 'play', 'stages'] as const)
       : (['play', 'stages'] as const)
@@ -333,7 +337,7 @@ export class Session {
     if (action === 'stages') return tr('Just Race!')
     if (action === 'continueSeason') return tr('Resume season')
     if (this.profile.seasons.active) return tr('New season')
-    return this.firstPlay ? tr('Start game') : tr('Start season')
+    return this.titleActions.length === 1 ? tr('Start') : tr('Start season')
   }
 
   get introTraining() {
@@ -544,6 +548,17 @@ export class Session {
     // Title banter needs the time
     // since we returned so it skips exchanges that began inside the book.
     if (screen !== 'album') this.elapsed = 0
+    if (this.screen === 'opening' && screen !== 'opening') this.started = true
+    this.reviewPending =
+      screen === 'podium' &&
+      !!this.review &&
+      this.access === 'saved' &&
+      !this.testOnly &&
+      !this.practiceLap &&
+      !this.race.course.alley &&
+      !!this.result &&
+      this.result.rank >= 0 &&
+      this.result.rank < 3
     this.screen = screen
     this.languageCursor = undefined
     this.devPanel = false
@@ -562,7 +577,11 @@ export class Session {
     this.remap()
     if (screen === 'title')
       this.announce(
-        this.titleLabel(this.titleActions[0]) + '. ' + keyText('Left or right to change. {J} or {K} to select.'),
+        this.titleLabel(this.titleActions[0]) +
+          '. ' +
+          (this.titleActions.length === 1
+            ? keyText('{J} / {K} to select')
+            : keyText('Left or right to change. {J} or {K} to select.')),
       )
     else if (screen === 'race' && this.race.training) {
       this.input.resetTrainingKeys()
@@ -751,6 +770,7 @@ export class Session {
     this.announce(tr('Resetting progress and Palmarès.'))
     const photosCleared = await this.album.clear()
     Object.assign(this.profile, freshProgress())
+    this.started = false
     applyAccess(this.profile, this.access)
     this.save()
 
@@ -932,7 +952,7 @@ export class Session {
       case 'title':
         if (select || accept) this.act(this.titleActions[this.cursor])
         else if (key === 'KeyR' || key === 'PadRB') this.act('records')
-        else if (step && !vertical) {
+        else if (step && !vertical && this.titleActions.length > 1) {
           this.cursor = wrap(this.cursor + step, this.titleActions.length)
           this.onMenu('navigate')
           this.announce(this.titleLabel(this.titleActions[this.cursor]))
@@ -1753,6 +1773,17 @@ export class Session {
       if (this.screen === 'riders') this.chosenTime += dt
     }
     if (this.screen === 'grid' && (!this.profile.motion || this.elapsed >= 0.68)) this.show('race')
+    // Let the podium rise before asking. A quick exit must never open a sheet over the next race.
+    if (this.reviewPending && this.screen === 'podium' && this.elapsed >= 1.25 && !document.hidden) {
+      this.reviewPending = false
+      const race = this.race
+      void this.review?.(
+        () => this.screen === 'podium' && this.race === race && !document.hidden,
+        () => {
+          this.autoAdvance = false
+        },
+      )
+    }
     if (this.countdown === 0) {
       this.act(this.podiumAction)
       return

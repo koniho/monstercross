@@ -172,7 +172,19 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
   for (const [i, action] of actions.entries()) {
     const resume = active && action === 'continueSeason'
     const selected = game.screen === 'opening' ? action === 'play' : game.cursor === i
-    const arrows = selected && !game.input.usingTouch
+    const arrows = actions.length > 1 && selected && !game.input.usingTouch
+    const hint =
+      actions.length === 1
+        ? ''
+        : action === 'stages'
+          ? tr('Pick a track')
+          : resume
+            ? roster[active.avatar].name +
+              '  /  ' +
+              tr(categories[active.category]) +
+              '  /  ' +
+              roundAt(active.results.length)
+            : tr('8 races for the title')
     const cx = (w + g.safeLeft - g.safeRight) / 2 + (i - (actions.length - 1) / 2) * (width + gap)
     const hover =
       game.screen === 'title' &&
@@ -194,27 +206,14 @@ function startButton(g: Ink, game: Session, w: number, h: number, a: Layout, t: 
     g.text(
       game.titleLabel(action).toUpperCase(),
       0,
-      resume ? -height * 0.138 : 0,
-      height * (active ? 0.492 : 0.61),
+      hint ? -height * 0.138 : 0,
+      height * (hint ? 0.492 : 0.61),
       dark,
       'center',
       flyerFont,
       width * (arrows ? 0.68 : 0.84),
     )
-    if (resume)
-      g.label(
-        roster[active.avatar].name +
-          '  /  ' +
-          tr(categories[active.category]) +
-          '  /  ' +
-          roundAt(active.results.length),
-        0,
-        height * 0.228,
-        height * 0.241,
-        dark,
-        'center',
-        width * 0.7,
-      )
+    if (hint) g.label(hint, 0, height * 0.228, height * 0.241, dark, 'center', width * 0.7)
     c.restore()
   }
 }

@@ -4,7 +4,7 @@
 
 Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics on drop-bar fatbikes. Trackstand is the only one who brought a backpack. Leave the title screen running for a few seconds and Bonk will ask him about it.
 
-**Play in landscape.** Choose **Start Game** and pick your rider. On your first ride and after **Reset All**, select **Next** and Mika will offer a choice. Pick **Race!** to line up at Cowbell County or **Train** to [practice with Mika](docs/screenshots/first-ride-phone.webp) first. To revisit Training, choose **Just Race!** on the title screen or press **T**, choose a rider, then pick **Get Trained** in the top left. To try the first ride without losing your save, open the game in a fresh private browser window.
+**Play in landscape.** On a fresh save, choose **Start** and pick your rider. Back out of the intro or rider picker to see **Start Season** and **Just Race!**. Returning players can resume a saved season, start a new one or pick a track. On your first ride and after **Reset All**, select **Next** and Mika will offer a choice. Pick **Race!** to line up at Cowbell County or **Train** to [practice with Mika](docs/screenshots/first-ride-phone.webp) first. To revisit Training, choose **Just Race!** on the title screen or press **T**, choose a rider, then pick **Get Trained** in the top left. To try the first ride without losing your save, open the game in a fresh private browser window.
 
 ![MonsterCross race flyer with a courier in a yellow cap on a pink fatbike](docs/screenshots/title.webp)
 

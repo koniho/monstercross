@@ -1,12 +1,19 @@
 import { tr } from './i18n/index.ts'
 import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { firstPodiumReview } from './game/review.ts'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { Mixer } from './audio/mixer.ts'
 import type { Session } from './game/session.ts'
 import { goBack, iosEdgeGesture } from './view/navigation.ts'
 import type { TouchPad } from './view/touch.ts'
 
 export async function connectPhone(game: Session, pad: TouchPad, cancelEdgeSwipe: () => void, audio: Mixer) {
+  const review = registerPlugin<{ prepare(): Promise<void>; present(): Promise<void> }>('GameReview')
+  if (Capacitor.isNativePlatform())
+    game.review = firstPodiumReview({
+      prepare: Capacitor.getPlatform() === 'android' ? () => review.prepare() : undefined,
+      present: () => review.present(),
+    })
   await App.addListener('appStateChange', ({ isActive }) => {
     if (isActive) {
       audio.unlock()

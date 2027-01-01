@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import WebKit
 import UniformTypeIdentifiers
 
@@ -30,6 +31,7 @@ private struct GameView: NSViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.userContentController.add(context.coordinator, name: "recoveryLabels")
+        configuration.userContentController.add(context.coordinator, name: "gameReview")
         configuration.userContentController.addUserScript(WKUserScript(
             source: "window.monsterCrossMac = true",
             injectionTime: .atDocumentStart,
@@ -66,6 +68,11 @@ private struct GameView: NSViewRepresentable {
 
         // Keep a copy in the host. A terminated web process can't translate its own alert.
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "gameReview", message.frameInfo.isMainFrame,
+               message.webView?.url == game, NSApp.isActive {
+                SKStoreReviewController.requestReview()
+                return
+            }
             guard message.name == "recoveryLabels", message.frameInfo.isMainFrame,
                   let strings = message.body as? [String: String],
                   let title = strings["title"], let retry = strings["retry"], let close = strings["close"]

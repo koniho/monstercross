@@ -1,3 +1,4 @@
+import { firstPodiumReview } from '../src/game/review.ts'
 import { strict as assert } from 'node:assert'
 import { test, type TestContext } from 'node:test'
 import { cupSize, freshProfile, saveKey, stageOrder } from '../src/game/profile.ts'
@@ -19,7 +20,12 @@ function environment(t: TestContext, profile = freshProfile()) {
   const localStorage = {
     getItem: (key: string) => saves.get(key) ?? null,
     setItem: (key: string, value: string) => {
-      assert.ok(key === saveKey || key === 'monstercross.dev.access' || key.startsWith(saveKey + '.dev.'))
+      assert.ok(
+        key === saveKey ||
+          key === 'monstercross.review.requested' ||
+          key === 'monstercross.dev.access' ||
+          key.startsWith(saveKey + '.dev.'),
+      )
       saves.set(key, value)
     },
   }
@@ -2094,4 +2100,81 @@ test('Clearing every standalone course keeps the circuit forward until a season 
   game.act('next')
   finish(game)
   assert.equal(game.result?.unlockedStage, undefined)
+})
+
+test('Fresh title has one Start action, then Back exposes both modes without skipping Mika', (t) => {
+  environment(t)
+  const game = new Session()
+  assert.deepEqual(game.titleActions, ['play'])
+  assert.equal(game.titleLabel('play'), 'Start')
+  game.input.command('ArrowRight')
+  assert.equal(game.cursor, 0)
+  game.input.command('KeyJ')
+  game.input.command('Escape')
+  assert.deepEqual(game.titleActions, ['play', 'stages'])
+  assert.equal(game.titleLabel('play'), 'Start season')
+  assert.ok(game.firstPlay)
+})
+
+test('Native review waits for a top three finish and never repeats across modes or reloads', (t) => {
+  environment(t, { ...freshProfile(), trainingSeen: true })
+  let count = 0
+  const run = (rank: number, season: boolean) => {
+    const game = new Session()
+    game.review = firstPodiumReview({
+      present() {
+        count++
+      },
+    })
+    game.profile.motion = false
+    if (season) {
+      game.act('play')
+      game.act('startSeason')
+    } else {
+      game.act('riders')
+      game.act('stages')
+      game.act('selectStage', 0)
+      game.act('confirmStage')
+    }
+    finish(game, rank)
+    game.update(1)
+    return game
+  }
+  const fourth = run(3, false)
+  fourth.update(1)
+  assert.equal(count, 0)
+  const third = run(2, true)
+  assert.equal(count, 0)
+  third.update(0.3)
+  assert.equal(count, 1)
+  third.update(9)
+  assert.equal(third.screen, 'podium')
+  const first = run(0, false)
+  first.update(1)
+  assert.equal(count, 1)
+  assert.ok(first.countdown)
+})
+
+test('Leaving a podium during Play preparation cancels presentation without spending the request', async (t) => {
+  environment(t)
+  let here = true
+  let requests = 0
+  const review = firstPodiumReview({
+    prepare: async () => {},
+    present() {
+      requests++
+    },
+  })
+  const ask = () =>
+    review(
+      () => here,
+      () => {},
+    )
+  const pending = ask()
+  here = false
+  await pending
+  assert.equal(requests, 0)
+  here = true
+  await Promise.all([ask(), ask()])
+  assert.equal(requests, 1)
 })

@@ -5,6 +5,7 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow/latin-700.css'
 import './view/lettering.css'
 import { Session } from './game/session.ts'
+import { firstPodiumReview } from './game/review.ts'
 import type { CapacitorGlobal } from '@capacitor/core'
 import { stages } from './game/stages.ts'
 import { Stage } from './view/stage.ts'
@@ -49,7 +50,12 @@ async function start() {
     Capacitor?: CapacitorGlobal
     monsterCrossMac?: boolean
     monsterCrossMacDebug?: boolean
-    webkit?: { messageHandlers?: { recoveryLabels?: { postMessage: (text: Record<string, string>) => void } } }
+    webkit?: {
+      messageHandlers?: {
+        gameReview?: { postMessage: (value: null) => void }
+        recoveryLabels?: { postMessage: (text: Record<string, string>) => void }
+      }
+    }
   }
   const recovery = host.webkit?.messageHandlers?.recoveryLabels
   if (host.monsterCrossMac && location.protocol === 'file:' && recovery) {
@@ -73,6 +79,9 @@ async function start() {
     (location.protocol === 'file:' && host.monsterCrossMac)
   )
     installApplePrivacy(game)
+  const review = host.webkit?.messageHandlers?.gameReview
+  if (host.monsterCrossMac && location.protocol === 'file:' && review)
+    game.review = firstPodiumReview({ present: () => review.postMessage(null) })
   const guide = !native && fullscreenGuide()
   if (guide)
     game.fullscreenHelp = () => {

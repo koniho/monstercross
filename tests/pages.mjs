@@ -161,11 +161,11 @@ try {
       return frame.text
     }
     const title = await printed('title')
-    for (const label of ['START GAME', 'JUST RACE!', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
+    for (const label of ['START', 'RECORDS', 'PALMARÈS', 'PHOTO ALBUM'])
       assert.ok(title.includes(label), device + ' ' + label)
     assert.doesNotMatch(
       title,
-      /Click for sound|\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
+      /JUST RACE!|Click for sound|\bStages\b|Training|Pick Rider|Monster Cup|Stage 1|Cowbell County|Wisconsin|Clear|Forward|Reverse|\d+ (laps|riders)|Big Tires/i,
     )
     await shot('title')
     if (mobile) await page.touchscreen.tap(59, 27)
@@ -192,10 +192,10 @@ try {
     await shot('album')
     if (mobile) await page.touchscreen.tap(264, 324)
     else await page.keyboard.press('Escape')
-    await status('Start game')
+    await status('Start')
     if (!mobile) for (const key of ['Space', 'c']) await page.keyboard.press(key)
-    await status('Start game')
-    await pick(290, 356, 'j')
+    await status('Start')
+    await pick(422, 356, 'j')
     if (mobile) {
       await status('MonsterCross.')
       await page.waitForTimeout(550)
