@@ -33,7 +33,7 @@
       @keyframes roll { to { transform: rotate(1turn); } }
       #turn { display: none; }
       @media (orientation: portrait) {
-        body > :not(#turn) { display: none !important; }
+        body > :not(#turn):not(.mc-ticket) { display: none !important; }
         #turn {
           position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center;
           text-align: center; isolation: isolate; touch-action: none; user-select: none;

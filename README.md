@@ -14,6 +14,12 @@ Pick Trackstand, Jett or Bonk and race seven other bike messengers and mechanics
 
 Press **Space** or tap **J** to hop. Hold **J** to sprint and **K** to carry. Press **J + K** together to use a Crossed Heart. The stamina bars appear during a sprint, a crash, recovery or a refill. Yellow means sprinting, pink means exhausted and teal means recovering. A separate strip counts down an active boost. [See the keyboard layout](docs/screenshots/controls.webp).
 
+## Sharing on the web
+
+After your first top-three finish, share your course, place, race time and a link to the game. If your browser has no share sheet, choose **Copy result** instead. Nothing is shared automatically. Choose **Continue** to stay on the results screen.
+
+The first season results screen offers the phone editions. On desktop, scan the QR code to [open the phone links](https://koniho.github.io/monstercross/?mobile=1) or continue in a browser. Google Play access is currently for testers. Each automatic prompt appears once per browser when local storage is available. The native apps keep their own store review flow.
+
 ## Language
 
 Tap the **globe** on the title screen or open **Settings → Language**. On either screen, press **I** or **LB** to open the list. Choose with the arrows or D-pad, then confirm with **J**, **K** or **A**. Text and voices switch together. You can change them from a paused ride without losing the race or your training progress.

@@ -5,6 +5,7 @@ import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow/latin-700.css'
 import './view/lettering.css'
 import { Session } from './game/session.ts'
+import { webMilestones } from './view/webMilestones.ts'
 import { firstPodiumReview } from './game/review.ts'
 import type { CapacitorGlobal } from '@capacitor/core'
 import { stages } from './game/stages.ts'
@@ -93,6 +94,8 @@ async function start() {
   void game.album.loadCover()
   // Shared stage links open a single race without advancing a saved Cup.
   const params = new URLSearchParams(location.search)
+  if (!native && !host.monsterCrossMac && location.protocol !== 'file:')
+    webMilestones(game, params.get('mobile') === '1' && !params.has('stage'))
   const slug = params.get('stage')
   const requested = slug === 'vegas-inferno' ? 'crossvegas' : slug
   const index = stages.findIndex((stage) => stage.name.toLowerCase().replaceAll(' ', '-') === requested)

@@ -244,6 +244,8 @@ export class Session {
   privacyPolicy?: () => void
   review?: ReturnType<typeof import('./review.ts').firstPodiumReview>
   private reviewPending = false
+  onSeasonComplete?: () => void
+  private seasonPromptPending = false
   private started = false
   clock = 0
   elapsed = 0
@@ -549,6 +551,13 @@ export class Session {
     // since we returned so it skips exchanges that began inside the book.
     if (screen !== 'album') this.elapsed = 0
     if (this.screen === 'opening' && screen !== 'opening') this.started = true
+    this.seasonPromptPending =
+      screen === 'records' &&
+      this.sheetMode === 'final' &&
+      !!this.sheet &&
+      this.access === 'saved' &&
+      !this.testOnly &&
+      !!this.onSeasonComplete
     this.reviewPending =
       screen === 'podium' &&
       !!this.review &&
@@ -1773,6 +1782,10 @@ export class Session {
       if (this.screen === 'riders') this.chosenTime += dt
     }
     if (this.screen === 'grid' && (!this.profile.motion || this.elapsed >= 0.68)) this.show('race')
+    if (this.seasonPromptPending && this.screen === 'records' && this.elapsed >= 2 && !document.hidden) {
+      this.seasonPromptPending = false
+      this.onSeasonComplete?.()
+    }
     // Let the podium rise before asking. A quick exit must never open a sheet over the next race.
     if (this.reviewPending && this.screen === 'podium' && this.elapsed >= 1.25 && !document.hidden) {
       this.reviewPending = false
